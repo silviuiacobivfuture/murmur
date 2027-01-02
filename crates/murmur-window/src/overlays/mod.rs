@@ -55,11 +55,10 @@ use parts::buttons;
 
 use crate::{
     app::App,
-    kit,
     names::Renames,
     theme::{self, Palette},
     viewer,
-    views::{plane_now, takeovers},
+    views::{plane_accounts, takeovers},
 };
 
 pub use self::{
@@ -74,8 +73,8 @@ pub enum Overlay {
     Router(router::Unaddressed),
     Task(Box<task::TaskSheet>),
     NewAgent(Box<new_agent::NewAgent>),
-    /// Plane, with what the sheet keeps.
-    Disconnect(kit::Asking),
+    /// An account in Plane, which a room uses or that goes.
+    Plane(Box<plane_accounts::Sheet>),
     Rename(rename::Rename),
     Room(Box<room::RoomEdit>),
     Members(members::Members),
@@ -316,7 +315,7 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Router(message) => message.show(app, ui),
         Overlay::Task(sheet) => sheet.show(app, ui),
         Overlay::NewAgent(sheet) => sheet.show(app, ui),
-        Overlay::Disconnect(asking) => plane_now::disconnect(app, ui, asking),
+        Overlay::Plane(sheet) => sheet.show(app, ui),
         Overlay::Rename(rename) => rename.show(app, ui),
         Overlay::Room(edit) => edit.show(app, ui),
         Overlay::Members(members) => members.show(app, ui),

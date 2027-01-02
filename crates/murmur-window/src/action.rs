@@ -13,6 +13,7 @@ use crate::{
     outbox::Change,
     own::Own,
     router::Routing,
+    setup::Tied,
     share::Sharing,
     sounds::Sounding,
     starting::Starting,
@@ -74,7 +75,8 @@ pub enum Action {
         said: String,
     },
     RefreshTasks,
-    PlaneOff,
+    /// An account in Plane.
+    Plane(Tied),
     AnswerUpdate {
         version: String,
         answer: UpdateAnswer,
@@ -204,7 +206,7 @@ impl Action {
             Self::Task { .. } => "The task was not created".into(),
             Self::Level { key, .. } => format!("The checks of {key} are unchanged"),
             Self::RefreshTasks => "murmur did not look in Plane".into(),
-            Self::PlaneOff => "Plane is still connected".into(),
+            Self::Plane(tied) => tied.failed(),
             Self::AnswerUpdate { .. } => "murmur keeps asking about the new version".into(),
             Self::LookForUpdates(_) => "Looking for new versions is unchanged".into(),
             Self::CheckUpdates => "murmur could not look for a new version".into(),
@@ -296,7 +298,7 @@ impl Action {
             Self::Level { said, .. } => said.clone(),
             Self::Task { said, .. } => (*said).into(),
             Self::RefreshTasks => "Looking in Plane".into(),
-            Self::PlaneOff => "Plane is disconnected".into(),
+            Self::Plane(tied) => tied.succeeded(),
             Self::AnswerUpdate {
                 version,
                 answer,

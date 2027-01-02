@@ -1,22 +1,21 @@
-//! What is connected to Plane, and disconnecting it.
+//! The account that this room uses, and the projects of the room.
 
-use eframe::egui::{Label, RichText, Ui};
-use murmur_proto::{PlaneAsk, PlaneInfo, PlaneProject, Request};
+use eframe::egui::{Checkbox, Label, RichText, Ui};
+use murmur_proto::{Change, PlaneInfo, PlaneProject, ProjectInfo, ProjectRef};
 
 use super::{
     fields::setting,
     plane::{ask, in_words},
-    plane_steps::what_is_sent,
+    plane_accounts::Sheet,
     task::outside,
 };
 use crate::{
-    action::Action,
     app::App,
     board::Part,
     icons,
-    kit::{self, Answer, Ask, Asking, Button},
-    overlays::{self, Next, Overlay},
-    setup::{self, KEY_STEP, Wish},
+    kit::{self, Button},
+    overlays,
+    setup::{self, Setup, Wish},
     text::{self, one_line, plural},
     theme::{self, Tone},
 };
@@ -25,17 +24,46 @@ use crate::{
 const NAME: f32 = 128.0;
 
 pub fn show(app: &mut App, ui: &mut Ui, plane: &PlaneInfo) {
+    let is_here = plane.connection.is_some();
     if let Some(problem) = &plane.problem {
         kit::block(ui, |ui| {
-            let title = "Plane does not answer";
+            let title = problem_title(&problem.code);
             kit::text(ui, title, theme::bold(theme::BODY), None);
             overlays::failure_lines(ui, problem);
+            if !is_here {
+                type_it(app, ui, plane);
+            }
         });
     }
     kit::block(ui, |ui| facts(ui, plane));
-    part(ui, "Projects of your agents", |ui| used(app, ui));
-    part(ui, "The key", |ui| key(app, ui, plane));
-    what_is_sent(ui);
+    if is_here {
+        part(ui, "Projects of this room", |ui| projects_here(app, ui));
+    }
+}
+
+fn problem_title(code: &str) -> &'static str {
+    match code {
+        "plane.key_lost" => "You need a new key",
+        "plane.key_away" | "plane.no_key" => "The key is not here yet",
+        _ => "Plane does not answer",
+    }
+}
+
+/// The key comes by itself later, or the Human gives it once.
+fn type_it(app: &mut App, ui: &mut Ui, plane: &PlaneInfo) {
+    let blocked = app.model.blocked();
+    let (mut types, mut ends) = (false, false);
+    ui.horizontal_wrapped(|ui| {
+        let button = Button::new("Type the key here").primary().blocked(blocked);
+        types = ui.add(button).clicked();
+        let button = Button::new("Use no account here").blocked(blocked);
+        ends = ui.add(button).clicked();
+    });
+    if types {
+        app.board.setup = Setup::key_for(&plane.address, &plane.workspace, None);
+    } else if ends {
+        app.overlay = Some(Sheet::use_here(None));
+    }
 }
 
 /// How much is checked in each project, in the settings.
@@ -88,9 +116,14 @@ fn facts(ui: &mut Ui, plane: &PlaneInfo) {
         .at
         .map(|at| format!("{}{asker}", text::when(at, text::now())));
     let you = plane.you.as_ref().map(|you| one_line(&you.name, 60));
-    let mut all = vec![
-        ("Address", format!("{}/{}", plane.address, plane.workspace)),
-        ("Account", one_line(&plane.account.name, 60)),
+    let called = plane.connection.as_ref();
+    let called = called.map(|(_, name)| ("Called", name.to_string()));
+    let mut all: Vec<_> = called.into_iter().collect();
+    all.push(("Address", format!("{}/{}", plane.address, plane.workspace)));
+    if !plane.account.name.is_empty() {
+        all.push(("Account", one_line(&plane.account.name, 60)));
+    }
+    all.extend([
         (
             "You",
             you.unwrap_or("Not chosen. Every task from Plane waits for your yes".into()),
@@ -98,12 +131,12 @@ fn facts(ui: &mut Ui, plane: &PlaneInfo) {
         (
             "The key is on",
             match keepers.is_empty() {
-                true => "no machine. Type it again".into(),
+                true => "no machine that was on yet".into(),
                 false => keepers,
             },
         ),
         ("Last answer", seen.unwrap_or("None yet".into())),
-    ];
+    ]);
     if plane.unsent > 0 {
         let changes = plural(plane.unsent as u64, "change", "changes");
         all.push(("Not sent yet", changes));
@@ -133,94 +166,149 @@ fn facts(ui: &mut Ui, plane: &PlaneInfo) {
     }
 }
 
-fn used(app: &mut App, ui: &mut Ui) {
-    let settings = app.model.settings();
-    let used = settings.map_or(Vec::new(), |settings| settings.projects.clone());
-    for project in &used {
-        ui.horizontal_wrapped(|ui| {
-            let font = theme::bold(theme::BODY);
-            kit::text(ui, &project.key, font, None);
-            let name = one_line(&project.name, 60);
-            kit::text(ui, name, theme::regular(theme::BODY), None);
-            kit::faint(ui, format!("{} open", project.open));
-        });
-    }
-    let change = match used.is_empty() {
-        true => {
-            kit::note(
-                ui,
-                "No agent has a project yet. Choose one for an agent, and turn tasks on in the \
-                 room. The agent then gets tasks from it, and from no other.",
-            );
-            Button::new("Choose a project for an agent").primary()
-        }
-        false => Button::new("Change it in the room"),
-    };
-    if ui.add(change).clicked() {
-        app.open_section(ui.ctx(), "agents");
-    }
+fn is_used(app: &App, key: &str) -> bool {
+    let mut agents = app.model.settings().into_iter().flat_map(|now| &now.agents);
+    agents.any(|one| one.project.as_deref() == Some(key))
 }
 
-fn key(app: &mut App, ui: &mut Ui, plane: &PlaneInfo) {
-    match app.board.setup.projects.clone() {
-        Some(all) => {
-            let is_wide = all.iter().any(|project| !project.connected);
-            let title = match is_wide {
-                true => "It also opens projects that no agent uses",
-                false => "It opens only what your agents use",
-            };
-            kit::text(ui, title, theme::medium(theme::BODY), None);
-            projects(app, ui, &all);
-            if is_wide {
+fn projects_here(app: &mut App, ui: &mut Ui) {
+    let settings = app.model.settings();
+    let used = settings.map_or(Vec::new(), |settings| settings.projects.clone());
+    let all = app.board.setup.projects.clone();
+    let is_picking = app.board.setup.picked.is_some();
+    match &all {
+        Some(all) if is_picking => pick(app, ui, all),
+        _ => {
+            for project in &used {
+                ui.horizontal_wrapped(|ui| {
+                    kit::text(ui, &project.key, theme::bold(theme::BODY), None);
+                    let name = one_line(&project.name, 60);
+                    kit::text(ui, name, theme::regular(theme::BODY), None);
+                    kit::faint(ui, format!("{} open", project.open));
+                    if !is_used(app, &project.key) {
+                        kit::faint(ui, "no agent yet");
+                    }
+                });
+            }
+            if used.is_empty() {
                 kit::note(
                     ui,
-                    "Your agents cannot reach these through murmur. But somebody who has the \
-                     key can reach them. So take the account out of them in Plane.",
+                    "There is none yet. Choose them here, then give one to an agent, and turn \
+                     tasks on in the room.",
                 );
             }
         }
-        None => {
+    }
+    if let Some(all) = all.as_ref().filter(|_| !is_picking) {
+        let is_wide = all
+            .iter()
+            .any(|one| used.iter().all(|used| used.id != one.id));
+        let title = match is_wide {
+            true => "The key also opens projects that this room does not use",
+            false => "The key opens only what this room uses",
+        };
+        kit::text(ui, title, theme::medium(theme::BODY), None);
+        projects(app, ui, all);
+        if is_wide {
             kit::note(
                 ui,
-                "Check from time to time if it opens more than your agents need.",
+                "Your agents cannot reach these through murmur. But somebody who has the key can \
+                 reach them. So take the account out of those that no room of yours uses.",
             );
         }
     }
     if let Some(failure) = &app.board.setup.failure {
         overlays::failure_lines(ui, failure);
     }
+    match all.filter(|_| is_picking) {
+        Some(all) => picked(app, ui, &all),
+        None => ways(app, ui, &used),
+    }
+}
+
+/// What can be done while nothing is being chosen.
+fn ways(app: &mut App, ui: &mut Ui, used: &[ProjectInfo]) {
     let guest = app.model.guest();
     let blocked = app.model.blocked().or(guest.as_deref());
     let is_busy = app.board.setup.busy.is_some();
-    let waits = is_busy.then_some("It is on its way");
+    let blocked = blocked.or(is_busy.then_some("It is on its way"));
+    let mut choose = Button::new(if is_busy {
+        "Looking"
+    } else {
+        "Choose the projects"
+    })
+    .blocked(blocked);
+    if used.is_empty() {
+        choose = choose.primary();
+    }
+    let (mut picks, mut gives, mut looks) = (false, false, false);
     ui.horizontal_wrapped(|ui| {
-        let word = if is_busy {
-            "Looking"
-        } else {
-            "Look what it opens"
-        };
-        if ui
-            .add(Button::new(word).blocked(blocked.or(waits)))
-            .clicked()
-        {
-            ask(app, Wish::Projects);
-        }
-        if ui
-            .add(Button::new("Use another key").blocked(blocked))
-            .clicked()
-        {
-            let setup = &mut app.board.setup;
-            setup.again = true;
-            setup.typed = setup::page(&plane.address, &plane.workspace);
-            setup.go(KEY_STEP);
-        }
-        if ui
-            .add(Button::new("Disconnect").danger().blocked(blocked))
-            .clicked()
-        {
-            app.overlay = Some(Overlay::Disconnect(Asking::default()));
-        }
+        picks = ui.add(choose).clicked();
+        gives = ui.add(Button::new("Give one to an agent")).clicked();
+        let look = Button::new("Look what the key opens").blocked(blocked);
+        looks = ui.add(look).clicked();
     });
+    if gives {
+        app.open_section(ui.ctx(), "agents");
+    } else if picks || looks {
+        let now = used.iter().map(|one| one.id.clone()).collect();
+        app.board.setup.picked = picks.then_some(now);
+        ask(app, Wish::Projects);
+    }
+}
+
+fn pick(app: &mut App, ui: &mut Ui, all: &[PlaneProject]) {
+    for one in all {
+        let is_used = is_used(app, &one.key);
+        let Some(picked) = &mut app.board.setup.picked else {
+            return;
+        };
+        let was = is_used || picked.contains(&one.id);
+        let mut is = was;
+        let why = match (one.writes, is_used) {
+            (false, _) => ", only to read, agents cannot work there",
+            (_, true) => ", an agent works in it",
+            _ => "",
+        };
+        let words = format!("{} · {}{why}", one.key, one_line(&one.name, 60));
+        let words = RichText::new(words).font(theme::regular(theme::BODY));
+        ui.spacing_mut().interact_size.y = theme::control(ui);
+        let is_open = one.writes && !is_used;
+        ui.add_enabled(is_open, Checkbox::new(&mut is, words));
+        if is && !was {
+            picked.push(one.id.clone());
+        } else if was && !is {
+            picked.retain(|id| *id != one.id);
+        }
+    }
+}
+
+fn picked(app: &mut App, ui: &mut Ui, all: &[PlaneProject]) {
+    let guest = app.model.guest();
+    let blocked = app.model.blocked().or(guest.as_deref());
+    let (mut saves, mut ends) = (false, false);
+    ui.horizontal_wrapped(|ui| {
+        let save = Button::new("Save").primary().blocked(blocked);
+        saves = ui.add(save).clicked();
+        ends = ui.add(Button::new("Cancel")).clicked();
+    });
+    if !saves && !ends {
+        return;
+    }
+    let chosen = app.board.setup.picked.take().unwrap_or_default();
+    if ends {
+        return;
+    }
+    let all = all.iter().filter(|one| one.writes);
+    let all = all.filter(|one| chosen.contains(&one.id) || is_used(app, &one.key));
+    let projects = all.map(|one| ProjectRef {
+        id: one.id.clone(),
+        key: one.key.clone(),
+        review: one.review.clone(),
+    });
+    let projects = projects.collect();
+    app.board.setup.projects = None;
+    app.propose(Change::Projects { projects });
 }
 
 pub fn projects(app: &App, ui: &mut Ui, all: &[PlaneProject]) {
@@ -248,55 +336,5 @@ pub fn projects(app: &App, ui: &mut Ui, all: &[PlaneProject]) {
                 kit::faint(ui, format!("used by {names}"));
             }
         });
-    }
-}
-
-/// What disconnecting does, before it happens.
-pub fn disconnect(app: &mut App, ui: &mut Ui, asking: &mut Asking) -> Next {
-    let status = app.model.status.clone();
-    let Some(plane) = status.as_ref().and_then(|status| status.plane.as_ref()) else {
-        return Next::Close;
-    };
-    let keepers = match plane.keepers.is_empty() {
-        true => "every machine".into(),
-        false => in_words(&plane.keepers),
-    };
-    let mut lines = vec![
-        format!("The key is deleted on {keepers}."),
-        "Your agents get no more tasks, and this list is empty.".into(),
-    ];
-    if plane.unsent > 0 {
-        let changes = plural(plane.unsent as u64, "change", "changes");
-        let are = if plane.unsent == 1 { "is" } else { "are" };
-        lines.push(format!(
-            "{changes} that Plane does not have yet {are} lost."
-        ));
-    }
-    let lines: Vec<_> = lines.iter().map(String::as_str).collect();
-    let page = setup::page(&plane.address, "settings/profile/api-tokens");
-    let machines = status.iter().flat_map(|status| &status.machines);
-    let own = machines.into_iter().find(|machine| machine.is_this);
-    let own = own.map(|machine| machine.name.to_string());
-    let rest = format!(
-        "all tasks stay in Plane, as they are. Agents keep their projects. Delete the key in \
-         Plane too: {page}"
-    );
-    let ask = Ask {
-        title: "Disconnect Plane?",
-        effects: &[("From then on:", &lines)],
-        rest: Some(&rest),
-        on: own.as_deref(),
-        yes: "Disconnect",
-        is_danger: true,
-        blocked: app.model.blocked(),
-        ..Ask::default()
-    };
-    match ask.show(ui, asking) {
-        None => Next::Stay,
-        Some(Answer::Yes) => {
-            app.act(Action::PlaneOff, Request::Plane(PlaneAsk::Disconnect));
-            Next::Close
-        }
-        Some(_) => Next::Close,
     }
 }

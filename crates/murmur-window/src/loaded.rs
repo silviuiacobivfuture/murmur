@@ -15,8 +15,8 @@ use eframe::egui::{
 };
 use image::imageops;
 use murmur_proto::{
-    Attachment, DefaultsAsk, Failure, Nets, PlaneAsk, PlaneProject, Reply, Request, RoomAsk,
-    RouteAsk, SoundAsk, SoundReply, SoundState, Storage, TemplateInfo,
+    AccountInfo, Attachment, DefaultsAsk, Failure, Nets, PlaneAsk, PlaneProject, Reply, Request,
+    RoomAsk, RouteAsk, SoundAsk, SoundReply, SoundState, Storage, TemplateInfo,
 };
 
 use crate::{link::Link, text};
@@ -53,6 +53,7 @@ enum Asked {
     Nets,
     Templates,
     Projects,
+    Accounts,
     Defaults,
     Router,
     Sounds,
@@ -69,6 +70,7 @@ pub struct Loaded {
     nets: Slot<Nets>,
     templates: Slot<Vec<TemplateInfo>>,
     projects: Slot<Vec<PlaneProject>>,
+    accounts: Slot<Vec<AccountInfo>>,
     defaults: Slot<Defaults>,
     /// Whether the Human always chooses who gets a message.
     router: Slot<bool>,
@@ -197,6 +199,15 @@ impl Loaded {
         self.projects.get()
     }
 
+    pub fn want_accounts(&self) {
+        self.accounts.is_wanted.set(true);
+    }
+
+    /// The accounts in Plane that are connected.
+    pub fn accounts(&self) -> Option<&Result<Vec<AccountInfo>, Failure>> {
+        self.accounts.get()
+    }
+
     pub fn want_defaults(&self) {
         self.defaults.is_wanted.set(true);
     }
@@ -255,7 +266,12 @@ impl Loaded {
             (
                 self.projects.is_wanted.take(),
                 Asked::Projects,
-                Request::Plane(PlaneAsk::Projects),
+                Request::Plane(PlaneAsk::Projects { account: None }),
+            ),
+            (
+                self.accounts.is_wanted.take(),
+                Asked::Accounts,
+                Request::Plane(PlaneAsk::Accounts),
             ),
             (
                 self.defaults.is_wanted.take(),
@@ -316,6 +332,10 @@ impl Loaded {
             })),
             Some(Asked::Projects) => self.projects.set(result.map(|reply| match reply {
                 Reply::PlaneProjects { projects } => Some(projects),
+                _ => None,
+            })),
+            Some(Asked::Accounts) => self.accounts.set(result.map(|reply| match reply {
+                Reply::PlaneAccounts { accounts } => Some(accounts),
                 _ => None,
             })),
             Some(Asked::Router) => self.router.set(result.map(|reply| match reply {

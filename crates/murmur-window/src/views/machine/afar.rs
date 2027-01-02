@@ -15,7 +15,7 @@ use super::{
 };
 use crate::{
     action::Action,
-    app::App,
+    app::{App, View},
     icons,
     kit::{self, Button},
     machines::afar::Change,
@@ -42,8 +42,8 @@ pub(super) enum Wish {
     Accept,
     /// Somebody else comes into the room that is shown.
     Invite,
-    /// The machine gets a key of Plane.
-    Key,
+    /// Where the accounts in Plane are.
+    Plane,
 }
 
 pub(super) fn show(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
@@ -118,7 +118,7 @@ pub(super) fn show(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
             };
             pin::before(app, Overlay::Accept(accept));
         }
-        Some(Wish::Key) => app.give_plane_key(machine),
+        Some(Wish::Plane) => app.go(View::Plane),
         None => {}
     }
 }

@@ -3,7 +3,8 @@
 
 use murmur_core::Label;
 use murmur_proto::{
-    Failure, PlaneAsk, PlaneCheck, PlaneInfo, PlanePerson, PlaneProject, Reply, Secret,
+    AccountId, AccountInfo, Failure, PlaneAsk, PlaneCheck, PlaneId, PlanePerson, PlaneProject,
+    Reply, Secret,
 };
 
 use crate::kit::Refused;
@@ -14,6 +15,34 @@ pub enum Wish {
     Check,
     Connect,
     Projects,
+}
+
+/// What is done to an account that is connected.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Tied {
+    Off(Label),
+    /// The account of this room from now on.
+    Use(Option<Label>),
+    Name(Label),
+}
+
+impl Tied {
+    pub fn failed(&self) -> String {
+        match self {
+            Self::Off(name) => format!("{name} is still connected"),
+            Self::Use(_) => "The account of this room is unchanged".into(),
+            Self::Name(_) => "The name is unchanged".into(),
+        }
+    }
+
+    pub fn succeeded(&self) -> String {
+        match self {
+            Self::Off(name) => format!("{name} is disconnected"),
+            Self::Use(Some(name)) => format!("This room uses {name} now"),
+            Self::Use(None) => "This room uses no account now".into(),
+            Self::Name(name) => format!("It is called {name} now"),
+        }
+    }
 }
 
 /// The step in which the key is typed. Nothing after it stays without the key.
@@ -30,10 +59,18 @@ pub struct Setup {
     pub you: Option<PlanePerson>,
     /// The Human wants to use this account although it is their own.
     pub is_sure: bool,
-    /// Another key for what is connected.
+    /// The steps, although something is connected.
     pub again: bool,
-    /// The machine that gets the key, if it is not this one.
-    pub on: Option<Label>,
+    /// The account that gets a new key.
+    pub of: Option<AccountInfo>,
+    /// What the Human calls a new one.
+    pub name: String,
+    /// The room is to use it, although it has another one.
+    pub is_switch: bool,
+    /// The account that is being renamed, with what was typed.
+    pub rename: Option<(AccountId, String)>,
+    /// The projects of the room while they are being chosen.
+    pub picked: Option<Vec<PlaneId>>,
     /// What to do once the PIN was given.
     pub wants: Option<Wish>,
     pub projects: Option<Vec<PlaneProject>>,
@@ -49,23 +86,38 @@ impl Setup {
         }
     }
 
-    /// A key for another machine. With a Plane that is connected already, only the key is
-    /// left to do.
-    pub fn for_machine(on: Option<Label>, plane: Option<&PlaneInfo>) -> Self {
+    /// The steps for one more account.
+    pub fn another() -> Self {
         Self {
-            step: if plane.is_some() { KEY_STEP } else { 0 },
-            typed: plane.map_or_else(String::new, |now| page(&now.address, &now.workspace)),
-            again: plane.is_some(),
+            again: true,
             is_new: true,
-            on,
             ..Self::default()
         }
+    }
+
+    /// Only the key of an account, of which the address is known.
+    pub fn key_for(address: &str, workspace: &str, of: Option<AccountInfo>) -> Self {
+        Self {
+            step: KEY_STEP,
+            typed: page(address, workspace),
+            of,
+            ..Self::another()
+        }
+    }
+
+    /// Whether the name could be one. Without any, murmur chooses it.
+    pub fn is_name(&self) -> bool {
+        let name = self.name.trim();
+        name.is_empty() || name.parse::<Label>().is_ok()
     }
 
     /// Where the Human was stays, without what is secret or was found with it.
     pub fn leave(&mut self) {
         *self = Self {
-            step: self.step.min(KEY_STEP),
+            step: match self.of {
+                Some(_) => 0,
+                None => self.step.min(KEY_STEP),
+            },
             typed: std::mem::take(&mut self.typed),
             is_new: true,
             ..Self::default()
@@ -104,7 +156,7 @@ impl Setup {
     pub fn ask(&self, wish: Wish) -> Option<PlaneAsk> {
         let key = || Secret(self.key.trim().to_owned());
         if wish == Wish::Projects {
-            return Some(PlaneAsk::Projects);
+            return Some(PlaneAsk::Projects { account: None });
         }
         let (address, workspace) = read(&self.typed).ok()?;
         Some(match wish {
@@ -112,8 +164,12 @@ impl Setup {
                 address,
                 workspace,
                 key: key(),
-                you: self.you.clone(),
-                own_account: self.is_sure,
+                you: self.you.clone().filter(|_| self.of.is_none()),
+                // The Human saw that when they connected the account.
+                own_account: self.is_sure || self.of.is_some(),
+                name: self.name.trim().parse().ok(),
+                account: self.of.as_ref().map(|one| one.id.clone()),
+                switch: self.is_switch,
             },
             _ => PlaneAsk::Check {
                 address,

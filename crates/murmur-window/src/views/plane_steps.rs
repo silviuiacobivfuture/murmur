@@ -6,8 +6,8 @@ use eframe::egui::{
 use murmur_proto::PlaneCheck;
 
 use super::{
-    plane::{ask, in_words, is_own, key_machines, sentence},
-    plane_now,
+    plane::{ask, is_own, sentence},
+    plane_accounts, plane_now,
     task::outside,
 };
 use crate::{
@@ -198,15 +198,13 @@ pub fn key(app: &mut App, ui: &mut Ui) {
         "Call it murmur, without an end date. Plane shows the key only once: copy it.",
         |_| {},
     );
-    let help = format!(
-        "It is kept encrypted on {}, and nowhere else. If the key has to go to another machine, \
-         murmur asks you first. murmur never shows it again, and no agent gets it.",
-        in_words(&key_machines(app))
-    );
+    let help = "It is kept encrypted on all your machines, and goes to each one that you add later. It \
+                never goes to a machine of somebody else. murmur never shows it again, and no agent \
+                gets it.";
     let setup = &mut app.board.setup;
     let field = Checked::new("plane key", "Paste the key here")
         .secret()
-        .help(Some(&help))
+        .help(Some(help))
         .show(ui, &mut setup.key);
     if std::mem::take(&mut setup.is_new) {
         field.request_focus();
@@ -235,7 +233,8 @@ pub fn found(app: &mut App, ui: &mut Ui) {
             kit::faint(ui, format!("Plane {}", one_line(&found.version, 20)));
         }
     });
-    if is_own(&found) {
+    let is_new = app.board.setup.of.is_none();
+    if is_own(&found) && is_new {
         own_account(app, ui, found.is_own_account);
     }
     for failure in &found.findings {
@@ -260,7 +259,10 @@ pub fn found(app: &mut App, ui: &mut Ui) {
         );
         plane_now::projects(app, ui, &found.projects);
     });
-    if !found.people.is_empty() {
+    if is_new {
+        name_and_use(app, ui);
+    }
+    if is_new && !found.people.is_empty() {
         you(app, ui, &found);
     }
     what_is_sent(ui);
@@ -300,6 +302,27 @@ fn own_account(app: &mut App, ui: &mut Ui, is_yours: bool) {
         ui.spacing_mut().interact_size.y = theme::control(ui);
         ui.checkbox(&mut app.board.setup.is_sure, words);
     });
+}
+
+fn name_and_use(app: &mut App, ui: &mut Ui) {
+    let plane = app.model.status.as_ref().and_then(|s| s.plane.as_ref());
+    let has_account = plane.is_some_and(|now| now.connection.is_some());
+    let setup = &mut app.board.setup;
+    let wrong = (!setup.is_name()).then(plane_accounts::no_name);
+    let workspace = setup::read(&setup.typed).map(|(_, workspace)| workspace);
+    Checked::new("plane name", "What do you call this account?")
+        .hint(&workspace.unwrap_or_default())
+        .help(Some(
+            "Only you see the name. Without one, murmur uses the workspace.",
+        ))
+        .refused(wrong.as_ref())
+        .show(ui, &mut setup.name);
+    if has_account {
+        let words = "Use it in this room now. The tasks of the room are then those of this account";
+        let words = RichText::new(words).font(theme::regular(theme::BODY));
+        ui.spacing_mut().interact_size.y = theme::control(ui);
+        ui.checkbox(&mut setup.is_switch, words);
+    }
 }
 
 fn you(app: &mut App, ui: &mut Ui, found: &PlaneCheck) {

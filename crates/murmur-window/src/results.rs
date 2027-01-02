@@ -193,6 +193,7 @@ impl App {
             _ => None,
         };
         match action {
+            Action::Plane(_) => self.loaded.want_accounts(),
             Action::Send(to) => self.talk.sent(&to, true),
             Action::Reword(to) => self.talk.stop_edit(&to),
             Action::Answer(question, ..) => {
