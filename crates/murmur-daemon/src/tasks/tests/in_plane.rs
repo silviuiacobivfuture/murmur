@@ -318,3 +318,42 @@ async fn a_task_of_somebody_else_that_is_opened_again_waits_for_a_new_yes() {
     a.act(Sender::User, give(&key)).await.unwrap();
     assert!(b.woken("s-api").await.contains("Send a card to Kim"));
 }
+
+/// Whoever reads Plane for all does not know yet that another machine cancelled it there. It
+/// must not take the task for open already.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_task_opens_again_also_if_the_last_look_is_from_before_it_ended() {
+    let addresses = Addresses::default();
+    let (a, b, fake) = connected(&addresses).await;
+    let item = add(&fake, "One can log in");
+    for machine in [&a, &b] {
+        machine.until("it is known", knows("One can log in")).await;
+    }
+    let key = a.status().await.tasks[0].key.clone();
+    let is_in = |state: u32| fake.world.lock().unwrap().item(item)["state"] == json!(id(state));
+    for round in 0..8 {
+        let why: String = "Nobody needs it.".into();
+        let task = key.clone();
+        let cancel = TaskAct::Cancel { task, why };
+        b.act(Sender::User, cancel).await.unwrap();
+        // At once, before anybody can look.
+        let task = key.clone();
+        let (to, why) = (TaskState::ToDo, "It is needed.".into());
+        let again = TaskAct::Move { task, to, why };
+        let is_open = async {
+            while a.act(Sender::User, again.clone()).await.is_err() {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+            a.until("it was written", |status| {
+                status
+                    .tasks
+                    .iter()
+                    .any(|task| task.state == TaskState::ToDo && task.sent)
+            })
+            .await;
+        };
+        let what = format!("it stays open in round {round}");
+        timeout(PATIENCE, is_open).await.expect(&what);
+        assert!(!is_in(25), "{what}");
+    }
+}

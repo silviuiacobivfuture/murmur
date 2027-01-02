@@ -15,6 +15,17 @@ use super::{
     write::{Stop, changed},
 };
 
+/// Whoever gives, finishes or accepts a task did so for its text, and not for another one.
+pub(super) fn needs_text(act: &TaskAct) -> bool {
+    matches!(
+        act,
+        TaskAct::Edit { .. }
+            | TaskAct::Give { .. }
+            | TaskAct::Finish { .. }
+            | TaskAct::Accept { .. }
+    )
+}
+
 /// For what a project may not have. Nobody has to hear of it, and the act counts. Only if
 /// Plane is not there it is tried again.
 pub(super) fn softly<T>(result: Result<T, BoardError>) -> Result<Option<T>, PlaneError> {
@@ -109,6 +120,32 @@ impl Desk {
             change.labels = Some(wanted);
         }
         Ok(change)
+    }
+
+    /// A change seems to be done already if the last look is from before the step that it
+    /// undoes, and then nobody would write it. So this looks again if whoever acted saw
+    /// another state, and says whether there is something newer.
+    pub(super) fn was_old(
+        &mut self,
+        project: Id,
+        known: &WorkItem,
+        entry: &TaskEntry,
+    ) -> Result<bool, BoardError> {
+        let given = self.given.iter().find(|given| given.id == project);
+        let lists = self
+            .shelves
+            .get(&project)
+            .and_then(|one| one.lists.as_ref());
+        let is_now = given
+            .zip(lists)
+            .map(|(given, lists)| state_of(given, lists, known));
+        if entry.saw.is_none_or(|saw| is_now == Some(saw)) {
+            return Ok(false);
+        }
+        let now = self.board.item(project, known.id)?;
+        let was_old = now.updated != known.updated;
+        self.is_newer(project, now);
+        Ok(was_old)
     }
 
     pub(super) fn item_of(&self, task: &TaskId) -> Option<Id> {

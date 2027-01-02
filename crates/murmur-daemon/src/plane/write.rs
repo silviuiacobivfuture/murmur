@@ -17,6 +17,7 @@ use murmur_plane::{
 use murmur_proto::{EntryId, Failure, Refused, TaskAct, TaskEntry, TaskId, TaskState};
 
 use super::{
+    change::needs_text,
     comment::comment,
     desk::{Desk, Done, failure},
     orders::Orders,
@@ -333,22 +334,15 @@ impl Desk {
         later: &[&(EntryId, TaskEntry)],
         orders: &Orders,
     ) -> Result<(), Stop> {
-        // Whoever gives, finishes or accepts it did so for another text.
-        let depends = matches!(
-            entry.act,
-            TaskAct::Edit { .. }
-                | TaskAct::Give { .. }
-                | TaskAct::Finish { .. }
-                | TaskAct::Accept { .. }
-        );
+        let depends = needs_text(&entry.act);
         let texts = orders.texts.get(&task_id(project, item));
         let rewritten = || changed("somebody wrote its text anew in Plane");
         for _ in 0..TRIES {
             let shelf = self.shelves.get(&project);
-            let known = shelf.and_then(|shelf| shelf.items.get(&item));
+            let known = shelf.and_then(|shelf| shelf.items.get(&item)).cloned();
             let is_known = known.is_some();
             let expected = match known {
-                Some(known) => known.clone(),
+                Some(known) => known,
                 None => {
                     let found = self.board.item(project, item)?;
                     if depends && texts.is_some_and(|texts| self.is_by_others(&found, texts)) {
@@ -375,7 +369,10 @@ impl Desk {
                 change => change?,
             };
             if change == WorkItemChange::default() {
-                return Ok(());
+                match is_known && self.was_old(project, &expected, entry)? {
+                    true => continue,
+                    false => return Ok(()),
+                }
             }
             match self.board.update(project, &expected, &change) {
                 Ok(written) => {
