@@ -60,7 +60,7 @@ fn window(home: &Home, class: &str, file: &str) -> Running {
     let script = format!("cat > {}", home.path(file).display());
     // A window of any other program pastes with Ctrl+V.
     let usual = "*VT100.translations: #override Ctrl <Key>v: insert-selection(CLIPBOARD)";
-    let mut xterm = home.seal("xterm", &["-class", class, "-u8"]);
+    let mut xterm = home.seal("xterm", &["-name", class, "-class", class, "-u8"]);
     // Without a language, xterm itself drops a part of each letter such as "č".
     xterm.env("LANG", "C.UTF-8");
     if class != "XTerm" {
