@@ -27,6 +27,11 @@ env:
   CARGO_PROFILE_DEV_DEBUG: 0
   # aws-lc needs an assembler on Windows; it can use its own prebuilt objects.
   AWS_LC_SYS_PREBUILT_NASM: 1
+  # In the image the files belong to another user than the one who runs git, which
+  # then refuses. The checkout is the only repository there.
+  GIT_CONFIG_COUNT: 1
+  GIT_CONFIG_KEY_0: safe.directory
+  GIT_CONFIG_VALUE_0: "*"
 
 jobs:
   # The Linux x86_64 jobs run on the shared office workers, inside murmur's own
