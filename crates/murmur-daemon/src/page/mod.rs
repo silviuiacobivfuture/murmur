@@ -105,10 +105,7 @@ pub(crate) async fn run(house: Arc<House>) {
 /// should be here and could not start.
 async fn look(house: &House, mind: &mut Mind) -> Result<bool, DaemonError> {
     let hub = home(house);
-    let places = house.rooms().into_iter().chain(house.own.places());
-    for other in places.filter(|other| !Arc::ptr_eq(&other.hub, &hub)) {
-        web::stop(&other.hub).await;
-    }
+    mind.stop_others(house, &hub).await;
     if !hub.is_in_room() || hub.is_removed() {
         web::stop(&hub).await;
         // Another machine of the Human sent this one away, so no device opens anything here.

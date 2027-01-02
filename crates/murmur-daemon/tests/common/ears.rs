@@ -121,6 +121,9 @@ pub async fn fleet(count: usize) -> (Arc<Wire>, Vec<Machine>, Ears) {
         let is_off = |state: &SoundState| state.settings.of(kind).is_none();
         until_state(machine, "no sound for machines", is_off).await;
     }
+    // Until then it could be heard.
+    sleep(Duration::from_secs(1)).await;
+    ears.heard.lock().unwrap().clear();
     (wire, fleet, ears)
 }
 

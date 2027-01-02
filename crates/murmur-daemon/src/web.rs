@@ -39,12 +39,18 @@ pub(crate) struct Web {
     server: Mutex<Option<Running>>,
     /// Where the page is, if it is shown here.
     address: std::sync::Mutex<Option<String>>,
-    /// Tests leave the port open. A signpost must be where the page was.
-    port: std::sync::Mutex<u16>,
-    held: std::sync::Mutex<Option<TcpSocket>>,
+    port: std::sync::Mutex<Arc<Port>>,
     /// Marks requests from the page. Its devices signed in with the password of murmur, so
     /// their requests need no PIN. Never stored, and the page cannot be made to reveal it.
     pass: Secret,
+}
+
+/// Tests leave the port open. A signpost must be where the page was, and so must the page
+/// after this machine went to another group.
+#[derive(Default)]
+struct Port {
+    number: std::sync::Mutex<u16>,
+    held: std::sync::Mutex<Option<TcpSocket>>,
 }
 
 struct Running {
@@ -73,7 +79,6 @@ impl Web {
             server: Mutex::default(),
             address: std::sync::Mutex::default(),
             port: std::sync::Mutex::default(),
-            held: std::sync::Mutex::default(),
             pass: Secret(pass),
         })
     }
@@ -108,6 +113,8 @@ impl Web {
 
     /// Takes over the devices of another room or group. Their cookies go on.
     pub(crate) fn adopt(&self, other: &Self) -> Result<(), DaemonError> {
+        let port = lock(&other.port).clone();
+        *lock(&self.port) = port;
         let phones = other.phones.list();
         if phones.is_empty() {
             return Ok(());
@@ -160,7 +167,7 @@ async fn place(hub: &Hub) -> Result<(SocketAddr, Vec<String>), DaemonError> {
             ((ip, PORT).into(), this.dns_name.into_iter().collect())
         }
         Network::Fixed(_) | Network::FixedNet(..) | Network::Near(..) => {
-            let port = *lock(&hub.web.port);
+            let port = *lock(&lock(&hub.web.port).number);
             ((Ipv4Addr::LOCALHOST, port).into(), Vec::new())
         }
     })
@@ -198,7 +205,8 @@ pub(crate) async fn show(hub: &Hub, what: Show) -> Result<(), DaemonError> {
             https: web.https.clone(),
         };
         let paired = web.phones.clone();
-        drop(lock(&web.held).take());
+        let port = lock(&web.port).clone();
+        drop(lock(&port.held).take());
         let started = match what {
             Show::Signpost(to) => Server::start_signpost(config, paired, to).await,
             _ => Server::start(config, paired).await,
@@ -206,10 +214,10 @@ pub(crate) async fn show(hub: &Hub, what: Show) -> Result<(), DaemonError> {
         // A signpost is of use only where the page was, so it tries the same port again.
         let started = started.inspect_err(|_| {
             if is_page {
-                *lock(&web.port) = 0;
+                *lock(&port.number) = 0;
             }
         })?;
-        *lock(&web.port) = started.port();
+        *lock(&port.number) = started.port();
         *lock(&web.address) = is_page.then(|| started.url());
         *server = Some(Running {
             server: started,
@@ -227,8 +235,8 @@ pub(crate) async fn stop(hub: &Hub) {
 
 /// Keeps an open port until the page starts there. Without that another program can get it
 /// after the others were told of it. Nobody can connect to it.
-fn hold(web: &Web, listen: SocketAddr) -> Result<SocketAddr, DaemonError> {
-    let mut held = lock(&web.held);
+fn hold(port: &Port, listen: SocketAddr) -> Result<SocketAddr, DaemonError> {
+    let mut held = lock(&port.held);
     let failed = |error: std::io::Error| WebError::Io(error.to_string());
     let socket = match held.take() {
         Some(socket) => socket,
@@ -250,12 +258,13 @@ pub(crate) async fn try_out(hub: &Hub) -> Result<Option<String>, DaemonError> {
         return Ok(Some(running.server.url()));
     }
     let (listen, _) = place(hub).await?;
+    let port = lock(&hub.web.port).clone();
     let address = match &hub.network {
         Network::Tailnet { .. } => Server::can_start(listen).await?,
-        _ => hold(&hub.web, listen)?,
+        _ => hold(&port, listen)?,
     };
     // Others are told of it, so it stays the same if the port was open.
-    *lock(&hub.web.port) = address.port();
+    *lock(&port.number) = address.port();
     Ok(Some(format!("http://{address}/")))
 }
 

@@ -213,7 +213,13 @@ impl Hub {
         self.fleet.journal.write(record);
     }
 
+    /// For what goes wrong on its own, and not in answer to a request.
     pub(crate) fn problem(&self, error: &DaemonError) {
+        // The group of the Human's machines was replaced while something looked at it, and
+        // that looks at the new one next.
+        if *error == DaemonError::NoRoom {
+            return;
+        }
         let failure = Failure::from(error);
         self.log(fault(&failure));
         self.tell(Activity::Problem(failure));

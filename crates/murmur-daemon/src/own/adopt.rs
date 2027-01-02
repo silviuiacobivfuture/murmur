@@ -26,7 +26,7 @@ use crate::{
     login, page, plane,
     profile::{Enrolment, random},
     shared::{self as setting, PASSWORD},
-    web,
+    trust, web,
 };
 
 /// The room that the password is from.
@@ -288,10 +288,10 @@ pub(crate) fn carry_over(before: &Hub, after: &Hub) -> Result<(), DaemonError> {
             None => Ok(()),
         }
     })?;
-    // From here on, a start of murmur finds the new group and no longer the one of before.
     plane::carry_over(before, after)?;
     login::carry_over(before, after)?;
     page::carry_over(before, after)?;
+    trust::carry_over(before, after)?;
     after.web.adopt(&before.web)?;
     if is_unproven {
         guard::mark_unproven(after)?;

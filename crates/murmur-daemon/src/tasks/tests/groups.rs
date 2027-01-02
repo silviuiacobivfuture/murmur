@@ -74,3 +74,27 @@ async fn a_net_named_while_two_groups_become_one_keeps_its_name() {
     let found = after.with(|active| active.engine.find_net(&"second".parse().unwrap()));
     assert_eq!(found.unwrap(), net);
 }
+
+/// Phones have it installed, so nobody should have to do that again.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_machine_that_goes_to_another_group_keeps_its_certificate_and_its_address() {
+    let machine = start().await;
+    let house = machine.hub.fleet.house().unwrap();
+    crate::trust::set(&house, &machine.hub, true).unwrap();
+    let secure = async || {
+        for _ in 0..3000 {
+            let roles = crate::hub::lock(&machine.hub.fleet.roles).clone();
+            let trust = roles.trust.unwrap_or_default();
+            if let (Some(url), [one, ..]) = (roles.secure_url, &trust.authorities[..]) {
+                return (url, one.certificate.clone());
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!("there is no https");
+    };
+    let before = secure().await;
+    move_during(&house, async { Ok(()) }).await.unwrap();
+    // Until it looked at the new group.
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert_eq!(secure().await, before);
+}

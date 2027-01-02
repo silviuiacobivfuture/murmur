@@ -188,6 +188,16 @@ fn bring(house: &House, home: &Arc<Hub>) -> Result<(), DaemonError> {
     Ok(())
 }
 
+/// The same for a machine that goes to another group. Phones know its certificate, and
+/// nobody should have to install another one.
+pub(crate) fn carry_over(before: &Hub, after: &Hub) -> Result<(), DaemonError> {
+    let kept = before.with(|active| kept::load(&active.engine))?;
+    after.with(|active| match kept.changed > 0 {
+        true => kept::save(&active.engine, &kept),
+        false => Ok(()),
+    })
+}
+
 /// Takes over what the Human wants, if another machine heard of it later.
 fn hear(hub: &Hub) -> Result<Kept, DaemonError> {
     hub.with(|active| {

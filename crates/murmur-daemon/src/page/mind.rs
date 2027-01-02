@@ -51,6 +51,20 @@ pub(super) struct Mind {
 }
 
 impl Mind {
+    /// The page is only in one place. This machine may have left the group of the last look,
+    /// and the address must be free before the page starts again.
+    pub(super) async fn stop_others(&self, house: &House, hub: &Arc<Hub>) {
+        let places = house.rooms().into_iter().chain(house.own.places());
+        for other in places
+            .map(|place| place.hub.clone())
+            .chain(self.hub.upgrade())
+        {
+            if !Arc::ptr_eq(&other, hub) {
+                web::stop(&other).await;
+            }
+        }
+    }
+
     /// Begins again if the page is kept somewhere else now.
     pub(super) fn enter(&mut self, house: &House, hub: &Arc<Hub>) -> Result<(), DaemonError> {
         if self.hub.as_ptr() == Arc::as_ptr(hub) {
