@@ -28,7 +28,7 @@ function wasAnswered(key, about, answer) {
   wasNotAnswered(key, about, refusalWords(answer.refused, one));
 }
 
-const ALREADY = ['approval.already_decided', 'dialog.closed', 'question.closed', 'message.unknown', 'question.unknown'];
+const ALREADY = ['approval.already_decided', 'dialog.closed', 'message.unknown'];
 function wasNotAnswered(key, about, failure) {
   const one = sharedOne(key) || { key };
   if (about.item) cardsOf(key).answered.delete(about.item);

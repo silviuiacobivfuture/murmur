@@ -47,7 +47,7 @@ function refusalWords(refused, { human, room_name: room }) {
 }
 
 // The daemon's codes that say the same thing in more than one way.
-const WRONG_PASSWORD = ['pair.rejected', 'proof.wrong_password', 'password.of_room', 'control.wrong_password'];
+const WRONG_PASSWORD = ['pair.rejected', 'proof.wrong_password', 'password.of_room'];
 const TOO_MANY = ['pair.throttled', 'proof.wait', 'proof.paused', 'password.guessed'];
 
 // Why access was not given, in plain words. What is not known stays as the daemon said it.

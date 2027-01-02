@@ -58,6 +58,7 @@ mod old_clients;
 mod old_data;
 #[cfg(unix)]
 mod own;
+#[cfg(unix)]
 mod own_forgotten;
 mod own_messages;
 mod page_room;

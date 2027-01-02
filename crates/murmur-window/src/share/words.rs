@@ -104,12 +104,10 @@ pub fn refused(refused: ShareRefusal, owner: &str, room: &str) -> Failure {
 }
 
 /// The codes of what somebody else answered before.
-const ALREADY: [&str; 5] = [
+const ALREADY: [&str; 3] = [
     "approval.already_decided",
     "dialog.closed",
-    "question.closed",
     "message.unknown",
-    "question.unknown",
 ];
 
 /// The same failure in the words of a guest, if the owner was faster.
@@ -132,10 +130,7 @@ pub fn not_given(before: &Failure, name: &str, this_machine: &str) -> Option<Fai
         Some(failure(code, message.into(), why.into(), fix.into()))
     };
     match code {
-        "pair.rejected"
-        | "proof.wrong_password"
-        | "password.of_room"
-        | "control.wrong_password" => say(
+        "pair.rejected" | "proof.wrong_password" | "password.of_room" => say(
             "this is not your murmur password",
             "nothing was shared",
             "type it again",

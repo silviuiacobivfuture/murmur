@@ -124,6 +124,26 @@ pub const ENTRIES: &[Explanation] = &[
         &["`murmur invite NAME` invites them. `murmur status` shows who is in the room."],
     ),
     entry(
+        "share.expired",
+        "The owner gave you access to their room for a time, and that time is over.",
+        &["Ask the owner for access again. Your own agents in the room stay."],
+    ),
+    entry(
+        "share.level",
+        "The owner chose what you may do in their room: view only, view and answer, or full access. This needs more.",
+        &["Ask the owner to change your access, or to do it for you."],
+    ),
+    entry(
+        "share.no_access",
+        "The owner ended your access to their room. They can do that at any time.",
+        &["Ask the owner if you still need it. Your own agents in the room stay."],
+    ),
+    entry(
+        "share.other_machine",
+        "The owner gives access for each machine. This one is not included.",
+        &["Ask the owner to share the room again with this machine."],
+    ),
+    entry(
         "human.too_many",
         "A room can have 64 Humans.",
         &["Create another room for the others."],

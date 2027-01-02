@@ -181,7 +181,8 @@ struct Field<'a> {
 }
 
 impl Field<'_> {
-    /// Returns whether the text is another one now.
+    /// Returns whether the text is another one now. While it is being sent it stays as it is,
+    /// but the keys stay here: who writes on afterwards needs no click.
     fn show(&self, ui: &mut Ui, typed: &mut String, rows: usize) -> bool {
         let p = Palette::of(ui);
         let margin = Margin {
@@ -197,7 +198,6 @@ impl Field<'_> {
             .desired_width(f32::INFINITY)
             .desired_rows(rows)
             .return_key(newline)
-            .interactive(self.enabled)
             .show(ui)
             .response
             .response;
@@ -208,6 +208,6 @@ impl Field<'_> {
         ui.painter().text(at, align, self.whose.icon(), font, color);
         let role = Role::MultilineTextInput;
         response.widget_info(|| WidgetInfo::labeled(role, self.enabled, self.name));
-        response.changed()
+        self.enabled && response.changed()
     }
 }

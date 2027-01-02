@@ -145,7 +145,7 @@ function writeLine(one, found, isThere) {
   const send = () => { if (isThere) writeShared(one, found); };
   return h('div', { key: 'composer', class: `composer well shared-composer who-edge ${lookShared(one, who).paint}` },
     h('div', { class: 'writes' }, h('span', { class: 'who-to' }, whoIcon(lookShared(one, who), 18)), h('textarea', {
-      id: 'composer', rows: 2, value: text, disabled: isSending, placeholder: `Write to ${who}, for ${personOf(one.human)}`, 'aria-label': `Message to ${who}, for ${personOf(one.human)}`,
+      id: 'composer', rows: 2, value: text, readonly: isSending, placeholder: `Write to ${who}, for ${personOf(one.human)}`, 'aria-label': `Message to ${who}, for ${personOf(one.human)}`,
       oninput: (event) => {
         setDraft(draft, event.target.value, `Message to ${who}`);
         draw();
