@@ -10,7 +10,10 @@ mod words;
 use clap::ArgMatches;
 use murmur_cli::exit;
 use murmur_client::Client;
-use murmur_desktop::clipboard::{self, Content, Source};
+use murmur_desktop::{
+    clipboard::{self, Content, Source},
+    press::Unpressed,
+};
 use murmur_proto::{ClipAsk, ClipboardUse, Failure, LogAsk, Pasted, Reply, Request};
 use tokio::task::block_in_place;
 
@@ -88,7 +91,13 @@ async fn copy_now(matches: &ArgMatches, used: &mut ClipboardUse, source: &mut So
     let mut image = None;
     let files = match clip.content {
         Content::Text(text) if add => {
-            return added(Request::Clip(ClipAsk::AddText { text }), notify, used).await;
+            return added(
+                Request::Clip(ClipAsk::AddText { text }),
+                notify,
+                taken.why,
+                used,
+            )
+            .await;
         }
         Content::Text(text) => {
             let what = characters(&text);
@@ -110,7 +119,7 @@ async fn copy_now(matches: &ArgMatches, used: &mut ClipboardUse, source: &mut So
         None => counted(&files),
     };
     if add {
-        return added(Request::AddFiles { files }, notify, used).await;
+        return added(Request::AddFiles { files }, notify, taken.why, used).await;
     }
     let mut client = connect().await?;
     ask(&mut client, &Request::CopyFiles { files }).await?;
@@ -118,7 +127,12 @@ async fn copy_now(matches: &ArgMatches, used: &mut ClipboardUse, source: &mut So
 }
 
 /// Adds it to what was copied before, on whichever machine that was.
-async fn added(request: Request, notify: bool, used: &mut ClipboardUse) -> Outcome {
+async fn added(
+    request: Request,
+    notify: bool,
+    old: Option<Unpressed>,
+    used: &mut ClipboardUse,
+) -> Outcome {
     let mut client = connect().await?;
     let Reply::Added { files, texts } = ask(&mut client, &request).await? else {
         return Err(unexpected());
@@ -138,7 +152,10 @@ async fn added(request: Request, notify: bool, used: &mut ClipboardUse) -> Outco
         let title = format!("Added: {}", used.found);
         let body = match why {
             Some(why) => format!("{now} They are not on this one yet: {}.", why.message),
-            None => now,
+            None => match old {
+                Some(old) => format!("{now} This is what you copied before. {old}"),
+                None => now,
+            },
         };
         words::note(
             used,
