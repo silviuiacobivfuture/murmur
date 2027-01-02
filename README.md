@@ -464,6 +464,7 @@ Run `murmur docs`, or read the same pages here:
 | [Updates, storage, removal](docs/guide/upkeep.md) | Versions, machines, settings, storage and the service |
 | [Trouble](docs/guide/trouble.md) | When something does not work |
 | [Architecture](docs/ARCHITECTURE.md) | How it works inside |
+| [Own computers for builds and tests](docs/RUNNERS.md) | For the people who maintain murmur |
 
 ## Security in short
 

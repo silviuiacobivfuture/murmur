@@ -28,6 +28,9 @@ env:
   # aws-lc needs an assembler on Windows; it can use its own prebuilt objects.
   AWS_LC_SYS_PREBUILT_NASM: 1
 
+# A job with `own` runs on a computer of the project if the variable of that name
+# has its label, otherwise on GitHub's. Pull requests never do: strangers can write
+# them, and their code would run there. See docs/RUNNERS.md.
 jobs:
   style:
     name: Style
@@ -56,10 +59,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Linux, os: ubuntu-24.04 }
+          - { name: Linux, os: ubuntu-24.04, own: RUNNER_LINUX_X64 }
           - { name: macOS, os: macos-15 }
-          - { name: Windows, os: windows-2025 }
-    runs-on: ${{ matrix.os }}
+          - { name: Windows, os: windows-2025, own: RUNNER_WINDOWS_X64 }
+    runs-on: ${{ (github.event_name != 'pull_request' && matrix.own && vars[matrix.own]) || matrix.os }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -79,15 +82,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Linux x86_64, os: ubuntu-24.04, part: test }
-          - { name: Linux arm64, os: ubuntu-24.04-arm, part: test }
+          - { name: Linux x86_64, os: ubuntu-24.04, own: RUNNER_LINUX_X64, part: test }
+          - { name: Linux arm64, os: ubuntu-24.04-arm, own: RUNNER_LINUX_ARM64, part: test }
           # These are slower, so each part has a computer of its own.
           - { name: macOS screens 1, os: macos-15, part: test_screens_1 }
           - { name: macOS screens 2, os: macos-15, part: test_screens_2 }
           - { name: macOS rest, os: macos-15, part: test_rest }
-          - { name: Windows screens, os: windows-2025, part: test_screens }
-          - { name: Windows rest, os: windows-2025, part: test_rest }
-    runs-on: ${{ matrix.os }}
+          - { name: Windows screens, os: windows-2025, own: RUNNER_WINDOWS_X64, part: test_screens }
+          - { name: Windows rest, os: windows-2025, own: RUNNER_WINDOWS_X64, part: test_rest }
+    runs-on: ${{ (github.event_name != 'pull_request' && matrix.own && vars[matrix.own]) || matrix.os }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -119,10 +122,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Linux, os: ubuntu-24.04 }
+          - { name: Linux, os: ubuntu-24.04, own: RUNNER_LINUX_X64 }
           - { name: macOS, os: macos-15 }
-          - { name: Windows, os: windows-2025 }
-    runs-on: ${{ matrix.os }}
+          - { name: Windows, os: windows-2025, own: RUNNER_WINDOWS_X64 }
+    runs-on: ${{ (github.event_name != 'pull_request' && matrix.own && vars[matrix.own]) || matrix.os }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

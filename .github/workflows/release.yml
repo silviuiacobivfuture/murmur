@@ -57,12 +57,12 @@ jobs:
       matrix:
         include:
           # An older system, so that the binary also runs on older ones.
-          - { target: x86_64-unknown-linux-gnu, os: ubuntu-22.04 }
-          - { target: aarch64-unknown-linux-gnu, os: ubuntu-22.04-arm }
+          - { target: x86_64-unknown-linux-gnu, os: ubuntu-22.04, own: RUNNER_BUILD_LINUX_X64 }
+          - { target: aarch64-unknown-linux-gnu, os: ubuntu-22.04-arm, own: RUNNER_BUILD_LINUX_ARM64 }
           - { target: aarch64-apple-darwin, os: macos-15 }
           - { target: x86_64-apple-darwin, os: macos-15 }
-          - { target: x86_64-pc-windows-msvc, os: windows-2025 }
-    runs-on: ${{ matrix.os }}
+          - { target: x86_64-pc-windows-msvc, os: windows-2025, own: RUNNER_WINDOWS_X64 }
+    runs-on: ${{ (github.event_name != 'pull_request' && matrix.own && vars[matrix.own]) || matrix.os }}
     timeout-minutes: 45
     env:
       TARGET: ${{ matrix.target }}
