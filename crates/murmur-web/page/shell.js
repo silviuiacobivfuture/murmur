@@ -216,12 +216,24 @@ function openAbout(who) {
 
 // Opens the agent that had to wait for the status.
 function openWaited() {
+  if (here.starts) {
+    here.starts = false;
+    startAgent();
+  }
   const who = here.opening;
   if (!who) return;
   here.opening = null;
   // Going back skips the view that was shown meanwhile.
   state.view = trail.pop() || 'Agents';
   openAgent(who);
+}
+
+// The sheet for a new agent in any room. That of another one needs its status first.
+function startIn(room) {
+  if (room === here.id || !room) return startAgent();
+  if (whyNotGo(room)) return;
+  switchRoom(room);
+  here.starts = true;
 }
 
 // Why a place in this room cannot be opened now.

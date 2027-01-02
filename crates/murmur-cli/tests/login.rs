@@ -41,7 +41,7 @@ fn daemon(has_pin: bool) -> impl FnMut(&Request) -> Reply + Send {
             Reply::Login(LoginReply::Removed { missed: vec![] })
         }
         Request::Login(_) => state(is_in),
-        Request::ChangePassword { .. } => Reply::Done,
+        Request::ChangePassword { .. } | Request::Plane(PlaneAsk::Accounts) => Reply::Done,
         _ if !is_in => refuse("login.needed"),
         _ if !is_unlocked => refuse("control.locked"),
         Request::RemoveMachine { .. } if !std::mem::take(&mut typed) => refuse("login.password"),

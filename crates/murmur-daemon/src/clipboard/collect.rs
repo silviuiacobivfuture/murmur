@@ -201,7 +201,10 @@ fn part(blobs: &Blobs, text: &str) -> Result<Attachment, DaemonError> {
 /// Its first line that is not empty, as a file can be called.
 fn title(text: &str) -> String {
     let line = text.lines().map(str::trim).find(|line| !line.is_empty());
-    let line = line.unwrap_or_default().trim_start_matches('.').chars();
+    let line = line
+        .unwrap_or_default()
+        .trim_start_matches(['.', '/', '\\'])
+        .chars();
     let plain = line.map(
         |one| match one.is_control() || r#"/\:*?"<>|"#.contains(one) {
             true => ' ',

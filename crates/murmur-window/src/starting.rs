@@ -1,6 +1,7 @@
 //! Starting agents on any machine, and writing to their subagents: what was asked
 //! for, and what comes of it.
 
+use eframe::egui::Context;
 use murmur_core::{Address, Label};
 use murmur_proto::{ControlReply, Failure, Reply, Request, StartAsk, StartReply, SubagentAsk};
 
@@ -115,6 +116,24 @@ impl App {
     /// Opens the sheet for a new agent.
     pub(crate) fn new_agent(&mut self) {
         self.new_agent_on(None);
+    }
+
+    /// The same in any room. That of another one needs its status first.
+    pub(crate) fn new_agent_in(&mut self, ctx: &Context, room: &str) {
+        if self.cannot_go(room).is_some() {
+            return;
+        }
+        if !self.is_here(room) {
+            self.switch(ctx, room);
+        }
+        self.managing.starts = true;
+    }
+
+    /// Opens the sheet that had to wait for the status.
+    pub(crate) fn start_waited(&mut self) {
+        if self.model.status.is_some() && std::mem::take(&mut self.managing.starts) {
+            self.new_agent();
+        }
     }
 
     /// The same on a machine that is chosen already.

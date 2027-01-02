@@ -9,8 +9,8 @@ function roomsView() {
     header('Rooms', isNarrow() ? '' : 'A room connects your machines and their agents',
       button('Join a room', () => openWithPin(roomEdit('join')), { icon: 'SIGN_IN', blocked: reason, bareIcon: isPhone() }),
       button('New room', () => openWithPin(roomEdit('create')), { icon: 'PLUS', blocked: reason, bareIcon: isPhone() })),
-    column('rooms', null, h('div', { key: 'read', class: 'read' }, block({ class: 'rows' }, rooms().map(roomCard)),
-      !rooms().length && roomCard({ id: here.id, name: state.status.room, is_own: true, is_shown: true, machines: machines().length, online: machines().filter(({ online }) => online).length, agents: allAgents(), waiting: 0, pin_set: state.status.pin_set, is_ready: !roomNow().lacks.length, brief: { lead: state.status.lead, approval: roomNow().approval, tasks: roomNow().tasks, net: state.status.net } }),
+    column('rooms', null, h('div', { key: 'read', class: 'read' }, block({ class: 'rows' }, rooms().map(roomEntry)),
+      !rooms().length && roomEntry({ id: here.id, name: state.status.room, is_own: true, is_shown: true, machines: machines().length, online: machines().filter(({ online }) => online).length, agents: allAgents(), waiting: 0, pin_set: state.status.pin_set, is_ready: !roomNow().lacks.length, brief: { lead: state.status.lead, approval: roomNow().approval, tasks: roomNow().tasks, net: state.status.net } }),
       sharedPart('sharedRows', true),
       reason && note(`${reason}: making, joining or leaving a room, its name and its password.`),
       latePart(shareScript, 'aroundPart'),
@@ -33,6 +33,10 @@ function agentsOf({ members = [], agents, is_shown: isShown }) {
   if (isShown || members.length) return all ? plural(all, 'agent', 'agents') : 'No agent yet';
   return agents.length ? `${plural(agents.length, 'agent', 'agents')} on this machine` : 'No agent on this machine';
 }
+
+// A button cannot be in the card, which is a button itself.
+const roomEntry = (room) => h('div', { key: room.id || 'only', class: 'line room-entry' }, roomCard(room),
+  iconButton('PLUS', `New agent in ${room.name}`, () => startIn(room.id), { blocked: blocked() || whyNotGo(room.id) }));
 
 function roomCard(room) {
   const mark = markOf(room);

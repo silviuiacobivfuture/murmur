@@ -272,6 +272,9 @@ impl World {
                 Request::Status
                     | Request::History { .. }
                     | Request::FindRooms
+                    | Request::Nets
+                    | Request::Inbox
+                    | Request::People(murmur_proto::PeopleAsk::Wishes)
                     | Request::Context(ContextAsk::Show { .. } | ContextAsk::Proposals)
                     | Request::Login(
                         // It only says who sits there.

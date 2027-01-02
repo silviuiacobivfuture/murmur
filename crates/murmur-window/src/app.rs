@@ -251,6 +251,7 @@ impl App {
         }
         self.guard_work();
         self.open_waited();
+        self.start_waited();
         self.sort_inbox(ctx);
         self.show_entered(ctx);
         self.leave_room(ctx);

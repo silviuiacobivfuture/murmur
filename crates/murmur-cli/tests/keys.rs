@@ -160,7 +160,7 @@ async fn doctor_says_what_to_change_in_moonlight() {
     })
     .await;
     assert!(
-        text.contains("set \"Capture system keyboard shortcuts\" to on"),
+        text.contains("see `murmur hotkeys`, which says what to change"),
         "{text}"
     );
     let text = doctor(|_| {

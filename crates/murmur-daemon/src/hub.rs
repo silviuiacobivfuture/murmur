@@ -55,6 +55,8 @@ pub(crate) struct Hub {
     pub(crate) limits: limits::State,
     pub(crate) plane: plane::State,
     active: Mutex<Option<Active>>,
+    /// What the room was called when that was last free to look at.
+    called: Mutex<Option<Label>>,
     blobs: Mutex<Option<Arc<Blobs>>>,
     pub(crate) links: Mutex<BTreeMap<MachineId, Link>>,
     /// The network this machine was on when it last looked.
@@ -120,6 +122,7 @@ impl Hub {
             board: tasks::State::default(),
             limits: limits::State::default(),
             active: Mutex::default(),
+            called: Mutex::default(),
             blobs: Mutex::default(),
             links: Mutex::default(),
             active_net: Mutex::default(),
@@ -194,6 +197,16 @@ impl Hub {
         let active = lock(&self.active);
         let active = active.as_ref()?;
         Some((active.enrolment.room, active.room_name()))
+    }
+
+    /// The name of the room, without waiting for it. What happens in a room is written to
+    /// the log by whoever works in it, and would wait for itself.
+    pub(crate) fn name_at_last(&self) -> Option<Label> {
+        let mut called = lock(&self.called);
+        if let Ok(active) = self.active.try_lock() {
+            *called = active.as_ref().map(Active::room_name);
+        }
+        called.clone()
     }
 
     pub(crate) fn room_id(&self) -> Option<[u8; 16]> {

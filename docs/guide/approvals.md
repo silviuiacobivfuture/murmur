@@ -82,8 +82,8 @@ murmur tells you 10 minutes before the end. In the Inbox, choose "Let it end" or
 the end, what was set before counts again. murmur tells you that too, and "Set it again" opens the
 same choice. The longest time is 366 days.
 
-On the screens, press "Set for a time" below the approvals of the room, on the page of an
-agent, or in the settings of a machine.
+On the screens, press "Set for a time". It is below the approvals of the room, on the page of an
+agent, and in the settings of a machine.
 
 ## Decide about a message
 

@@ -25,6 +25,8 @@ const here = {
   left: null,
   // An agent to open as soon as the agents of the room are known.
   opening: null,
+  // Whether a new agent is wanted in it, as soon as its machines are known.
+  starts: false,
 };
 const MAX_RECENT = 3;
 
@@ -214,7 +216,7 @@ function forgetRoom() {
   outbox = [];
   verdicts.clear();
   edits.clear();
-  here.opening = null;
+  Object.assign(here, { opening: null, starts: false });
   names.machines.clear();
   names.agents.clear();
   noPicture.clear();

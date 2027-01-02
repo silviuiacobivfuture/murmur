@@ -10,7 +10,9 @@ use std::{
 
 use murmur_cli::{Ask, Env, run_with};
 use murmur_client::place::Place;
-use murmur_proto::{Request, Secret, Status};
+#[cfg(unix)]
+use murmur_proto::Status;
+use murmur_proto::{Request, Secret};
 
 use crate::common::{browser::Browser, pages::*, *};
 

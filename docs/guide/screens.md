@@ -400,9 +400,9 @@ Open "Log" to find out why something did not work. It has three parts:
 If murmur does not know something, it says "Not known". The lines begin when murmur starts to keep
 them, and show at most one day. The log closes when you leave it, and after 15 minutes without use.
 
-Other ways to the log: "See the log" at a warning about a machine or at an agent that does not answer,
-the button "Log" on the page of a machine, and "See what murmur did" with Ctrl+K. In the terminal, use
-`murmur logs`, `murmur reach` and `murmur why`. See `murmur docs trouble`.
+Other ways lead to the log too. "See the log" is at a warning about a machine, and at an agent that
+does not answer. The page of a machine has the button "Log". Ctrl+K has "See what murmur did". In the
+terminal, use `murmur logs`, `murmur reach` and `murmur why`. See `murmur docs trouble`.
 
 ## Without the mouse
 

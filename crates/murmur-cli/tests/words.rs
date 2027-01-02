@@ -19,7 +19,7 @@ const NEAR: usize = 90;
 
 /// Where the old words have to stay: the end of the file's name, and what the line
 /// contains.
-const ALLOWED: [(&str, &str); 16] = [
+const ALLOWED: [(&str, &str); 17] = [
     // How the page reads the names that the server keeps for older machines.
     ("page/net.js", "const NEW_NAMES ="),
     ("machine/afar-edit.js", "request: 'create_room', session:"),
@@ -40,6 +40,8 @@ const ALLOWED: [(&str, &str); 16] = [
     ("check/judge.rs", "no graphical session"),
     ("hotkeys/portal.rs", "session"),
     ("src/seats.rs", "murmur session name"),
+    // Made from names, and never shown.
+    ("limits/used.rs", "{session} {}"),
     ("src/hook.rs", "cross-session-message"),
 ];
 

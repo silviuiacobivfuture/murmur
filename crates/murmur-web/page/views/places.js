@@ -15,6 +15,7 @@ function roomTitle() {
   const count = waitingElsewhere();
   return h('div', { class: 'room' },
     line(h('div', { class: 'line grow' }, button(name, () => openRoom(), { look: 'bare', class: 'button name room-open', tip: `${name}. Open its page`, 'aria-label': `${name}. Open its page` })),
+      state.status && state.status.room && iconButton('PLUS', `New agent in ${name}`, () => startAgent(), { id: 'room-start', blocked: blocked() }),
       rooms().length > 1 && iconButton('CARET_UP_DOWN', elsewhereName(count), toggleRooms, opensRooms())),
     mark && h('p', { key: 'mark', class: 'small medium guest', 'data-tip': mark }, mark),
     count > 0 && h('div', { key: 'elsewhere', class: 'line' }, badge('BELL_RINGING', `${count} in other rooms`, 'warn')),

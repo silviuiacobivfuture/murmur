@@ -292,7 +292,7 @@ async fn a_new_net_is_added_or_ignored() {
     }
     let mut world = World::new();
     assert_eq!(world.run(&["net", "ignore", "flat.net"], whole).await, 0);
-    assert_eq!(asked(&world).len(), 1, "{:?}", world.changes());
+    assert_eq!(world.changes().len(), 1, "{:?}", world.changes());
     let mut world = World::new();
     assert_eq!(world.run(&["net", "ignore", "x.net"], whole).await, 2);
     assert_eq!(world.changes(), []);

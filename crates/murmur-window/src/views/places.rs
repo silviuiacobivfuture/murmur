@@ -10,7 +10,7 @@ use murmur_proto::Status;
 use crate::{
     app::{App, View},
     icons,
-    kit::{self, Button, icon_button},
+    kit::{self, Button, icon_button, icon_button_if},
     overlays::{Overlay, accept::Accept},
     people,
     theme::{self, Palette, Tone},
@@ -24,15 +24,23 @@ pub fn title(app: &mut App, ui: &mut Ui) {
     let name = name.map_or("murmur", |name| name.as_str());
     let elsewhere = app.waiting_elsewhere();
     kit::line(ui, 36.0, |ui| {
-        if app.rooms().len() < 2 {
+        if status.as_ref().is_none_or(|status| status.room.is_none()) {
             return opener(app, ui, name);
         }
         kit::right(ui, |ui| {
-            let open = icon_button(ui, icons::CARET_UP_DOWN, &open_name(elsewhere));
+            let several = app.rooms().len() > 1;
+            let open =
+                several.then(|| icon_button(ui, icons::CARET_UP_DOWN, &open_name(elsewhere)));
+            let start = format!("New agent in {name}");
+            if icon_button_if(ui, icons::PLUS, &start, app.model.blocked()).clicked() {
+                app.new_agent();
+            }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 opener(app, ui, name);
             });
-            menu(app, ui, &open);
+            if let Some(open) = open {
+                menu(app, ui, &open);
+            }
         });
     });
     if let Some(mark) = status.as_deref().and_then(mark) {
