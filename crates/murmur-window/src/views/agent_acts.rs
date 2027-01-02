@@ -123,7 +123,7 @@ fn acts(app: &App, with: &Recipient) -> Vec<Act> {
 }
 
 /// What comes first at the pointer: the place itself, and the address.
-fn first(app: &App, menu: &Menu) -> Vec<Act> {
+fn first(app: &App, with: &Recipient) -> Vec<Act> {
     let act = |[glyph, name, about]: [&'static str; 3], does| Act {
         glyph,
         name,
@@ -132,12 +132,12 @@ fn first(app: &App, menu: &Menu) -> Vec<Act> {
         does,
     };
     let mut all = Vec::new();
-    let about = match menu.with {
+    let about = match with {
         Recipient::Agent(_) => "Its messages.",
         Recipient::Group(_) => "The messages to all of them.",
     };
     all.push(act([icons::CHAT_TEXT, "Open the chat", about], Does::Talk));
-    if matches!(&menu.with, Recipient::Agent(who) if app.model.agent(who).is_some()) {
+    if matches!(with, Recipient::Agent(who) if app.model.agent(who).is_some()) {
         let about = "What it did, and what it does now.";
         all.push(act([icons::WRENCH, "See its work", about], Does::Work));
         let about = "Role, project, text, and who can write to it.";
@@ -146,7 +146,7 @@ fn first(app: &App, menu: &Menu) -> Vec<Act> {
             Does::Settings,
         ));
     }
-    let about = match menu.with {
+    let about = match with {
         Recipient::Agent(_) => "As name@machine.",
         Recipient::Group(_) => "As you write it to an agent.",
     };
@@ -193,10 +193,8 @@ fn carry_out(app: &mut App, with: &Recipient, does: Does) {
 
 /// The button with three dots in an open chat and on the page of an agent.
 pub fn button(app: &mut App, ui: &mut Ui, with: &Recipient) {
-    let mut all = acts(app, with);
-    if all.is_empty() {
-        return;
-    }
+    let mut all = first(app, with);
+    all.extend(acts(app, with));
     let name = format!("More for {with}");
     if let Some(chosen) = kit::action_menu(ui, "talk menu", &name, &entries(&all)) {
         carry_out(app, with, all.swap_remove(chosen).does);
@@ -205,7 +203,7 @@ pub fn button(app: &mut App, ui: &mut Ui, with: &Recipient) {
 
 /// The menu of a right click. Returns it while it stays open.
 pub fn at_pointer(app: &mut App, ctx: &Context, mut menu: Menu) -> Option<Menu> {
-    let mut all = first(app, &menu);
+    let mut all = first(app, &menu.with);
     all.extend(acts(app, &menu.with));
     let mut is_open = true;
     let takes_focus = menu.from.is_some() && !menu.is_shown;

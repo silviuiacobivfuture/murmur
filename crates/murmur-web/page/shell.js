@@ -134,19 +134,30 @@ const whoUnder = (event) => {
   const found = state.phase === 'ready' && event.target.closest && event.target.closest('[data-drop]');
   return found && !found.hasAttribute('data-pane') ? found : null;
 };
+// The press that is down now, and whether the map has it. The first press of all comes
+// before its script.
+const press = { event: null, isTaken: false };
 document.addEventListener('pointerdown', (event) => {
   const from = whoUnder(event);
+  Object.assign(press, { event, isTaken: false });
   if (!from || !agentAt(from.getAttribute('data-drop'))) return;
-  if (mapScript.made) mapScript.made.pressAgent(event, from);
-  else loadScript(mapScript);
+  const take = () => {
+    if (!mapScript.made || press.event !== event) return;
+    press.isTaken = true;
+    mapScript.made.pressAgent(event, from);
+  };
+  if (mapScript.made) take();
+  else loadScript(mapScript).then(take);
 });
+for (const name of ['pointerup', 'pointercancel']) document.addEventListener(name, () => { press.event = null; }, true);
 document.addEventListener('contextmenu', (event) => {
   const from = whoUnder(event);
   if (!from) return;
   event.preventDefault();
   const who = from.getAttribute('data-drop');
   // A long press lifts an agent, and has its own way there.
-  if (event.pointerType === 'touch' && agentAt(who)) return;
+  if (event.pointerType === 'touch' && press.isTaken && agentAt(who)) return;
+  press.event = null;
   // A key names no pointer, so the menu opens at what has the focus.
   openTalkMenu(who, { from, at: event.pointerType === '' ? from.getBoundingClientRect() : pointAt(event) });
 });

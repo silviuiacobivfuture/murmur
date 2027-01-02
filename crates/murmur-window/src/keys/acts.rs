@@ -115,8 +115,15 @@ pub fn on_message(app: &mut App, ctx: &Context, way: Way) -> bool {
 
 /// Opens the menu of a message.
 pub fn more(app: &mut App, ctx: &Context) -> bool {
-    app.talk.more = marked_message(app, ctx, None).map(|entry| entry.id());
-    app.talk.more.is_some()
+    let Some(id) = marked_message(app, ctx, None).map(|entry| entry.id()) else {
+        return false;
+    };
+    app.talk.more = Some(id);
+    // Only one that is drawn can open its menu.
+    if ctx.read_response(message::mark(id)).is_none() {
+        app.talk.seek = Some(id);
+    }
+    true
 }
 
 pub fn has_other_side(app: &App) -> bool {

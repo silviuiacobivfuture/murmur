@@ -17,7 +17,7 @@ use murmur_core::Recipient;
 use murmur_proto::{Attachment, EntryId, Failure, Request};
 
 use super::{
-    message::{Wish, draw},
+    message::{self, Wish, draw},
     message_lines::{self, Above},
     painted,
 };
@@ -173,7 +173,9 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
         app.note_seen(with);
     }
     app.talk.layout = layout;
-    app.talk.more = None;
+    // One that was out of sight opens its menu once it is there.
+    let ctx = ui.ctx();
+    (app.talk.more).take_if(|id| ctx.read_response(message::mark(*id)).is_some());
     if is_older {
         load_older(app);
     }

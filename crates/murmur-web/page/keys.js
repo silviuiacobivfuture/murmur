@@ -86,7 +86,11 @@ function nameOfPress(event) {
 function onKey(event) {
   if (event.isComposing || state.phase !== 'ready') return;
   if (state.menu) {
-    if (event.key === 'Escape') closeMenu();
+    if (event.key === 'Escape') {
+      // The browser would also close the dialog that the menu is in.
+      event.preventDefault();
+      closeMenu();
+    }
     return;
   }
   // Dialogs have their own keys, but the browser's must not act behind them.

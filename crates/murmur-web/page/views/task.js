@@ -28,8 +28,8 @@ const MAY = {
 // What the Human can press: an icon, a word, what is said afterwards, and for
 // those that need words the field, its name and what becomes of it.
 const TASK_ACTS = {
-  allow: ['CHECK', 'Allow', 'Your agents may begin'],
-  accept: ['CHECK', 'Finish', 'Finished'],
+  allow: ['CHECK', 'Allow', 'Your agents may begin', '', '', 'Your agents may begin it then.'],
+  accept: ['CHECK', 'Finish', 'Finished', '', '', 'It is done then. You can open it again.'],
   give_back: ['ARROW_BEND_UP_LEFT', 'Give back', 'Gave back', 'missing', 'What is missing?', 'Its agent reads this and goes on with the task.'],
   give: ['PAPER_PLANE_RIGHT', 'Give to an agent', 'Gave', 'note', 'Anything to add?', 'The agent gets the task with this message.'],
   to_do: ['ARROW_UP', 'Move to To do', 'Moved to To do', 'why', 'Why?', 'The lead reads this and gives it to an agent.'],
@@ -74,8 +74,9 @@ function startAct(what, task, room) {
   if (TASK_ACTS[what][3] || what === 'review') openOverlay(taskSheet(what, task, room));
   else doTask(what, task, room, TASK_ACTS[what][2]);
 }
+const notReady = ({ place = {} }) => (place.not_ready ? `Not yet: ${place.not_ready}` : null);
 const taskButton = (what, task, room, look = '') => button(actWord(what, task), () => startAct(what, task, room), {
-  icon: TASK_ACTS[what][0], look, blocked: whyNoAct(task.key) || (what === 'give' && (task.place || {}).not_ready ? `Not yet: ${task.place.not_ready}` : null),
+  icon: TASK_ACTS[what][0], look, blocked: whyNoAct(task.key) || (what === 'give' ? notReady(task) : null),
 });
 
 // Reads the task again whenever something about it changed.
@@ -161,7 +162,7 @@ function taskActs(task) {
   const isAsked_ = ((task.place || {}).questions || []).length > 0;
   const [first, second, ...more] = isAsked_ ? [null, null, ...all] : isGoal(task) && all[0] === 'cancel' ? [null, ...all] : all;
   const writes = OPEN_STATES.includes(task.state) && !task.marks.some(({ unmade }) => unmade) ? Object.entries(TASK_WRITES) : [];
-  const menu = [...writes.map(([what, [glyph, name, about]]) => [what, name, about, glyph]), ...more.map((what) => [what, actWord(what, task), TASK_ACTS[what][5] || 'Somebody who did not work on it looks at the result.', TASK_ACTS[what][0]])];
+  const menu = [...writes.map(([what, [glyph, name, about]]) => [what, name, about, glyph]), ...more.map((what) => [what, actWord(what, task), TASK_ACTS[what][5] || 'Somebody who did not work on it looks at the result.', TASK_ACTS[what][0], what === 'give' ? notReady(task) : null])];
   const toggle = () => toggleMenu({ id: 'task-more', label: 'More', options: menu, isActions: true, choose: (what) => (TASK_WRITES[what] ? openOverlay(taskSheet(what, task)) : startAct(what, task)) });
   return h('div', { key: 'acts', class: 'line task-acts' }, isAsked_ && button('Answer', () => openView('Home'), { look: 'primary' }), first && taskButton(first, task, undefined, 'primary'), second && taskButton(second, task),
     menu.length > 0 && button('More', toggle, { id: 'task-more', icon: 'DOTS_THREE_VERTICAL', bareIcon: true, blocked: blocked(), 'aria-haspopup': 'menu' }));

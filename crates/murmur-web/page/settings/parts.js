@@ -7,7 +7,7 @@ function sendingSettings(current) {
   return block({ key: 'sending' },
     h('div', { class: 'line wraps' }, word('Faster sending on poor connections', 'medium'), segmented('Way of sending', options, current, (fast) => {
       if (fast !== current && isOnline()) act({ kind: 'sending', path: 'sending', body: { fast } });
-    })),
+    }, blocked())),
     // As in murmur-proto.
     note(`Files leave ${thisMachine()} much faster over Wi-Fi or mobile networks that lose packets. It can slow down other traffic on the same connection, and the method is not proven yet. Connections open again when you change it.`));
 }
@@ -24,7 +24,7 @@ function popupSettings(current) {
   return block({ key: 'popups' },
     h('div', { class: 'line wraps' }, word(`Show them on ${thisMachine()}`, 'medium'), segmented('Notifications', options, current, (popups) => {
       if (popups !== current && isOnline()) act({ kind: 'popups', path: 'popups', body: { popups } });
-    })),
+    }, blocked())),
     note(POPUPS[current]));
 }
 
@@ -39,7 +39,7 @@ function logSettings(current) {
   return block({ key: 'logs' }, h('div', { class: 'line wraps' }, word('Agents may read the log', 'medium'),
     segmented('Agents may read the log', [[true, 'CHECK', 'On'], [false, 'PROHIBIT', 'Off']], current, (allowed) => {
       if (allowed !== current && isOnline()) act({ kind: 'log-agents', path: 'asks/log', allowed, body: { ask: 'set_agents', allowed } });
-    })),
+    }, blocked())),
     // As in murmur-proto.
     note(LOG_AGENTS));
 }

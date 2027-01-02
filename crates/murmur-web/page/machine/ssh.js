@@ -25,17 +25,7 @@ const SERVER_STEPS = {
   linux: ['On that machine, install the package openssh-server. Arch calls it openssh.', ['Turn it on:', 'sudo systemctl enable --now sshd'], ['On Debian and Ubuntu:', 'sudo systemctl enable --now ssh']],
 };
 
-const copyCommand = async (text) => {
-  try {
-    await navigator.clipboard.writeText(text);
-    addDone('Copied');
-  } catch {
-    addProblem('Nothing was copied', { message: 'the browser did not allow it', why: 'it needs a secure connection', fix: 'select the text and copy it yourself' });
-  }
-  draw();
-};
-
-const commandLine = (text) => h('div', { class: 'line command-line' }, h('pre', { class: 'grow' }, text), iconButton('COPY', `Copy ${text}`, () => copyCommand(text)));
+const commandLine = (text) => h('div', { class: 'line command-line' }, h('pre', { class: 'grow' }, text), iconButton('COPY', `Copy ${text}`, () => copyText(text, 'Copied')));
 
 Object.assign(CARD_TEXTS, {
   'ssh-window': [({ on }) => `No terminal opened on ${on}`, ({ on }) => `The terminal opens on ${on}`],

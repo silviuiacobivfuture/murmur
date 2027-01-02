@@ -116,7 +116,7 @@ const updateAll = () => h('div', { key: 'update all', class: 'line wraps' },
 const lookSettings = () => block({ key: 'look' },
   h('div', { class: 'line wraps' }, word('Look for new versions', 'medium'), segmented('Look for new versions', [[true, 'CHECK', 'On'], [false, 'PROHIBIT', 'Off']], !state.status.update_check_off, (enabled) => {
     if (enabled === Boolean(state.status.update_check_off) && isOnline()) act({ kind: 'update-look', path: 'asks/updates', enabled, body: { ask: 'look', enabled } });
-  }), h('span', { class: 'grow' }), button('Look now', () => act({ kind: 'update-check', path: 'asks/updates', body: { ask: 'check' } }), { icon: 'ARROWS_CLOCKWISE', blocked: blocked() })),
+  }, blocked()), h('span', { class: 'grow' }), button('Look now', () => act({ kind: 'update-check', path: 'asks/updates', body: { ask: 'check' } }), { icon: 'ARROWS_CLOCKWISE', blocked: blocked() })),
   note(`Once a day, ${thisMachine()} asks GitHub which version is the newest. That says nothing about you. Nothing is installed before you say so.`));
 
 // Shown for agents that were started with `murmur claude`.

@@ -4,7 +4,7 @@
 
 mod support;
 
-use eframe::egui::Key;
+use eframe::egui::{Key, accesskit::Role};
 use egui_kittest::kittest::Queryable;
 use murmur_proto::{Cause, MessageAsk, NoAnswer, Request, SubagentAsk, TransferAsk, YOU};
 use support::{State, chat, stage::Stage};
@@ -245,4 +245,24 @@ fn a_text_goes_to_the_clipboard_without_its_keys() {
     let text = "https://shop.example".into();
     assert!(stage.seen().contains(&Request::CopyText { text }));
     assert!(!stage.shows("It goes to the clipboard of all your machines"));
+}
+
+/// The mouse opens it as well as the key M, and a second press closes it.
+#[test]
+fn the_three_dots_below_a_message_open_its_menu() {
+    for size in [TALL, (360.0, 3_400.0)] {
+        let mut stage = talk(chat::chat(), size);
+        let entries = |stage: &Stage| stage.window.query_all_by_role(Role::MenuItem).count();
+        assert_eq!(entries(&stage), 0);
+        stage.reach("More for this message");
+        assert!(entries(&stage) >= 2, "{size:?}");
+        stage.reach("More for this message");
+        assert_eq!(entries(&stage), 0, "{size:?}");
+        stage.reach("More for this message");
+        let copy = stage.window.get_by_role_and_label(Role::MenuItem, "Copy");
+        copy.click();
+        stage.settle();
+        assert_eq!(entries(&stage), 0);
+        assert_eq!(stage.wishes.lock().unwrap().copied.len(), 1);
+    }
 }

@@ -154,9 +154,12 @@ const FIRST: &[Binding] = &[
         Here,
         "w",
         "Write",
-        |app| app.opened_with().is_some(),
+        |app| app.opened_with().is_some() || app.view == View::Person,
         |app, _| {
-            app.talk.focus = true;
+            match app.view {
+                View::Person => app.persons.focus = true,
+                _ => app.talk.focus = true,
+            }
             true
         },
     ),

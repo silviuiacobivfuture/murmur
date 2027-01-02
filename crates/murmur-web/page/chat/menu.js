@@ -21,7 +21,7 @@ function talkEntries(who) {
     },
     // For agents that were started with `murmur claude`.
     facts && facts.restartable.includes(found.agent.name) && {
-      name: 'Restart', about: 'Its Claude continues the conversation.', icon: 'ARROWS_CLOCKWISE', blocked: blocked(), run: withMachines('restartAgent'),
+      name: 'Restart', about: 'Its Claude continues the conversation.', icon: 'ARROWS_CLOCKWISE', blocked: blocked() || theirs(found.machine), run: withMachines('restartAgent'),
     },
     ...startEntries(found),
     who !== EVERYBODY && sorted.byName.has(who) && {
@@ -67,5 +67,5 @@ function renameAgent(machine, agent) {
 }
 
 Object.assign(CARD_TEXTS, {
-  conversation: [({ who }) => `The chat with ${who} is unchanged`, ({ who, undo }) => `${undo ? 'Put back' : 'Removed'} the chat with ${who}`],
+  conversation: [({ who }) => `The chat with ${who} is unchanged`, ({ who, undo }) => (undo ? `Put back the chat with ${who}` : null)],
 });

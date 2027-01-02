@@ -66,3 +66,29 @@ assert.deepEqual(look(), [true, false, true]);
 strong = [button(['primary']), Object.assign(button(['primary']), { id: 'unlock-part' })];
 run('oneStrong()');
 assert.deepEqual(look(), [false, true]);
+
+// A menu in a dialog is drawn in that dialog: what is outside it cannot be pressed.
+const body = { append: (box) => { box.parentNode = body; } };
+const dialog = { append: (box) => { box.parentNode = dialog; } };
+context.document.body = body;
+run('show = () => {}');
+const box = Object.assign(thing('menu'), { hidden: true, parentNode: body, getBoundingClientRect: () => ({ width: 200, height: 100 }) });
+const opener = (id, parent) => Object.assign(thing(id), { closest: () => parent, getBoundingClientRect: () => ({ left: 0, right: 40, top: 0, bottom: 40 }) });
+known.set('menu', box).set('task-who', opener('task-who', dialog)).set('rooms', opener('rooms', null));
+run("state.overlay = { kind: 'task' }; state.menu = { id: 'task-who', options: [], choose() {} }; drawMenu()");
+assert.ok(!box.hidden);
+assert.equal(box.parentNode, dialog);
+run("state.overlay = null; state.menu = { id: 'rooms', options: [], choose() {} }; drawMenu()");
+assert.equal(box.parentNode, body);
+// Escape closes the menu alone. The browser would close the dialog too.
+let prevented = 0;
+context.press = { key: 'Escape', preventDefault: () => { prevented += 1; } };
+run("state.phase = 'ready'; state.overlay = { kind: 'task' }; state.menu = { id: 'task-who', options: [] }; onKey(press)");
+assert.equal(run('state.menu'), null);
+assert.equal(run('state.overlay.kind'), 'task');
+assert.equal(prevented, 1);
+
+// What fails below an open dialog is said in it.
+run("state.status = null; addProblem('The model is unchanged', { message: 'it is away' })");
+assert.equal(run('notices.done.text'), 'The model is unchanged: it is away');
+assert.ok(run('notices.done.isNo'));

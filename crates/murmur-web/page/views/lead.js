@@ -88,7 +88,7 @@ function startSettings() {
   const options = [[false, 'PROHIBIT', 'No'], [true, 'ROBOT', 'Yes']];
   return block({ key: 'start' },
     h('div', { class: 'line wraps' }, word(`May start Claude on ${thisMachine()}`, 'medium'), facts
-      ? segmented('May start Claude', options, allowed, (next) => { if (next !== allowed && isOnline()) allowStart(next); })
+      ? segmented('May start Claude', options, allowed, (next) => { if (next !== allowed && isOnline()) allowStart(next); }, blocked())
       : faint('Not known yet')),
     note(START_MEANS),
     others.map(startsOn));

@@ -268,7 +268,8 @@ fn more(app: &App, ui: &mut Ui, entry: &Entry, is_here: bool, wish: &mut Option<
         }
         let is_open = Popup::is_id_open(ui.ctx(), popup);
         ui.data_mut(|data| data.insert_temp(menu, is_open));
-        let is_open = is_open || app.talk.more == Some(id);
+        // The menu itself takes the click that opens it, so it has to be there then.
+        let is_open = is_open || more.clicked() || app.talk.more == Some(id);
         if let Some(chosen) = is_open.then(|| choices(app, &more, entry)).flatten() {
             *wish = Some(chosen);
         }
@@ -285,7 +286,8 @@ fn is_closed(app: &App) -> bool {
 }
 
 fn choices(app: &App, open: &eframe::egui::Response, entry: &Entry) -> Option<Wish> {
-    let blocked = app.model.blocked();
+    let busy = app.is_busy_with(entry.id()).then_some("It is on its way");
+    let blocked = app.model.blocked().or(busy);
     let mut ways = vec![(Way::Copy, "Y")];
     if !is_closed(app) {
         ways.insert(0, (Way::Reply, "R"));

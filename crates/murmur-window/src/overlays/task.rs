@@ -62,6 +62,8 @@ pub struct TaskSheet {
     failure: Option<Failure>,
     waiting: bool,
     focused: bool,
+    /// Nobody here can do it, so it goes on with the agents of the room.
+    to_agents: bool,
 }
 
 impl TaskSheet {
@@ -80,6 +82,7 @@ impl TaskSheet {
             failure: None,
             waiting: false,
             focused: false,
+            to_agents: false,
         }
     }
 
@@ -149,6 +152,10 @@ impl TaskSheet {
                     super::failure_lines(ui, failure);
                 }
             });
+        if self.to_agents {
+            app.open_section(ui.ctx(), "agents");
+            return Next::Close;
+        }
         let lacks = self.lacks(app);
         let blocked = app.model.blocked().or(lacks.as_deref());
         let is_doubt = matches!(&self.failure, Some(one) if one.code == DOUBT);
@@ -241,6 +248,9 @@ impl TaskSheet {
                 role.word()
             );
             kit::note(ui, words);
+            self.to_agents = ui
+                .add(Button::new("Show the agents").icon(icons::ROBOT))
+                .clicked();
             return;
         }
         ui.scope(|ui| {

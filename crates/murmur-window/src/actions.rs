@@ -275,10 +275,13 @@ pub const ACTIONS: [Deed; 29] = [
         ("Dismiss the shown problem", "error"),
         icons::X,
         "x",
-        |app| !app.notices.problems.is_empty(),
-        |app, _| {
-            app.notices.problems.remove(0);
+        // While nothing is connected the line says only that, so nothing unseen goes.
+        |app| {
+            let is_offline = matches!(app.model.connection, Connection::Offline(_));
+            let has_problem = !is_offline && !app.notices.problems.is_empty();
+            has_problem || !app.notices.warnings.is_empty()
         },
+        |app, _| app.dismiss(),
     ),
     deed(
         ("Connect again now", "reconnect"),

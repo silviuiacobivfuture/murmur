@@ -142,7 +142,7 @@ pub(super) fn put_again(app: &mut App, with: &Recipient, run: &CommandRun) {
     let draft = app.talk.drafts.entry(with.clone()).or_default();
     if !draft.is_empty() {
         let words = "There is a text in the field already";
-        return app.notices.done(words.into(), None);
+        return app.notices.refused(words.into());
     }
     draft.text = runs::typed_of(run);
     app.talk.focus = true;

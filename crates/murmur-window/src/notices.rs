@@ -4,7 +4,7 @@ mod warned;
 
 use std::{cell::Cell, path::PathBuf, time::Duration};
 
-use eframe::egui::Context;
+use eframe::egui::{Context, Event, OutputCommand};
 use murmur_proto::{Failure, ProblemKind, Status};
 
 use self::warned::Warned;
@@ -63,6 +63,24 @@ impl Notices {
     /// Why what was pressed does nothing.
     pub fn refused(&mut self, text: String) {
         self.say(text, None, true);
+    }
+
+    /// Each copy is told, also where its button does not say what it took. What the keys
+    /// copied out of a text needs no words.
+    pub fn copied(&mut self, ctx: &Context) {
+        let is_copy = |one: &OutputCommand| matches!(one, OutputCommand::CopyText(_));
+        let by_keys = |one: &Event| matches!(one, Event::Copy | Event::Cut);
+        let is_told = self
+            .done
+            .as_ref()
+            .is_some_and(|done| done.since.get().is_none());
+        if !is_told
+            && ctx.output(|output| output.commands.iter().any(is_copy))
+            && !ctx.input(|input| input.events.iter().any(by_keys))
+        {
+            self.done("Copied".into(), None);
+            ctx.request_repaint();
+        }
     }
 
     fn say(&mut self, text: String, path: Option<PathBuf>, is_refusal: bool) {

@@ -43,7 +43,7 @@ function screenPicture(name, current, choose) {
     wantFocus(`${name}-${next}`);
   };
   return h('div', { class: 'screen-picture', role: 'radiogroup', 'aria-label': `${name}: place`, onkeydown: step }, SPOTS.map(([spot, title]) => h('button', {
-    type: 'button', id: `${name}-${spot}`, role: 'radio', class: `spot ${spot.replace('_', ' ')}`, 'aria-checked': String(spot === current), 'aria-label': title, tabindex: spot === current ? 0 : -1, 'data-tip': title, onclick: () => choose(spot),
+    type: 'button', id: `${name}-${spot}`, role: 'radio', class: `spot ${spot.replace('_', ' ')}`, 'aria-checked': String(spot === current), 'aria-label': title, tabindex: spot === current ? 0 : -1, 'data-tip': blocked() || title, 'aria-disabled': blocked() ? 'true' : null, onclick: () => choose(spot),
   }, h('span', { class: 'spot-mark' }))));
 }
 
@@ -61,8 +61,8 @@ function placeLines(part, name, { settings }, set) {
     part === 'boxes' && settings.style === 'system' && note("Your desktop places its own notifications. This counts for murmur's own boxes."),
     screenPicture(name, now.spot, (spot) => change({ spot })),
     h('span', { role: 'status' }, SPOTS.find(([spot]) => spot === now.spot)[1]),
-    settingLine('Screen', 'Counts if the machine has several screens.', segmented(`${name}: screen`, [['pointer', null, 'Where I work'], ['main', null, 'Main']], now.monitor, (monitor) => change({ monitor }))),
-    settingLine('Distance', 'How far it is from the edge.', segmented(`${name}: distance`, edges, now.edge, (edge) => change({ edge }))));
+    settingLine('Screen', 'Counts if the machine has several screens.', segmented(`${name}: screen`, [['pointer', null, 'Where I work'], ['main', null, 'Main']], now.monitor, (monitor) => change({ monitor }), blocked())),
+    settingLine('Distance', 'How far it is from the edge.', segmented(`${name}: distance`, edges, now.edge, (edge) => change({ edge }), blocked())));
 }
 
 const placesLines = (screen, set) => [
@@ -81,7 +81,7 @@ const screenLines = (local, set, choose) => [
 ];
 
 // The controls of each line, here and in `afarPart`.
-const chooseWith = (key, name, about, options, current, run) => settingLine(name, about, segmented(name, options, current, (value) => { if (value !== current && !blocked()) run(value); }));
+const chooseWith = (key, name, about, options, current, run) => settingLine(name, about, segmented(name, options, current, (value) => { if (value !== current && !blocked()) run(value); }, blocked()));
 const pressWith = (key, name, label, run) => button(label, run, { id: `set-${key}`, 'aria-label': `${label}: ${name}`, blocked: blocked() });
 
 const SCREEN_PARTS = {

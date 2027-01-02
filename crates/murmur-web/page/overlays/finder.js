@@ -61,7 +61,7 @@ function find({ purpose, query, given }) {
   // An agent that is not listed can still be written to by address. A group that
   // does not exist would reach nobody.
   const isNew = !isGroup(typed) && typed.includes('@') && isRecipient(typed);
-  if (isNew && !agents.some(({ to }) => to === typed) && !isRemoved(typed)) agents.push({ to: typed, rank: 0 });
+  if (isNew && !agents.some(({ to }) => to === typed) && !isGone(typed)) agents.push({ to: typed, rank: 0 });
   if (purpose !== 'go') {
     const found = sorted(agents);
     if (purpose === 'files' && contains(query, 'shared clipboard')) found.unshift({ clipboard: true });

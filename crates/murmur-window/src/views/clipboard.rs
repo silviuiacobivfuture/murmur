@@ -303,12 +303,19 @@ fn selected(app: &App) -> Option<Arc<Item>> {
 }
 
 fn copy_selected(app: &mut App, ui: &Ui) {
-    if let Some(item) = selected(app)
-        && let Event::ClipText(text) = &item.event
-    {
+    let Some(item) = selected(app) else {
+        return;
+    };
+    match &item.event {
         // The copy is exact: only what is shown is cleaned.
-        ui.ctx().copy_text(text.clone());
-        app.notices.done("Copied to your clipboard".into(), None);
+        Event::ClipText(text) => {
+            ui.ctx().copy_text(text.clone());
+            app.notices.done("Copied to your clipboard".into(), None);
+        }
+        _ => {
+            let words = "Only a text can be copied here. Save the files with their button";
+            app.notices.refused(words.into());
+        }
     }
 }
 

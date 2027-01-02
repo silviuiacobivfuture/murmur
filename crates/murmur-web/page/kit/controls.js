@@ -57,12 +57,14 @@ function field(id, hint, value, oninput, options = {}) {
 }
 
 // One choice out of a few, all visible: a list of value, icon and name. The words
-// are enough here, and the line under one shows the choice.
-function segmented(name, options, current, choose) {
+// are enough here, and the line under one shows the choice. `why` is why none can be
+// chosen now.
+function segmented(name, options, current, choose, why = null) {
   const move = (event) => {
     const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
     if (!by) return;
     event.preventDefault();
+    if (why) return;
     const place = options.findIndex(([value]) => value === current);
     const [next] = options[(place + by + options.length) % options.length];
     choose(next);
@@ -72,7 +74,7 @@ function segmented(name, options, current, choose) {
     options.map(([value, , label]) => h('button', {
       type: 'button', id: `${name}-${value}`, class: `segment ${value === current ? 'selected' : ''}`,
       role: 'radio', 'aria-checked': String(value === current), tabindex: value === current ? 0 : -1,
-      onclick: () => choose(value),
+      'aria-disabled': why ? 'true' : null, 'data-tip': why, 'data-why': why ? '' : null, onclick: why ? null : () => choose(value),
     }, label)));
 }
 
