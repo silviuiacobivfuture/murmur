@@ -190,6 +190,7 @@ pub(crate) async fn handle(
         | Reply::Levels(_)
         | Reply::PlaneCheck(_)
         | Reply::PlaneProjects { .. }
+        | Reply::PlaneAccounts { .. }
         | Reply::Templates { .. }
         | Reply::Claudes { .. }
         | Reply::Defaults { .. }

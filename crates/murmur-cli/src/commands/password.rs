@@ -3,7 +3,7 @@
 
 use murmur_client::ClientError;
 use murmur_core::Label;
-use murmur_proto::{LoginAsk, LoginInfo, LoginReply, Reply, Request, Secret, Status};
+use murmur_proto::{LoginAsk, LoginInfo, LoginReply, PlaneAsk, Reply, Request, Secret, Status};
 
 use super::{Outcome, finish, pin};
 use crate::{
@@ -171,6 +171,19 @@ pub async fn remove_machine(
              the one that you removed, with another name. Look with `murmur machines --room \
              {room}`, and remove it with `murmur machines remove <name> --room {room}`."
         ));
+    }
+    // Nobody can take a key back that was on it.
+    let ask = Request::Plane(PlaneAsk::Accounts);
+    if let Ok(Reply::PlaneAccounts { accounts }) = daemon.request(env, &ask).await {
+        for one in accounts {
+            if let Some(problem) = one.problem {
+                env.warn(&problem);
+                env.note(&format!(
+                    "`murmur plane key {}` gives it the new one.",
+                    one.name
+                ));
+            }
+        }
     }
     let mut done = format!("Removed {machine} from all your machines and rooms.");
     if stolen {

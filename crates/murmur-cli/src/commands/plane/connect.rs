@@ -1,7 +1,7 @@
 //! Connecting Plane in the terminal, in the five steps of the window and the page.
 //! The key is only in memory here, and only until murmur has it.
 
-use std::{fs::File, io::Read, path::Path, time::Duration};
+use std::{path::Path, time::Duration};
 
 use murmur_core::Label;
 use murmur_proto::{PlaneAsk, PlaneCheck, PlanePerson, Reply, Request, Secret, Status};
@@ -9,6 +9,7 @@ use tokio::time::sleep;
 
 use super::{
     address::{page, read},
+    key::{KEPT, KEY_PAGE, key_in, typed_key},
     projects,
 };
 use crate::{
@@ -18,7 +19,7 @@ use crate::{
         changes::{by_hand, code},
         finish,
     },
-    daemon::{Daemon, this_machine},
+    daemon::Daemon,
     prompt::Offer,
     text::{clean, count},
 };
@@ -30,10 +31,7 @@ const STEPS: [&str; 5] = [
     "Make a key",
     "Look at what was found",
 ];
-pub const KEY_PAGE: &str = "settings/profile/api-tokens";
 const TERMINAL: &str = "a terminal";
-/// Longer than any key of Plane.
-const MAX_KEY: u64 = 4096;
 /// Longer, in seconds, and somebody should decide whether to wait.
 const MAX_WAIT: u64 = 120;
 
@@ -44,7 +42,14 @@ const NOT_SENT: &str = "Never goes there: messages, questions and what agents do
 const READERS: &str = "Plane is not part of murmur. What is in a task can be read by everybody in \
                        that project and by whoever runs the server, and is not encrypted by murmur.";
 
-pub async fn run(env: &mut Env, address: Option<String>, key_file: Option<&Path>) -> Outcome {
+/// What was said on the command line.
+pub struct Wanted {
+    pub address: Option<String>,
+    pub name: Option<Label>,
+    pub switch: bool,
+}
+
+pub async fn run(env: &mut Env, wanted: Wanted, key_file: Option<&Path>) -> Outcome {
     by_hand(env)?;
     let mut daemon = Daemon::connect(env).await?;
     let status = daemon.status().await?;
@@ -52,7 +57,7 @@ pub async fn run(env: &mut Env, address: Option<String>, key_file: Option<&Path>
         return finish(env, &Reply::Done, crate::commands::NO_ROOM);
     }
     // What was typed is checked before anybody has to answer something.
-    let known = address.as_deref().map(read).transpose();
+    let known = wanted.address.as_deref().map(read).transpose();
     let known = known.map_err(|failure| CliError::Usage {
         message: failure.message,
         fix: failure.fix,
@@ -63,9 +68,19 @@ pub async fn run(env: &mut Env, address: Option<String>, key_file: Option<&Path>
          agents get their tasks from it, and you see them here and there. It takes about ten \
          minutes.",
     );
-    if let Some(now) = &status.plane {
+    // One whose key is not here yet gets it with this.
+    let is_used = status.plane.as_ref();
+    let is_used = is_used.filter(|plane| plane.connection.is_some());
+    if let Some(now) = is_used {
+        let what = match wanted.switch {
+            true => "It changes to the one that you connect now, and its tasks with it.",
+            false => {
+                "You connect a further account, and the room stays as it is. `--switch` changes \
+                 the room too. For a new key of the same account, use `murmur plane key`."
+            }
+        };
         env.note(&format!(
-            "This room is connected to {}/{} already. Going on gives murmur another key.",
+            "This room is connected to {}/{} already. {what}",
             clean(&now.address),
             clean(&now.workspace)
         ));
@@ -76,7 +91,7 @@ pub async fn run(env: &mut Env, address: Option<String>, key_file: Option<&Path>
     let is_own = whose(env)?;
     let (address, workspace) = place(env, known)?;
     account(env, &address, &workspace, is_own)?;
-    key_page(env, &status, &address, is_own);
+    key_page(env, &address, is_own);
     // Before the key, so that a wrong PIN does not cost a second paste.
     daemon.unlock(env, &status).await?;
     let (key, found) = look(env, &mut daemon, &address, &workspace, from_file).await?;
@@ -110,19 +125,39 @@ pub async fn run(env: &mut Env, address: Option<String>, key_file: Option<&Path>
         key,
         you,
         own_account: own_account || is_own,
+        name: wanted.name,
+        account: None,
+        switch: wanted.switch,
     });
-    let reply = loop {
-        match daemon.perform(env, &ask).await {
-            Err(error) if wait(env, &error).await => {}
-            reply => break reply?,
-        }
-    };
+    let reply = send(env, &mut daemon, &ask).await?;
+    if is_used.is_some() && !wanted.switch {
+        return finish(
+            env,
+            &reply,
+            "The account is connected. `murmur plane accounts` shows all, and `murmur plane use` \
+             chooses the one of a room.",
+        );
+    }
     finish(
         env,
         &reply,
         "Plane is connected. Next, choose the project of an agent with `murmur room project \
          <agent@machine>`, and turn tasks on with `murmur room tasks on`.",
     )
+}
+
+/// Goes on by itself if Plane only had too many requests.
+pub(super) async fn send(
+    env: &mut Env,
+    daemon: &mut Daemon,
+    ask: &Request,
+) -> Result<Reply, CliError> {
+    loop {
+        match daemon.perform(env, ask).await {
+            Err(error) if wait(env, &error).await => {}
+            reply => return reply,
+        }
+    }
 }
 
 /// Whether the Human wants to use their own account.
@@ -212,7 +247,7 @@ fn account(env: &mut Env, address: &str, workspace: &str, is_own: bool) -> Resul
     Ok(())
 }
 
-fn key_page(env: &mut Env, status: &Status, address: &str, is_own: bool) {
+fn key_page(env: &mut Env, address: &str, is_own: bool) {
     env.step();
     let keys = page(address, KEY_PAGE);
     if is_own {
@@ -226,16 +261,7 @@ fn key_page(env: &mut Env, status: &Status, address: &str, is_own: bool) {
         "2. Press “Add personal access token”. Call it murmur, without an end date. Plane shows \
          the key only once: copy it.",
     );
-    let main = status.roles.main.as_ref().map(|main| &main.machine);
-    let main = main.or_else(|| this_machine(status));
-    let main = main.map_or("the main machine", Label::as_str);
-    // `Roles::order` also has those that nobody named, and they get no key.
-    env.note(&format!(
-        "It is kept encrypted on {main} and on those that you named to stand in for it with \
-         `murmur main order`, and nowhere else. If the key has to go to another machine, \
-         murmur asks you first, see `murmur requests`. It never shows the key again, and no \
-         agent gets it."
-    ));
+    env.note(KEPT);
 }
 
 /// Waits until Plane takes requests again, if it only had too many. It counts them for
@@ -291,36 +317,6 @@ async fn look(
             Err(error) => return Err(error),
         }
     }
-}
-
-fn typed_key(env: &mut Env) -> Result<Secret, CliError> {
-    loop {
-        let key = env.plane_key()?;
-        if !key.0.is_empty() {
-            return Ok(key);
-        }
-        env.note("Paste the key, or stop with Ctrl+C.");
-    }
-}
-
-/// The first line of a file. Errors leave out the path: somebody may have pasted the
-/// key itself there.
-fn key_in(env: &Env, path: &Path) -> Result<Secret, CliError> {
-    let failed = |why: String| CliError::Usage {
-        message: format!("the file with the key cannot be read: {why}"),
-        fix: "give the path of a file that has only the key in it, or leave out --key-file and \
-              paste the key when murmur asks"
-            .into(),
-    };
-    let mut text = String::new();
-    File::open(env.absolute(path))
-        .and_then(|file| file.take(MAX_KEY).read_to_string(&mut text))
-        .map_err(|error| failed(error.kind().to_string()))?;
-    let key = text.lines().next().unwrap_or_default().trim();
-    if key.is_empty() {
-        return Err(failed("its first line is empty".into()));
-    }
-    Ok(Secret(key.into()))
 }
 
 fn show(env: &mut Env, found: &PlaneCheck) {

@@ -285,6 +285,14 @@ pub(super) const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
+        "room.project_used",
+        "An agent works in this project, so it belongs to the room.",
+        &[
+            "Give that agent another project first, with `murmur room project <agent@machine>`.",
+            "Then choose the projects of the room again.",
+        ],
+    ),
+    entry(
         "room.projects",
         "The agents of a room work in at most 10 projects of Plane.",
         &[

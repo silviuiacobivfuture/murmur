@@ -272,9 +272,12 @@ pub(crate) async fn handle(
         LoginAsk::Enter { rooms, password } => LoginReply::Rooms {
             rooms: rooms::enter(house, rooms, password, compared).await?,
         },
-        LoginAsk::Remove { machine, password } => LoginReply::Removed {
-            missed: lost::remove(house, &machine, password, compared).await?,
-        },
+        LoginAsk::Remove { machine, password } => {
+            let missed = lost::remove(house, &machine, password, compared).await?;
+            // It had the keys of Plane, and whoever asked hears of that at once.
+            plane::settle(house)?;
+            LoginReply::Removed { missed }
+        }
         LoginAsk::Forgot { new } => {
             lost::forgot(house, new).await?;
             LoginReply::State(info(house))

@@ -4,6 +4,11 @@ use super::{Explanation, entry};
 
 pub(super) const ENTRIES: &[Explanation] = &[
     entry(
+        "plane.account_unknown",
+        "You have no account in Plane with this name. It was disconnected, or has another name.",
+        &["Run `murmur plane accounts` to see them."],
+    ),
+    entry(
         "plane.address",
         "The address is not that of a Plane server.",
         &["Type the address that you open Plane with, such as https://plane.example.com."],
@@ -57,7 +62,15 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "Plane does not accept the key. It is wrong, expired or was deleted.",
         &[
             "Make a new one in Plane, under Profile settings, Personal access tokens.",
-            "Connect again in Settings, \"Tasks and Plane\".",
+            "Give it to murmur with `murmur plane key`, or in Settings, \"Tasks and Plane\".",
+        ],
+    ),
+    entry(
+        "plane.key_away",
+        "This room is connected to Plane, and no machine that has the key was on yet. Until version 0.8 the key was only on some of your machines. Now all of them have it, as soon as they meet one that does.",
+        &[
+            "Turn on the machine on which you connected Plane. The key comes by itself.",
+            "Or type the key once with `murmur plane connect`. It then goes to all your machines.",
         ],
     ),
     entry(
@@ -69,18 +82,23 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "plane.key_lost",
-        "A machine that had the key of Plane was removed from the room. It may still have the key.",
+        "A machine that had the key of Plane is not yours any more. It may still have a copy, and murmur cannot take that back. With it somebody can read and change your tasks.",
         &[
             "Make a new key in Plane and delete the old one there.",
-            "Connect again in Settings, \"Tasks and Plane\", with the new key.",
+            "Give it to murmur once, with `murmur plane key`. All your machines get it.",
         ],
     ),
     entry(
+        "plane.name_taken",
+        "Another one of your accounts in Plane has this name.",
+        &["Choose another name, or rename that one with `murmur plane rename`."],
+    ),
+    entry(
         "plane.no_key",
-        "No machine that may ask Plane now has its key. Only the main machine asks, and those that stand in for it. Each of them gets the key only after you allow it on a machine that has the key.",
+        "No machine that is on now has the key of Plane for this room.",
         &[
-            "On a machine that has the key, run `murmur requests` and say yes to the entry about the key.",
-            "Or switch the main machine on. What waits is sent then.",
+            "Turn on a machine that has it. `murmur plane` shows which ones do.",
+            "Or type the key once with `murmur plane connect`. It then goes to all your machines.",
         ],
     ),
     entry(
@@ -123,9 +141,12 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &["If agents do not need a project, make it private in its settings in Plane."],
     ),
     entry(
-        "plane.other",
-        "The key was typed for another Plane than the one that this room has now. murmur never sends a key to an address that it was not typed for, so it asks nobody.",
-        &["Connect the room again, with a key for its Plane."],
+        "plane.other_account",
+        "The new key belongs to another account than the one that it should be for. A new key replaces the old one of the same account only, so that it stays clear who wrote the tasks.",
+        &[
+            "Sign in to Plane as that account, and make the key there.",
+            "Or connect this one as a further account, with `murmur plane connect`.",
+        ],
     ),
     entry(
         "plane.own_account",
@@ -137,8 +158,10 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "plane.project",
-        "No agent of this room works in this project. Each agent only reaches the one that you chose for it.",
-        &["Choose it for an agent with `murmur room project <agent@machine>`."],
+        "This project does not belong to this room. Each agent only reaches the one that you chose for it.",
+        &[
+            "Add it with `murmur plane projects`, or give it to an agent with `murmur room project <agent@machine>`.",
+        ],
     ),
     entry(
         "plane.state",
