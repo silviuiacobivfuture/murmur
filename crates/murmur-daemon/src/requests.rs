@@ -185,10 +185,7 @@ pub(crate) async fn handle(
             running,
         } => {
             hub.update(|engine| match running {
-                true => {
-                    limits::starts_subagent(engine, &claude_session)?;
-                    engine.subagent_runs(&claude_session, &id, &kind, now())
-                }
+                true => subagents::runs(engine, &claude_session, &id, &kind),
                 false => engine.subagent_ended(&claude_session, &id, SubagentEnd::Done, "", now()),
             })?;
             Reply::Done

@@ -51,6 +51,8 @@ fn agents_of(status: &Status, room: &str) -> Vec<String> {
 async fn claudes_of_another_machine_are_found_and_put_into_its_rooms() {
     let (a, mut b, mut human) = open().await;
     let claude = Claude::install(&mut b, quick()).await;
+    // The first one leads the room, and the lead stays.
+    a.enable("sa", "boss").await;
     b.enable(HOME, "api").await;
     a.until("beta is back", all_online(2)).await;
     let there = |change: Request, room: Option<&str>| wanted(change, room, false, None);
@@ -110,6 +112,9 @@ async fn moves_wait_for_a_machine_that_is_off_each_for_itself() {
         wanted(create("work", FirstPin::None), None, false, None),
     )
     .await;
+    // The first one leads the room, and the lead stays.
+    a.enable("sa", "boss").await;
+    b.until("the lead", |status| status.lead.is_some()).await;
     b.enable(HOME, "api").await;
     b.enable(FREE, "web").await;
     b.stop().await;

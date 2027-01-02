@@ -99,7 +99,8 @@ fn picture(engine: &Engine, kept: Kept) -> Now {
         let all = kept.present().map(|(one, _)| {
             let holders = one.holders.iter();
             let wanted = holders.filter(|(id, _)| engine.is_member(*id) == is_here);
-            let names = wanted.map(|(_, name)| name.clone()).collect::<Vec<_>>();
+            let mut names = wanted.map(|(_, name)| name.clone()).collect::<Vec<_>>();
+            names.sort();
             (one.id.clone(), names)
         });
         all.filter(|(_, names)| !names.is_empty()).collect()

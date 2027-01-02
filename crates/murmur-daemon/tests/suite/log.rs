@@ -239,9 +239,10 @@ async fn a_copy_says_what_was_offered_and_stays_one_line() {
 
     let all = records(&a);
     let all = of(&all, LogPart::Clipboard);
-    let [good, odd, failed] = all[..] else {
+    let [good, odd, failed, silent] = all[..] else {
         panic!("{all:#?}");
     };
+    assert_eq!(silent.code, "notify.unavailable");
     assert_eq!(good.level, LogLevel::Info);
     assert!(good.text.starts_with("Shared from the clipboard: 2 files"));
     assert_eq!(odd.level, LogLevel::Warning, "the files were not seen");

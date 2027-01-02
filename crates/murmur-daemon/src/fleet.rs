@@ -134,9 +134,8 @@ impl Fleet {
                 facts.use_codes(Codes::New);
                 lock(&self.facts).insert(machine, facts);
             }
-            // Something unreadable is ignored. The machine still works.
+            // Something unreadable is ignored, but nobody believes what is from before.
             None if self.heard_since(machine, since) => return,
-            // But nobody should wait for more, nor believe what is from before.
             None => _ = lock(&self.facts).remove(&machine),
         }
         lock(&self.heard).insert(machine, Instant::now());
@@ -203,6 +202,7 @@ impl Fleet {
             own,
             tunes: drive::tuned(&self.drive, engine),
             limits: limits::facts(engine),
+            hues: engine.hues(),
             used: Some(limits::used_facts(engine)),
             start_tune: drive::start_tune(engine).ok().filter(|(at, _)| *at > 0),
         }

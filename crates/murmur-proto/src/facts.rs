@@ -93,6 +93,12 @@ pub struct Facts {
     /// With what new agents of the room start, and when that was set.
     #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "readable")]
     pub start_tune: Option<(u64, Tune)>,
+    /// The colour of each agent.
+    #[serde(
+        skip_serializing_if = "BTreeMap::is_empty",
+        deserialize_with = "readable_values"
+    )]
+    pub hues: BTreeMap<Label, u8>,
     /// What agents with a limit did since the last word of the Human, and which of them
     /// stopped. Only for own machines.
     #[serde(

@@ -3,6 +3,7 @@
 use murmur_proto::Request;
 
 use crate::common::{
+    asking::turn,
     claude::{NEW, follows, human, leads, may_follow, report},
     pair,
 };
@@ -33,6 +34,7 @@ async fn a_machine_that_leaves_ends_its_lead_and_another_one_starts() {
 async fn a_free_agent_leads_at_once_when_the_machine_of_the_lead_leaves() {
     let (a, b, claude) = may_follow(follows()).await;
     b.enable("sb", "two").await;
+    b.ask(turn("sb", false)).await.unwrap();
     human(&a, Request::Leave).await.unwrap();
     b.until("two leads", leads("two@beta")).await;
     assert!(claude.calls("--bg").is_empty());

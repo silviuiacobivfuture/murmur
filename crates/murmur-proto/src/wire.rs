@@ -1,5 +1,7 @@
 //! Messages between machines.
 
+mod agents;
+
 use std::{fmt, net::SocketAddr};
 
 use murmur_core::{Entry, Label, MachineId, Timestamp, VersionVector};
@@ -129,7 +131,7 @@ pub enum PeerMessage {
     /// Everything the sender has stored. Lets the peer stop resending.
     Stored(VersionVector),
     /// The sender's current agents. Replaces its previous list.
-    Agents(Vec<AgentInfo>),
+    Agents(#[serde(with = "agents")] Vec<AgentInfo>),
     /// The password verifier. The latest change wins.
     Verifier { changed: u64, bytes: Vec<u8> },
     /// The PIN's hash, or `None` if there is no PIN. The latest change wins.
