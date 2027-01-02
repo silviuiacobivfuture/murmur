@@ -7,6 +7,8 @@ on:
   merge_group:
   # The release workflow runs all of this first.
   workflow_call:
+  # By hand, to try the computers that the variables name.
+  workflow_dispatch:
 
 permissions:
   contents: read
