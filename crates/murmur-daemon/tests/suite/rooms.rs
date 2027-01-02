@@ -61,6 +61,16 @@ fn enable(claude: &str, switch: bool) -> Request {
     }
 }
 
+fn named(claude: &str, name: &str) -> Request {
+    Request::EnableAgent {
+        claude_session: claude.into(),
+        name: Some(name.parse().unwrap()),
+        title: None,
+        folder: "/work".into(),
+        switch: false,
+    }
+}
+
 /// To the worker on a machine, with its name as the text.
 fn send(machine: &str) -> Request {
     Request::Send {
@@ -185,6 +195,8 @@ async fn another_room_has_to_be_asked_for_by_a_new_name() {
 async fn an_agent_is_in_one_room_until_the_human_moves_it() {
     let (a, _b, c) = two().await;
     let (mut home, mut office) = (with(&a, "home").await, with(&a, "office").await);
+    // The first one leads the room, and a lead stays.
+    home.request(&named("l", "first")).await.unwrap();
     home.request(&enable("s", false)).await.unwrap();
     let refused = office.request(&enable("s", false)).await.unwrap_err();
     assert_eq!(refused.failure().code, "agent.elsewhere");
@@ -205,7 +217,7 @@ async fn an_agent_is_in_one_room_until_the_human_moves_it() {
         let shown = status.rooms.iter();
         shown.map(|s| s.agents.len()).collect::<Vec<_>>()
     };
-    assert_eq!(agents(&a.status().await), [0, 1]);
+    assert_eq!(agents(&a.status().await), [1, 1]);
 
     // A message from the other room's machine arrives without more ado.
     let send = Request::Send {

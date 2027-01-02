@@ -1,6 +1,8 @@
 //! What logs a place in: only the password of the Human, compared for a request that was
 //! carried out. Here is every request with a password, a PIN or another secret.
 
+mod backup;
+
 use std::collections::BTreeSet;
 
 use murmur_core::Label;
@@ -169,9 +171,7 @@ async fn only_the_password_of_the_human_logs_in() {
     let mut tried = names(all);
     // Those of a program and not of the Human, or for a phone.
     // The key of `ssh connect` is a public one.
-    // Only the page signs in, see `page_sign_in_attacks`.
-    let others = ["open_dialog ", "handover ", "ssh connect", "page sign_in"];
-    tried.extend(others.map(String::from));
+    tried.extend(["open_dialog ", "handover ", "ssh connect"].map(String::from));
     let secrets = ["password", "pin", "current", "new", "key", "code", "token"];
     for line in include_str!("../../../murmur-proto/tests/frozen/requests.txt").lines() {
         let json: serde_json::Value = serde_json::from_str(line).unwrap();
@@ -265,7 +265,25 @@ fn without_a_pin(join: Request) -> Vec<Row> {
         account: None,
         switch: false,
     });
-    vec![
+    let log = |password: &str| {
+        let password = secret(password);
+        Request::Log(LogAsk::Open { password })
+    };
+    let drive = Request::Drive(DriveAsk::Change {
+        agent: "api@alpha".parse().unwrap(),
+        change: Box::new(ClaudeChange::RemoveServer {
+            name: "db".into(),
+            scope: ClaudeScope::Folder,
+        }),
+        sure: true,
+        password: some(PASSWORD),
+    });
+    let sign_in = Request::Page(PageAsk::SignIn {
+        password: secret(PASSWORD),
+        name: label("pixel"),
+        from: "127.0.0.1".parse().unwrap(),
+    });
+    let rows = vec![
         (log_in(WRONG, false), "pair.rejected", false),
         (log_in(PASSWORD, false), "done", true),
         // Only for that connection.
@@ -311,7 +329,14 @@ fn without_a_pin(join: Request) -> Vec<Row> {
         (check, "login.needed", false),
         (connect, "login.needed", false),
         (starts, "machine.unknown", false),
-    ]
+        // It opens the log, and nothing else.
+        (log(WRONG), "pair.rejected", false),
+        (log(PASSWORD), "done", false),
+        (drive, "login.needed", false),
+        // Only the page hands a password over, since it alone knows where somebody is.
+        (sign_in, "control.locked", false),
+    ];
+    rows.into_iter().chain(backup::rows()).collect()
 }
 
 /// The first password is chosen, and not compared with anything.
