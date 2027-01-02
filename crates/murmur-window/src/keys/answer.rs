@@ -87,13 +87,13 @@ pub fn open_card(app: &mut App, card: Option<inbox::Key>) {
 
 /// Goes to the next one. Where one card fills the window, it turns that.
 pub fn step(app: &mut App, ctx: &Context, by: isize) -> bool {
-    let is_one = app.view == View::Home && !app.herdr.is_open && theme::small(ctx);
+    let is_one = app.view == View::Home && app.has_view() && theme::small(ctx);
     is_one && home::step(app, ctx, by) || marks::step(ctx, by)
 }
 
 /// The marked card, if it has questions of Claude, and whether a key may act on it now.
 fn marked_questions(app: &App, ctx: &Context) -> Option<(InboxItem, bool)> {
-    if app.view != View::Home || app.herdr.is_open {
+    if app.view != View::Home || !app.has_view() {
         return None;
     }
     let (entry, seen) = marked_entry(app, ctx)?;

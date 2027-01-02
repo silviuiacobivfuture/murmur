@@ -50,7 +50,7 @@ pub struct Wait {
 }
 
 /// What is on screen in `View::Shared`.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Open {
     pub key: String,
     pub agent: Option<Address>,

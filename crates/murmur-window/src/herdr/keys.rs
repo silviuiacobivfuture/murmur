@@ -6,6 +6,7 @@ use eframe::egui::{Context, Event, Key, Modifiers, Plugin, Popup, RawInput};
 use super::{Mode, actions::Act, commands::COMMANDS, dialogs::Dialog, look, tree::Way};
 use crate::{
     app::App,
+    kit::marks::{self, Scroll},
     overlays::{Overlay, finder::Finder},
 };
 
@@ -171,7 +172,7 @@ impl App {
                     skips_text = true;
                     let is_held = repeat && is_prefix(&event);
                     if !is_held {
-                        self.herdr_key(key, modifiers);
+                        self.herdr_key(ctx, key, modifiers);
                     }
                 }
                 // Some keyboards write a sign without naming its key.
@@ -184,7 +185,7 @@ impl App {
         }
     }
 
-    fn herdr_key(&mut self, key: Key, modifiers: Modifiers) {
+    fn herdr_key(&mut self, ctx: &Context, key: Key, modifiers: Modifiers) {
         let name = name_of(key, modifiers);
         if self.herdr.menu.is_some() {
             return self.menu_key(&name);
@@ -210,7 +211,7 @@ impl App {
                 }
                 None => {}
             },
-            Mode::Copy => self.copy_key(&name),
+            Mode::Copy => self.copy_key(ctx, &name),
         }
     }
 
@@ -270,14 +271,17 @@ impl App {
         }
     }
 
-    fn copy_key(&mut self, name: &str) {
+    fn copy_key(&mut self, ctx: &Context, name: &str) {
         const EVERYTHING: f32 = 1e7;
         const LINES: f32 = 40.0;
-        let who = self.pane_now().and_then(|pane| self.who_in(&pane));
-        let Some(who) = who.filter(|_| !["escape", "q", "enter"].contains(&name)) else {
+        const PAGE: f32 = 400.0;
+        let pane = self.pane_now().filter(|pane| !pane.is_empty());
+        let Some(pane) = pane.filter(|_| !["escape", "q", "enter"].contains(&name)) else {
             return self.set_mode(Mode::Usual);
         };
-        let page = self.feed_height(&who);
+        // The list of a view scrolls by pages of its own.
+        let who = self.who_in(&pane);
+        let page = who.as_ref().map_or(PAGE, |who| self.feed_height(who));
         let by = match name {
             "j" | "down" => LINES,
             "k" | "up" => -LINES,
@@ -289,12 +293,15 @@ impl App {
             "shift+g" | "end" => EVERYTHING,
             _ => return,
         };
-        self.scroll_feed(&who, by);
+        match who {
+            Some(who) => self.scroll_feed(&who, by),
+            None => marks::scroll(ctx, Scroll::Lines(by / LINES)),
+        }
     }
 
-    /// The keys that count without Ctrl+B.
+    /// The keys that count without Ctrl+B. A view has all those of the window.
     pub(crate) fn herdr_shortcuts(&mut self, ctx: &Context) {
-        if self.overlay.is_some() {
+        if self.overlay.is_some() || !self.types_beside() {
             return;
         }
         let pressed = |modifiers: Modifiers, key: Key| {
@@ -318,7 +325,7 @@ impl App {
             } else if self.typing {
                 // The first Escape leaves the field.
                 self.herdr.wants = Some((self.tab().focus, super::Where::Feed));
-            } else if !self.herdr.is_choosing {
+            } else if !self.herdr.is_choosing && self.moving.menu.is_none() {
                 self.close(ctx);
             }
         }

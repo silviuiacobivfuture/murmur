@@ -361,7 +361,7 @@ fn all_settings(app: &mut App, ui: &mut Ui) -> Next {
     });
     let all = Button::new("All settings of murmur").icon(icons::GEAR);
     if ui.add(all).clicked() {
-        app.set_layout(Layout::Murmur);
+        app.overlay = None;
         app.go(View::Settings);
         return Next::Close;
     }

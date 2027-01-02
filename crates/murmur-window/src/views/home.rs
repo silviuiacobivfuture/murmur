@@ -208,7 +208,7 @@ pub fn who_asks(app: &App, room: &str, item: &Item) -> Option<Address> {
 /// its card.
 pub fn its_work(app: &mut App, ui: &mut Ui, room: &str, who: Option<Address>) {
     // There the work is beside the card.
-    let Some(who) = who.filter(|_| !app.herdr.is_open) else {
+    let Some(who) = who.filter(|_| app.has_view()) else {
         return;
     };
     let name = format!("See the work of {}", app.words_in(room, &who));
@@ -226,7 +226,7 @@ pub fn its_work(app: &mut App, ui: &mut Ui, room: &str, who: Option<Address>) {
 
 /// The same below everything else.
 pub fn its_work_below(app: &mut App, ui: &mut Ui, room: &str, who: Option<Address>) {
-    if who.is_some() && !app.herdr.is_open && !Shares::is_key(room) {
+    if who.is_some() && app.has_view() && !Shares::is_key(room) {
         kit::small_controls(ui, |ui| {
             its_work(app, ui, room, who);
         });

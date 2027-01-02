@@ -66,21 +66,25 @@ pub fn of_pane(app: &mut App, pane: &Pane) -> About {
     let name = app.pane_title(pane);
     let is_small = app.herdr.is_small;
     let tab = app.tab();
+    let (focus, is_zoomed) = (tab.focus, tab.zoom);
     let is_last = tab.root.panes().len() < 2;
     let (id, shows) = (pane.id, pane.shows.is_some());
-    let zoom = if tab.zoom { "Unzoom" } else { "Zoom" };
+    let who = app.who_in(pane);
+    let is_known = who.is_some_and(|who| app.model.agent(&who).is_some());
+    let zoom = if is_zoomed { "Unzoom" } else { "Zoom" };
     About {
         name,
         items: items([
             Some(("Rename pane", Act::RenamePane(Some(id)))),
             (!pane.name.is_empty()).then_some(("Clear pane name", Act::ClearName(id))),
-            shows.then_some(("Show another agent", Act::Another(id))),
-            (id != tab.focus).then_some(("Swap with focused pane", Act::SwapWith(id))),
+            (!pane.is_empty()).then_some(("Show something else", Act::Another(id))),
+            (id != focus).then_some(("Swap with focused pane", Act::SwapWith(id))),
             Some(("Split right", Act::Split(Cut::Right, Some(id)))),
             Some(("Split down", Act::Split(Cut::Down, Some(id)))),
             (!is_last).then_some((zoom, Act::Zoom(Some(id)))),
             (!is_last && !is_small).then_some(("Resize", Act::Resize(id))),
-            shows.then_some(("Open in murmur", Act::InMurmur(Some(id)))),
+            shows.then_some(("Open its page", Act::Page(Some(id)))),
+            is_known.then_some(("More for this agent", Act::More(id))),
             Some(("Close pane", Act::ClosePane(Some(id)))),
         ]),
     }
@@ -98,6 +102,8 @@ pub fn of_murmur(app: &App) -> About {
         name: "murmur".into(),
         items: items([
             Some(("goto", Act::Goto)),
+            Some(("find anything, or do it", Act::Find)),
+            Some(("views", Act::Views)),
             Some(("settings", Act::Settings)),
             Some(("keybinds", Act::Keys)),
             (waiting > 0).then_some((format!("{waiting} waiting for you").as_str(), Act::Waiting)),

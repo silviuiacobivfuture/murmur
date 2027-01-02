@@ -95,6 +95,8 @@ impl Space {
 pub struct Spaces {
     pub width: f32,
     pub has_sidebar: bool,
+    /// Whether the sidebar lists the views.
+    pub has_views: bool,
     /// How much of the sidebar the workspaces get.
     pub share: f32,
     pub marks: Marks,
@@ -109,6 +111,7 @@ impl Default for Spaces {
         Self {
             width: USUAL_WIDTH,
             has_sidebar: true,
+            has_views: true,
             share: 0.5,
             marks: Marks::default(),
             sort: Sort::default(),
@@ -128,6 +131,7 @@ impl Spaces {
         Pane {
             id: self.next_id(),
             shows,
+            place: None,
             name: String::new(),
         }
     }

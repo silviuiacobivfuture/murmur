@@ -139,7 +139,7 @@ pub struct Count {
     pub number: usize,
     pub what: &'static str,
     /// Agents stand still because of it.
-    urgent: bool,
+    pub urgent: bool,
 }
 
 impl Count {
@@ -159,7 +159,7 @@ impl Count {
         }
     }
 
-    fn label(&self, view: View) -> String {
+    pub fn label(&self, view: View) -> String {
         match self.number {
             0 => view.name().to_owned(),
             number => format!("{}, {number} {}", view.name(), self.what),

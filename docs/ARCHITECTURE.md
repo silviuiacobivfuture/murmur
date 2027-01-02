@@ -1381,6 +1381,11 @@ in the browser.
 - It looks like the window: same font, icons, wording and layout. `crates/murmur-web`
   has one file for each view, as `crates/murmur-window` does. A change to one belongs
   in the other as well.
+- The layout herdr has no views of its own. A pane holds an agent or a view, and the view is drawn by
+  the code of the usual layout: `page/herdr/views.js` and `murmur-window/src/herdr/views.rs`. One
+  view is live at a time, the others keep their place. Whatever opens a view goes through `openView`
+  or `App::go`, so a new view, action or sheet is in herdr by itself. `tests/herdr-all.mjs` and
+  `tests/herdr_all.rs` go through the lists of views, actions and keys.
 - Answers are compressed. A browser keeps the page's own files, so that they open while
   the machine is off. Each answer names the version of the page (`x-murmur-page`), and
   an old page loads itself again. What belongs to the room is never kept. After a

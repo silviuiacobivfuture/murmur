@@ -23,7 +23,8 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     undo_text(app, ui.ctx());
     sent(app, ui.ctx());
     if app.herdr.is_open {
-        return crate::herdr::show(app, ui);
+        crate::herdr::show(app, ui);
+        return result(app, ui.ctx());
     }
     let p = Palette::of(ui);
     let narrow = theme::is_narrow(ui.ctx());

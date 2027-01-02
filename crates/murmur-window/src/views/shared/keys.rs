@@ -29,7 +29,7 @@ pub fn may_answer(app: &App) -> bool {
 
 /// The card that is marked, if it can be answered.
 fn marked(app: &App, ctx: &Context) -> Option<(Arc<Borrowed>, EntryId)> {
-    if !matches!(app.view, View::Home | View::Shared) || app.herdr.is_open {
+    if !matches!(app.view, View::Home | View::Shared) || !app.has_view() {
         return None;
     }
     let mark = marks::marked(ctx)?;

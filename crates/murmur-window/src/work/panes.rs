@@ -13,7 +13,10 @@ use murmur_core::Address;
 use murmur_proto::At;
 
 use super::{Work, reading::Asked, track::Part};
-use crate::{app::App, names::Renames};
+use crate::{
+    app::{App, View},
+    names::Renames,
+};
 
 const BUSY_EVERY: Duration = Duration::from_secs(4);
 const QUIET_EVERY: Duration = Duration::from_secs(15);
@@ -35,6 +38,9 @@ pub struct Feeds {
     first: Option<(Address, Instant)>,
     /// Who can be seen.
     pub on_screen: Vec<Address>,
+    /// Whether the view of the work waits for news, and else when it asks again.
+    waits: bool,
+    due: Option<Instant>,
 }
 
 impl Feeds {
@@ -115,7 +121,9 @@ impl App {
             feeds.entry(who.clone()).or_insert_with(new);
         }
         panes.retain(|who| self.may_read(who));
-        if panes.is_empty() {
+        let viewed = self.viewed_work(is_seen && !is_covered);
+        if panes.is_empty() && viewed.is_none() {
+            self.leave_work();
             return self.rest_feeds();
         }
         self.link.control.work.show(true);
@@ -123,6 +131,42 @@ impl App {
         let focused = focused.filter(|who| panes.contains(who));
         self.follow_first(ctx, focused.as_ref(), now);
         self.go_round(ctx, &panes, focused.as_ref(), now);
+        self.follow_viewed(ctx, viewed, now);
+    }
+
+    /// Whose work the open view shows, if that can be read.
+    fn viewed_work(&self, is_seen: bool) -> Option<Address> {
+        let who = self.work.who.clone();
+        who.filter(|who| {
+            is_seen && self.has_view() && self.view == View::Work && self.may_read(who)
+        })
+    }
+
+    /// Reads for the view of the work, which waits for news only with the focus.
+    fn follow_viewed(&mut self, ctx: &Context, viewed: Option<Address>, now: Instant) {
+        let has_focus = !self.types_beside();
+        if let Some(poll) = self.work.poll.filter(|_| viewed.is_none() || !has_focus)
+            && self.herdr.feeds.waits
+        {
+            self.work.poll = None;
+            self.work.asked.remove(&poll);
+            self.link.control.work.skip();
+        }
+        self.herdr.feeds.waits = has_focus && viewed.is_some();
+        let Some(who) = viewed else { return };
+        if has_focus {
+            self.follow_work(ctx, &who);
+        } else {
+            self.follow_subagents(ctx, &who);
+            let due = self.herdr.feeds.due.filter(|due| *due > now);
+            if let Some(due) = due {
+                ctx.request_repaint_after(due - now);
+            } else if self.work.poll.is_none() {
+                self.herdr.feeds.due = Some(now + BUSY_EVERY);
+                self.look_once(&who);
+            }
+        }
+        self.follow_talks(ctx);
     }
 
     /// Everybody who has a pane in the shown workspace, in any tab.

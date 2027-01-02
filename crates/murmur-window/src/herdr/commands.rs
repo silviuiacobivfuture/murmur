@@ -1,6 +1,7 @@
 //! What can be done after Ctrl+B.
 
 use super::{Mode, actions::Act, tree::Cut};
+use crate::view::View;
 
 /// A key after Ctrl+B: its group, its name, what it does in words, and that.
 /// Those without an action stand for several keys.
@@ -27,10 +28,11 @@ const fn key(
 
 const GLOBAL: &str = "global";
 const NAVIGATION: &str = "navigation";
+const VIEWS: &str = "views";
 const TABS: &str = "workspaces / tabs";
 const PANES: &str = "panes";
 
-pub static COMMANDS: [Command; 29] = [
+pub static COMMANDS: [Command; 32] = [
     key(GLOBAL, "?", "keybinds", Some(Act::Keys)),
     key(GLOBAL, "s", "settings", Some(Act::Settings)),
     key(GLOBAL, "q", "exit: back to murmur", Some(Act::Detach)),
@@ -44,6 +46,14 @@ pub static COMMANDS: [Command; 29] = [
         Some(Act::Enter(Mode::Navigate)),
     ),
     key(NAVIGATION, "g", "goto", Some(Act::Goto)),
+    key(
+        VIEWS,
+        "a",
+        "find anything: each view, agent, room and action",
+        Some(Act::Find),
+    ),
+    key(VIEWS, "m", "choose a view", Some(Act::Views)),
+    key(VIEWS, "i", "the Inbox", Some(Act::View(View::Home))),
     key(TABS, "shift+n", "new workspace", Some(Act::NewSpace)),
     key(
         TABS,
@@ -87,7 +97,7 @@ pub static COMMANDS: [Command; 29] = [
     key(
         PANES,
         "e",
-        "open the agent in murmur",
-        Some(Act::InMurmur(None)),
+        "open the page of the agent",
+        Some(Act::Page(None)),
     ),
 ];

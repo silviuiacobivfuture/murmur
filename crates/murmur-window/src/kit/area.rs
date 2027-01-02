@@ -9,7 +9,7 @@ use crate::{
 /// of what is right of the navigation.
 pub fn space_beside(ui: &Ui, width: f32) -> f32 {
     let least = match theme::is_narrow(ui.ctx()) {
-        _ if ui.ctx().content_rect().width() < 360.0 => 12.0,
+        _ if theme::width(ui.ctx()) < 360.0 => 12.0,
         true => 16.0,
         false => 32.0,
     };

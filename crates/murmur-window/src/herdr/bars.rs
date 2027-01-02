@@ -100,30 +100,3 @@ pub fn mode_bar(app: &App, ui: &mut Ui, place: Rect) -> f32 {
     }
     height
 }
-
-/// Says for a moment what happened.
-pub fn toast(app: &App, ui: &Ui, all: Rect) {
-    let Some(done) = app.notices.shown(ui.ctx()) else {
-        return;
-    };
-    egui::Area::new(Id::unique("herdr toast"))
-        .order(egui::Order::Foreground)
-        .pivot(egui::Align2::RIGHT_BOTTOM)
-        .fixed_pos(all.max - vec2(12.0, 32.0))
-        .interactable(false)
-        .show(ui.ctx(), |ui| {
-            let p = Palette::of(ui);
-            egui::Frame::new()
-                .fill(p.page)
-                .stroke(Stroke::new(1.0, p.accent))
-                .inner_margin(egui::Margin::symmetric(12, 6))
-                .show(ui, |ui| {
-                    ui.set_max_width(all.width() - 52.0);
-                    let mut job = egui::text::LayoutJob::default();
-                    let format = |color| egui::TextFormat::simple(look::regular(), color);
-                    job.append("● ", 0.0, format(look::extra(ui).teal));
-                    job.append(&done.text, 0.0, format(p.text));
-                    ui.add(egui::Label::new(job).wrap());
-                });
-        });
-}

@@ -60,7 +60,6 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     let main = main.with_min_y(main.top() + if used > 0.0 { used + 4.0 } else { 0.0 });
     let main = main.with_max_y(main.bottom() - bars::mode_bar(app, ui, main));
     panes::show(app, ui, main);
-    bars::toast(app, ui, all);
     menus::show(app, ui);
 }
 

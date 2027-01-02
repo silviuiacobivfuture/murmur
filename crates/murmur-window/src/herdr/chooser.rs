@@ -1,15 +1,18 @@
-//! An empty pane asks which agent it shall show.
+//! An empty pane asks which agent or view it shall show.
 
 use eframe::egui::{Id, Rect, Ui, UiBuilder, vec2};
 
 use super::{
     Where,
+    actions::Act,
     look::{self, LINE, NARROW},
     parts::{arrows, bit, row, rows, say, write, write_named, write_right},
     tree::Id as PaneId,
+    views, ways,
 };
 use crate::{
     app::App,
+    navigation::Count,
     theme::{self, Palette},
     views::joining,
 };
@@ -23,6 +26,8 @@ pub fn show(app: &mut App, ui: &mut Ui, area: Rect, pane: PaneId) {
     let ch = look::ch(ui);
     let agents = app.herdr.agents.clone();
     let choices = app.choices();
+    let all: Vec<_> = views::all().collect();
+    let count = choices.len() + all.len();
     let wants = app.herdr.takes_keys(ui, pane);
     if let Some((_, Where::Best)) = wants {
         ui.memory_mut(|memory| memory.request_focus(id(pane, 0)));
@@ -34,17 +39,18 @@ pub fn show(app: &mut App, ui: &mut Ui, area: Rect, pane: PaneId) {
     let height = theme::pressable(ui, if is_narrow { 2.0 * LINE + 2.0 } else { 26.0 });
     let head = 2.0 * LINE + 8.0;
     let mut chosen = None;
+    let mut opened = None;
     let mut has_focus = false;
     rows(
         ui,
         place,
         "herdr choices",
-        (head, height, choices.len()),
+        (head, height, count),
         |ui, index, area| {
             let line = area.shrink2(vec2(ch, 0.0));
             let Some(index) = index else {
                 let line = line.with_max_y(line.top() + LINE);
-                let ask = "Which agent shall this pane show?";
+                let ask = "What shall this pane show?";
                 say(ui, line, &[bit(ask, p.warn).bold()]);
                 let help = match choices.is_empty() {
                     true => "No agent is enabled in this workspace yet.",
@@ -54,9 +60,14 @@ pub fn show(app: &mut App, ui: &mut Ui, area: Rect, pane: PaneId) {
                 say(ui, below, &[bit(help, p.faint)]);
                 return;
             };
-            let agent = &agents[choices[index]];
-            let word = agent.state.word();
-            let name = format!("{}, {}, {word}", agent.title, agent.who);
+            let agent = choices.get(index).map(|at| &agents[*at]);
+            let name = match agent {
+                Some(agent) => format!("{}, {}, {}", agent.title, agent.who, agent.state.word()),
+                None => {
+                    let view = all[index - choices.len()];
+                    Count::of(app, view).label(view)
+                }
+            };
             let response = row(ui, area, id(pane, index), false, &name);
             if response.has_focus() {
                 has_focus = true;
@@ -65,7 +76,16 @@ pub fn show(app: &mut App, ui: &mut Ui, area: Rect, pane: PaneId) {
                 let kind = eframe::egui::StrokeKind::Inside;
                 ui.painter().rect_stroke(area, 0.0, stroke, kind);
             }
-            arrows(ui, &response, index, choices.len(), |index| id(pane, index));
+            arrows(ui, &response, index, count, |index| id(pane, index));
+            let Some(agent) = agent else {
+                let view = all[index - choices.len()];
+                ways::write_view(app, ui, line.with_max_y(line.top() + LINE), view, true);
+                if response.clicked() {
+                    opened = Some(view);
+                }
+                return;
+            };
+            let word = agent.state.word();
             let color = agent.state.color(ui);
             let sign = agent.state.sign(app.herdr.spaces.marks);
             write(ui, line, &[bit(sign, color)]);
@@ -85,10 +105,16 @@ pub fn show(app: &mut App, ui: &mut Ui, area: Rect, pane: PaneId) {
     if let Some(chosen) = chosen {
         app.fill_pane(pane, chosen);
     }
+    if let Some(view) = opened {
+        app.focus_pane(pane, false);
+        app.herdr_act(Act::View(view));
+    }
     if choices.is_empty()
         && let Some(missing) = joining::missing(&app.model, "", &[])
     {
-        let place = place.shrink2(vec2(ch, 0.0)).translate(vec2(0.0, head));
+        let place = place
+            .shrink2(vec2(ch, 0.0))
+            .translate(vec2(0.0, head + height * count as f32));
         let place = place.with_max_y(area.bottom());
         let mut ui = ui.new_child(UiBuilder::new().id_salt("missing").max_rect(place));
         joining::explain(&mut ui, &missing, &joining::command(&app.model));

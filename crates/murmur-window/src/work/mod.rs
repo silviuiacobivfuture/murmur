@@ -146,6 +146,13 @@ impl App {
     /// Shows what an agent did. Of an agent of another Human, only what it
     /// exchanged with others can be seen.
     pub fn open_work(&mut self, who: Address) {
+        self.turn_work(who);
+        self.go(View::Work);
+        self.overlay = None;
+    }
+
+    /// The view of the work is about this agent from now on.
+    pub(crate) fn turn_work(&mut self, who: Address) {
         if self.work.who.as_ref() != Some(&who) {
             let is_foreign = self.machine_of(&who).is_some_and(|m| m.is_foreign);
             self.leave_work();
@@ -157,8 +164,6 @@ impl App {
                 ..Work::default()
             };
         }
-        self.go(View::Work);
-        self.overlay = None;
     }
 
     /// Shows what an agent does and who reaches it, beside its work.

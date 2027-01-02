@@ -36,7 +36,8 @@ impl App {
         let shown: Vec<_> = match self.herdr.is_open {
             true => {
                 let panes = self.herdr.feeds.on_screen.iter().cloned();
-                panes.map(Recipient::Agent).collect()
+                let panes = panes.map(Recipient::Agent);
+                panes.chain(self.opened_with()).collect()
             }
             false => self.opened_with().into_iter().collect(),
         };

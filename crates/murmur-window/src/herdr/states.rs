@@ -173,6 +173,10 @@ impl App {
 
     /// What waits in the shown room and belongs to no agent of it.
     pub(crate) fn strays(&self) -> Vec<InboxItem> {
+        // The Inbox has them.
+        if self.has_inbox_beside() {
+            return Vec::new();
+        }
         let open = self.inbox.open();
         let is_stray = |entry: &&InboxItem| {
             self.is_here(&entry.room)
