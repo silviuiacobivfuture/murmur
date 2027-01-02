@@ -13,7 +13,7 @@ use common::{
 use murmur_core::Policy;
 use murmur_engine::{Engine, EngineError};
 use murmur_proto::{
-    AgentRoles, Author, Event, MAX_TEMPLATES, Packed, RoomPatch, Template, WorkRole,
+    AgentRoles, Author, Event, Level, MAX_TEMPLATES, Packed, Preset, RoomPatch, Template, WorkRole,
 };
 
 fn template(name: &str, rules: &str) -> Template {
@@ -110,8 +110,10 @@ fn what_is_saved_from_a_room_names_nobody() {
     // The lead has no role of its own.
     assert_eq!(counts, [(WorkRole::Reviewer, 1)]);
     let text = serde_json::to_string(&saved).unwrap();
+    // It wishes for what counts here, and the Human says yes in each new room.
+    assert_eq!(saved.wishes.approval, Some(Policy::Auto));
     for word in [
-        "one@", "\"one\"", "two", "alpha", "beta", "SHOP", "1111", "auto", "shop",
+        "one@", "\"one\"", "two", "alpha", "beta", "SHOP", "1111", "shop",
     ] {
         assert!(!text.contains(word), "{word}: {text}");
     }
@@ -226,4 +228,38 @@ fn only_a_template_that_the_human_saved_speaks_for_them() {
     assert_eq!(use_it("own", Author::Human), (human.clone(), true));
     assert_eq!(use_it("made", Author::Human), (somebody, false));
     assert_eq!(use_it("build", Author::Human), (human, true));
+}
+
+/// All that a template wishes waits for the Human, one request for each.
+#[test]
+fn settings_of_a_template_wait_for_the_human_and_an_agent_cannot_bring_limits() {
+    let text = r#"{"murmur_template":2,"name":"full","wishes":{"approval":"auto","tasks":true,
+        "finisher":"human","lead_begins":true,"level":{"preset":"strict"},
+        "limits":{"minutes":60},"start":{"model":"opus"}}}"#;
+    for (by, expected) in [
+        (Author::Human, 7),
+        (Author::Agent("one".parse().unwrap()), 6),
+    ] {
+        let (mut a, _b) = pair();
+        let a = &mut a.engine;
+        a.save_template(Template::read(text).unwrap(), false, 1_000)
+            .unwrap();
+        let name = "full".parse().unwrap();
+        let asked = a.use_template(by, &name, 1_000).unwrap();
+        assert_eq!(asked.len(), expected);
+        let settings = a.room_settings();
+        assert!(settings.limits.is_empty() && !settings.tasks);
+        for id in asked {
+            accept(a, id).unwrap();
+        }
+        let settings = a.room_settings();
+        assert!(settings.tasks && settings.lead_begins);
+        assert_eq!(settings.limits.len(), expected - 6);
+        // A project that comes later is checked as the template wishes.
+        yes(a, work("one@alpha", Some("SHOP")));
+        let saved = a.template_of("again".parse().unwrap(), String::new());
+        let level = saved.wishes.level.unwrap();
+        assert_eq!(level, Level::of(Preset::Strict));
+        assert_eq!(saved.murmur_template, 2);
+    }
 }

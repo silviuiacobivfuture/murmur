@@ -9,10 +9,10 @@ use std::collections::BTreeSet;
 
 use murmur_proto::{
     AppAsk, AroundAsk, ArrangeAsk, Asked, BackupAsk, BackupReply, Change, ChangeAsk, ContextAsk,
-    ContextEvent, ControlAsk, DefaultsAsk, DriveAsk, Event, Facts, FindAsk, Invitation, LocalAsk,
-    LoginAsk, MessageAsk, OldChange, Packed, PageAsk, PeopleAsk, PlaneAsk, Reply, Request, RoomAsk,
-    RoomPatch, RouteAsk, ShareAsk, SoundAsk, SshAsk, StartAsk, SubagentAsk, TaskAct, TaskAsk,
-    TransferAsk, UpdateAsk, decode, encode,
+    ContextEvent, ControlAsk, DefaultsAsk, DriveAsk, Event, Facts, FindAsk, Invitation, LimitAsk,
+    LocalAsk, LoginAsk, MessageAsk, OldChange, Packed, PageAsk, PeopleAsk, PlaneAsk, Reply,
+    Request, RoomAsk, RoomPatch, RouteAsk, ShareAsk, SoundAsk, SshAsk, StartAsk, SubagentAsk,
+    TaskAct, TaskAsk, TransferAsk, UpdateAsk, decode, encode,
 };
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
@@ -163,6 +163,7 @@ fn every_kind_in_a_group_of_requests_has_a_line() {
     assert_eq!(kinds::<RouteAsk>(unknown), asks("route"));
     assert_eq!(kinds::<ShareAsk>(unknown), asks("share"));
     assert_eq!(kinds::<PeopleAsk>(unknown), asks("people"));
+    assert_eq!(kinds::<LimitAsk>(unknown), asks("limits"));
     let around = values(lines).filter(|line| line["ask"] == "around");
     let around: BTreeSet<_> = around
         .map(|line| line["around"].as_str().unwrap().to_owned())

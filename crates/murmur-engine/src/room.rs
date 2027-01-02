@@ -153,6 +153,8 @@ impl Engine {
             lead_begins: state.lead_begins,
             lacks: self.lacks(),
             paces: self.paces(),
+            limits: self.limits(),
+            timed: self.rules(),
         }
     }
 
@@ -199,10 +201,14 @@ impl Engine {
     /// What a team of 0.4 said about an agent ends with a new setting for it. An
     /// entry about the room comes first, since then teams count no longer.
     pub(crate) fn leave_teams(&mut self, change: &Change, now: u64) -> Result<(), EngineError> {
-        let Change::Approval {
+        let (Change::Approval {
             of: ApprovalOf::Agent(agent),
             ..
-        } = change
+        }
+        | Change::Timed {
+            of: ApprovalOf::Agent(agent),
+            ..
+        }) = change
         else {
             return Ok(());
         };
@@ -213,6 +219,12 @@ impl Engine {
             self.record_for_room(Event::RoomSet { by, patch }, now)?;
         }
         Ok(())
+    }
+
+    /// How murmur checks projects that come into the room.
+    pub(crate) fn first_level(&self) -> Level {
+        let set = self.room_state().bounds.first_level.clone();
+        set.unwrap_or_else(|| Level::of(Preset::Normal))
     }
 
     /// How murmur checks a project that nobody had here before this change. `None` if
@@ -226,7 +238,7 @@ impl Engine {
         is_new.then(|| Change::Level {
             project: project.id.clone(),
             key: project.key.clone(),
-            level: Level::of(Preset::Normal),
+            level: self.first_level(),
             first: true,
         })
     }

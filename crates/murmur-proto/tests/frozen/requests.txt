@@ -387,3 +387,8 @@
 {"request":"people","ask":"around","around":"no","knock":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"why":"t"}
 {"request":"people","ask":"around","around":"no","knock":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"why":"t","block":true}
 {"request":"people","ask":"around","around":"unblock","source":"s"}
+{"request":"limits","ask":"set","of":{"agent":{"agent":"api","machine":"desk"}},"limits":{"minutes":60}}
+{"request":"limits","ask":"set","of":"all","limits":{"at_once":3}}
+{"request":"limits","ask":"go_on","agent":{"agent":"api","machine":"desk"},"limit":"at_once"}
+{"request":"limits","ask":"seen","rule":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3}}
+{"request":"limits","ask":"used"}

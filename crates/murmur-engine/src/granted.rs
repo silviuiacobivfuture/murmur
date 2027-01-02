@@ -58,6 +58,8 @@ impl Engine {
             let change = asked.change.change().cloned().filter(|_| is_due)?;
             let is_ours = match &change {
                 Change::MoveAgent { agent, .. } => agent.machine == own,
+                // The others hear of it from this one.
+                Change::StartModel { .. } => id.author == own,
                 Change::Leave { machine } => *machine == own,
                 Change::Typed { machine, .. } => *machine == own && id.author == own,
                 Change::ForGuest { agent, .. } => agent.machine == own && id.author == own,

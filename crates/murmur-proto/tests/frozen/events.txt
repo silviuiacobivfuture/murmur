@@ -194,3 +194,13 @@
 {"bond":{"to":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"bond":"{\"knock_back\":{\"knock\":{\"author\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"sequence\":3}}}"}}
 {"bond":{"to":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"bond":"{\"room_shown\":{\"shown\":true}}"}}
 {"bond":{"to":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"bond":"{\"source_blocked\":{\"source\":\"s\",\"name\":\"bo\",\"blocked\":true}}"}}
+{"change_asked":{"by":"human","why":"","change":"{\"change\":\"timed\",\"of\":\"room\",\"policy\":\"auto\",\"ends\":{\"after\":{\"minutes\":120}}}"}}
+{"change_asked":{"by":"human","why":"","change":"{\"change\":\"timed\",\"of\":{\"agent\":{\"machine\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"agent\":\"api\"}},\"policy\":\"auto\",\"ends\":{\"at\":{\"at\":5}},\"before\":\"ask\"}"}}
+{"change_asked":{"by":"human","why":"","change":"{\"change\":\"timed\",\"of\":\"room\",\"policy\":\"auto\",\"ends\":{\"task\":{\"key\":\"SHOP-7\",\"id\":{\"plane\":{\"project\":\"p1\",\"item\":\"i1\"}}}}}"}}
+{"change_asked":{"by":"human","why":"","change":"{\"change\":\"timed_over\",\"rule\":{\"author\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"sequence\":3}}"}}
+{"change_asked":{"by":"human","why":"","change":"{\"change\":\"timed_seen\",\"rule\":{\"author\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"sequence\":3}}"}}
+{"change_asked":{"by":"human","why":"","change":"{\"change\":\"limit\",\"of\":\"all\",\"limits\":{\"at_once\":3,\"minutes\":60,\"starts\":5,\"five_hour\":80,\"week\":0},\"at\":5}"}}
+{"change_asked":{"by":"human","why":"","change":"{\"change\":\"limit\",\"of\":{\"agent\":{\"machine\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"agent\":\"api\"}},\"limits\":{},\"at\":5}"}}
+{"change_asked":{"by":"human","why":"","change":"{\"change\":\"go_on\",\"agent\":{\"machine\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"agent\":\"api\"},\"limit\":\"minutes\",\"since\":5}"}}
+{"change_asked":{"by":"human","why":"","change":"{\"change\":\"first_level\",\"level\":{\"preset\":\"strict\"}}"}}
+{"change_asked":{"by":"human","why":"","change":"{\"change\":\"start_model\",\"tune\":{\"model\":\"opus\",\"effort\":\"high\"}}"}}

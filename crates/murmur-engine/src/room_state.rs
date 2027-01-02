@@ -14,9 +14,14 @@ use murmur_proto::{
     PaceRule, PlaneId, PlanePerson, ProjectRef, RoomPatch, WorkPhase, WorkRole,
 };
 
+mod bounds;
+mod plane;
 mod setting;
 
-pub(crate) use self::setting::{Setting, between};
+pub(crate) use self::{
+    bounds::{Bounds, RuleHeld},
+    setting::{Setting, between},
+};
 pub(crate) use crate::contexts::text::{By, Stamp, Text};
 
 /// See `murmur_proto::ProjectPace`.
@@ -71,6 +76,8 @@ pub(crate) struct State {
     pub(crate) texts: BTreeMap<AgentRef, Text>,
     /// What other Humans may read of those.
     pub(crate) shown: BTreeMap<AgentRef, String>,
+    /// What ends by itself, and how much agents may do.
+    pub(crate) bounds: Bounds,
 }
 
 impl State {
@@ -91,6 +98,7 @@ impl State {
             you: self.you.take(),
             texts: std::mem::take(&mut self.texts),
             shown: std::mem::take(&mut self.shown),
+            bounds: std::mem::take(&mut self.bounds),
             ..teams
         };
     }
@@ -226,6 +234,7 @@ impl State {
         self.roles.remove(agent);
         self.work.remove(agent);
         self.kept.remove(agent);
+        self.bounds.remove_agent(agent);
         for setting in &mut self.approval {
             setting.named.remove(agent);
         }
@@ -238,6 +247,7 @@ impl State {
         };
         // The name now belongs to the one that was renamed.
         self.remove_agent(&new);
+        self.bounds.rename_agent(from, &new);
         self.texts.remove(&new);
         self.shown.remove(&new);
         if let Some(text) = self.texts.remove(from) {
@@ -340,30 +350,6 @@ impl State {
             Change::You { person } => self.you.clone_from(person),
             _ => {}
         }
-    }
-
-    fn take_plane(
-        &mut self,
-        (address, workspace): (&String, &String),
-        account: Option<&AccountId>,
-    ) {
-        let plane = Some((address.clone(), workspace.clone())).filter(|(to, _)| !to.is_empty());
-        if self.plane != plane {
-            // Somebody from the old one is nobody there.
-            self.you = None;
-        }
-        // Another Plane does not have these projects. Until 0.8 they stayed, and what
-        // old entries mean must not change.
-        let is_other = plane.is_some() && self.plane_of_projects.is_some();
-        if account.is_some() && is_other && self.plane_of_projects != plane {
-            self.work.clear();
-            self.projects.clear();
-        }
-        if plane.is_some() {
-            self.plane_of_projects.clone_from(&plane);
-        }
-        self.account = account.filter(|_| plane.is_some()).cloned();
-        self.plane = plane;
     }
 
     /// The one rule for approvals. `shares`: both agents are of the same Human. The

@@ -5,7 +5,7 @@ mod words;
 
 use murmur_core::Diagnostic;
 
-use crate::{Held, TaskPart, TaskState};
+use crate::{Held, LimitRefused, TaskPart, TaskState};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Refused {
@@ -69,6 +69,8 @@ pub enum Refused {
     TaskChanged(String),
     TaskOwnWork,
     Held(Held),
+    /// A limit, or a rule with an end.
+    Limit(LimitRefused),
     /// A rule for writing and testing that cannot be. This is why.
     Pace(String),
     /// This check cannot be changed for a task. This is why.
@@ -185,6 +187,7 @@ impl Diagnostic for Refused {
             Self::TaskChanged(_) => "task.changed",
             Self::TaskOwnWork => "task.own_work",
             Self::Held(held) => held.code(),
+            Self::Limit(problem) => problem.code(),
             Self::Pace(_) => "task.pace_rule",
             Self::Gate(_) => "task.gate",
             Self::TaskWrongAgent { .. } => "task.wrong_agent",
@@ -246,6 +249,7 @@ impl Diagnostic for Refused {
             Self::TaskChanged(_) => "Plane counts, and nothing was written there",
             Self::TaskOwnWork => "somebody else has to look at it",
             Self::Held(held) => return held.why(),
+            Self::Limit(problem) => problem.why(),
             Self::Pace(_) => "agents could then not work",
             Self::Gate(_) => "it would change nothing",
             Self::TaskWrongAgent { .. } => {
@@ -324,6 +328,7 @@ impl Diagnostic for Refused {
             Self::TaskChanged(_) => "read the task again, and decide then",
             Self::TaskOwnWork => "ask the lead to name another reviewer",
             Self::Held(held) => return held.fix(),
+            Self::Limit(problem) => problem.fix(),
             Self::Gate(_) => "look at the checks of the task with `murmur tasks show`, or finish it yourself",
             Self::Pace(_) => "look at the phase with `murmur room pace`, and choose something else",
             Self::TaskWrongAgent { .. } => "choose another agent, or give this one the role and the project",

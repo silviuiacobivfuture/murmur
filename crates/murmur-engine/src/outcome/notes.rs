@@ -16,7 +16,10 @@ impl Engine {
             .filter_map(name)
             .map(|name| format!("{name} is away, so what is set there now is not known."))
             .collect();
-        match change {
+        if let Change::Timed { .. } = change {
+            notes.push("After its end, what was set before counts again.".into());
+        }
+        match &change.plain() {
             Change::Approval {
                 policy: Some(Policy::Auto),
                 of: ApprovalOf::Room,

@@ -8,8 +8,9 @@ use murmur_core::{Address, Label, MachineId, Policy};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AccountId, AgentRef, Author, EntryId, Failure, Finisher, HumanId, Level, PaceRule, PlaneId,
-    PlanePerson, ProjectRef, Request, Scope, StartAsk, TYPED_MILLIS, WorkPhase, room::is_false,
+    AccountId, AgentRef, Author, Ends, EntryId, Failure, Finisher, HumanId, Level, LimitKind,
+    LimitOf, PaceRule, PlaneId, PlanePerson, ProjectRef, Request, Scope, StartAsk, TYPED_MILLIS,
+    Tune, WorkLimits, WorkPhase, room::is_false,
 };
 
 /// Open requests of one agent, and in a room.
@@ -107,6 +108,45 @@ pub enum Change<A = AgentRef, M = MachineId> {
         /// By murmur, since everything is written or tested.
         #[serde(default, skip_serializing_if = "is_false")]
         murmur: bool,
+    },
+    /// An approval setting that ends by itself. Then what was there before counts again.
+    Timed {
+        of: ApprovalOf<A, M>,
+        policy: Policy,
+        ends: Ends,
+        /// What the agent or the machine had before. The engine fills it in.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        before: Option<Policy>,
+    },
+    /// By murmur: that time came. It names the request for the rule.
+    TimedOver {
+        rule: EntryId,
+    },
+    /// The Human knows that a rule ends soon, or that it ended.
+    TimedSeen {
+        rule: EntryId,
+    },
+    /// How murmur checks projects that come into the room from now on.
+    FirstLevel {
+        level: Level,
+    },
+    /// The model and the effort of agents that start here. The daemon keeps it.
+    StartModel {
+        tune: Tune,
+    },
+    /// How much agents may do without the Human. Only by the Human, never by a request.
+    Limit {
+        of: LimitOf<A>,
+        limits: WorkLimits,
+        /// When it was set, in Unix milliseconds. The latest one for all rooms counts.
+        at: u64,
+    },
+    /// An agent goes on once after it reached a limit. Only by the Human too.
+    GoOn {
+        agent: A,
+        limit: LimitKind,
+        /// `Reached::since`.
+        since: u64,
     },
     /// Which Plane, and which account of the Human there. The key never is in an entry.
     /// An empty address: the room has none any more.
@@ -209,6 +249,20 @@ impl GuestWish {
                 "leaves the room",
                 "Its place, roles and settings here end. Its files stay.",
             ),
+        }
+    }
+}
+
+impl<A: Clone, M: Clone> Change<A, M> {
+    /// Without its end, since until then it is a setting like all others.
+    #[must_use]
+    pub fn plain(&self) -> Self {
+        match self {
+            Self::Timed { of, policy, .. } => Self::Approval {
+                of: of.clone(),
+                policy: Some(*policy),
+            },
+            _ => self.clone(),
         }
     }
 }

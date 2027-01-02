@@ -7,8 +7,8 @@ mod machines;
 mod people;
 
 use crate::{
-    ArrangeAsk, ChangeAsk, ContextAsk, DefaultsAsk, DialogReply, PageAsk, Passage, PlaneAsk,
-    Request, RoomAsk, Sender, SoundAsk, StartAsk, TaskAsk,
+    ArrangeAsk, ChangeAsk, ContextAsk, DefaultsAsk, DialogReply, LimitAsk, PageAsk, Passage,
+    PlaneAsk, Request, RoomAsk, Sender, SoundAsk, StartAsk, TaskAsk,
 };
 
 /// What a client has to show first.
@@ -202,6 +202,8 @@ impl Request {
             Self::Drive(ask) => ask.rule(),
             Self::Page(ask) => ask.rule(),
             Self::People(ask) => ask.rule(),
+            Self::Limits(LimitAsk::Used) => OPEN,
+            Self::Limits(_) => LOGIN,
         }
     }
 }

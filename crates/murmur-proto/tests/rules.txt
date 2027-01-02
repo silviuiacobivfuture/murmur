@@ -96,6 +96,10 @@ join: proof passes manages
 launch: nothing passes
 launched: nothing passes
 leave: login passes manages
+limits go_on: login passes
+limits seen: login passes
+limits set: login passes
+limits used: nothing passes
 local at_login: login passes manages
 local check: nothing passes
 local cursor: login passes manages

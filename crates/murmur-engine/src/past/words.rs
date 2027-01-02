@@ -254,7 +254,7 @@ impl Engine {
         }
     }
 
-    fn change_words(&self, change: &Change) -> String {
+    pub(super) fn change_words(&self, change: &Change) -> String {
         let machine = |machine| {
             let name = self.members.name(machine);
             name.map_or("a machine that left".to_owned(), |name| name.to_string())
@@ -271,6 +271,13 @@ impl Engine {
                     None => format!("no policy of its own for {of}"),
                 }
             }
+            Change::Timed { .. }
+            | Change::TimedOver { .. }
+            | Change::TimedSeen { .. }
+            | Change::FirstLevel { .. }
+            | Change::StartModel { .. }
+            | Change::Limit { .. }
+            | Change::GoOn { .. } => self.bound_words(change),
             Change::Lead { agent } => format!("{} leads", self.past_agent(agent)),
             Change::StartLead { machine: on, .. } => format!("start a lead on {}", machine(*on)),
             Change::Include { agent, .. } => {
