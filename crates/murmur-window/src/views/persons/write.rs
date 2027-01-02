@@ -36,7 +36,8 @@ pub fn show(app: &mut App, ui: &mut Ui, human: &HumanInfo, name: &Label) {
     let who = (app.here(), name.clone());
     let id = Id::unique(("person composer", name));
     let mut draft = app.persons.drafts.remove(&who).unwrap_or_default();
-    if app.overlay.is_none() && std::mem::take(&mut app.persons.focus) {
+    // While it is being sent, the field cannot have the keys.
+    if app.overlay.is_none() && !draft.sending && std::mem::take(&mut app.persons.focus) {
         ui.memory_mut(|memory| memory.request_focus(id));
     }
     let focused = ui.memory(|memory| memory.has_focus(id));
