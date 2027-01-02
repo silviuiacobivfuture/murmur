@@ -1,4 +1,4 @@
-//! Connecting Plane in the terminal, in the five steps of the window and the page.
+//! Connecting Plane in the terminal, in the steps of the window and the page.
 //! The key is only in memory here, and only until murmur has it.
 
 use std::{path::Path, time::Duration};
@@ -24,10 +24,8 @@ use crate::{
     text::{clean, count},
 };
 
-const STEPS: [&str; 5] = [
-    "Give murmur an account of its own",
+const STEPS: [&str; 3] = [
     "Where is your Plane?",
-    "Make the account",
     "Make a key",
     "Look at what was found",
 ];
@@ -65,7 +63,7 @@ pub async fn run(env: &mut Env, wanted: Wanted, key_file: Option<&Path>) -> Outc
     let from_file = key_file.map(|path| key_in(env, path)).transpose()?;
     env.note(
         "Plane is a program for projects that you or your company runs, or its paid cloud. Your \
-         agents get their tasks from it, and you see them here and there. It takes about ten \
+         agents get their tasks from it, and you see them here and there. It takes a few \
          minutes.",
     );
     // One whose key is not here yet gets it with this.
@@ -88,10 +86,8 @@ pub async fn run(env: &mut Env, wanted: Wanted, key_file: Option<&Path>) -> Outc
     }
 
     env.plan(&STEPS);
-    let is_own = whose(env)?;
     let (address, workspace) = place(env, known)?;
-    account(env, &address, &workspace, is_own)?;
-    key_page(env, &address, is_own);
+    key_page(env, &address);
     // Before the key, so that a wrong PIN does not cost a second paste.
     daemon.unlock(env, &status).await?;
     let (key, found) = look(env, &mut daemon, &address, &workspace, from_file).await?;
@@ -106,15 +102,7 @@ pub async fn run(env: &mut Env, wanted: Wanted, key_file: Option<&Path>) -> Outc
                 .into(),
         });
     }
-    let own_account = found.is_own_account || found.is_admin;
-    if own_account {
-        env.confirm_with("I know that, and want to use it", false)?;
-    }
-    let mut people = found.people;
-    if is_own && people.iter().all(|one| one.id != found.account.id) {
-        people.insert(0, found.account);
-    }
-    let you = you(env, &people)?;
+    let you = you(env, &found)?;
     for text in [SENT, NOT_SENT, READERS] {
         env.note(text);
     }
@@ -124,7 +112,7 @@ pub async fn run(env: &mut Env, wanted: Wanted, key_file: Option<&Path>) -> Outc
         workspace,
         key,
         you,
-        own_account: own_account || is_own,
+        own_account: true,
         name: wanted.name,
         account: None,
         switch: wanted.switch,
@@ -160,42 +148,6 @@ pub(super) async fn send(
     }
 }
 
-/// Whether the Human wants to use their own account.
-fn whose(env: &mut Env) -> Result<bool, CliError> {
-    env.step();
-    let look = env.err_look();
-    let accounts: [(&str, &[&str], &[&str]); 2] = [
-        (
-            "An account only for murmur (better)",
-            &[
-                "In Plane you see what your agents did, and what you did.",
-                "Its key opens only the projects that you choose.",
-            ],
-            &["You make it once. It counts as one more user of your Plane."],
-        ),
-        (
-            "Your own account",
-            &["Nothing to set up."],
-            &[
-                "What agents do looks as if you did it.",
-                "Whoever has the key can do all that you can, in every project.",
-            ],
-        ),
-    ];
-    for (title, pros, cons) in accounts {
-        env.note(&format!(
-            "{}{}",
-            look.heading(title),
-            look.sides(pros, cons)
-        ));
-    }
-    let offers = [
-        Offer::new("An account only for murmur", "Better."),
-        Offer::new("Your own account", ""),
-    ];
-    Ok(env.choose("Which account?", &offers, TERMINAL)? == 1)
-}
-
 fn place(env: &mut Env, known: Option<(String, String)>) -> Result<(String, String), CliError> {
     env.step();
     let place = match known {
@@ -218,49 +170,16 @@ fn place(env: &mut Env, known: Option<(String, String)>) -> Result<(String, Stri
     Ok(place)
 }
 
-fn account(env: &mut Env, address: &str, workspace: &str, is_own: bool) -> Result<(), CliError> {
-    env.step();
-    if is_own {
-        env.note("You use your own, so there is nothing to make.");
-        return Ok(());
-    }
-    let members = page(address, &format!("{workspace}/settings/members"));
-    let projects = page(address, &format!("{workspace}/settings/projects"));
-    env.note(&format!(
-        "1. Invite it to Plane: open {members} and press “Add member”. Give an e-mail address \
-         that is not your own, and the role Member."
-    ));
-    env.note(
-        "2. Do you sign in with Gitea, GitHub, Google or a company login? Then murmur needs a \
-         user there first, with that e-mail address. Sign in to Plane with it once, best in a \
-         private window.",
-    );
-    env.note(&format!(
-        "3. Add it to the projects for your agents: open {projects}, choose the project, then \
-         “Members”, and add the account as Member. Leave it out of all other projects."
-    ));
-    env.ask_line(
-        "Press Enter once the account is there. ",
-        "an answer",
-        TERMINAL,
-    )?;
-    Ok(())
-}
-
-fn key_page(env: &mut Env, address: &str, is_own: bool) {
+fn key_page(env: &mut Env, address: &str) {
     env.step();
     let keys = page(address, KEY_PAGE);
-    if is_own {
-        env.note(&format!("1. Open {keys} in Plane."));
-    } else {
-        env.note(&format!(
-            "1. Sign in to Plane as murmur's account, best in a private window, because you are signed in as yourself in the other one. Then open {keys} there."
-        ));
-    }
+    env.note(&format!("1. Open {keys} in Plane."));
     env.note(
         "2. Press “Add personal access token”. Call it murmur, without an end date. Plane shows \
          the key only once: copy it.",
     );
+    env.note(PlaneCheck::KEY);
+    env.note(PlaneCheck::SECOND);
     env.note(KEPT);
 }
 
@@ -328,18 +247,10 @@ fn show(env: &mut Env, found: &PlaneCheck) {
         "The key is that of {}{version}.",
         clean(&found.account.name)
     ));
-    if found.is_own_account {
-        env.note(
-            "! This is your own account. What your agents do in Plane will look as if you did \
-             it, and the key opens all that you can.",
-        );
-    } else if found.is_admin {
-        env.note(
-            "! This account manages the whole workspace. Whoever has the key can change \
-             everything there. An account with the role Member is enough.",
-        );
+    if found.is_admin {
+        env.note(PlaneCheck::MANAGES);
     }
-    // Said above, with what it means.
+    // An older murmur on this machine still warns of the own account.
     let findings = found.findings.iter();
     for one in findings.filter(|one| one.code != "plane.own_account") {
         env.note(&format!(
@@ -354,18 +265,27 @@ fn show(env: &mut Env, found: &PlaneCheck) {
     env.note(&format!("It opens {size}:\n{list}"));
 }
 
-fn you(env: &mut Env, people: &[PlanePerson]) -> Result<Option<PlanePerson>, CliError> {
+fn you(env: &mut Env, found: &PlaneCheck) -> Result<Option<PlanePerson>, CliError> {
+    env.note(
+        "Tasks that you write in Plane start without asking you. Those of others wait for your \
+         yes.",
+    );
+    if let Some(you) = found.you() {
+        env.finished(&format!("You are {} there.", clean(&you.name)));
+        return Ok(Some(you.clone()));
+    }
+    let people = &found.people;
     if people.is_empty() {
         return Ok(None);
     }
-    env.note(
-        "Tasks that you write in Plane then start without asking you. Those of others wait for \
-         your yes.",
-    );
-    let mut offers: Vec<_> = people
+    let about = |one: &PlanePerson| match one.id == found.account.id {
+        true => "The key is from this account.",
+        false => "",
+    };
+    let offers = people
         .iter()
-        .map(|one| Offer::new(clean(&one.name), ""))
-        .collect();
+        .map(|one| Offer::new(clean(&one.name), about(one)));
+    let mut offers: Vec<_> = offers.collect();
     offers.push(Offer::new(
         "None of them",
         "Every task there then waits for your yes.",

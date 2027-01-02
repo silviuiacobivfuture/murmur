@@ -149,7 +149,7 @@ fn tasks_are_shown_by_project_and_lead_to_the_list() {
 fn without_plane_the_room_leads_to_it() {
     let mut stage = room(shared());
     stage.reach("Connect Plane");
-    stage.wait_for("Give murmur an account of its own");
+    stage.wait_for("Where is your Plane?");
 }
 
 #[test]

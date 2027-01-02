@@ -46,7 +46,7 @@ impl Tied {
 }
 
 /// The step in which the key is typed. Nothing after it stays without the key.
-pub const KEY_STEP: usize = 3;
+pub const KEY_STEP: usize = 1;
 
 #[derive(Default)]
 pub struct Setup {
@@ -57,8 +57,6 @@ pub struct Setup {
     pub failure: Option<Failure>,
     pub busy: Option<Wish>,
     pub you: Option<PlanePerson>,
-    /// The Human wants to use this account although it is their own.
-    pub is_sure: bool,
     /// The steps, although something is connected.
     pub again: bool,
     /// The account that gets a new key.
@@ -82,7 +80,7 @@ impl Setup {
     pub fn go(&mut self, step: usize) {
         (self.step, self.failure, self.is_new) = (step, None, true);
         if step <= KEY_STEP {
-            (self.found, self.is_sure) = (None, false);
+            self.found = None;
         }
     }
 
@@ -135,10 +133,7 @@ impl Setup {
             (_, Err(failure)) => (self.failure, self.is_new) = (Some(failure), true),
             (Wish::Check, Ok(Reply::PlaneCheck(found))) => {
                 self.go(KEY_STEP + 1);
-                self.you = match found.people.as_slice() {
-                    [one] => Some(one.clone()),
-                    _ => None,
-                };
+                self.you = found.you().cloned();
                 self.found = Some(found);
             }
             (Wish::Projects, Ok(Reply::PlaneProjects { projects })) => {
@@ -165,8 +160,7 @@ impl Setup {
                 workspace,
                 key: key(),
                 you: self.you.clone().filter(|_| self.of.is_none()),
-                // The Human saw that when they connected the account.
-                own_account: self.is_sure || self.of.is_some(),
+                own_account: true,
                 name: self.name.trim().parse().ok(),
                 account: self.of.as_ref().map(|one| one.id.clone()),
                 switch: self.is_switch,
@@ -294,18 +288,17 @@ mod tests {
     #[test]
     fn leaving_forgets_the_key_and_what_it_opened() {
         let mut setup = Setup {
-            step: 4,
+            step: 2,
             typed: "plane.example.com/shop".into(),
             key: "made-up".into(),
-            is_sure: true,
             wants: Some(Wish::Check),
             ..Setup::default()
         };
         setup.leave();
-        assert!(setup.key.is_empty() && !setup.is_sure && setup.wants.is_none());
+        assert!(setup.key.is_empty() && setup.wants.is_none());
         assert_eq!(
             (setup.step, setup.typed.as_str()),
-            (3, "plane.example.com/shop")
+            (1, "plane.example.com/shop")
         );
     }
 }

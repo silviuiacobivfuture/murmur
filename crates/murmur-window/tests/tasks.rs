@@ -59,10 +59,7 @@ fn tasks_are_off_until_plane_is_connected() {
     stage.setting("Tasks");
     shows(&stage, &["Tasks and Plane", "Off until you connect it"]);
     stage.open_plane();
-    shows(
-        &stage,
-        &["Give murmur an account of its own", "Your own account"],
-    );
+    shows(&stage, &["Where is your Plane?", "Make a key"]);
     let asked = |request: &Request| matches!(request, Request::Plane(_) | Request::Task(_));
     assert!(
         !stage.seen().iter().any(asked),
