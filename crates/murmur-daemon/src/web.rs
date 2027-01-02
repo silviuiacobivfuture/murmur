@@ -6,12 +6,17 @@ mod room;
 use std::{
     net::{Ipv4Addr, SocketAddr},
     sync::{Arc, OnceLock, Weak},
+    time::Duration,
 };
 
 use murmur_core::Label;
 use murmur_proto::{Activity, PhoneId, Secret, Visit};
 use murmur_web::{Config, Https, Phone, PhoneStore, Phones, Server, Signpost, WebError};
-use tokio::{net::TcpSocket, sync::Mutex};
+use tokio::{
+    net::TcpSocket,
+    sync::Mutex,
+    time::{Instant, sleep},
+};
 
 use crate::{
     DaemonError, Network,
@@ -26,6 +31,9 @@ use crate::{
 pub(crate) use self::room::{Kept, claim, home, room};
 
 pub(crate) const PORT: u16 = 47_801;
+/// How long the page waits for its port before it takes another one.
+const PORT_FREE: Duration = Duration::from_secs(1);
+const PORT_PAUSE: Duration = Duration::from_millis(50);
 
 pub(crate) struct Web {
     pub(crate) phones: Arc<Phones>,
@@ -209,7 +217,7 @@ pub(crate) async fn show(hub: &Hub, what: Show) -> Result<(), DaemonError> {
         drop(lock(&port.held).take());
         let started = match what {
             Show::Signpost(to) => Server::start_signpost(config, paired, to).await,
-            _ => match Server::start(config.clone(), paired.clone()).await {
+            _ => match start_soon(&config, &paired).await {
                 // Any port will do, and another program took the one of before.
                 Err(WebError::AddressInUse) if !matches!(hub.network, Network::Tailnet { .. }) => {
                     let listen = (Ipv4Addr::LOCALHOST, 0).into();
@@ -233,6 +241,18 @@ pub(crate) async fn show(hub: &Hub, what: Show) -> Result<(), DaemonError> {
         hub.changed();
     }
     Ok(())
+}
+
+/// The others were told of this address, so what holds it only for a moment does not
+/// change it.
+async fn start_soon(config: &Config, paired: &Arc<Phones>) -> Result<Server, WebError> {
+    let until = Instant::now() + PORT_FREE;
+    loop {
+        match Server::start(config.clone(), paired.clone()).await {
+            Err(WebError::AddressInUse) if Instant::now() < until => sleep(PORT_PAUSE).await,
+            started => return started,
+        }
+    }
 }
 
 pub(crate) async fn stop(hub: &Hub) {

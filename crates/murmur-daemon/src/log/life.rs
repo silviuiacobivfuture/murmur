@@ -9,7 +9,7 @@ use murmur_proto::{LogLevel, LogPart, LogRecord, LogWanted, MAX_LOG};
 use super::{Journal, record};
 use crate::{hub::lock, vitals};
 
-const STARTED: &str = "run:started";
+pub(crate) const STARTED: &str = "run:started";
 pub(crate) const STOPPED: &str = "run:stopped";
 /// The same while the computer shuts down.
 pub(crate) const OFF: &str = "run:off";

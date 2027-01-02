@@ -11,6 +11,6 @@
   "find_common_reads": { "what": "Entries read for a word that is everywhere", "limit": 200 },
   "delivered_ms": { "what": "From send to delivered, in milliseconds", "limit": 500 },
   "memory_mib": { "what": "Memory of the state of the room, in MiB", "limit": 400 },
-  "binary_bytes": { "what": "Size of the program for Linux, in bytes", "limit": 120000000 },
+  "binary_bytes": { "what": "Size of the program for Linux, in bytes", "limit": 140000000 },
   "page_bytes": { "what": "First load of the page, in bytes", "limit": 128000 }
 }

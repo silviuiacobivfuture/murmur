@@ -104,11 +104,13 @@ pub(super) fn done(
     id: &str,
     (to, why): (Option<String>, &str),
 ) -> Result<(), DaemonError> {
+    let is_there = hub.fleet.drive.is_listening(session);
     hub.with(|active| {
         active.engine.address(session)?;
         kept::change(&active.engine, session, |kept| {
             let begun = match &kept.fresh {
-                Some((wanted, begun)) if wanted == id => *begun,
+                // Without its Claude it was lost before it began, and that stays so.
+                Some((wanted, begun)) if wanted == id && (*begun || is_there) => *begun,
                 _ => return Err(DriveError::FreshGone.into()),
             };
             if to.is_some() {

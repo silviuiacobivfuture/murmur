@@ -195,8 +195,9 @@ async fn a_machine_that_goes_says_why_and_what_to_do() {
     .await;
     b.stop().await;
     let found = until_look(&a, "beta away", |look| {
-        let mut all = look.machines.iter();
-        all.any(|one| one.away.is_some_and(|since| since > 0))
+        // Its goodbye can come a moment later, and then it counts.
+        let mut all = look.machines.iter().filter_map(|one| one.why.as_ref());
+        all.any(|why| why.gone == Some(Gone::Stopped))
     })
     .await;
     let beta = &found.machines[1];

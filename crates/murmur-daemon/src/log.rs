@@ -33,7 +33,7 @@ mod setup;
 pub(crate) use self::{
     agents::{closed, heard, is_closed, require_open},
     copies::{keep, send_last},
-    life::{OFF, STOPPED, WHY},
+    life::{OFF, STARTED, STOPPED, WHY},
     open::Opened,
     read::reply,
 };

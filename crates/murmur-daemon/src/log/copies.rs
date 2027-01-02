@@ -36,7 +36,7 @@ const LIMITS: Limits = Limits {
 /// Several faults often come together, and then go together.
 const CALM: Duration = Duration::from_millis(300);
 /// How long the others may take to hear that this machine stops.
-const LAST: Duration = Duration::from_secs(1);
+const LAST: Duration = Duration::from_secs(3);
 
 #[derive(Default)]
 pub(crate) struct Copies {

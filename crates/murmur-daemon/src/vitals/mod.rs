@@ -34,7 +34,7 @@ use crate::{
     DaemonError,
     house::House,
     hub::{Hub, lock, now},
-    log::{OFF, STOPPED},
+    log::{OFF, STARTED, STOPPED},
     no_answer, own, versions,
 };
 
@@ -45,6 +45,8 @@ const TIGHT: Duration = Duration::from_secs(5);
 const SAVE: Duration = Duration::from_secs(10 * 60);
 /// Links change in groups.
 const CALM: Duration = Duration::from_millis(300);
+/// How long a machine can take to stop after it said so.
+const STOPPING: u64 = 10_000;
 /// The last ten minutes, at one look in `EVERY`. Fewer minutes while it is tight.
 const KEPT: usize = 20;
 /// What a machine says is as new as this, or it says nothing any more.
@@ -197,8 +199,10 @@ pub(crate) fn heard(hub: &Hub, peer: MachineId, told: &Packed<SignsTold>) {
     let mut others = lock(&hub.fleet.vitals.others);
     let other = others.entry(peer).or_default();
     other.at = now();
-    // What it told just before it stopped can come after its goodbye.
-    other.goodbye.take_if(|(at, _)| *at < told.signs.at);
+    // What it told while it stopped can come after its goodbye, and be newer.
+    other
+        .goodbye
+        .take_if(|(at, _)| at.saturating_add(STOPPING) < told.signs.at);
     other.recent.push_back((other.at, told.signs));
     while other.recent.len() > KEPT {
         other.recent.pop_front();
@@ -223,6 +227,13 @@ pub(crate) fn said(hub: &Hub, peer: MachineId, record: &LogRecord) {
     let goodbye = match record.about.as_str() {
         OFF => Gone::SwitchedOff,
         STOPPED => Gone::Stopped,
+        STARTED => {
+            let mut others = lock(&hub.fleet.vitals.others);
+            if let Some(other) = others.get_mut(&peer) {
+                other.goodbye.take_if(|(at, _)| *at <= record.at);
+            }
+            return;
+        }
         _ => return,
     };
     let ahead = lock(&hub.links).get(&peer).and_then(|link| link.ahead());
@@ -230,6 +241,12 @@ pub(crate) fn said(hub: &Hub, peer: MachineId, record: &LogRecord) {
     if now().abs_diff(at) < NEW {
         let mut others = lock(&hub.fleet.vitals.others);
         others.entry(peer).or_default().goodbye = Some((record.at, goodbye));
+        drop(others);
+        // It can come after the connection ended, when another cause was found already.
+        if let Some(away) = lock(&hub.fleet.vitals.away).get_mut(&peer) {
+            away.judged = 0;
+        }
+        hub.changed();
     }
 }
 
