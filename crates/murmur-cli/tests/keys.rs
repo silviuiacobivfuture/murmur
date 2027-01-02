@@ -127,3 +127,25 @@ async fn fix_sets_the_keys_up_and_loads_them() {
     let said = world.err.text();
     assert!(said.contains("the hotkeys were not repaired"), "{said}");
 }
+
+#[tokio::test]
+async fn doctor_says_if_murmur_may_press_no_keys() {
+    let text = doctor(|_| {
+        Some(Hotkeys {
+            not_allowed: true,
+            ..good()
+        })
+    });
+    let text = text.await;
+    assert!(text.contains("Accessibility"), "{text}");
+    // Nobody can change a desktop like this, so it is no warning.
+    let text = doctor(|_| {
+        Some(Hotkeys {
+            two_steps: true,
+            ..good()
+        })
+    });
+    let text = text.await;
+    assert!(!text.contains("Accessibility"), "{text}");
+    assert!(text.contains("paste as usual"), "{text}");
+}

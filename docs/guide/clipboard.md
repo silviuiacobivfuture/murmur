@@ -75,7 +75,7 @@ machine does not have its copy any more, murmur tells you. Then copy it again.
 |---|---|
 | Ctrl+Alt+Shift+C | Share what you marked or copied |
 | Ctrl+Alt+Shift+Plus | Add the files you copied to those before |
-| Ctrl+Alt+Shift+V | Get what you copied last, and paste it on X11 |
+| Ctrl+Alt+Shift+V | Get what you copied last, and paste it |
 | Ctrl+Alt+Shift+M | Open murmur, or hide it again |
 
 These are the usual keys. **Your machine can have other keys: run `murmur hotkeys`.** Each machine
@@ -97,20 +97,41 @@ murmur hotkeys remove
 In murmur, open the page of the machine, or "This machine" in Settings. Press "Change" beside
 "Hotkeys" and write the keys.
 
-### One press is enough on X11
+### One press copies, one press pastes
 
-This works on Linux with X11, such as i3 and Pop!_OS 22.04.
+| System | Copy | Paste |
+|---|---|---|
+| Linux with X11, such as i3 and Pop!_OS 22.04 | Takes what you marked or copied last | Pastes where the cursor is |
+| macOS, after you allow it | Copies what you marked | Pastes where the cursor is |
+| Windows | Copies what you marked | Pastes where the cursor is |
+| Linux with Wayland | Copy as usual first | Paste as usual after it |
 
-- **Copy.** Mark a text and press the keys for copy. murmur takes the text that you marked or
-  copied last. In a file manager, it copies the files that you selected.
-- **Paste.** Click where you want it and press the keys for paste. murmur presses the keys that
-  paste in that window.
-- **Files in a terminal.** murmur presses nothing there. Use `murmur paste --here`.
+- **Nothing is marked.** murmur shares what you copied before.
+- **A terminal.** murmur never presses Ctrl+C there, because that stops programs. It uses the other
+  keys of the terminal.
+- **Files in a terminal.** murmur presses nothing, because a terminal pastes only names. Use
+  `murmur paste --here`.
+- **A terminal inside another program, such as VS Code.** murmur sees only VS Code and presses
+  Ctrl+V. On Linux, that terminal does not paste then. Press Ctrl+Shift+V there. In the editor of VS
+  Code, one press is enough.
 - **Another window.** If you go to another window before the files are here, murmur presses nothing.
   Paste them as usual.
+- **A window of an administrator on Windows.** Windows lets murmur press no keys there. Paste as
+  usual.
 
 murmur waits until you release the keys. If you hold them for more than 3 seconds, it presses
-nothing. On other systems, copy as usual first, and paste as usual after the key.
+nothing. Each notification says what murmur did, or why it pressed nothing.
+
+**On a Mac,** macOS asks you once if murmur may press keys. Open System Settings, Privacy & Security,
+Accessibility, and switch murmur on. If it stops after an update, switch murmur off and on again.
+`murmur doctor` tells you if this is missing.
+
+If you want to paste by yourself, switch off "Paste where the cursor is". It is beside the hotkeys
+in Settings, and on the page of the machine. Or run:
+
+```
+murmur config set paste-at-cursor off
+```
 
 ### Options and places
 

@@ -33,8 +33,12 @@ pub(super) fn focus() -> Result<Focus, Unpressed> {
     })
 }
 
+pub(super) fn is_allowed() -> bool {
+    CGPreflightPostEventAccess()
+}
+
 pub(super) fn press(wanted: &Focus, act: Act) -> Result<(), Unpressed> {
-    if !CGPreflightPostEventAccess() {
+    if !is_allowed() {
         // Shows the question of the system, and puts murmur in its list.
         CGRequestPostEventAccess();
         return Err(Unpressed::NotAllowed);

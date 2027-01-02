@@ -53,11 +53,12 @@ fn place(place: ScreenPlace) -> String {
 /// Name and value of each setting.
 pub fn rows(screen: &LocalScreen) -> Vec<(&'static str, String)> {
     let settings = &screen.settings;
-    let switch = if settings.progress { "on" } else { "off" };
+    let switch = |on| if on { "on" } else { "off" }.to_owned();
     vec![
         ("box style", settings.style.as_str().to_owned()),
         ("box place", place(settings.place(ScreenPart::Boxes))),
-        ("progress card", switch.to_owned()),
+        ("progress card", switch(settings.progress)),
+        ("paste-at-cursor", switch(settings.paste)),
         (
             "progress place",
             place(settings.place(ScreenPart::Progress)),

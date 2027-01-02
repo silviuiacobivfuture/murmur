@@ -167,9 +167,9 @@ fn is_copied(before: Option<u64>) -> bool {
 pub(super) type Aim = Result<Focus, Unpressed>;
 
 pub(super) fn aim() -> Aim {
-    match Settings::load().paste_by_hand {
-        true => Err(Unpressed::Off),
-        false => press::focus(None),
+    match Settings::load().screen.paste {
+        true => press::focus(None),
+        false => Err(Unpressed::Off),
     }
 }
 

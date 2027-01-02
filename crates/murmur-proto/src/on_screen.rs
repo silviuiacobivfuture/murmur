@@ -158,8 +158,15 @@ pub struct ScreenSettings {
     pub style: BoxStyle,
     /// Whether the card with the progress of files appears.
     pub progress: bool,
+    /// Whether the paste key also pastes, where the cursor is. Else it fills the clipboard.
+    #[serde(skip_serializing_if = "is_true")]
+    pub paste: bool,
     pub boxes: ScreenPlace,
     pub files: ScreenPlace,
+}
+
+fn is_true(value: &bool) -> bool {
+    *value
 }
 
 impl Default for ScreenSettings {
@@ -167,6 +174,7 @@ impl Default for ScreenSettings {
         Self {
             style: BoxStyle::default(),
             progress: true,
+            paste: true,
             boxes: ScreenPlace::at(Spot::TopRight),
             files: ScreenPlace::at(Spot::BottomRight),
         }
@@ -185,6 +193,7 @@ impl ScreenSettings {
         match change {
             ScreenChange::Style { style } => self.style = style,
             ScreenChange::Progress { on } => self.progress = on,
+            ScreenChange::Paste { on } => self.paste = on,
             ScreenChange::Place { part, place } => {
                 let place = ScreenPlace {
                     edge: place.edge.min(MAX_EDGE),
@@ -211,6 +220,9 @@ pub enum ScreenChange {
         style: BoxStyle,
     },
     Progress {
+        on: bool,
+    },
+    Paste {
         on: bool,
     },
     Place {
@@ -249,7 +261,9 @@ mod tests {
         assert_eq!(now.files.edge, MAX_EDGE);
         assert_eq!(now.boxes, ScreenSettings::default().boxes);
         now.change(ScreenChange::Progress { on: false });
+        now.change(ScreenChange::Paste { on: false });
         now.change(ScreenChange::Reset);
+        assert!(!now.paste);
         assert!(!now.progress);
         assert_eq!(now.files, ScreenSettings::default().files);
     }

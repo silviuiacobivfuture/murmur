@@ -176,6 +176,9 @@ fn the_added_commands_explain_themselves() {
     }
     home.human(&["config", "set", "cursor", "files"]);
     assert_eq!(home.json(&["config", "--json"])["cursor"], "files");
+    home.human(&["config", "set", "paste-at-cursor", "off"]);
+    let screen = &home.json(&["config", "--json"])["screen"];
+    assert_eq!(screen["paste"], false);
     let settings = home.data().join("settings.json");
     fs::write(&settings, "{").unwrap();
     let damaged = home.run(&["config", "set", "cursor", "all"], "");

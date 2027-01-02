@@ -168,6 +168,16 @@ pub fn focus(display: Option<&str>) -> Result<Focus, Unpressed> {
     }
 }
 
+/// Why murmur can press no keys on this desktop, if that is so for every window.
+pub fn problem() -> Option<Unpressed> {
+    #[cfg(target_os = "linux")]
+    return is_on_wayland().then_some(Unpressed::Impossible);
+    #[cfg(target_os = "macos")]
+    return (!mac::is_allowed()).then_some(Unpressed::NotAllowed);
+    #[cfg(windows)]
+    return None;
+}
+
 /// Waits until no key is held, then presses the keys if `focus` still has the focus.
 pub fn press(display: Option<&str>, focus: &Focus, act: Act) -> Result<(), Unpressed> {
     #[cfg(target_os = "linux")]
