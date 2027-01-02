@@ -83,6 +83,9 @@ murmur status --room client-work
 READY says if a room has its lead and a worker. `murmur room`, or `murmur room show`, says
 what one room lacks.
 
+To begin with the texts, roles and settings of a template, choose it in "New room", or use
+`murmur room new client-work --template build`.
+
 For a script, `murmur room new` also takes `--machine` for the name of this machine,
 `--password-stdin` and `--no-pin`. See "Setup in a script" in `murmur docs start`.
 

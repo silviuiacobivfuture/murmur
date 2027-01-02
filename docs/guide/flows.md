@@ -506,6 +506,54 @@ murmur policy include web@laptop
 murmur policy clear @all
 ```
 
+### Let messages pass only for a time
+
+I want agents to write freely while I eat, so that I need not remember to turn it off.
+
+- Screen: open the room, and press "Set for a time" below the approvals.
+
+```
+murmur policy set auto @all --for 2h
+murmur policy set auto web@laptop --until 18:30
+murmur policy set auto @all --until-task SHOP-7
+```
+
+murmur tells me before the rule ends. Then what was set before counts again.
+
+### Limit how much agents do without me
+
+I want an agent to stop if I am away for long, so that it does not use my whole plan.
+
+- Screen: open the room, then "Limits". For one agent, open "Its settings".
+
+```
+murmur limit
+murmur limit set --agents 3 --minutes 60
+murmur limit set api@desk --subagents 5
+murmur limit set --all-rooms --five-hours 80
+murmur limit clear
+```
+
+At a limit nothing is ended. The agent stops after its turn, and its messages wait. I find it in the
+Inbox, and choose "Go on once" or "Change the limit":
+
+```
+murmur limit go-on api@desk
+```
+
+### See what agents used
+
+I want to know which agent or task uses most of my plan, so that I can change how they work.
+
+- Screen: open the room, then "Usage". For one agent, open "Its settings".
+
+```
+murmur used
+```
+
+It shows tokens, and how full the context of each agent is. The cost is an estimate of Claude Code, and
+not a bill. On a plan I do not pay it.
+
 ### Approve each step of one task
 
 I want to see every message of an important task, so that nothing happens without me.
@@ -684,6 +732,7 @@ I want a room that is set up well, so that I do not begin with empty texts.
 ```
 murmur room template
 murmur room template use build
+murmur room new shop --template build
 murmur room template save books
 murmur room template export books books.json
 ```

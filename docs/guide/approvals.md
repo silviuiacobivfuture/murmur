@@ -64,6 +64,26 @@ Which one is right? Keep `ask` until you trust how your agents work together. `a
 for an agent that only reads, such as a reviewer. It saves you clicks. But one agent can then
 make another one work, and use tokens, without you.
 
+## Let a rule end by itself
+
+A setting can count for a time only. Then you do not have to remember to take it back:
+
+```
+murmur policy set auto @all --for 2h
+murmur policy set auto web@laptop --until 18:30
+murmur policy set auto @all --until-task SHOP-7
+```
+
+- `--for` takes a time such as `90m`, `2h`, `3d` or `1w`. It counts from your yes.
+- `--until` takes a time of today or tomorrow, or a day with a time: `"2027-01-05 18:30"`.
+- `--until-task` ends the rule when the task is done or cancelled.
+
+murmur tells you 10 minutes before the end. In the Inbox, choose "Let it end" or "Keep it". After
+the end, what was set before counts again. murmur tells you that too, and "Set it again" opens the
+same choice. The longest time is 366 days.
+
+On the screens, press "Set for a time" below the approvals of the room, or on the page of an agent.
+
 ## Decide about a message
 
 murmur notifies you. `murmur approvals` shows each message with its reason, and with what
