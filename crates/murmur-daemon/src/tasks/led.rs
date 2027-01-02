@@ -75,7 +75,8 @@ fn compare(engine: &Engine, me: &Address, before: &Told) -> (Option<String>, Tol
             return (None, if before.leads { before.clone() } else { told });
         };
         let why = engine.lead_change().map(|change| change.words);
-        let why = why.unwrap_or_else(|| format!("{lead} leads. The Human chose it."));
+        // Both led for a moment, each on a machine that did not know of the other.
+        let why = why.unwrap_or_else(|| format!("{lead} leads. murmur chose it."));
         let text = format!(
             "{why} So you do not lead any more. Give out no more work, and answer no proposals. \
              If you know something about open work that is not in murmur, write it now with the \

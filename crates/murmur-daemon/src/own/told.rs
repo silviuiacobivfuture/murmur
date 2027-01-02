@@ -63,10 +63,17 @@ pub(super) fn heard_with(hub: &Hub) -> Vec<(MachineId, OwnFacts)> {
     machines.into_iter().filter_map(its).collect()
 }
 
-/// Whether another own machine said what it has, since this one logged in.
-pub(crate) fn was_told(house: &House) -> bool {
-    let group = house.own.group();
-    group.is_some_and(|group| !heard_with(&group).is_empty())
+/// Whether another own machine said what it has, since this one logged in. Then `rooms::list`
+/// has that too: the task that notes it otherwise may come later.
+pub(crate) fn was_told(house: &House) -> Result<bool, DaemonError> {
+    let Some(group) = house.own.group() else {
+        return Ok(false);
+    };
+    if heard_with(&group).is_empty() {
+        return Ok(false);
+    }
+    rooms::note(house)?;
+    Ok(true)
 }
 
 pub(super) fn heard(hub: &Hub) -> Vec<OwnFacts> {

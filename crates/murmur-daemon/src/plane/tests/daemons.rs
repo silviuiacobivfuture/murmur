@@ -274,12 +274,23 @@ async fn another_machine_that_reads_loses_and_doubles_nothing() {
     carried(4).await.expect("nobody goes on");
     b.until("beta asks", asks("beta")).await;
     a.resume().await;
-    for machine in [&a, &b] {
-        machine.until("beta goes on", asks("beta")).await;
-    }
+    // Mostly beta goes on. It makes place if it still has in mind that alpha read first.
+    let both = async {
+        loop {
+            let (here, there) = (a.status().await, b.status().await);
+            let is_one = ["alpha", "beta"]
+                .into_iter()
+                .any(|name| asks(name)(&here) && asks(name)(&there));
+            if is_one {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    timeout(PATIENCE, both).await.expect("they do not agree");
     let accept = act(Some(TaskState::Review), TaskAct::Accept { task });
     lock(&log).acts.push((entry(5), accept));
-    carried(5).await.expect("beta does nothing");
+    carried(5).await.expect("nobody does the next one");
     let refused: Vec<_> = lock(&log).carried.iter().map(|one| one.2.clone()).collect();
     assert!(refused.iter().all(Option::is_none), "{refused:?}");
     let world = fake.world.lock().unwrap();

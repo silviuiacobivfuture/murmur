@@ -69,6 +69,8 @@ async fn a_new_machine_finds_joins_and_needs_the_password_once() {
 async fn a_message_wakes_a_waiting_agent_on_another_machine() {
     let (a, b) = pair().await;
     a.enable("sa", "Builder").await;
+    // Else it may lead for a moment, and hears that it does not any more.
+    b.until("the lead", |s| s.lead.is_some()).await;
     b.enable("sb", "Code Review").await;
     let scope = Scope::Agent("code-review@beta".parse().unwrap());
     a.until("beta's agent", |s| {
@@ -111,7 +113,9 @@ async fn a_message_wakes_a_waiting_agent_on_another_machine() {
         waiting.request(&request).await
     });
     tokio::time::sleep(Duration::from_millis(100)).await;
-    assert!(!wait.is_finished());
+    if wait.is_finished() {
+        panic!("it did not wait: {:#?}", wait.await);
+    }
     let sent = a
         .ask(message(
             agent("builder"),

@@ -39,14 +39,17 @@ fn read(house: &House, file: &Path, secret: &Secret) -> Result<Manifest, DaemonE
 /// How long the other machines may take to say which rooms they have, after the log-in here.
 const TOLD_WITHIN: Duration = Duration::from_secs(10);
 
-/// Right after the log-in nobody told anything yet, and the rooms would look lost.
-async fn until_told(house: &House) {
+/// Right after the log-in nobody told anything yet, and the rooms would look lost. A room that
+/// came back beside the one of the others would be a second one, so then nothing comes back.
+async fn until_told(house: &House) -> Result<(), DaemonError> {
     let told = async {
-        while !own::was_told(house) {
+        while !own::was_told(house)? {
             sleep(Duration::from_millis(50)).await;
         }
+        Ok(())
     };
-    _ = timeout(TOLD_WITHIN, told).await;
+    let told = timeout(TOLD_WITHIN, told).await;
+    told.unwrap_or(Err(murmur_net::NetError::Unreachable.into()))
 }
 
 async fn known(house: &Arc<House>) -> Result<Vec<RoomThere>, DaemonError> {
@@ -215,7 +218,7 @@ pub(super) async fn run(
             Ok(_) | Err(DaemonError::Own(crate::OwnError::AlreadyThere)) => {}
             Err(error) => return Err(error),
         }
-        until_told(house).await;
+        until_told(house).await?;
         waiting = enter(house, has.rooms.as_slice(), now, compared).await?;
     }
     let others = known(house).await?;

@@ -7,8 +7,9 @@ mod sealed;
 
 use std::{
     fs,
+    io::{BufRead, BufReader, Write},
     net::UdpSocket,
-    os::unix::fs::PermissionsExt,
+    os::unix::{fs::PermissionsExt, net::UnixStream},
     path::{Path, PathBuf},
     process::Stdio,
 };
@@ -84,6 +85,24 @@ impl Desk {
         assert!(output.status.success(), "{line}: {output:?}");
     }
 
+    /// As the hook of a Claude does it, in the words that every version knows.
+    fn enable(&self, name: &str) {
+        let socket = UnixStream::connect(self.home.path("run/daemon.sock")).unwrap();
+        let line = format!(
+            r#"{{"request":"enable_agent","claude_session":"{name}","name":"{name}","title":"{name}","folder":"/work","switch":false}}"#
+        );
+        writeln!(&socket, "{line}").unwrap();
+        let mut reply = String::new();
+        BufReader::new(&socket).read_line(&mut reply).unwrap();
+        assert!(reply.contains("enabled"), "{reply}");
+    }
+
+    fn sees_agent(&self, machine: &str, agent: &str) -> bool {
+        let agents = self.sees(machine)["agents"].as_array().cloned();
+        let mut agents = agents.unwrap_or_default().into_iter();
+        agents.any(|one| one["name"] == agent)
+    }
+
     fn status(&self) -> Value {
         let said = self.says(&["status", "--json"]).unwrap_or_default();
         serde_json::from_str(&said).unwrap_or_default()
@@ -125,6 +144,12 @@ fn a_new_machine_updates_old_ones_and_can_stay_alone_for_a_while() {
             desk.sees("laptop")["online"] == true
         });
 
+        desk.enable("api");
+        laptop.enable("web");
+        wait_for("the agents are not known", || {
+            desk.sees_agent("laptop", "web") && laptop.sees_agent("desk", "api")
+        });
+
         // Only the desk gets the new version.
         drop(first);
         desk.install(PROGRAM.as_ref());
@@ -133,6 +158,14 @@ fn a_new_machine_updates_old_ones_and_can_stay_alone_for_a_while() {
             desk.sees("laptop")["online"] == true && laptop.sees("desk")["online"] == true
         });
         assert!(!desk.status()["versions"].is_null(), "{old:?}");
+
+        // What the machines tell each other about agents must stay as the old one reads it.
+        desk.enable("new");
+        laptop.enable("old");
+        wait_for("new agents are not known", || {
+            desk.sees_agent("laptop", "old") && laptop.sees_agent("desk", "new")
+        });
+        assert!(laptop.sees_agent("desk", "api") && desk.sees_agent("laptop", "web"));
 
         // The order passes, and the old one tries. What it says comes back.
         let asked = desk.says(&["update", "--machine", "laptop"]);

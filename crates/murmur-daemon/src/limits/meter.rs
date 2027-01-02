@@ -216,7 +216,8 @@ fn worked(
     passed.min(longest)
 }
 
-/// Looks at every agent of this machine. Returns whether one stopped or can go on.
+/// Looks at every agent of this machine. Returns whether one stopped or can go on, or has
+/// used another part of its plan: the other machines may have been told before this look.
 pub(crate) fn measure(hub: &Hub, active: &Active) -> Result<bool, EngineError> {
     let engine = &active.engine;
     let before = load(engine);
@@ -257,7 +258,13 @@ pub(crate) fn measure(hub: &Hub, active: &Active) -> Result<bool, EngineError> {
         return Ok(false);
     }
     save(engine, &after)?;
-    Ok(stops_of(&after) != stops_of(&before))
+    Ok(stops_of(&after) != stops_of(&before) || plans_of(&after) != plans_of(&before))
+}
+
+fn plans_of(all: &All) -> Vec<(&String, Option<u32>, Option<u32>)> {
+    let all = all.iter();
+    all.map(|(session, meter)| (session, meter.five_hour, meter.week))
+        .collect()
 }
 
 fn stops_of(all: &All) -> Vec<(&String, LimitKind, u64, bool)> {
