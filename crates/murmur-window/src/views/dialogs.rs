@@ -48,7 +48,7 @@ pub fn ended(app: &mut App, ui: &mut Ui) {
 }
 
 /// What a tool does, and what is shown of it.
-fn tool(name: &str) -> (String, &'static str) {
+pub fn tool(name: &str) -> (String, &'static str) {
     let (does, what) = match name {
         "Bash" => ("wants to run a command", "command"),
         "Write" => ("wants to write a file", "file"),
@@ -108,7 +108,7 @@ pub fn card(app: &mut App, ui: &mut Ui, room: &str, item: &Item) {
 }
 
 /// Claude itself asks here, which nothing else looks like.
-fn of_claude(ui: &mut Ui, contents: impl FnOnce(&mut Ui)) {
+pub fn of_claude(ui: &mut Ui, contents: impl FnOnce(&mut Ui)) {
     /// How much of the colour of agents its surface has.
     const SHARE: f32 = 0.09;
     let p = Palette::of(ui);
@@ -171,7 +171,7 @@ pub fn send(app: &mut App, room: &str, item: &Item, dialog: &Dialog, reply: Dial
 
 /// All that is known of what would happen, never in a part that scrolls, so
 /// that nothing of it can be missed.
-fn allow(
+pub fn allow(
     app: &mut App,
     ui: &mut Ui,
     room: &str,

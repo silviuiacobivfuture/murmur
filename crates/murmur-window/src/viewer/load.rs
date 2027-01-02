@@ -111,7 +111,13 @@ impl Viewer {
     }
 
     fn ask(&mut self, app: &mut App, request: Request, what: For) {
-        match app.link.ask(request) {
+        let room = match &request {
+            Request::Preview { hash, .. } | Request::SaveFile { hash, .. } => {
+                app.loaded.room_of(hash)
+            }
+            _ => None,
+        };
+        match app.link.ask_in(room, request) {
             Some(id) => self.load = Load::Asked(id, what),
             None => self.fails(busy()),
         }

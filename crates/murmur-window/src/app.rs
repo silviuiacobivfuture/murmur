@@ -33,6 +33,7 @@ use crate::{
     results::Pending,
     router::Router,
     seek::Seek,
+    share::Shares,
     shell,
     sounds::Presence,
     text,
@@ -84,6 +85,7 @@ pub struct App {
     pub(crate) machines: Machines,
     pub(crate) board: Board,
     pub(crate) seek: Seek,
+    pub(crate) shares: Shares,
     pub(crate) texts: Texts,
     pub(crate) herdr: Herdr,
     pub(crate) drag: Drag,
@@ -134,6 +136,7 @@ impl App {
                 View::Work => View::Agents,
                 View::Task => View::Tasks,
                 View::Machine => View::Machines,
+                View::Shared => View::Rooms,
                 view => view,
             },
             trail: Vec::new(),
@@ -156,6 +159,7 @@ impl App {
             machines: Machines::default(),
             board: Board::default(),
             seek: Seek::default(),
+            shares: Shares::default(),
             texts,
             herdr: Herdr::default(),
             drag: Drag::default(),
@@ -186,6 +190,7 @@ impl App {
                     && let Some(result) = self.seek_answered(id, result)
                     && let Some(result) = self.machine_answered(id, result)
                     && let Some(result) = self.viewer_answered(ctx, id, result)
+                    && let Some(result) = self.share_answered(id, result)
                 {
                     self.answered(id, result);
                 }
@@ -214,6 +219,7 @@ impl App {
             self.note_room();
             self.note_visit();
             cards::settle(self);
+            self.share_is_stale();
         }
         self.guard_work();
         self.open_waited();
@@ -294,6 +300,7 @@ impl App {
         self.tend_work(ui.ctx());
         self.tend_board();
         self.tend_machines(ui.ctx());
+        self.tend_shares(ui.ctx());
         shell::show(self, ui);
         if self.view != before {
             marks::forget(ui.ctx());

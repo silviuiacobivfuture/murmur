@@ -12,7 +12,9 @@ use std::{
 };
 
 use murmur_client::{Client, ClientError};
-use murmur_proto::{ContextAsk, LoginAsk, Reply, Request, RouteAsk, Secret, SshAsk};
+use murmur_proto::{
+    ContextAsk, GuestAsk, LoginAsk, Reply, Request, RouteAsk, Secret, ShareAsk, SshAsk,
+};
 use tokio::{sync::Mutex, time::sleep};
 
 use crate::{
@@ -301,6 +303,15 @@ fn is_controlled(request: &Request) -> bool {
             | Request::ChangeNets { .. }
             | Request::CopyFiles { .. }
             | Request::Inbox
+            // Other machines answer, which can take long.
+            | Request::Share(
+                ShareAsk::Show
+                    | ShareAsk::Done { .. }
+                    | ShareAsk::Guest {
+                        guest: GuestAsk::Look { .. },
+                        ..
+                    }
+            )
             | Request::MarkRead { .. }
             // Takes seconds, and sends nothing.
             | Request::Route(RouteAsk::Find { .. } | RouteAsk::Show)

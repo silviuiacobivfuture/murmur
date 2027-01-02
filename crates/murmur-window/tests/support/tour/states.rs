@@ -1,10 +1,10 @@
 //! What the daemon has on each screen: much, nothing, and what goes wrong.
 
-use murmur_proto::{Lack, StartStep};
+use murmur_proto::{Lack, ShareLevel, StartStep};
 
 use super::super::{
-    State, board, cards, chat, data, guided, managed, own, people, routing, settings, starts,
-    talks, work,
+    State, board, cards, chat, data, guided, managed, own, people, routing, settings, shares,
+    starts, talks, work,
 };
 
 fn play(state: &mut State, scenes: &[&str]) {
@@ -129,4 +129,13 @@ pub fn asked() -> State {
     let asked = vec![cards::questions(), cards::permission(9, "ls", false)];
     state.status.dialogs = asked;
     state
+}
+
+/// Another person gave full access to their agents.
+pub fn borrowed() -> State {
+    shares::guest(ShareLevel::Full)
+}
+
+pub fn only_viewed() -> State {
+    shares::guest(ShareLevel::View)
 }

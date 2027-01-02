@@ -12,7 +12,7 @@ use super::{
     agent_acts, composer, find_here,
     joining::{self, Missing},
     map::WaitingAgents,
-    messages, other_side,
+    messages, other_side, shared,
 };
 use crate::{
     app::App,
@@ -165,6 +165,7 @@ fn list(app: &mut App, ui: &mut Ui, split: bool) {
         app.asked
             .searches(ui, &field, app.talk.filter.chars().count());
     }
+    shared::places::rows(app, ui, false);
     let has_removed = all.iter().any(|line| matches!(line, Line::Removed(_)));
     let missing = joining::missing(&app.model, &app.talk.filter, &listed(app));
     // What was looked for may be among the removed ones.

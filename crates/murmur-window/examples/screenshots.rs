@@ -1,6 +1,6 @@
 //! Draws every view and state off-screen and writes them as images:
 //!
-//!     cargo run -p murmur-window --example screenshots -- <folder> [agents | cards | chat | chats | dialogs | gallery | given | guide | herdr | home | inbox | looks | machines | managing | map | own | readme | router | settings | sounds | tasks | texts | tour | twins | viewer | way | widths | work]
+//!     cargo run -p murmur-window --example screenshots -- <folder> [agents | cards | chat | chats | dialogs | gallery | given | guide | herdr | home | inbox | looks | machines | managing | map | own | readme | router | settings | share | sounds | tasks | texts | tour | twins | viewer | way | widths | work]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 #[path = "shots/agents.rs"]
@@ -43,6 +43,8 @@ mod readme;
 mod router;
 #[path = "shots/settings.rs"]
 mod settings;
+#[path = "shots/share.rs"]
+mod share;
 #[path = "shots/sounds.rs"]
 mod sounds;
 #[path = "../tests/support/mod.rs"]
@@ -129,6 +131,7 @@ fn main() {
         Some("readme") => return readme::all(&shots),
         Some("router") => return router::all(&shots),
         Some("settings") => return settings::all(&shots),
+        Some("share") => return share::all(&shots),
         Some("sounds") => return sounds::all(&shots),
         Some("tasks") => return tasks::all(&shots),
         Some("way") => return tasks::way::all(&shots),
@@ -159,7 +162,7 @@ fn main() {
     widths::steering(&shots);
     nets(&shots);
     rooms(&shots);
-    joining(&shots);
+    home::joining(&shots);
     dialogs(&shots);
     states(&shots);
     small(&shots);
@@ -169,19 +172,6 @@ fn main() {
 fn choose(stage: &mut Stage, name: &str) {
     let role = egui::accesskit::Role::MenuItemRadio;
     stage.window.get_by_role_and_label(role, name).click();
-}
-
-/// Before any agent has joined.
-fn joining(shots: &Shots) {
-    for (size, name) in [(LARGE, "joining"), (SMALL, "joining-small")] {
-        let mut stage = open(Some(data::empty()), size);
-        shots.save(&mut stage, &format!("{name}-overview"));
-        stage.ctrl(Key::Num4);
-        shots.save(&mut stage, &format!("{name}-conversations"));
-        stage.ctrl(Key::N);
-        stage.write("@desk");
-        shots.save(&mut stage, &format!("{name}-machine"));
-    }
 }
 
 /// Two rooms, one of another Human, and the dialogs of an invitation.

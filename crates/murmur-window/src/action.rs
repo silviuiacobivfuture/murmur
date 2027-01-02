@@ -13,6 +13,7 @@ use crate::{
     outbox::Change,
     own::Own,
     router::Routing,
+    share::Sharing,
     sounds::Sounding,
     starting::Starting,
     text,
@@ -152,6 +153,8 @@ pub enum Action {
     Telling(Box<Telling>),
     /// An agent that goes to another room.
     Move(Moved),
+    /// A room that two people control.
+    Share(Sharing),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -242,6 +245,7 @@ impl Action {
             Self::Starting(starting) => starting.failed(),
             Self::Telling(telling) => telling.failed(),
             Self::Move(moved) => moved.failed(),
+            Self::Share(sharing) => sharing.failed(),
         }
     }
 
@@ -360,6 +364,7 @@ impl Action {
             Self::Starting(starting) => starting.succeeded(),
             Self::Telling(telling) => telling.succeeded(),
             Self::Move(moved) => moved.succeeded(reply),
+            Self::Share(sharing) => sharing.succeeded(),
         }
     }
 }

@@ -83,7 +83,7 @@ pub fn show(
     let step = step_of(app, room, dialog, count);
     let choice = questions.get(step)?;
     let wanted = app.asked.takes_field(&(room.to_owned(), Some(dialog)));
-    let has_keys = app.view == View::Home
+    let has_keys = matches!(app.view, View::Home | View::Shared)
         && !app.herdr.is_open
         && app.prefs.has_letters()
         && !theme::is_small(ui);

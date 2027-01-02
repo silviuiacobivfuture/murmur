@@ -86,6 +86,12 @@ fn room(stage: &mut Stage, button: &str) {
     stage.reach(button);
 }
 
+fn docs_of_ann(stage: &mut Stage) {
+    stage.view("Rooms");
+    stage.reach("Open the Room of ann, ");
+    stage.reach("Open docs, ");
+}
+
 fn password(stage: &mut Stage) {
     stage.setting("Access");
     stage.reach("Password and machines");
@@ -185,6 +191,12 @@ pub const VIEWS: &[Stop] = &[
         stage.reach("Replace: Key of Plane");
     }),
     stop("room-edit", full, |stage| room(stage, "Edit Purpose")),
+    stop("shared-room", borrowed, |stage| {
+        stage.view("Rooms");
+        stage.reach("Open the Room of ann, ");
+    }),
+    stop("shared-agent", borrowed, docs_of_ann),
+    stop("shared-view-only", only_viewed, docs_of_ann),
 ];
 
 /// The dialogs, each above the screen that leads there.
@@ -307,5 +319,16 @@ pub const OVERLAYS: &[Stop] = &[
                 stage.key(Key::Escape);
             }
         }
+    }),
+    stop("give", people::shared, |stage| {
+        room(stage, "Share this room")
+    }),
+    stop("guest-rename", borrowed, |stage| {
+        docs_of_ann(stage);
+        stage.act("More for docs@laptop", "Rename");
+    }),
+    stop("guest-policy", borrowed, |stage| {
+        docs_of_ann(stage);
+        stage.act("More for docs@laptop", "Change the policy");
     }),
 ];

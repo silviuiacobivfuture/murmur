@@ -60,6 +60,25 @@ pub fn frees(request: &Request) -> bool {
     )
 }
 
+/// What changes nothing, so that nobody is told.
+pub fn only_reads(request: &Request) -> bool {
+    match request {
+        Request::Share(ask) => super::shares::reads(ask),
+        request => matches!(
+            request,
+            Request::Status
+                | Request::History { .. }
+                | Request::Inbox
+                | Request::Select { .. }
+                | Request::Work(_)
+                | Request::Block(_)
+                | Request::Machine(_)
+                | Request::Ssh(SshAsk::Look { .. })
+                | Request::Task(TaskAsk::List { .. } | TaskAsk::Show { .. })
+        ),
+    }
+}
+
 pub fn protected(request: &Request) -> bool {
     // The yes has its own proof, and everybody can wish.
     if let Request::Start(ask) = request {

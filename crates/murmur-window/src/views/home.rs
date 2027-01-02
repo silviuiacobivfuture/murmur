@@ -14,7 +14,7 @@ use murmur_core::{Address, Recipient};
 use murmur_proto::{Event, InboxItem, Item, Waiting};
 
 use super::{
-    approvals, changes, dialogs, guide, home_rows, lead, map, overview, places, questions,
+    approvals, changes, dialogs, guide, home_rows, lead, map, overview, places, questions, shared,
     takeovers, task_card, tasks, texts, updates,
 };
 use crate::{
@@ -24,6 +24,7 @@ use crate::{
     kit::{self, Button},
     people,
     place::Spot,
+    share::Shares,
     text,
     theme::{self, Actor, Palette},
     threads,
@@ -109,8 +110,9 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     let answers = app.inbox.new_answers();
     let answered = app.inbox.answered.now();
     let mut about = Vec::new();
-    if !open.is_empty() {
-        about.push(format!("{} waiting", app.inbox.at_least(open.len())));
+    let count = open.len() + app.shares.count();
+    if count > 0 {
+        about.push(format!("{} waiting", app.inbox.at_least(count)));
     }
     if !answers.is_empty() {
         let new = text::plural(answers.len() as u64, "new answer", "new answers");
@@ -128,7 +130,8 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     let waits = |app: &mut App, ui: &mut Ui| {
         guide::part(app, ui);
         updates::running(app, ui);
-        waiting::show(app, ui, !open.is_empty(), &left);
+        waiting::show(app, ui, count > 0, &left);
+        shared::places::inbox(app, ui);
     };
     let side = |app: &mut App, ui: &mut Ui| {
         answered::new(app, ui, &answers);
@@ -223,7 +226,7 @@ pub fn its_work(app: &mut App, ui: &mut Ui, room: &str, who: Option<Address>) {
 
 /// The same below everything else.
 pub fn its_work_below(app: &mut App, ui: &mut Ui, room: &str, who: Option<Address>) {
-    if who.is_some() && !app.herdr.is_open {
+    if who.is_some() && !app.herdr.is_open && !Shares::is_key(room) {
         kit::small_controls(ui, |ui| {
             its_work(app, ui, room, who);
         });

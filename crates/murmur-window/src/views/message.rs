@@ -57,7 +57,7 @@ pub fn said(ui: &mut Ui, mine: Option<(Whose, &str)>, contents: impl FnOnce(&mut
 }
 
 /// Words on the tone of whoever said them, at the right if they are the Human's own.
-fn bubble(
+pub fn bubble(
     ui: &mut Ui,
     words: &str,
     least: f32,

@@ -136,9 +136,7 @@ const LIST = process.env.SHOWN || '../murmur-window/tests/shown.txt';
 if (fs.existsSync(LIST)) {
   const lines = fs.readFileSync(LIST, 'utf8').split('\n').filter((line) => line.trim() && !line.startsWith('#')).map((line) => line.split(' | '));
   assert.ok(lines.length > 40, `${lines.length} lines`);
-  // Until the window can share a room, people and machines are still one part there.
-  const together = ['Show the people and machines', 'People and machines'];
-  assert.deepEqual(lines.filter(([screen, one]) => !(screen === 'room' && together.includes(one))).filter(([screen, one]) => !(shown[screen] || '').includes(one)).map((line) => line.join(' | ')), []);
+  assert.deepEqual(lines.filter(([screen, one]) => !(shown[screen] || '').includes(one)).map((line) => line.join(' | ')), []);
   console.log(`${lines.length} texts of the shared list are shown`);
 } else console.log('The shared list is not there yet, so only the texts of the page were looked for');
 process.exit(0);

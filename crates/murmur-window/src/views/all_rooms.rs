@@ -4,7 +4,7 @@
 use eframe::egui::{Align, Id, Label, Layout, Ui, text::LayoutJob};
 use murmur_proto::{RoomBrief, RoomInfo, Status};
 
-use super::{home, map, room_page};
+use super::{home, map, room_page, shared};
 use crate::{
     app::App,
     icons,
@@ -29,6 +29,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         let width = ui.available_width().min(theme::WIDEST);
         home::column(ui, width, |ui| {
             list(app, ui, &status, &mut opened);
+            shared::places::rows(app, ui, true);
         });
         // It has the whole width.
         ui.spacing_mut().item_spacing.y = 8.0;

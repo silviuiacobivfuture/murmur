@@ -11,7 +11,7 @@ use crate::{
     inbox::{self, Kind, key_of},
     kit::{self, marks},
     theme, threads,
-    views::{cards, choices, home, waiting},
+    views::{cards, choices, home, shared, waiting},
 };
 
 /// For this long after a card was marked for the Human no key answers.
@@ -40,6 +40,9 @@ fn is_quiet(app: &App, seen: f32) -> bool {
 /// Answers a message. For a command it goes to the button instead, so that one
 /// key never lets anything run.
 pub fn marked(app: &mut App, ctx: &Context, allow: bool) -> bool {
+    if shared::keys::allow(app, ctx, allow) {
+        return true;
+    }
     let Some((entry, seen)) = marked_entry(app, ctx) else {
         return mark_first(app, ctx, Kind::Approval) || mark_first(app, ctx, Kind::Permission);
     };
@@ -100,6 +103,9 @@ fn marked_questions(app: &App, ctx: &Context) -> Option<(InboxItem, bool)> {
 
 /// A number chooses in the marked card. Returns whether there is one.
 pub fn choose(app: &mut App, ctx: &Context, number: usize) -> bool {
+    if shared::keys::choose(app, ctx, number) {
+        return true;
+    }
     let Some((entry, is_quiet)) = marked_questions(app, ctx) else {
         return false;
     };
@@ -112,6 +118,9 @@ pub fn choose(app: &mut App, ctx: &Context, number: usize) -> bool {
 /// Goes on with the questions of Claude, or goes to what can be written or chosen in the
 /// marked card.
 pub fn write(app: &mut App, ctx: &Context) -> bool {
+    if shared::keys::enter(app, ctx) {
+        return true;
+    }
     let Some((entry, _)) = marked_entry(app, ctx) else {
         return false;
     };

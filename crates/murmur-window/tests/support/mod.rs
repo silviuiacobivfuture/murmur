@@ -36,6 +36,7 @@ pub mod real;
 pub mod routing;
 pub mod sending;
 pub mod settings;
+pub mod shares;
 pub mod stage;
 #[path = "../../../murmur-web/tests/common/starts.rs"]
 pub mod starts;
@@ -55,7 +56,7 @@ use std::{
 
 use murmur_client::{Lines, Listener, Stream};
 use murmur_proto::{
-    Activity, ArrangeAsk, EntryId, Failure, Item, Reply, Request, SoundAsk, SshAsk, Status, TaskAsk,
+    Activity, ArrangeAsk, EntryId, Failure, Item, Reply, Request, SoundAsk, Status,
 };
 use tokio::sync::{broadcast, oneshot};
 
@@ -80,6 +81,8 @@ pub struct State {
     pub rounds: u8,
     /// Who gets a message without an address.
     pub routing: routing::Routing,
+    /// Rooms that two people control.
+    pub shares: shares::Shares,
     /// Where agents can start.
     pub starting: starts::Starting,
 }
@@ -206,19 +209,7 @@ impl Server {
             if lines.write(&reply).await.is_err() {
                 return;
             }
-            let reads = matches!(
-                request,
-                Request::Status
-                    | Request::History { .. }
-                    | Request::Inbox
-                    | Request::Select { .. }
-                    | Request::Work(_)
-                    | Request::Block(_)
-                    | Request::Machine(_)
-                    | Request::Ssh(SshAsk::Look { .. })
-                    | Request::Task(TaskAsk::List { .. } | TaskAsk::Show { .. })
-            );
-            if !reads {
+            if !guard::only_reads(&request) {
                 let _ = self.activity.send(Activity::StatusChanged);
                 let _ = self.activity.send(Activity::HistoryChanged);
             }
@@ -248,6 +239,7 @@ impl State {
                     items: items.take(usize::from(*limit)).cloned().collect(),
                 };
             }
+            Request::Share(ask) if shares::reads(ask) => return shares::answer(ask, self),
             // Noted before it waited.
             Request::Work(_) | Request::Sounds(SoundAsk::Here { .. }) => {}
             _ => self.seen.push(request.clone()),
@@ -351,6 +343,7 @@ impl State {
             Request::Login(ask) => {
                 return own::answer(ask, &mut self.status, data::PASSWORD);
             }
+            Request::Share(ask) => return shares::answer(ask, self),
             Request::Defaults(ask) => return self.defaults.answer(ask),
             Request::Route(ask) => return self.routing.answer(ask),
             Request::SetLead { agent } => {

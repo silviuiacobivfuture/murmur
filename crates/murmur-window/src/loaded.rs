@@ -63,6 +63,8 @@ pub struct Loaded {
     asked: HashMap<u64, Asked>,
     known: HashMap<Hash, Known>,
     wanted: RefCell<Vec<Hash>>,
+    /// Files of a room that is not shown, with its ID.
+    pub elsewhere: RefCell<HashMap<Hash, String>>,
     storage: Slot<Storage>,
     nets: Slot<Nets>,
     templates: Slot<Vec<TemplateInfo>>,
@@ -219,6 +221,11 @@ impl Loaded {
         self.sounds.get()
     }
 
+    /// Where a file is, if that is not the room that is shown.
+    pub fn room_of(&self, hash: &Hash) -> Option<String> {
+        self.elsewhere.borrow().get(hash).cloned()
+    }
+
     /// Called after each frame. What does not fit now is wanted again by the
     /// next one, which every answer causes.
     pub fn ask(&mut self, link: &mut Link) {
@@ -227,7 +234,9 @@ impl Loaded {
             if self.asked.len() >= AT_ONCE || self.asked.values().any(is_asked) {
                 continue;
             }
-            if let Some(id) = link.ask(Request::Preview { hash, side: SIDE }) {
+            if let Some(id) =
+                link.ask_in(self.room_of(&hash), Request::Preview { hash, side: SIDE })
+            {
                 self.asked.insert(id, Asked::Picture(hash));
             }
         }

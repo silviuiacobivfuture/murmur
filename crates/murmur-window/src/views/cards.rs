@@ -18,6 +18,7 @@ use crate::{
     icons,
     inbox::Key,
     kit::{self, Button},
+    share::Shares,
     theme::{self, Palette, Tone},
 };
 
@@ -88,6 +89,9 @@ impl Cards {
 
 /// Drafts stay with their room, also when it is answered from another one.
 pub fn of<'a>(app: &'a mut App, room: &str) -> &'a mut Cards {
+    if Shares::is_key(room) {
+        return app.shares.cards(room);
+    }
     if app.is_here(room) {
         return &mut app.talk.cards;
     }
@@ -96,6 +100,9 @@ pub fn of<'a>(app: &'a mut App, room: &str) -> &'a mut Cards {
 
 /// The same to look at.
 fn seen<'a>(app: &'a App, room: &str) -> Option<&'a Cards> {
+    if Shares::is_key(room) {
+        return app.shares.cards_seen(room);
+    }
     if app.is_here(room) {
         return Some(&app.talk.cards);
     }

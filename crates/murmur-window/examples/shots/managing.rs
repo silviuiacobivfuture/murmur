@@ -75,7 +75,8 @@ pub fn all(shots: &Shots) {
             for (title, name) in [
                 ("Overview", "overview"),
                 ("Tasks and projects", "tasks"),
-                ("People and machines", "people"),
+                ("People", "people"),
+                ("Machines and phones", "machines"),
                 ("What it is for", "about"),
                 ("New leads", "leads"),
                 ("Name and leaving", "name"),

@@ -43,6 +43,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             place.min.y += if narrow { 8.0 } else { 24.0 };
             let ui = &mut ui.new_child(egui::UiBuilder::new().max_rect(place));
             top::show(app, ui);
+            views::shared::owner::line(app, ui);
             views::show(app, ui);
         });
     result(app, ui.ctx());

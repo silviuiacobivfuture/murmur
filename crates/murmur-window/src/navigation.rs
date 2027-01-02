@@ -128,6 +128,12 @@ fn tab(app: &App, ui: &mut Ui, size: Vec2, index: usize, view: View) -> bool {
     response.clicked()
 }
 
+/// All that waits for an answer, also in rooms of other people.
+fn open(app: &App) -> usize {
+    let own = app.inbox.open().len() + views::takeovers::entries(app).len();
+    own + app.shares.count()
+}
+
 /// How much a view has for the Human, and what that is.
 pub struct Count {
     pub number: usize,
@@ -139,7 +145,7 @@ pub struct Count {
 impl Count {
     pub fn of(app: &App, view: View) -> Self {
         let (number, what, urgent) = match view {
-            View::Home => match app.inbox.open().len() + views::takeovers::entries(app).len() {
+            View::Home => match open(app) {
                 0 => (app.inbox.new_answers().len(), "new", false),
                 waiting => (waiting, "waiting", true),
             },

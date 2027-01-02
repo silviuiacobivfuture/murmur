@@ -1,9 +1,9 @@
-//! Who is in a room: people, their machines and phones, and the main machine.
+//! What is in a room: machines and phones, and the main machine.
 
 use eframe::egui::{Align, Layout, Ui};
 use murmur_proto::{MachineInfo, Status};
 
-use super::{all_rooms, humans, overview, roles};
+use super::{all_rooms, overview, roles};
 use crate::{
     app::{App, View},
     icons,
@@ -15,9 +15,6 @@ use crate::{
 /// Said while they are not shown.
 pub fn in_short(status: &Status) -> String {
     let mut all = Vec::new();
-    if status.humans.len() > 1 {
-        all.push(text::plural(status.humans.len() as u64, "person", "people"));
-    }
     let online = status.machines.iter().filter(|one| one.online).count();
     all.push(all_rooms::machines(status.machines.len(), online));
     if !status.phones.is_empty() {
@@ -27,7 +24,6 @@ pub fn in_short(status: &Status) -> String {
 }
 
 pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
-    kit::block(ui, |ui| humans::show(app, ui, status));
     kit::block(ui, |ui| {
         for machine in &status.machines {
             machine_line(ui, machine);

@@ -24,6 +24,8 @@ pub struct AskFirst {
     pub on: Option<String>,
     pub yes: &'static str,
     pub is_danger: bool,
+    /// The ID of the room that it is done in, if that is not the shown one.
+    pub room: Option<String>,
     pub then: (Action, Request),
     pub asking: Asking,
 }
@@ -39,6 +41,7 @@ impl AskFirst {
             on: None,
             yes,
             is_danger: true,
+            room: None,
             then: (action, request),
             asking: Asking::default(),
         }
@@ -71,7 +74,7 @@ impl AskFirst {
         match ask.show(ui, &mut self.asking) {
             Some(Answer::Yes) => {
                 let (action, request) = self.then.clone();
-                app.act(action, request);
+                app.act_for(self.room.clone(), action, request);
                 Next::Close
             }
             Some(_) => Next::Close,

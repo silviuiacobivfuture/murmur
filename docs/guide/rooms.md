@@ -31,7 +31,9 @@ Below it are these parts. The closed ones say how things are. Press one to open 
 
 - **Agents.** They are grouped by project, with what each one does now.
 - **Tasks and projects.** See `murmur docs work`.
-- **People and machines.** Its people, machines and phones. You invite colleagues here.
+- **People.** Who is in the room, and who has access to your agents. You invite colleagues and
+  share the room here.
+- **Machines and phones.** What belongs to the room, and which machine is online.
 - **What it is for.** Purpose, rules and templates. "Open the text" at the rules opens the editor, see
   `murmur docs context`.
 - **New leads.** The machine on which a new lead starts.
@@ -248,6 +250,19 @@ know that her words are not your own yes.
 On Ann's computer, her agents and other programs do not see your texts. Only Ann does, after
 she types her password.
 
+### In the window or on the page
+
+1. Open the room, then "People". Press "Share this room", or "Give access" beside a person.
+2. Choose the person, the level and the machines. Then choose the time.
+3. With full access, choose what still asks you: a start, a less strict policy, a removal.
+4. Type your murmur password. For full access, type the name of the person too.
+
+If something is wrong, the sheet stays open and tells you what to do. Nothing is shared then.
+
+While somebody has access, a violet line above every view says who, which level and how much time
+is left. "End now" in this line ends it. "Change" beside the person gives another level or time.
+"What Ann did" in the same part lists each action of Ann.
+
 ## See who has access, and end it
 
 ```
@@ -259,6 +274,26 @@ murmur room unshare ann --room client-work
 - `people` shows who has access to your agents, and whose agents you have access to.
 - `people ann` shows what Ann did with your agents, newest first.
 - `unshare` ends the access at once. Work that Ann began goes on until you stop it.
+
+## Use a room that somebody shared with you
+
+murmur tells you when you get access. The room is violet everywhere, so that you do not mix it up
+with your own. You find it in Rooms, in Chats and at the end of the Inbox, under "In shared rooms".
+
+- The line at the top of the room says whose it is, what you can do and how much time is left.
+- With "View only", you see the questions and who decides. There are no buttons.
+- With "View and answer", you allow, deny and answer. At another person's agents, the keys `a` and
+  `d` only go to the button. Press Enter to do it.
+  You cannot allow a message that you or your own agents wrote. Only the owner can.
+- With "Full access", you can also write. The three dots in the chat of an agent have "Stop",
+  "Start", "Rename", "Change the policy" and "Remove from the room".
+- Some actions need the yes of the owner first. "Waits for Ann" shows them. "Hide" removes the line.
+- If you see "Log in to see it", type your murmur password. Before that, programs on your
+  computer could read it too.
+- If a machine is off, murmur says so. What you write is kept until the machine is back.
+
+When the access ends, murmur tells you. The room stays in the list until you press "OK". If you
+wrote something and did not send it, murmur shows your text. Copy it or discard it first.
 
 ## The people in a room
 
