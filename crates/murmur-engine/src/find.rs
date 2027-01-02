@@ -1,12 +1,14 @@
 //! Search over all that people read: what was said and shared, whoever it was with.
 
 use murmur_core::Timestamp;
-use murmur_proto::{Event, Item, MAX_FIND, MIN_FIND};
+use murmur_proto::{EntryId, Event, Item, MAX_FIND, MIN_FIND};
+use murmur_store::Shown;
 
-use crate::{Engine, EngineError};
+use crate::{Engine, EngineError, index::Likely};
 
-/// Entries that one question goes through. A long log takes several of them.
-pub(crate) const LOOKED_AT: usize = 4_000;
+/// Entries that one question reads at most. Only one for what nearly every entry has
+/// reads so many.
+const LOOKED_AT: usize = 4_000;
 
 /// What to look for: every word, in any order.
 pub struct Words(Vec<String>);
@@ -27,6 +29,11 @@ impl Words {
     }
 
     fn are_in_event(&self, event: &Event) -> bool {
+        Self::texts_of(event).is_some_and(|texts| self.are_in(&texts))
+    }
+
+    /// What there is to search in an entry: its text and the names of its files.
+    pub(crate) fn texts_of(event: &Event) -> Option<Vec<&str>> {
         let (text, files) = match event {
             Event::Message(message) | Event::ToSubagent { message, .. } => {
                 (message.text.as_str(), &message.attachments[..])
@@ -35,11 +42,14 @@ impl Words {
             Event::Question(question) => (question.text.as_str(), &[][..]),
             Event::ClipText(text) => (text.as_str(), &[][..]),
             Event::ClipFiles(files) => ("", &files[..]),
-            _ => return false,
+            _ => return None,
         };
         let names = files.iter().map(|file| file.name.as_str());
-        let texts: Vec<_> = [text].into_iter().chain(names).collect();
-        self.are_in(&texts)
+        Some([text].into_iter().chain(names).collect())
+    }
+
+    pub(crate) fn iter(&self) -> impl Iterator<Item = &str> {
+        self.0.iter().map(String::as_str)
     }
 }
 
@@ -52,27 +62,64 @@ impl Engine {
         before: Option<Timestamp>,
         limit: usize,
     ) -> Result<(Vec<Item>, Option<Timestamp>), EngineError> {
-        const PAGE: usize = 200;
-        let mut found = Vec::new();
-        let mut next = before;
-        for _ in 0..LOOKED_AT / PAGE {
-            let page = self.store.timeline_of(next, PAGE, |_, _| true)?;
-            for shown in &page {
+        let found = |shown: &Shown| {
+            let item = self.item(shown)?;
+            let is_it = item.event.is_known_to(reads) && words.are_in_event(&item.event);
+            is_it.then_some(item)
+        };
+        self.look_through(self.likely(words, before)?, before, limit, found)
+    }
+
+    /// What `found` makes of the entries that are likely, until there is enough.
+    pub(crate) fn look_through<T>(
+        &self,
+        likely: Likely<impl Fn(EntryId) -> bool>,
+        before: Option<Timestamp>,
+        limit: usize,
+        found: impl Fn(&Shown) -> Option<T>,
+    ) -> Result<(Vec<T>, Option<Timestamp>), EngineError> {
+        const PAGE: usize = 100;
+        let (mut all, mut next) = (Vec::new(), before);
+        // Returns whether that is enough.
+        let mut take = |page: &[Shown]| {
+            for shown in page {
                 next = Some(shown.at);
-                let item = self.item(shown);
-                let item = item.filter(|item| item.event.is_known_to(reads));
-                if let Some(item) = item.filter(|item| words.are_in_event(&item.event)) {
-                    found.push(item);
-                    if found.len() >= limit {
-                        return Ok((found, next));
-                    }
+                all.extend(found(shown));
+                if all.len() >= limit {
+                    return true;
                 }
             }
-            if page.len() < PAGE {
-                return Ok((found, None));
+            false
+        };
+        let is_all = match likely {
+            Likely::These(places) => {
+                let mut is_enough = false;
+                for page in places.chunks(PAGE) {
+                    is_enough = take(&self.store.shown_at(page)?);
+                    if is_enough {
+                        break;
+                    }
+                }
+                !is_enough
             }
-        }
-        Ok((found, next))
+            Likely::Many(is_likely) => {
+                let is_likely = |author, sequence| is_likely(EntryId { author, sequence });
+                let (mut is_all, mut last) = (false, before);
+                for _ in 0..LOOKED_AT / PAGE {
+                    let page = self.store.timeline_of(last, PAGE, is_likely)?;
+                    last = page.last().map(|shown| shown.at);
+                    if take(&page) {
+                        break;
+                    }
+                    if page.len() < PAGE {
+                        is_all = true;
+                        break;
+                    }
+                }
+                is_all
+            }
+        };
+        Ok((all, next.filter(|_| !is_all)))
     }
 }
 

@@ -224,8 +224,10 @@ impl Board {
     /// of which only a part is left would look as if it was open.
     pub(crate) fn kept(&self, now: u64, is_old: impl Fn(EntryId) -> bool) -> Kept {
         let mut kept = Kept::default();
+        let listed = self.listed();
         for (task, acts) in self.groups() {
-            let is_open = self.view(&task, &acts).is_some_and(|view| view.is_needed());
+            let view = self.view(&task, &acts, &listed);
+            let is_open = view.is_some_and(|view| view.is_needed());
             let ids: Vec<_> = acts.iter().map(|(at, ..)| id_at(*at)).collect();
             let reports = ids.iter().filter_map(|id| self.carried.get(id));
             let reports = reports.flat_map(|said| said.keys().map(|at| id_at(*at)));

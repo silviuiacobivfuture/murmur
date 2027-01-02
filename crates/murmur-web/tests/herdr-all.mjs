@@ -49,7 +49,7 @@ const source = (files) => files.map((path) => fs.readFileSync(path, 'utf8')).joi
 const start = fs.readFileSync('page/start.js', 'utf8');
 const [from, to] = ['// The open view with what belongs', '// The back button or gesture'].map((mark) => start.indexOf(mark));
 assert.ok(from > 0 && to > from, 'the views are still drawn by start.js');
-run(`${source(listed('src/assets.rs').filter((path) => path !== 'page/start.js'))}
+run(`${source([...listed('src/assets.rs').filter((path) => path !== 'page/start.js'), ...listed('src/work.rs')])}
   let guarded = false; const trail = []; const guardBack = () => {}; function draw() {}
   ${start.slice(from, to)}
   startLayout();`);

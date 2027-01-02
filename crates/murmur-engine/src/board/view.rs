@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 
 use murmur_proto::{
-    AgentRef, Delivery, EntryId, MAX_TASKS, Mark, PlaneId, SharedTasks, Task, TaskAct, TaskEntry,
-    TaskId, TaskInfo, TaskProof, TaskState, TaskStep,
+    AgentRef, EntryId, MAX_TASKS, Mark, PlaneId, SharedTasks, Task, TaskAct, TaskEntry, TaskId,
+    TaskInfo, TaskProof, TaskState, TaskStep,
 };
 
 use super::{Acts, Board, Moment, id_at, refusals::Refusal, state::Fate, state::Fold};
@@ -32,6 +32,8 @@ pub(super) struct View<'a> {
     /// Somebody made it with murmur, and not in Plane.
     is_ours: bool,
 }
+
+pub(super) type Listed<'a> = BTreeMap<&'a TaskId, &'a Task>;
 
 /// What a task is called that Plane has, until its list with the real key comes, as
 /// after a restart.
@@ -75,7 +77,13 @@ impl View<'_> {
 
 impl Board {
     /// `None` if nothing about it counts here, or Plane does not have it any more.
-    pub(super) fn view<'a>(&'a self, id: &TaskId, acts: &Acts<'_>) -> Option<View<'a>> {
+    /// `listed` is what Plane said last, from `Board::listed`.
+    pub(super) fn view<'a>(
+        &'a self,
+        id: &TaskId,
+        acts: &Acts<'_>,
+        listed: &Listed<'a>,
+    ) -> Option<View<'a>> {
         if let Some(unmade) = self.unmade(acts) {
             return unmade.map(|(fold, refusal)| View {
                 id: id.clone(),
@@ -90,10 +98,7 @@ impl Board {
             });
         }
         let list = self.plane.as_ref();
-        let plane = list.and_then(|list| {
-            let mut tasks = list.tasks.iter();
-            tasks.find(|task| task.id.as_ref() == Some(id))
-        });
+        let plane = listed.get(id).copied();
         let is_covered = |id| list.is_some_and(|list| self.is_covered(id, list));
         let last_covered = acts.iter().rposition(|(at, ..)| is_covered(id_at(*at)));
         let mut fold = Fold::default();
@@ -158,17 +163,28 @@ impl Board {
         })
     }
 
+    /// The tasks that Plane listed last, by their ID.
+    pub(super) fn listed(&self) -> Listed<'_> {
+        let mut listed = Listed::new();
+        for task in self.plane.iter().flat_map(|list| &list.tasks) {
+            if let Some(id) = &task.id {
+                listed.entry(id).or_insert(task);
+            }
+        }
+        listed
+    }
+
     pub(super) fn views(&self) -> Vec<View<'_>> {
-        let groups = self.groups();
+        let (groups, by_id) = (self.groups(), self.listed());
         let mut views: Vec<_> = groups
             .iter()
-            .filter_map(|(id, acts)| self.view(id, acts))
+            .filter_map(|(id, acts)| self.view(id, acts, &by_id))
             .collect();
         let listed = self.plane.iter().flat_map(|list| &list.tasks);
         // Those that nobody did anything to with murmur.
         let others = listed.filter_map(|task| task.id.as_ref());
         let others = others.filter(|id| !groups.contains_key(id));
-        views.extend(others.filter_map(|id| self.view(id, &Vec::new())));
+        views.extend(others.filter_map(|id| self.view(id, &Vec::new(), &by_id)));
         views
     }
 
@@ -375,13 +391,5 @@ impl Engine {
             return false;
         }
         task.info.marks.contains(&Mark::Foreign)
-    }
-
-    /// Whether a message about the task waits for the Human.
-    pub(super) fn needs_yes(&self, fold: &Fold) -> bool {
-        self.messages.open().any(|(_, message, state)| {
-            state == Delivery::AwaitingApproval
-                && message.reply_to.is_some_and(|act| fold.last_told(act))
-        })
     }
 }

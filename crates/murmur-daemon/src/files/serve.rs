@@ -7,10 +7,10 @@ use murmur_net::{NetError, PARALLEL_FILES, Peer};
 use murmur_proto::{
     Direction, FileAnswer, FileRequest, PeerAsk, WORK_PROTOCOL, WorkAnswer, WorkRefusal,
 };
-use quinn::{RecvStream, SendStream};
+use quinn::{RecvStream, SendStream, WriteError};
 use tokio::{sync::Semaphore, task::block_in_place, time::timeout};
 
-use super::{STALLED, find, progress::Progress};
+use super::{STALLED, find, progress::Progress, receive::ENOUGH};
 use crate::{
     DaemonError,
     host::{hear, say},
@@ -117,20 +117,32 @@ async fn answer_file(
             let Ok(sent) = timeout(STALLED, send.write_all(&chunk)).await else {
                 return Err(NetError::Lost("the file is not being read".into()).into());
             };
-            sent.map_err(|error| NetError::Lost(error.to_string()))?;
+            match sent {
+                // The rest comes from another machine.
+                Err(WriteError::Stopped(ENOUGH)) => return Ok(false),
+                sent => sent.map_err(|error| NetError::Lost(error.to_string()))?,
+            }
             progress.add(chunk.len());
         }
-        Ok(())
+        Ok(true)
     };
     let result = tokio::select! {
         result = copy => result,
         () = hub.stops.asked(id) => Err(DaemonError::Cancelled),
     };
-    if let Err(error) = result {
-        progress.stopped(&file, &error);
-        return Err(error);
+    match result {
+        Ok(true) => {
+            let _ = send.finish();
+            progress.finish();
+            Ok(())
+        }
+        Ok(false) => {
+            progress.shared();
+            Ok(())
+        }
+        Err(error) => {
+            progress.stopped(&file, &error);
+            Err(error)
+        }
     }
-    let _ = send.finish();
-    progress.finish();
-    Ok(())
 }

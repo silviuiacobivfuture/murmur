@@ -87,6 +87,7 @@ mod view;
 mod viewer;
 mod visits;
 mod ways;
+mod work;
 
 pub use device::{Given, Phone, PhoneStore};
 pub use error::WebError;

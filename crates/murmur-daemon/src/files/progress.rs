@@ -119,6 +119,18 @@ impl<'a> Progress<'a> {
         }
     }
 
+    /// The other machine has all it wanted from this one, and the rest from others. On
+    /// the screens the file is complete then.
+    pub(super) fn shared(mut self) {
+        if let Some(mut transfer) = self.transfer.take() {
+            if let Some(carried) = &self.carried {
+                carried.shared(self.hub, &transfer);
+            }
+            transfer.done = transfer.total;
+            self.hub.moved(transfer);
+        }
+    }
+
     fn ended(&self, transfer: Transfer) {
         if let Some(carried) = &self.carried {
             carried.end(self.hub, &transfer);

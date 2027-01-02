@@ -16,7 +16,7 @@ use crate::{
     short::{short_style, without_comments},
     sounds,
     squeeze::Lasting,
-    viewer, ways,
+    viewer, ways, work,
 };
 
 /// One script, so that the page needs few round trips. Its files have the same
@@ -67,8 +67,6 @@ const SCRIPT: &str = concat!(
     include_str!("../page/shell.js"),
     include_str!("../page/signin.js"),
     include_str!("../page/views/home.js"),
-    include_str!("../page/views/work-entry.js"),
-    include_str!("../page/views/work-talks.js"),
     include_str!("../page/views/work.js"),
     include_str!("../page/views/conversations.js"),
     include_str!("../page/views/messages.js"),
@@ -141,6 +139,7 @@ static VERSION: LazyLock<String> = LazyLock::new(|| {
         &machines::SERVED_STYLE,
         &extra::SERVED,
         &agents::SERVED,
+        &work::SERVED,
         &drive::SERVED,
         &drive::SERVED_STYLE,
         &context::SERVED,
@@ -203,6 +202,7 @@ macro_rules! text {
 /// Each is compressed once, when it is first asked for. Together they take so
 /// long that the first page after a start would open noticeably later.
 static LASTING: [(&str, Part); 45] = [
+static LASTING: [(&str, Part); 44] = [
     ("/", text!(INDEX)),
     // The same page. Its script sees the address and shows the other layout.
     ("/herdr", text!(INDEX)),
@@ -228,6 +228,7 @@ static LASTING: [(&str, Part); 45] = [
     ("/persons.css", text!(persons::SERVED_STYLE)),
     ("/ways.js", text!(ways::SERVED)),
     ("/agents.js", text!(agents::SERVED)),
+    ("/work.js", text!(work::SERVED)),
     ("/drive.js", text!(drive::SERVED)),
     ("/drive.css", text!(drive::SERVED_STYLE)),
     ("/context.js", text!(context::SERVED)),
@@ -314,6 +315,7 @@ fn whole(path: &str) -> Option<Response> {
         "/persons.css" => style(&persons::SERVED_STYLE),
         "/ways.js" => script(&ways::SERVED),
         "/agents.js" => script(&agents::SERVED),
+        "/work.js" => script(&work::SERVED),
         "/drive.js" => script(&drive::SERVED),
         "/drive.css" => style(&drive::SERVED_STYLE),
         "/context.js" => script(&context::SERVED),

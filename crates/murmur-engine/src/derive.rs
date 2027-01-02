@@ -60,6 +60,7 @@ impl Engine {
             }
         }
         if let Some(event) = event.filter(|_| counts) {
+            self.index.learn(id, entry.timestamp, event);
             let removed = self.members.removed_at(entry.author);
             let at = removed.map_or(entry.timestamp, |at| at.min(entry.timestamp));
             if event.is_answerable() {
@@ -126,7 +127,12 @@ impl Engine {
 
     pub(crate) fn apply(&mut self, id: EntryId, at: Timestamp, event: &Event, received: u64) {
         let moment = (at, id.author, id.sequence);
-        self.talks.learn(id, event);
+        // Nothing counts as later than the removal of its machine.
+        let is_signed_then = self
+            .members
+            .removed_at(id.author)
+            .is_none_or(|gone| at < gone);
+        self.talks.learn(id, is_signed_then.then_some(at), event);
         self.learn_router(moment, event);
         match event {
             Event::Message(message) => {
@@ -134,6 +140,12 @@ impl Engine {
                 let is_here = message.machine == self.id();
                 self.messages
                     .add(id, at, message.clone(), received, given_up, is_here);
+                if let Some(question) = message.reply_to
+                    && self.messages.is_from_user(id)
+                    && self.is_same_human(id.author)
+                {
+                    self.messages.answered(question);
+                }
             }
             Event::ToSubagent { message, subagent } => {
                 if let Ok(subagent) = subagent.read() {
@@ -194,7 +206,7 @@ impl Engine {
                     self.messages.explain(*message, id, reason);
                 }
             }
-            Event::Question(_) => self.messages.ask(id),
+            Event::Question(_) => self.messages.ask(id, self.is_answered(id)),
             Event::Answer(answer) => self.answers.learn(id, at, answer),
             Event::Lead { .. } | Event::LeadStep(_) | Event::LeadNotes(_) => {
                 self.learn_lead(moment, received, event);

@@ -25,17 +25,20 @@ const asked = [];
 const answers = {};
 const later = () => new Promise((ok) => { setTimeout(ok, 2); });
 const settled = () => quiet(8);
-const fetch = async (path, { body }) => {
+const searches = [];
+const fetch = async (path, { body, signal }) => {
   const name = path.replace(/^\/api\/([0-9a-f]{32}\/)?/, '');
   const read = body && JSON.parse(body);
   if (!['status', 'inbox', 'history'].includes(name)) asked.push([name, read]);
+  if (read && read.ask === 'words') searches.push([read.text, signal]);
   await later();
+  if (signal && signal.aborted) throw new Error('aborted');
   const [status, reply] = (answers[name] || (() => [204]))(read);
   return { status, ok: status < 300, headers: { get: () => null }, text: async () => (reply ? JSON.stringify(reply) : '') };
 };
 const storage = () => ({ kept: [], getItem: () => null, setItem(name, value) { this.kept.push(value); }, removeItem() {} });
 const context = vm.createContext({
-  Node, URL, console, fetch: counted(fetch), AbortSignal: {}, setInterval() {}, setTimeout, clearTimeout,
+  Node, URL, console, fetch: counted(fetch), AbortController, AbortSignal: {}, setInterval() {}, setTimeout, clearTimeout,
   document: {
     hidden: false, activeElement: new Node('BODY'), addEventListener() {}, querySelector: () => null,
     createElement: (name) => new Node(name), createElementNS: (_, name) => new Node(name), createTextNode: (data) => new Node('#text', data),
@@ -202,6 +205,20 @@ press(search(), 'This room');
 assert.ok(!search().text.includes('In your other rooms'));
 run('state.status.rooms = before');
 answers['asks/find'] = () => [200, { reply: 'past', next: null, lines: [{ id: { author: [1], sequence: 9 }, at: { millis: at }, kind: 'decision', by: { by: 'you' }, machine: 'desk', what: 'allowed a task', note: 'It is `fine`', task: 'SHOP-43', unproven: true }] }];
+
+// A new search ends the one before, which then shows nothing and no failure.
+searches.length = 0;
+run("openSeekView('bask')");
+search();
+run("openSeekView('basket')");
+search();
+run("seekScript.made.view()");
+byId(search(), 'seek').onkeydown({ key: 'Enter' });
+await settled();
+assert.deepEqual(searches.map(([text, signal]) => [text, signal.aborted]), [['bask', true], ['basket', false]]);
+assert.ok(!search().text.includes('The search did not work'));
+assert.ok(search().text.includes('The basket keeps'));
+sent();
 
 // What was decided, with who might have been a program.
 run("openSeekView(null, 'past')");

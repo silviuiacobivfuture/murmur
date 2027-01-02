@@ -115,6 +115,54 @@ fn an_interrupted_download_continues_where_it_stopped() {
 }
 
 #[test]
+fn chunks_come_in_any_order_and_the_holes_are_known_after_a_restart() {
+    let original = data(5 * CHUNK + 10);
+    let hash = *blake3::hash(&original).as_bytes();
+    let chunks: Vec<_> = original.chunks(CHUNK).collect();
+    let folder = tempfile::tempdir().unwrap();
+    let blobs = Blobs::open(folder.path(), &KEY).unwrap();
+    let mut partial = blobs.receive(&hash).unwrap();
+    for number in [0, 3] {
+        partial.put(number, chunks[number as usize]).unwrap();
+    }
+    assert_eq!(partial.missing(6), [1..3, 4..6]);
+    assert_eq!(partial.offset(), CHUNK as u64);
+    drop(partial);
+
+    let blobs = Blobs::open(folder.path(), &KEY).unwrap();
+    let mut partial = blobs.receive(&hash).unwrap();
+    assert_eq!(partial.missing(6), [1..3, 4..6]);
+    for number in [5, 2, 4, 1] {
+        partial.put(number, chunks[number as usize]).unwrap();
+    }
+    assert!(partial.missing(6).is_empty());
+    blobs.finish(&hash, partial).unwrap();
+    let out = tempfile::tempdir().unwrap();
+    let path = blobs.export(&hash, out.path(), "x").unwrap();
+    assert_eq!(fs::read(path).unwrap(), original);
+}
+
+#[test]
+fn a_file_with_a_hole_or_two_chunks_in_each_others_place_is_refused() {
+    let original = data(3 * CHUNK);
+    let hash = *blake3::hash(&original).as_bytes();
+    let chunks: Vec<_> = original.chunks(CHUNK).collect();
+    for order in [&[0, 2][..], &[1, 0, 2]] {
+        let folder = tempfile::tempdir().unwrap();
+        let blobs = Blobs::open(folder.path(), &KEY).unwrap();
+        let mut partial = blobs.receive(&hash).unwrap();
+        for (at, &number) in order.iter().enumerate() {
+            // The first case leaves a hole, the second one writes each where it is not.
+            let place = if order.len() == 2 { number } else { at };
+            partial.put(place as u64, chunks[number]).unwrap();
+        }
+        let result = blobs.finish(&hash, partial);
+        assert!(matches!(result, Err(StoreError::Damaged(_))), "{order:?}");
+        assert!(!blobs.contains(&hash));
+    }
+}
+
+#[test]
 fn wrong_contents_are_refused_and_removed() {
     let folder = tempfile::tempdir().unwrap();
     let blobs = Blobs::open(folder.path(), &KEY).unwrap();

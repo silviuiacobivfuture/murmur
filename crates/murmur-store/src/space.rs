@@ -17,7 +17,8 @@ use std::{
 
 use crate::{
     Blobs, Hash, StoreError,
-    blobs::hex,
+    blobs::{DOWNLOADING, hex},
+    partial::written,
     tidy::{Tidied, spare},
 };
 
@@ -278,7 +279,10 @@ impl Blobs {
             if let Ok(data) = fs::metadata(&path) {
                 files.push(Received {
                     since: data.modified()?,
-                    size: data.len(),
+                    size: match path.extension().is_some_and(|kind| kind == DOWNLOADING) {
+                        true => written(&data),
+                        false => data.len(),
+                    },
                     name,
                     path,
                 });

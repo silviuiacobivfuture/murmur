@@ -87,20 +87,30 @@ impl Engine {
 
     /// Questions on any machine that the Human has not answered, oldest first.
     pub fn questions(&self) -> Vec<Item> {
-        let open = self.messages.questions().filter(|id| {
+        // One that cannot be read now is shown again later.
+        self.items(self.open_questions().collect())
+            .unwrap_or_default()
+    }
+
+    /// The same, without reading them.
+    pub(crate) fn open_questions(&self) -> impl Iterator<Item = EntryId> + '_ {
+        self.messages.unanswered().filter(|id| {
             self.members.counts(*id)
                 && self.members.contains(id.author)
                 && self.is_same_human(id.author)
-                && !self.history.is_replied_by(*id, |reply| {
-                    self.is_same_human(reply.author) && self.messages.is_from_user(reply)
-                })
-        });
-        // One that cannot be read now is shown again later.
-        self.items(open.collect()).unwrap_or_default()
+                && !self.is_answered(*id)
+        })
+    }
+
+    /// Whether the Human of this machine wrote an answer to a question.
+    pub(crate) fn is_answered(&self, question: EntryId) -> bool {
+        self.history.is_replied_by(question, |reply| {
+            self.is_same_human(reply.author) && self.messages.is_from_user(reply)
+        })
     }
 
     pub(crate) fn is_question(&self, id: EntryId) -> bool {
-        self.messages.questions().any(|question| question == id)
+        self.messages.is_question(id)
     }
 
     /// As `decide`, and tells the agent concerned what the Human thinks: the

@@ -61,7 +61,7 @@ function loadFor(view) {
 // Rooms, see `more.rs`, the page of one and what is set for an agent, see
 // `inside.rs`, the machines and a terminal of one, see `machines.rs`, a conversation, see
 // `chat.rs`, tasks, see `extra.rs`, Plane, see `plane.rs`, starting agents and their
-// subagents, see `agents.rs`, the model and the commands of one, see `drive.rs`, the texts for agents, see `context.rs`, and the map of a room
+// subagents, see `agents.rs`, what one did, see `work.rs`, the model and the commands of one, see `drive.rs`, the texts for agents, see `context.rs`, and the map of a room
 // with moving agents, see `map.rs`. The way of work of the projects is in `flow.rs`, and
 // search with the history in `seek.rs`. The password and the machines of the Human are in
 // `own.rs`, sounds in `sounds.rs`, the tabs of the settings in `settings.rs`, and the viewer for files in `viewer.rs`. Each puts its parts into `made`, by their names.
@@ -75,6 +75,7 @@ const machinesScript = laterScript('/machines.js', '/machines.css');
 const terminalScript = laterScript('/terminal.js', '/machines.css');
 const chat = laterScript('/chat.js', '/chat.css');
 const agentScript = laterScript('/agents.js');
+const workScript = laterScript('/work.js');
 const driveScript = laterScript('/drive.js', '/drive.css');
 const flowScript = laterScript('/flow.js', '/flow.css');
 const planeScript = laterScript('/plane.js');

@@ -5,12 +5,6 @@ const TALKS = 60;
 // Longer texts are cut until they are opened.
 const TALK_EXCERPT = 320;
 
-const newTalks = () => ({
-  items: new Map(), entries: [], loaded: false, complete: false, loading: false, failure: null, until: 0,
-  // The state of the history that this belongs to.
-  seen: null, filter: 'all',
-});
-
 // Loads the newest again whenever the history has changed.
 function refreshTalks() {
   const { talks } = work;

@@ -1,0 +1,16 @@
+{
+  "start_seconds": { "what": "Start of the daemon, until it answers", "limit": 30 },
+  "start_reads": { "what": "Entries read at the start, for each entry", "limit": 2 },
+  "status_ms": { "what": "Status, in milliseconds", "limit": 1000 },
+  "status_bytes": { "what": "Size of the status, in bytes", "limit": 200000 },
+  "history_ms": { "what": "A page of history, in milliseconds", "limit": 1000 },
+  "history_reads": { "what": "Entries read for a page of 50", "limit": 100 },
+  "agent_reads": { "what": "Entries read for a page of 50 of one agent", "limit": 100 },
+  "find_ms": { "what": "A search for a word that is there once, in milliseconds", "limit": 1000 },
+  "find_reads": { "what": "Entries read for this search", "limit": 1000 },
+  "find_common_reads": { "what": "Entries read for a word that is everywhere", "limit": 200 },
+  "delivered_ms": { "what": "From send to delivered, in milliseconds", "limit": 500 },
+  "memory_mib": { "what": "Memory of the state of the room, in MiB", "limit": 400 },
+  "binary_bytes": { "what": "Size of the program for Linux, in bytes", "limit": 120000000 },
+  "page_bytes": { "what": "First load of the page, in bytes", "limit": 128000 }
+}

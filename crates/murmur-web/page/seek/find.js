@@ -1,8 +1,9 @@
 // Search over everything: agents, rooms and machines at once, and tasks, messages and
 // files as the daemon finds them. And the history of what was decided.
 
-const seek = { turn: 0, part: 'find', text: '', asked: '', items: [], tasks: [], next: null, busy: false, failure: null, timer: null, kind: '', lines: null, more: null, isLoading: false, problem: null };
+const seek = { turn: 0, part: 'find', text: '', asked: '', items: [], tasks: [], next: null, busy: false, failure: null, timer: null, kind: '', lines: null, more: null, isLoading: false, problem: null, stop: null };
 const PATIENCE = 250;
+const LONGEST = 25000;
 const MOST_NAMES = 6;
 
 function seekHere() {
@@ -27,18 +28,26 @@ async function askWords(before = null) {
   }
   const { turn } = here;
   const words = seek.text.trim();
+  // The one before is of no use any more, also not to the line.
+  if (seek.stop) seek.stop.abort();
+  const stop = new AbortController();
+  seek.stop = stop;
+  const late = setTimeout(() => stop.abort(), LONGEST);
   Object.assign(seek, { busy: true, asked: words, ...(!before && { items: [], tasks: [], next: null }), failure: null });
   draw();
   try {
-    const reply = await call('asks/find', { ask: 'words', text: words, before, limit: 30 });
+    const reply = await call('asks/find', { ask: 'words', text: words, before, limit: 30 }, LONGEST, null, stop);
     // Something else was typed meanwhile.
-    if (turn !== here.turn || seek.asked !== words) return;
+    if (turn !== here.turn || seek.stop !== stop) return;
     Object.assign(seek, { items: [...seek.items, ...reply.items], tasks: before ? seek.tasks : reply.tasks, next: reply.next });
   } catch (failure) {
-    if (turn !== here.turn || seek.asked !== words) return;
+    if (turn !== here.turn || seek.stop !== stop) return;
     if (isPinMissing(failure)) seek.asked = '';
     else seek.failure = failure;
+  } finally {
+    clearTimeout(late);
   }
+  seek.stop = null;
   seek.busy = false;
   draw();
 }

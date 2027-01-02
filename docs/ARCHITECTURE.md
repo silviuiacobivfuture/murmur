@@ -1406,6 +1406,37 @@ of the Human's own, and keeps the same hash in any case.
 - If the tailnet is down at startup, the daemon stays up, serves local history
   and connects when the tailnet returns.
 
+### Rooms with many entries
+
+The state in memory has the texts of what is open, and not those of the history. What a request shows
+of that is read from the disk, and only that. These lists say where it is, all of them derived from the
+log in `take` and corrected in `clean`, and nowhere else:
+
+- `index.rs` is for the search and the history of decisions. Each entry with a text has a few bits for
+  the letters that follow each other in it. A search compares these bits, and then decrypts only the
+  entries that can have all of the words. The bits are only in memory, since they tell something
+  about the text. Of an English text of 300 letters they are about 128 bytes, and never more than 4 KiB.
+- `Talks` has the entries of each agent, `History` the entries that mention a file, and `Messages` the
+  questions without an answer and the messages of a task.
+- `Store::places` and `Store::shown_at` read a few known entries in the order of the history. With more
+  than 4,096 of them (`LOOKED_UP`), murmur goes through the time index instead and stops when the page
+  is full.
+- Clients that look at one room share one look at the other rooms (`inbox::others`), which counts
+  until the next change in any room.
+
+`Engine::entries_read` counts the entries that were decrypted. So a test can say what a request costs
+without a clock, see `tests/lookups.rs`.
+
+### Budgets
+
+`budgets.json` has the limits for what murmur may cost: a room with 100,000 messages and 50 agents, the
+size of the program and the first load of the page. `murmur-daemon/tests/budgets.rs` builds that room
+and measures, and `scripts/budgets.py` prints a table with the value, the limit and the value of the
+last release. The workflow `budgets.yml` does this before each release, and nothing is published if a
+value is over its limit. You can also start it by hand. The values are a file of the release,
+`budgets-values.json`. Where it is possible, a value is a count of work, such as entries read. Times
+have a wide limit, since computers differ.
+
 ## Setup in three steps
 
 1. This machine is on the net. 2. Your room and your password. 3. The first agent answers.
@@ -1665,6 +1696,23 @@ stop its side, but only the receiver can try again.
 Files of one clip or message are one set. `Transfer.set` says how many files and bytes belong to it and
 what came before this file, so a window, the page and the card show the same progress.
 
+A file of 8 MiB or more comes from up to four machines at once (`files/receive.rs`), if more of them
+have it. The request is the one for a download that goes on: the file from some place on. So there
+is no other message for this, and the receiver says when it has enough (`ENOUGH`), which is no failure
+on any screen. `files/plan.rs` decides who sends what:
+
+- The first machine that has the file begins with all that is missing. Each other one that says it has
+  it takes the later half of the part that would take longest. A part that is over in less than a
+  second is not shared.
+- A machine that sends nothing for 5 seconds loses its part to another one. If there is no other one,
+  the limit is two minutes, as for a small file.
+- What was not sent goes back and comes first.
+
+Chunks are written where they belong, so an unfinished file can have holes. A hole is known by its
+zeros, where a chunk has a random nonce. So a restart asks only for what is missing. The hash is over
+the whole file and is checked at the end. If it is wrong, all of it is deleted and each machine is
+tried alone.
+
 ## Storage limits
 
 Every machine cleans up by itself, at start and every hour, oldest first.
@@ -1715,10 +1763,12 @@ in the browser.
   the machine is off. Each answer names the version of the page (`x-murmur-page`), and
   an old page loads itself again. What belongs to the room is never kept. After a
   change the page loads the 20 newest entries, and more only if there is a gap.
-- The first load is about 128 kB. The page of a room, tasks, machines, and what is used rarely
+- The first load is about 120 kB, and must stay below 128. The page of a room, tasks, machines, and what is used rarely
   are scripts of their own, which load when they are opened (`/inbox.js`, `/room.js`, `/tasks.js`,
   `/machines.js`, `/agents.js`, `/context.js`, `/more.js`, `/flow.js`, `/seek.js`,
   `/own.js`, `/nets.js`). The messages, the clipboard and the transfers are in `/chat.js`. The settings of
+  `/machines.js`, `/agents.js`, `/work.js`, `/context.js`, `/more.js`, `/flow.js`, `/seek.js`,
+  `/own.js`). The messages, the clipboard and the transfers are in `/chat.js`. The settings of
   the web page, its address as a picture and the sheets for an invitation are in `/sheets.js`.
   Sharing a text, "Go on" for an agent that stopped and the long explanation of an error are in
   `/ways.js`, and in `ways.rs` of the window. The entries of `murmur explain` belong to the command
@@ -2670,7 +2720,9 @@ The screen in the window is `crates/murmur-window/src/viewer`, with the same par
 - A task goes to another stage by drag, menu or keys. All three use the same list
   (`way/moves::of`, `movesOf`), and end in the acts of the page of the task.
 - Search and history are `views/seek` and `page/seek`. `Request::Find` looks in the log of the shown
-  room, from new to old and in parts, so that a long log does not stop the daemon.
+  room, from new to old and in parts, so that a long log does not stop the daemon. It reads only
+  entries that can have the words (`index.rs`). On the page a new search ends the request of the one
+  before. The window does not show the answer of an older one.
 - What an agent wrote is shown through `text::unmarked` (`unmarked`) where it is plain text, so that no
   marks such as backticks are seen.
 - What is seldom done with an agent, a machine or a room is in its menu (`kit::action_menu`,
