@@ -1252,21 +1252,37 @@ I want a room on another Tailscale or Headscale network, so that I can work ther
 
 **Warning:** a switch stops all that uses the current network, such as SSH.
 
-1. Log in to the second network with `murmur setup --login-server` and its address.
-2. Trust it, and choose who works there.
-3. Move the room.
-4. On each machine, switch to the network with `murmur net use work`.
+1. On each machine, log in to the second network with `tailscale login`.
+2. Look at your nets with `murmur net`. Add the new one once. It counts for all your rooms and
+   machines.
+3. Move the room. First you see what happens to each machine. Then you say yes.
 
 ```
 murmur net
-murmur net add work
-murmur net allow work laptop
+murmur net add work --found work.example
 murmur net move work
-murmur net use work
 ```
 
-`murmur net deny` takes a machine off a network. `murmur net rename` gives it another name, and
-`murmur net remove` ends your trust in it.
+If a machine cannot come, murmur says why, and you decide. `--stay laptop` leaves a machine where it
+is.
+
+### Undo a move to another network
+
+I moved a room, and I want it back.
+
+```
+murmur net back
+```
+
+The room goes back with the machines that moved. This works once, on the machine where you started
+the move.
+
+### Change the list of networks
+
+`murmur net ignore` hides a new network that you do not want. `murmur net use work` switches only
+this machine. `murmur net allow` lets a machine work on a network, and `murmur net deny` takes it
+off. `murmur net rename` gives it another name, and
+`murmur net remove` takes it out of the list.
 
 ## The page on all your machines
 

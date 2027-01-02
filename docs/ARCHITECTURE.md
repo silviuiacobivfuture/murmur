@@ -1664,7 +1664,7 @@ in the browser.
 - The first load is about 128 kB. The page of a room, tasks, machines, and what is used rarely
   are scripts of their own, which load when they are opened (`/inbox.js`, `/room.js`, `/tasks.js`,
   `/machines.js`, `/agents.js`, `/context.js`, `/more.js`, `/flow.js`, `/seek.js`,
-  `/own.js`). The messages, the clipboard and the transfers are in `/chat.js`. The settings of
+  `/own.js`, `/nets.js`). The messages, the clipboard and the transfers are in `/chat.js`. The settings of
   the web page, its address as a picture and the sheets for an invitation are in `/sheets.js`.
   `/first.js` is not counted: it only says why the page did not start.
 - On from the start in a new room, else `murmur web enable` or `murmur ui` turns
@@ -1721,11 +1721,13 @@ took 0.8 instead of 24.5 seconds.
 
 ## Trusted nets
 
-A *net* is one Tailscale or Headscale network that the Human has registered.
+A *net* is one Tailscale or Headscale network that the Human has registered. Without a password for
+all rooms, and in a room of somebody else, each room has a list of its own, as before. Else the group
+of the Human's machines has the one list, see below.
 
 - **Identity.** A net is the address of its control server plus the tailnet's name, both
   as the local Tailscale client reports them. Its label is only for people.
-- **One list for the room.** Every machine knows the trusted nets and which machines
+- **The list of a room.** Every machine knows the trusted nets and which machines
   may work on each. The list travels in the room's signed log and is encrypted on
   disk like all of it. murmur finds the networks this machine's Tailscale client is
   logged in to and suggests them, but trusts none by itself: adding one needs the
@@ -1734,7 +1736,8 @@ A *net* is one Tailscale or Headscale network that the Human has registered.
   Logins and keys stay with Tailscale; murmur only remembers which profile is which net.
 - **A room belongs to one net,** chosen when it is created. The Human can move the
   whole room to another trusted net. The other machines then say that it moved and
-  how to follow; murmur never switches a machine's network without being told there. One
+  how to follow. Without the one list, murmur never switches a machine's network without being
+  told there. One
   that was off during the move is told with `murmur net move` and the password, or hears
   of it when it switches to the new net: a machine on any trusted net may dial, but only
   one on the room's net answers.
@@ -1755,6 +1758,56 @@ A *net* is one Tailscale or Headscale network that the Human has registered.
   and can use Tailscale directly; murmur cannot prevent this, and the guide says so.
 - **Switching** cuts everything that uses the tailnet, such as remote desktops, SSH and
   the page on the phone. murmur says so first.
+
+### One list for all rooms
+
+`crates/murmur-daemon/src/own/nets` keeps the list in the log of the group. The Human's rooms keep a
+copy (`step.rs`), since a room decides with its own log who may connect, and since older versions read
+only that.
+
+- **From the list to a room,** the newer entry wins. The machine where the Human changed something
+  writes it at once. The others write only what is still missing after 10 seconds, so the log does not
+  get one entry from each machine.
+- **From a room to the list** goes only a net that the list never had, or the one that the room is on.
+  So the first start takes over the lists of all rooms, and a net that was removed does not come back.
+  If two nets have one name, the second gets a number. If two rooms say different things about a
+  machine, nothing is decided.
+- **What each machine is signed in to** (`told.rs`) travels as `OwnFacts.nets`, only inside the group:
+  the active net, the profiles of Tailscale, the nets of its rooms, and what the Human ignores.
+  Tailscale does not tell the server of a profile that was never active. Such a net is shown and cannot
+  be added. A net that nobody saw is refused (`net.not_seen`).
+- **Ready for several active nets.** `OwnNets.active` is a list. Today it has at most one.
+
+### Moving a room
+
+`LoginAsk::NetPreview` (`plan.rs`) changes nothing. It says for each machine what becomes of it
+(`MoveFate`), its agents, and the other rooms that it loses. Its `mark` is a hash of all that.
+`NetChange::MoveRoom` brings the mark back with the password. If something changed meanwhile, it is
+refused (`net.preview_old`). So the second yes is for what was on the screen.
+
+1. This machine writes the move into the room, and asks each other machine that can come, all at the
+   same time (`PeerNet::Switch`).
+2. Each of them switches as a trial (`control/trial.rs`): without a `Keep` it goes back after 120
+   seconds.
+3. This machine switches last, after the answer to the screen. If that fails, the room goes back, and
+   nobody confirms the others.
+4. On the new net it sends `PeerNet::Keep` to each machine that it reaches.
+
+How far it is stays on disk (`kept.rs`), since the daemon opens everything again at each switch.
+`NetChange::MoveBack` is the same way back, once, with the machines that moved. The machine where it
+starts has to come along (`net.start_elsewhere`), since nobody else could confirm.
+
+| Who | What they can do |
+|---|---|
+| A machine of the group that was stolen | `Switch` needs a proof of the password each time, and counts wrong ones as everywhere. Without it nothing happens. It can keep a trial only if it started that one |
+| A machine with the password | It switches the others, also those that take no other change from afar (`control`). The Human who types the password is the one who owns them all, and a move that leaves one behind would cut it off |
+| A machine of somebody else | It is not in the group. The preview names it, and murmur never switches it |
+| A program on this machine | It sees the preview. To move needs the password, which no command takes as an option |
+
+The words are in `murmur-proto/src/net_list.rs` and `net_move.rs`, for the terminal and the window. The
+page has them in `page/nets/words.js`, and a test compares them. The window is
+`murmur-window/src/net_list.rs` with `views/all_nets.rs` and `overlays/net_move.rs`. The page loads
+`/nets.js` with the settings, or when a net is changed on the page of a room.
 
 ## Names from before 0.4.0
 

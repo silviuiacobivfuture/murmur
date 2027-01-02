@@ -578,7 +578,7 @@ The settings have six tabs:
 |---|---|
 | **General** | The list of the first steps, and how this window or page looks |
 | **Notifications** | What murmur tells you, pop-ups, their look and place, the progress of files, sounds and quiet hours |
-| **Access** | Your password, your machines, and the web page for a phone |
+| **Access** | Your password, your machines, your [nets](nets.md), and the web page for a phone |
 | **Agents** | The text for all agents, messages without an address, the model of the router, if agents may read the log, and defaults for new rooms |
 | **Tasks** | How much murmur checks, and Plane |
 | **This machine** | Hotkeys, the version, and faster sending |
