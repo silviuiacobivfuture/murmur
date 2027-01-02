@@ -169,7 +169,7 @@ fn the_receiver_sees_the_words_and_the_note_apart() {
 /// A machine of somebody else can sign what it wants, and it counts for nothing.
 #[test]
 fn another_human_cannot_turn_it_on_or_hand_on() {
-    let (mut a, _, mut c) = office::office();
+    let (mut a, mut c, _) = office::office();
     let (a, c) = (&mut a.engine, &mut c.engine);
     assert!(matches!(
         c.turn_router(true, 2_000),

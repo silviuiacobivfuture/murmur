@@ -113,7 +113,10 @@ fn tasks_that_wait_stand_in_the_order_of_their_turn() {
     ];
     // Whoever wrote one first says nothing.
     for (title, priority, due) in wanted.iter().rev() {
-        plan(a, title, important(*priority, *due));
+        // An agent would need a goal for so many.
+        let task = Planned::New(new(title));
+        a.plan_task(&HUMAN, task, important(*priority, *due), false, 1_000)
+            .unwrap();
     }
     let titles: Vec<_> = a.tasks().into_iter().map(|one| one.info.title).collect();
     assert_eq!(titles, wanted.map(|(title, ..)| title));
@@ -200,13 +203,16 @@ fn what_the_human_changes_in_plane_counts() {
     let mut task = item(1, TaskState::ToDo, "Sam");
     list(a, b, vec![task.clone()], 1_000);
     let id = in_plane(1);
-    act(a, by("one"), priority(&id, Priority::Low));
+    let first = act(a, by("one"), priority(&id, Priority::Low));
     let time = TaskAct::Time {
         task: id.clone(),
         due: day_end("2027-01-05"),
         expect: Some(3 * HOUR),
     };
-    act(a, by("one"), time);
+    let second = act(a, by("one"), time);
+    for entry in [first, second] {
+        carry(a, entry, Some(id.clone()), 1_500);
+    }
     sync(a, b);
     // It was written there, and then the Human changed all of it.
     task.info.place.priority = Priority::Urgent;

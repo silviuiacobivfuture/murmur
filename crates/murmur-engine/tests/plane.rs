@@ -95,7 +95,7 @@ fn the_projects_of_a_room_are_those_that_were_chosen_and_used() {
     assert_eq!(early.unwrap_err().code(), "plane.not_connected");
     yes(&mut a.engine, of_account(HOME, "one"));
     yes(&mut a.engine, chosen(&["SHOP", "API", "SHOP"]));
-    yes(&mut a.engine, work("one", Some("WEB")));
+    yes(&mut a.engine, work("one@alpha", Some("WEB")));
     sync(&mut a.engine, &mut b.engine);
     for engine in [&a.engine, &b.engine] {
         assert_eq!(keys(engine), ["API", "SHOP", "WEB"]);
@@ -114,7 +114,7 @@ fn another_account_starts_without_projects() {
     let (mut a, mut b) = pair();
     yes(&mut a.engine, of_account(HOME, "one"));
     yes(&mut a.engine, chosen(&["SHOP"]));
-    yes(&mut a.engine, work("one", Some("WEB")));
+    yes(&mut a.engine, work("one@alpha", Some("WEB")));
     // Another person of the same workspace sees the same projects.
     yes(&mut a.engine, of_account(HOME, "two"));
     assert_eq!(keys(&a.engine), ["SHOP", "WEB"]);
@@ -137,7 +137,7 @@ fn another_account_starts_without_projects() {
 fn an_old_change_of_plane_keeps_the_projects() {
     let (mut a, _b) = pair();
     yes(&mut a.engine, plane(HOME));
-    yes(&mut a.engine, work("one", Some("WEB")));
+    yes(&mut a.engine, work("one@alpha", Some("WEB")));
     yes(&mut a.engine, plane(EVIL));
     assert_eq!(keys(&a.engine), ["WEB"]);
 }

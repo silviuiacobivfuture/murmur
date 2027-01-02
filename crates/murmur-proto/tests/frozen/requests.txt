@@ -134,7 +134,7 @@
 {"request":"room","ask":"why","from":{"agent":"api","machine":"desk"},"to":{"agent":"api","machine":"desk"}}
 {"request":"room","ask":"use_template","from":"user","template":"build"}
 {"request":"room","ask":"templates"}
-{"request":"room","ask":"begin_with","template":{"murmur_template":1,"name":"build","about":"a","purpose":"p","done":"d","rules":"r","by_human":true}}
+{"request":"room","ask":"begin_with","template":{"murmur_template":1,"name":"build","about":"a","purpose":"p","done":"d","rules":"r","roles":[],"wishes":{"tasks":false},"by_human":true}}
 {"request":"room","ask":"save_template","from":{"room":{"name":"build","about":"a"}},"replace":false}
 {"request":"room","ask":"save_template","from":{"file":{"murmur_template":1,"name":"build","about":"a","purpose":"p","done":"d","rules":"r","roles":[{"role":"worker","count":2,"hint":"h"}],"wishes":{"approval":"auto","tasks":true}}},"replace":true}
 {"request":"room","ask":"delete_template","name":"build"}
@@ -374,8 +374,8 @@
 {"request":"people","ask":"wishes"}
 {"request":"people","ask":"ask_agent","of":"ann","why":"t"}
 {"request":"people","ask":"ask_agent","of":"ann","why":"t","millis":5}
-{"request":"people","ask":"lend","wish":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"agent":"api@desk","level":"view"}
-{"request":"people","ask":"lend","wish":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"agent":"api@desk","level":"full","millis":5,"trusted":["remove_agent"]}
+{"request":"people","ask":"lend","wish":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"agent":{"agent":"api","machine":"desk"},"level":"view"}
+{"request":"people","ask":"lend","wish":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"agent":{"agent":"api","machine":"desk"},"level":"full","millis":5,"trusted":["remove_agent"]}
 {"request":"people","ask":"refuse","wish":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"why":"t"}
 {"request":"people","ask":"end","wish":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3}}
 {"request":"people","ask":"around","around":"look"}
@@ -411,4 +411,4 @@
 {"request":"limits","ask":"go_on","agent":{"agent":"api","machine":"desk"},"limit":"at_once"}
 {"request":"limits","ask":"seen","rule":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3}}
 {"request":"limits","ask":"used"}
-{"request":"drive","ask":"tell","claude_session":"c","told":{"plan":[{"kind":"five_hour","percent":40,"resets":5}],"turns":[{"id":"t","model":"m","tokens":{"input":1,"output":2,"cache_read":3,"cache_write":4},"subagent":true}],"context":{"tokens":{"input":1,"output":0,"cache_read":3,"cache_write":4},"model":"m","window":200000,"at":5},"cost":{"micros":5}}}
+{"request":"drive","ask":"tell","claude_session":"c","plan":[{"kind":"five_hour","percent":40,"resets":5}],"turns":[{"id":"t","model":"m","tokens":{"input":1,"output":2,"cache_read":3,"cache_write":4},"subagent":true}],"context":{"tokens":{"input":1,"output":0,"cache_read":3,"cache_write":4},"model":"m","window":200000,"at":5},"cost":{"micros":5}}

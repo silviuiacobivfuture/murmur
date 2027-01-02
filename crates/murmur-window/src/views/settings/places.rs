@@ -48,7 +48,7 @@ const PARTS: [(&str, usize); 21] = [
 ];
 
 /// Titles as they are on the screen. The page has the same.
-const PLACES: [(&str, &str, &str); 51] = [
+const PLACES: [(&str, &str, &str); 48] = [
     ("guide", "First steps", "guide setup start begin help"),
     ("guide", GUIDE, "first steps"),
     ("window", "Theme", "dark light system colours look"),

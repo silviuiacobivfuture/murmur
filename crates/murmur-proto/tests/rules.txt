@@ -211,7 +211,7 @@ route tune: login passes
 route turn: login passes
 save_file: nothing passes
 select: nothing passes
-send  from="user": login waits
+send  from="user" next="n": login waits
 send  from={"agent":"api"}: nothing waits
 set_fast_sending: nothing passes
 set_file_limits: login passes

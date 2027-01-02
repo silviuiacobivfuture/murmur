@@ -201,9 +201,13 @@ fn only_what_the_table_allows_counts() {
                 );
                 let allowed = act.allowed(state);
                 let begins = matches!(act, TaskAct::Begin { .. });
+                // A worker only to itself, and these give it to another one.
+                let gives = matches!(act, TaskAct::Give { .. });
                 let is_allowed = allowed.is_some_and(|(who, _)| match begins {
                     true => parts == [TaskPart::Worker],
-                    false => who.iter().any(|part| parts.contains(part)),
+                    false => who
+                        .iter()
+                        .any(|part| parts.contains(part) && !(gives && *part == TaskPart::Worker)),
                 });
                 let expected = match allowed {
                     Some((_, to)) if is_allowed => to,

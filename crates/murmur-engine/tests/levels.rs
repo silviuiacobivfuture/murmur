@@ -6,7 +6,8 @@ mod common;
 use common::{shop::*, sync};
 use murmur_engine::{Due, Engine, Look, Seen, due};
 use murmur_proto::{
-    Author, Change, Check, FlowRules, Level, Mark, Preset, Refused, TaskAct, TaskId, TaskState,
+    Author, Change, Check, FlowRules, Held, Level, Mark, Preset, Refused, TaskAct, TaskId,
+    TaskPlace, TaskState,
 };
 
 const HUMAN: Author = Author::Human;
@@ -123,7 +124,7 @@ fn where_checks_are_off_any_agent_finishes_a_task_in_one_go() {
     sync(a, b);
     assert!(matches!(
         refused(b, by("two"), new),
-        Refused::TaskNotAllowed { .. }
+        Refused::Held(Held::LeadOnly)
     ));
 }
 
@@ -135,7 +136,10 @@ fn where_checks_are_off_murmur_moves_no_task_and_what_belongs_to_the_human_stays
     let before = only(a);
     change(a, level(Level::of(Preset::Off)));
     sync(a, b);
-    assert_eq!(only(b), before);
+    // Without checks it shows no times, and is the same in all else.
+    let mut same = before;
+    same.info.place = TaskPlace::default();
+    assert_eq!(only(b), same);
     let (task_seen, seats) = b.open_tasks().remove(0);
     assert!(seats.rules.is_off());
     let gone = Seen {

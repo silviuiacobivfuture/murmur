@@ -80,7 +80,8 @@ fn another_one_leads_in_the_same_step() {
 
 #[test]
 fn nobody_is_removed_if_the_next_one_cannot_lead() {
-    let (mut a, _) = pair();
+    let (mut a, mut b) = pair();
+    sync(&mut a.engine, &mut b.engine);
     let a = &mut a.engine;
     let next = NamedChange::Lead {
         agent: at("gone@beta"),
