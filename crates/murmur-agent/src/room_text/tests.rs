@@ -291,6 +291,46 @@ fn where_checks_are_off_an_agent_reads_nothing_of_tasks() {
     assert!(text_of(&status, &me, "steps").unwrap().contains("You lead"));
 }
 
+/// It stops after its turn, so murmur does not send it back to work.
+#[test]
+fn an_agent_at_its_limit_is_not_reminded() {
+    use murmur_proto::{AtLimit, LimitFacts, LimitKind};
+    let (mut status, me) = usual(&[WorkRole::Worker], false);
+    status.tasks = full(false).0.tasks;
+    for task in &mut status.tasks {
+        task.worker = Some(me.clone());
+        task.project = "SHOP".into();
+        task.marks.clear();
+    }
+    assert!(crate::task_hook::reminder(&status, &me).is_some());
+    for (limit, is_reminded) in [
+        (LimitKind::Minutes, false),
+        (LimitKind::Week, false),
+        // This one works already, so it has its place.
+        (LimitKind::AtOnce, true),
+    ] {
+        let facts = LimitFacts {
+            reached: Some(AtLimit {
+                agent: me.agent.clone(),
+                limit,
+                most: 1,
+                used: 1,
+                since: 1,
+                until: None,
+                works: true,
+                waits: 0,
+            }),
+            ..LimitFacts::default()
+        };
+        let mut machines = status.machines.iter_mut();
+        let machine = machines.find(|one| one.name == me.machine).unwrap();
+        let all = &mut machine.facts.get_or_insert_default().limits;
+        all.insert(me.agent.clone(), facts);
+        let reminder = crate::task_hook::reminder(&status, &me);
+        assert_eq!(reminder.is_some(), is_reminded, "{limit:?}");
+    }
+}
+
 #[test]
 fn a_reviewer_has_no_part_where_nobody_reviews() {
     use murmur_proto::Level;

@@ -57,7 +57,10 @@ impl LimitKind {
 
     pub fn about(self) -> &'static str {
         match self {
-            Self::AtOnce => "A message for one more agent waits until another one ends its turn.",
+            Self::AtOnce => {
+                "A message for one more agent waits until another one ends its turn. What you \
+                 write always arrives."
+            }
             Self::Minutes => {
                 "Only the time in which the agent works counts. A message from you starts it again."
             }

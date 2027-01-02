@@ -15,7 +15,7 @@ use std::time::Duration;
 
 use murmur_client::Client;
 use murmur_core::Address;
-use murmur_proto::{Check, Mark, Status, TaskInfo, TaskState, TurnEnd};
+use murmur_proto::{Check, LimitKind, Mark, Status, TaskInfo, TaskState, TurnEnd};
 use serde_json::{Value, json};
 
 use crate::{
@@ -127,8 +127,20 @@ fn is_unexplained(task: &TaskInfo) -> bool {
     })
 }
 
+/// Whether the Human limits it, and it has to rest now.
+fn is_at_limit(status: &Status, me: &Address) -> bool {
+    let machine = status.machines.iter().find(|one| one.name == me.machine);
+    let facts = machine.and_then(|machine| machine.facts.as_ref());
+    let limits = facts.and_then(|facts| facts.limits.get(&me.agent));
+    let reached = limits.and_then(|limits| limits.reached.as_ref());
+    reached.is_some_and(|reached| reached.limit != LimitKind::AtOnce)
+}
+
 /// Names the task only by its key: its title was written by others.
 pub(crate) fn reminder(status: &Status, me: &Address) -> Option<String> {
+    if is_at_limit(status, me) {
+        return None;
+    }
     let reminds = |task: &&TaskInfo| {
         let rules = status.settings.rules_at(task);
         rules.has(Check::Reminders) && is_unexplained(task)

@@ -13,7 +13,7 @@ use crate::{
     handover::{self, Handed},
     house::{House, Room},
     hub::{Active, now},
-    human, invite, join, log, login, messages, nets, own, preview, route, router, search,
+    human, invite, join, limits, log, login, messages, nets, own, preview, route, router, search,
     shared::{self, POPUPS},
     sounds, ssh, start,
     status::status,
@@ -170,25 +170,8 @@ pub(crate) async fn handle(
             answer,
             end,
         } => {
-            let answered = hub.update(|engine| {
-                let answered = match answer.filter(|_| !working) {
-                    Some(text) => engine.answer(&claude_session, &text, now())?,
-                    None => false,
-                };
-                engine.turn(
-                    &claude_session,
-                    working,
-                    by_user,
-                    activity.as_deref(),
-                    title.as_deref(),
-                    now(),
-                )?;
-                turns::note(engine, &claude_session, working, end).map(|()| answered)
-            })?;
-            if answered {
-                hub.tell(Activity::HistoryChanged);
-            }
-            Reply::Done
+            let says = (activity.as_deref(), title.as_deref(), answer.as_deref());
+            turns::report(hub, &claude_session, (working, by_user), says, end)?
         }
         Request::Subagent {
             claude_session,
@@ -197,7 +180,10 @@ pub(crate) async fn handle(
             running,
         } => {
             hub.update(|engine| match running {
-                true => engine.subagent_runs(&claude_session, &id, &kind, now()),
+                true => {
+                    limits::starts_subagent(engine, &claude_session)?;
+                    engine.subagent_runs(&claude_session, &id, &kind, now())
+                }
                 false => engine.subagent_ended(&claude_session, &id, SubagentEnd::Done, "", now()),
             })?;
             Reply::Done
@@ -382,6 +368,7 @@ pub(crate) async fn handle(
         Request::Drive(ask) => return drive::handle(house, room, ask, by).await,
         Request::Control(ask) => return control::handle(house, room, ask, by).await,
         Request::Local(ask) => control::local(house, ask).await?,
+        Request::Limits(ask) => limits::handle(hub, ask, &by)?,
         Request::People(ask) => return human::people(house, room, ask, &by).await,
         Request::Share(ask) => human::share(hub, ask, &by).await?,
         Request::Backup(ask) => return backup::handle(house, ask, &by).await,

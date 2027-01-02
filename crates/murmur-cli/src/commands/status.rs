@@ -5,8 +5,8 @@ use murmur_core::Label;
 use murmur_proto::{PasteInfo, PasteState, Reply, Status};
 
 use super::{
-    NO_ROOM, Outcome, agents, approvals, changes, files, guide, machines, overview, password,
-    permits, questions, rooms, setup, tasks, versions,
+    NO_ROOM, Outcome, agents, approvals, changes, files, guide, limits, machines, overview,
+    password, permits, questions, rooms, setup, tasks, versions,
 };
 use crate::{
     CliError, Env, args,
@@ -160,6 +160,10 @@ fn view(look: &Look, status: &Status) -> String {
         let open = count(status.questions.len(), "question", "questions");
         text += &format!("\n{}", look.heading(&format!("? {open} for you")));
         text += &questions::view(look, &status.questions);
+    }
+    let waiting = limits::waiting(look, status);
+    if !waiting.is_empty() {
+        text += &format!("\n{waiting}");
     }
     let asked = asked(look, status);
     if !asked.is_empty() {

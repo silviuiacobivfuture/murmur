@@ -61,7 +61,14 @@ fn a_project_is_the_sum_of_its_tasks_and_a_room_of_its_agents() {
     let facts = |agent: &str, output| UsedFacts {
         agents: [(agent.parse().unwrap(), spent(output))].into(),
         gone: Spending::default(),
-        tasks: [("SHOP-1".into(), spent(output)), ("API-2".into(), spent(1))].into(),
+        tasks: [
+            ("SHOP-1".into(), spent(output)),
+            ("API-2".into(), spent(1)),
+            // Of tasks that are long over.
+            ("API".into(), spent(100)),
+        ]
+        .into(),
+        context: BTreeMap::new(),
     };
     let used = Used::of(vec![
         ("desk".parse().unwrap(), Some(facts("api", 5))),
@@ -69,9 +76,44 @@ fn a_project_is_the_sum_of_its_tasks_and_a_room_of_its_agents() {
         ("old".parse().unwrap(), None),
     ]);
     assert_eq!(used.room.sum().output, 12);
-    assert_eq!(used.agents[0].0.to_string(), "web@laptop");
+    assert_eq!(used.agents[0].agent.to_string(), "web@laptop");
     assert_eq!(used.tasks[0].0, "SHOP-1");
     assert_eq!(used.tasks[0].1.sum().output, 12);
+    assert_eq!(used.tasks.len(), 2);
     assert_eq!(used.projects.len(), 2);
+    assert_eq!(used.projects[0].1.sum().output, 202);
     assert_eq!(used.missing, ["old".parse().unwrap()]);
+}
+
+#[test]
+fn the_context_is_full_only_as_far_as_claude_code_said_it() {
+    let mut context = ContextUse::default();
+    assert_eq!(context.percent(), None);
+    assert!(context.words().starts_with("Not known"));
+    context.tokens = Tokens {
+        input: 20_000,
+        cache_read: 90_000,
+        cache_write: 10_000,
+        output: 0,
+    };
+    assert_eq!(context.words(), "120 k. How much fits is not known.");
+    context.window = Some(200_000);
+    assert_eq!(context.words(), "120 k of 200 k, 60 percent");
+    context.window = Some(0);
+    assert_eq!(context.percent(), None);
+}
+
+#[test]
+fn money_is_always_called_an_estimate() {
+    let mut used = Spending::default();
+    assert_eq!(used.cost_words(), NO_MONEY);
+    for (micros, unsure) in [(1_200_000, false), (30_000, true)] {
+        used.pay(CostTold { micros, unsure });
+    }
+    assert_eq!(
+        used.cost_words(),
+        "Estimate of Claude Code: about $1.23. One of its models has no known price."
+    );
+    assert_eq!(dollars(9), "less than $0.01");
+    assert_eq!(dollars(0), "about $0.00");
 }

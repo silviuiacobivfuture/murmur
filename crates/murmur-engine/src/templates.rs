@@ -188,6 +188,21 @@ impl Engine {
         self.record_template(name, Some(body), now)
     }
 
+    /// Gives a new room a template of another one, and keeps it there. Whose words its texts
+    /// are stays as it was in the other room.
+    pub fn begin_with(
+        &mut self,
+        by: Author,
+        template: Template,
+        now: u64,
+    ) -> Result<Vec<EntryId>, EngineError> {
+        let name = template.name.clone();
+        if !built_in().any(|one| one.name == name) {
+            self.save_template(template, true, now)?;
+        }
+        self.use_template(by, &name, now)
+    }
+
     pub fn delete_template(&mut self, name: &Label, now: u64) -> Result<(), EngineError> {
         if self.templates.is_kept(name) {
             return self.record_template(name.clone(), None, now);

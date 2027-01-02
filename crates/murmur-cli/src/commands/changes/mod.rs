@@ -134,7 +134,11 @@ const AGAIN: &str = "Something changed since you looked. This is what would happ
 
 fn show(env: &mut Env, status: &Status, change: &NamedChange, effect: &Effect) {
     let look = env.err_look();
-    let text = effects(&look, &facts(change, Some(status)), Some(effect));
+    let text = effects(
+        &look,
+        &facts(Some(&look), change, Some(status)),
+        Some(effect),
+    );
     env.note(&text);
 }
 
@@ -204,7 +208,7 @@ pub async fn accept(
                 let what = info
                     .change
                     .as_ref()
-                    .map(|change| facts(change, Some(status)));
+                    .map(|change| facts(Some(&look), change, Some(status)));
                 let what = what.map_or(String::new(), |facts| format!(" {}.", facts.line()));
                 return finish(env, &reply?, &format!("Changed.{what}"));
             }

@@ -172,6 +172,12 @@ fn wish(change: &Change) -> &'static str {
         Change::RoomTasks { .. } | Change::RoomFinisher { .. } | Change::RoomLeadBegins { .. } => {
             "how the room works on tasks"
         }
+        Change::Timed { .. } | Change::TimedOver { .. } | Change::TimedSeen { .. } => {
+            "an approval setting with an end"
+        }
+        Change::FirstLevel { .. } => "how murmur checks new projects",
+        Change::StartModel { .. } => "the model of new agents",
+        Change::Limit { .. } | Change::GoOn { .. } => "the limits of agents",
         Change::Program { .. } => "what agents run before they finish a task",
         Change::Level { .. } => "how murmur checks the work in a project",
         Change::Projects { .. } => "the projects of the room",

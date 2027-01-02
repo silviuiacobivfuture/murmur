@@ -133,6 +133,7 @@ impl State {
 pub(crate) fn left_out(mut facts: Facts) -> Facts {
     facts.turns.clear();
     facts.chosen.clear();
+    facts.used = None;
     facts
 }
 

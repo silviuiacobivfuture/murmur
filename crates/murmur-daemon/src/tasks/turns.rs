@@ -5,9 +5,13 @@ use std::collections::BTreeMap;
 
 use murmur_core::Label;
 use murmur_engine::{Engine, EngineError};
-use murmur_proto::{Author, LastTurn, TurnEnd};
+use murmur_proto::{Activity, Author, LastTurn, Reply, TurnEnd};
 
-use crate::hub::now;
+use crate::{
+    DaemonError,
+    hub::{Hub, now},
+    limits,
+};
 
 /// In the settings of the room, by Claude session.
 const TURNS: &str = "task_turns";
@@ -26,6 +30,31 @@ fn save(engine: &Engine, mut turns: Turns) -> Result<(), EngineError> {
     turns.retain(|session, _| !engine.agents_where(|one| one == session).is_empty());
     let json = serde_json::to_vec(&turns).unwrap_or_default();
     engine.set_setting(TURNS, &json)
+}
+
+/// A turn began or ended, as the hooks of a Claude say it.
+pub(crate) fn report(
+    hub: &Hub,
+    session: &str,
+    (working, by_user): (bool, bool),
+    (activity, title, answer): (Option<&str>, Option<&str>, Option<&str>),
+    end: Option<TurnEnd>,
+) -> Result<Reply, DaemonError> {
+    let answered = hub.update(|engine| {
+        let answered = match answer.filter(|_| !working) {
+            Some(text) => engine.answer(session, text, now())?,
+            None => false,
+        };
+        engine.turn(session, working, by_user, activity, title, now())?;
+        if by_user {
+            limits::word(engine, session)?;
+        }
+        note(engine, session, working, end).map(|()| answered)
+    })?;
+    if answered {
+        hub.tell(Activity::HistoryChanged);
+    }
+    Ok(Reply::Done)
 }
 
 /// Notes a report. An end that says nothing leaves what was known, and the next

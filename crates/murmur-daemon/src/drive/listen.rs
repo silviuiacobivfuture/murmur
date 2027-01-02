@@ -13,12 +13,15 @@ use super::kept;
 use crate::{
     DaemonError, DriveError,
     hub::{Hub, now},
+    limits,
     lines::Lines,
 };
 
 /// The longest text about one command.
 const MAX_ABOUT: usize = 400;
 const MAX_NAME: usize = 200;
+/// Claude Code knows three.
+const MAX_WINDOWS: usize = 10;
 
 /// Serves the plugin until it goes. Its first order is what the Human chose before.
 pub(crate) async fn listen(
@@ -93,7 +96,11 @@ pub(super) fn tell(hub: &Hub, claude_session: &str, told: Told) -> Result<(), Da
             })
         })?;
     }
+    hub.with(|active| limits::count(&active.engine, claude_session, &told))?;
     hub.fleet.drive.learn(claude_session, |known| {
+        if let Some(plan) = told.plan {
+            known.plan = plan.into_iter().take(MAX_WINDOWS).collect();
+        }
         if let Some(own) = told.own {
             known.own = own;
         }

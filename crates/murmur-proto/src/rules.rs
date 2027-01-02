@@ -214,6 +214,7 @@ impl RoomAsk {
             Self::Change { .. }
             | Self::LeadNotes { .. }
             | Self::UseTemplate { .. }
+            | Self::BeginWith { .. }
             | Self::Why { .. }
             | Self::Templates
             | Self::SaveTemplate { .. }

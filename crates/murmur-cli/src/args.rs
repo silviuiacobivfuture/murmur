@@ -10,6 +10,7 @@ mod groups;
 mod history;
 mod humans;
 mod levels;
+mod limits;
 mod login;
 mod logs;
 mod machines;
@@ -20,6 +21,7 @@ mod plane;
 mod roles;
 mod room;
 mod router;
+mod sending;
 mod share;
 mod sounds;
 mod ssh;
@@ -27,8 +29,6 @@ mod starting;
 mod tasks;
 mod templates;
 mod web;
-
-use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
 
@@ -41,6 +41,7 @@ pub use groups::*;
 pub use history::*;
 pub use humans::*;
 pub use levels::{CheckWord, GateWord, LevelWord, PaceWords, PhaseWord, TaskGate};
+pub use limits::*;
 pub use login::*;
 pub use logs::*;
 pub use machines::*;
@@ -51,6 +52,7 @@ pub use plane::*;
 pub use roles::*;
 pub use room::*;
 pub use router::{Router, RouterCommand, Tell};
+pub use sending::Send;
 pub use share::*;
 pub use sounds::*;
 pub use ssh::*;
@@ -210,6 +212,14 @@ pub enum Command {
         #[command(subcommand)]
         command: Option<Policy>,
     },
+    /// Limit how much your agents do without you. Nothing is limited until you set it
+    #[command(after_help = LIMITS)]
+    Limit {
+        #[command(subcommand)]
+        command: Option<Limits>,
+    },
+    /// See what agents, tasks and projects used, and how full each context is
+    Used,
     /// See the tasks of your agents, and decide about them
     #[command(after_help = TASKS)]
     Tasks {
@@ -365,30 +375,4 @@ pub struct Join {
     pub on: Option<String>,
     #[command(flatten)]
     pub entry: Entry,
-}
-
-#[derive(Debug, Args)]
-pub struct Send {
-    /// agent@machine, @all, or @project for those of one project, such as @shop
-    pub to: String,
-    /// The message; leave it out to read standard input
-    pub text: Option<String>,
-    /// Attach a file; can be repeated
-    #[arg(long = "file", short, value_name = "PATH")]
-    pub files: Vec<PathBuf>,
-    /// Send as this agent on this machine instead of as yourself
-    #[arg(long = "as", value_name = "AGENT")]
-    pub sender: Option<String>,
-    /// Answer an earlier message
-    #[arg(long, value_name = "ID")]
-    pub reply_to: Option<String>,
-    /// Approve each message that agents write to each other because of this
-    /// one. Otherwise they may work together on it without asking you
-    #[arg(long, conflicts_with = "sender")]
-    pub ask_each: bool,
-    /// With --as: why the message is needed, shown to whoever approves it
-    #[arg(long, value_name = "TEXT", requires = "sender")]
-    pub why: Option<String>,
-    #[command(flatten)]
-    pub aside: Aside,
 }

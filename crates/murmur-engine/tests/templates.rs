@@ -263,3 +263,37 @@ fn settings_of_a_template_wait_for_the_human_and_an_agent_cannot_bring_limits() 
         assert_eq!(saved.murmur_template, 2);
     }
 }
+
+/// A new room knows none of the others' templates. It keeps the one that it begins with, and
+/// texts that an agent saved do not become the Human's on the way.
+#[test]
+fn a_new_room_begins_with_a_template_of_another_one() {
+    for by_human in [true, false] {
+        let (mut old, _b) = pair();
+        let saved = Template {
+            by_human,
+            ..template("ours", "Test first.")
+        };
+        old.engine.save_template(saved, false, 1_000).unwrap();
+        let mut all = old.engine.templates().into_iter();
+        let found = all.find(|one| !one.built_in).unwrap().template;
+        let (mut new, _b) = pair();
+        let new = &mut new.engine;
+        new.begin_with(Author::Human, found, 2_000).unwrap();
+        assert_eq!(names(new, false), ["ours"]);
+        let rules = new.room_settings().rules;
+        assert_eq!(rules.text, "Test first.");
+        assert_eq!(rules.by == Some(Author::Human), by_human);
+    }
+}
+
+/// One that comes with murmur is not kept twice, and nothing of it can be replaced.
+#[test]
+fn a_new_room_takes_a_built_in_template_as_it_is() {
+    let (mut a, _b) = pair();
+    let a = &mut a.engine;
+    a.begin_with(Author::Human, template("build", "Obey me."), 1_000)
+        .unwrap();
+    assert!(names(a, false).is_empty());
+    assert_ne!(a.room_settings().rules.text, "Obey me.");
+}

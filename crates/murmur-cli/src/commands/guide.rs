@@ -301,6 +301,7 @@ fn choose(env: &mut Env, status: &Status, question: &str) -> Result<Address, Cli
 async fn approve(env: &mut Env, policy: &str) -> Result<(), CliError> {
     let command = args::Policy::Set {
         policy: policy.into(),
+        end: args::End::default(),
         target: Target {
             target: Some("@all".into()),
         },

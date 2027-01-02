@@ -16,7 +16,7 @@ use crate::{
     contexts,
     house::{House, hex},
     hub::{Active, Hub, is_removed, now},
-    news, start, tasks, versions,
+    limits, news, start, tasks, versions,
 };
 
 /// The rest of an answer is in the history. What the Human decides about is
@@ -46,6 +46,7 @@ pub(crate) fn open(house: &House, hub: &Hub, active: &Active) -> Vec<Since> {
         .chain(items(engine.questions(), |item| Waiting::Question { item }))
         .chain(items(engine.dialogs(), |item| Waiting::Dialog { item }))
         .chain(tasks::waiting(hub, active))
+        .chain(limits::waiting(hub, active))
         .chain(contexts::waiting(engine))
         .chain(wishes(engine))
         .chain(around::answers(house, &active.enrolment.room))

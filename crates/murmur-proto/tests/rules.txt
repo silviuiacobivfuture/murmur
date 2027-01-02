@@ -185,6 +185,7 @@ rename_machine: login passes
 reset_pin: proof passes
 restart_agent: login refused
 revoke_phone: login passes
+room begin_with: nothing passes
 room change: nothing passes
 room delete_template: nothing passes
 room lead_notes: nothing passes

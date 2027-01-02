@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{FoundCommand, PlanWindow, Tune, TurnUsed, room::is_false};
+use crate::{ContextUse, CostTold, FoundCommand, PlanWindow, Tune, TurnUsed, room::is_false};
 
 /// What a Claude says about itself. Only what is there changes.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -27,4 +27,10 @@ pub struct Told {
     /// Turns that ended since it told the last ones.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub turns: Vec<TurnUsed>,
+    /// What its last request filled the context with.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub context: Option<ContextUse>,
+    /// What the whole conversation cost, as Claude Code estimates it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cost: Option<CostTold>,
 }

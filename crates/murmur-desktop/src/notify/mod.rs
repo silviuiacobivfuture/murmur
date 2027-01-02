@@ -4,6 +4,7 @@
 mod cards;
 mod channel;
 mod dialogs;
+mod limits;
 mod notice;
 mod pending;
 mod people;
@@ -76,6 +77,7 @@ pub struct Notifier {
     roles: roles::Told,
     shared: shared::Shared,
     people: people::Told,
+    limits: limits::Told,
     /// When each problem was last shown.
     problems: HashMap<String, Instant>,
     /// Why the last pop-up did not come. The notice itself waits elsewhere then.
@@ -119,6 +121,7 @@ impl Notifier {
             roles: roles::Told::default(),
             shared: shared::Shared::default(),
             people: people::Told::default(),
+            limits: limits::Told::default(),
             problems: HashMap::new(),
             missed: None,
         }

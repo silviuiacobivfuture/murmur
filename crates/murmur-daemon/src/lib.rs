@@ -36,6 +36,7 @@ mod human;
 mod inbox;
 mod invite;
 mod join;
+mod limits;
 mod lines;
 mod link;
 mod log;

@@ -313,7 +313,10 @@ pub use updates::{
     MAX_RELEASE_NOTES, Release, UPDATE_CHECK_MILLIS, UPDATE_LATER_MILLIS, UpdateAnswer,
     UpdateNotice,
 };
-pub use used::{NO_MONEY, Spending, Tokens, TurnUsed, USED_SOURCE, Used, UsedFacts, short};
+pub use used::{
+    AgentUsed, ContextUse, CostTold, MONEY_NOTE, NO_MONEY, Spending, Tokens, TurnUsed, USED_SOURCE,
+    Used, UsedFacts, dollars, short,
+};
 pub use verdict::{Altered, AlteredRequest, Settled, Verdict};
 pub use versions::{MachineVersion, Passage, Versions, is_same_version};
 pub use warnings::{Warning, WarningKind, WarningLimits, degrees, hot_part};

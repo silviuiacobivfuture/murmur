@@ -22,6 +22,7 @@ use super::{chosen, clock, lead, led, pace, propose, unmet};
 use crate::{
     DaemonError,
     hub::{Active, Hub, lock, now},
+    limits,
 };
 
 /// In the settings of the room, by Claude session.
@@ -61,6 +62,7 @@ pub(crate) struct News {
     /// `None` if nothing of it is about tasks.
     told: Option<Told>,
     led: Option<led::Told>,
+    limits: Option<limits::Told>,
 }
 
 impl News {
@@ -72,6 +74,9 @@ impl News {
                 let mut all = load(&active.engine)?;
                 all.insert(self.session.clone(), told);
                 save(&active.engine, &all)?;
+            }
+            if let Some(told) = self.limits {
+                limits::confirm(&active.engine, &self.session, told)?;
             }
             match self.led {
                 Some(led) => led::confirm(&active.engine, self.session, led),
@@ -282,7 +287,7 @@ fn may_wake(hub: &Hub, session: &str) -> bool {
 }
 
 pub(crate) fn has_news(hub: &Hub, active: &Active, session: &str) -> bool {
-    may_wake(hub, session) && news(hub, active, session, true).is_some()
+    news(hub, active, session, (true, false)).is_some()
 }
 
 /// What is new about tasks, and what it knows then.
@@ -308,16 +313,22 @@ fn about_tasks(hub: &Hub, active: &Active, session: &str) -> Option<(String, Tol
     Some((text, told))
 }
 
-/// News for an agent, as one message from murmur. It is not in the log.
-pub(crate) fn news(hub: &Hub, active: &Active, session: &str, waking: bool) -> Option<News> {
-    if waking && !may_wake(hub, session) {
-        return None;
-    }
+/// News for an agent, as one message from murmur. It is not in the log. One that is at a
+/// limit hears only of that.
+pub(crate) fn news(
+    hub: &Hub,
+    active: &Active,
+    session: &str,
+    (waking, stops): (bool, bool),
+) -> Option<News> {
     let engine = &active.engine;
     let me = address(engine, session)?;
-    let led = led::news(engine, session, &me);
-    let tasks = about_tasks(hub, active, session);
+    let limits = limits::news(hub, active, (session, &me), (stops, waking));
+    let is_now = !stops && (!waking || may_wake(hub, session));
+    let led = is_now.then(|| led::news(engine, session, &me)).flatten();
+    let tasks = is_now.then(|| about_tasks(hub, active, session)).flatten();
     let texts = [
+        limits.as_ref().map(|(text, _)| text.clone()),
         led.as_ref().map(|(text, _)| text.clone()),
         tasks.as_ref().map(|(text, _)| text.clone()),
     ];
@@ -365,5 +376,6 @@ pub(crate) fn news(hub: &Hub, active: &Active, session: &str, waking: bool) -> O
         session,
         told,
         led,
+        limits: limits.map(|(_, told)| told),
     })
 }

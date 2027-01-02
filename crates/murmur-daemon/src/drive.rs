@@ -24,7 +24,7 @@ use murmur_proto::{
 pub(crate) use self::{
     kept::{State, flags, tuned},
     listen::listen,
-    rooms::{heard, stored as start_tune, with_defaults},
+    rooms::{heard, set as set_start_tune, stored as start_tune, with_defaults},
     set::set,
 };
 use crate::{

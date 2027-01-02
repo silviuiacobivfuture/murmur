@@ -149,6 +149,18 @@ impl Engine {
         found.is_some_and(|task| !task.info.state.is_open())
     }
 
+    /// Whether the end of a rule came so near in this time that the Human should hear of it.
+    pub fn has_rules_soon(&self, since: u64, now: u64) -> bool {
+        let mut timed = self.room_state().bounds.timed.iter();
+        timed.any(|held| held.rule.is_soon(now) && !held.rule.is_soon(since))
+    }
+
+    /// Whether `end_rules` has something to do.
+    pub fn has_due_rules(&self, now: u64) -> bool {
+        let mut timed = self.room_state().bounds.timed.iter();
+        timed.any(|held| self.is_due(held, now))
+    }
+
     /// Ends the rules whose time came. Every machine does it by itself, so that none lets
     /// something pass because another one is off. Returns whether one ended.
     pub fn end_rules(&mut self, now: u64) -> Result<bool, EngineError> {

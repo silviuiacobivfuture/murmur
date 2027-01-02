@@ -7,9 +7,11 @@ use std::collections::BTreeMap;
 use murmur_core::{Address, Label};
 use serde::{Deserialize, Serialize};
 
-/// Why no screen shows money.
-pub const NO_MONEY: &str = "murmur does not know what this costs. Claude Code has only an \
-     estimate, and a plan has no price for each token.";
+/// With each amount of money. murmur has no prices of its own.
+pub const MONEY_NOTE: &str = "The amount is an estimate of Claude Code, and not a bill. On a plan \
+     you do not pay this amount.";
+/// Where there is none.
+pub const NO_MONEY: &str = "The cost is not known. Claude Code gave no estimate.";
 /// Where the numbers come from.
 pub const USED_SOURCE: &str = "These are the numbers that Claude reported for each turn. Turns \
      from before murmur counted are not in them.";
@@ -87,6 +89,70 @@ pub struct TurnUsed {
     pub subagent: bool,
 }
 
+/// What the last request of an agent filled its context with.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ContextUse {
+    /// The output is not in the context yet, so it is 0 here.
+    pub tokens: Tokens,
+    pub model: String,
+    /// How much fits, if Claude Code said it. Never a guess from the name of the model.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub window: Option<u64>,
+    /// When, in Unix milliseconds. The daemon fills it in.
+    pub at: u64,
+}
+
+impl ContextUse {
+    /// Nothing is known after a start, or after the context was made smaller.
+    pub fn is_known(&self) -> bool {
+        !self.tokens.is_none()
+    }
+
+    /// In percent, without what comes after the point.
+    pub fn percent(&self) -> Option<u32> {
+        let window = self.window.filter(|window| *window > 0)?;
+        let part = self.tokens.all().saturating_mul(100) / window;
+        self.is_known()
+            .then(|| u32::try_from(part).unwrap_or(u32::MAX))
+    }
+
+    /// Such as "120 k of 200 k, 60 percent".
+    pub fn words(&self) -> String {
+        let held = short(self.tokens.all());
+        match (self.is_known(), self.window, self.percent()) {
+            (false, ..) => "Not known until the next answer of Claude.".into(),
+            (true, Some(window), Some(percent)) => {
+                format!("{held} of {}, {percent} percent", short(window))
+            }
+            _ => format!("{held}. How much fits is not known."),
+        }
+    }
+}
+
+/// What Claude Code says that a conversation cost so far.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CostTold {
+    /// Of a dollar, in millionths.
+    pub micros: u64,
+    /// The price of one of its models is not known, so that of another one is in it.
+    #[serde(skip_serializing_if = "crate::room::is_false")]
+    pub unsure: bool,
+}
+
+/// Such as "about $1.20".
+pub fn dollars(micros: u64) -> String {
+    match micros {
+        1..10_000 => "less than $0.01".into(),
+        _ => format!(
+            "about ${}.{:02}",
+            micros / 1_000_000,
+            micros % 1_000_000 / 10_000
+        ),
+    }
+}
+
 /// What somebody or something used.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -101,6 +167,9 @@ pub struct Spending {
     pub unknown: u32,
     /// The first turn that was counted, in Unix milliseconds. 0: none.
     pub since: u64,
+    /// What Claude Code estimates that it cost. `None`: it said nothing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cost: Option<CostTold>,
 }
 
 fn is_zero(count: &u32) -> bool {
@@ -138,7 +207,32 @@ impl Spending {
         }
     }
 
+    /// More of Claude Code's own estimate.
+    pub fn pay(&mut self, more: CostTold) {
+        let held = self.cost.get_or_insert_default();
+        held.micros = held.micros.saturating_add(more.micros);
+        held.unsure |= more.unsure;
+    }
+
+    /// The amount with the word that it needs on every screen.
+    pub fn cost_words(&self) -> String {
+        match self.cost {
+            None => NO_MONEY.into(),
+            Some(cost) => {
+                let amount = dollars(cost.micros);
+                let unsure = match cost.unsure {
+                    true => " One of its models has no known price.",
+                    false => "",
+                };
+                format!("Estimate of Claude Code: {amount}.{unsure}")
+            }
+        }
+    }
+
     pub fn add(&mut self, other: &Self) {
+        if let Some(cost) = other.cost {
+            self.pay(cost);
+        }
         for (model, tokens) in &other.models {
             self.models.entry(model.clone()).or_default().add(tokens);
         }
@@ -173,13 +267,23 @@ pub struct UsedFacts {
     /// Agents that left the room, together.
     pub gone: Spending,
     pub tasks: BTreeMap<String, Spending>,
+    /// How full the context of each agent is.
+    pub context: BTreeMap<Label, ContextUse>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AgentUsed {
+    pub agent: Address,
+    pub used: Spending,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context: Option<ContextUse>,
 }
 
 /// Answers `LimitAsk::Used`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Used {
-    pub agents: Vec<(Address, Spending)>,
+    pub agents: Vec<AgentUsed>,
     pub gone: Spending,
     pub tasks: Vec<(String, Spending)>,
     /// By the key of the project.
@@ -199,10 +303,22 @@ impl Used {
                 used.missing.push(machine);
                 continue;
             };
-            for (agent, spending) in facts.agents {
+            let mut context = facts.context;
+            let mut agents = facts.agents;
+            // One that only said how full it is did not end a turn yet.
+            for agent in context.keys() {
+                agents.entry(agent.clone()).or_default();
+            }
+            for (agent, spending) in agents {
                 used.room.add(&spending);
-                let machine = machine.clone();
-                used.agents.push((Address { agent, machine }, spending));
+                used.agents.push(AgentUsed {
+                    context: context.remove(&agent),
+                    agent: Address {
+                        agent,
+                        machine: machine.clone(),
+                    },
+                    used: spending,
+                });
             }
             used.room.add(&facts.gone);
             used.gone.add(&facts.gone);
@@ -221,10 +337,14 @@ impl Used {
                 .or_default()
                 .add(spending);
         }
-        used.tasks = tasks.into_iter().collect();
+        // Without a number it is what older tasks of the project used.
+        used.tasks = tasks
+            .into_iter()
+            .filter(|(key, _)| key.contains('-'))
+            .collect();
         used.projects = projects.into_iter().collect();
         let most = |spending: &Spending| std::cmp::Reverse(spending.sum().all());
-        used.agents.sort_by_key(|(_, spending)| most(spending));
+        used.agents.sort_by_key(|one| most(&one.used));
         used.tasks.sort_by_key(|(_, spending)| most(spending));
         used.projects.sort_by_key(|(_, spending)| most(spending));
         used

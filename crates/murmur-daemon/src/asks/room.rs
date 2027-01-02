@@ -1,12 +1,12 @@
 //! How a room works: its texts, templates, and which approval setting counts.
 
-use murmur_engine::EngineError;
-use murmur_proto::{Reply, RoomAsk, Sender, Template, TemplateFrom};
+use murmur_engine::{Engine, EngineError};
+use murmur_proto::{EntryId, Reply, RoomAsk, Sender, Template, TemplateFrom};
 
 use crate::{
     DaemonError, changes,
     clients::By,
-    contexts,
+    contexts, drive,
     hub::{Hub, now},
     tasks,
 };
@@ -47,13 +47,13 @@ pub(super) fn handle(hub: &Hub, ask: RoomAsk, by: &By) -> Result<Reply, DaemonEr
         }
         RoomAsk::UseTemplate { from, template } => {
             let by = changes::sender(from, by);
-            let wishes = hub.update(|engine| {
-                let ids = engine.use_template(by, &template, now())?;
-                // They come together. The first one stands for all.
-                let first = ids.first().map(|id| changes::info(hub, engine, *id));
-                first.transpose()
-            })?;
-            Ok(wishes.map_or(Reply::Done, |change| Reply::ChangeWaits { change }))
+            wished(hub, |engine| engine.use_template(by, &template, now()))
+        }
+        RoomAsk::BeginWith { mut template } => {
+            // Texts of an agent do not become the Human's by this way.
+            template.by_human &= by.is_proven;
+            let by = changes::sender(Sender::User, by);
+            wished(hub, |engine| engine.begin_with(by, template, now()))
         }
         RoomAsk::SaveTemplate { from, replace } => {
             hub.update(|engine| {
@@ -62,10 +62,14 @@ pub(super) fn handle(hub: &Hub, ask: RoomAsk, by: &By) -> Result<Reply, DaemonEr
                         by_human: true,
                         ..template
                     },
-                    TemplateFrom::Room { name, about } => engine.template_of(name, about),
+                    TemplateFrom::Room { name, about } => {
+                        let mut template = engine.template_of(name, about);
+                        template.wishes.start = drive::start_tune(engine)?.1;
+                        template
+                    }
                 };
                 template.by_human &= by.is_proven;
-                engine.save_template(template, replace, now())
+                Ok::<_, DaemonError>(engine.save_template(template, replace, now())?)
             })?;
             Ok(Reply::Done)
         }
@@ -74,4 +78,18 @@ pub(super) fn handle(hub: &Hub, ask: RoomAsk, by: &By) -> Result<Reply, DaemonEr
             Ok(Reply::Done)
         }
     }
+}
+
+/// What a template wishes for waits for the Human.
+fn wished(
+    hub: &Hub,
+    begin: impl FnOnce(&mut Engine) -> Result<Vec<EntryId>, EngineError>,
+) -> Result<Reply, DaemonError> {
+    let wishes = hub.update(|engine| {
+        let ids = begin(engine)?;
+        // They come together. The first one stands for all.
+        let first = ids.first().map(|id| changes::info(hub, engine, *id));
+        first.transpose()
+    })?;
+    Ok(wishes.map_or(Reply::Done, |change| Reply::ChangeWaits { change }))
 }

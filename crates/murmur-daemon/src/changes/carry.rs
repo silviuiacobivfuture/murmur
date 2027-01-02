@@ -8,7 +8,7 @@ use murmur_proto::{Change, GuestAct, GuestWish, HumanId};
 
 use super::typed;
 use crate::{
-    DaemonError, agents,
+    DaemonError, agents, drive,
     house::{House, Room},
     hub::{Active, Hub, now},
     human, work,
@@ -64,6 +64,7 @@ async fn carry_out(house: &Arc<House>, room: &Arc<Room>) {
                 claude,
                 ..
             } => grant_guest(house, hub, (&agent.agent, &claude), who, wish),
+            Change::StartModel { tune } => drive::set_start_tune(hub, tune),
             typed @ Change::Typed { .. } => typed::run(house, room, &typed).await,
             _ => Ok(()),
         };
