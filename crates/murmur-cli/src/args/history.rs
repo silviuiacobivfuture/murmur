@@ -34,4 +34,7 @@ pub struct History {
     /// Show only tasks, messages, texts and files with all of these words
     #[arg(long, value_name = "WORDS")]
     pub find: Option<String>,
+    /// Show who did what to tasks, by day. With an agent, only what that one did
+    #[arg(long, value_name = "AGENT", num_args = 0..=1, conflicts_with_all = ["find", "full"])]
+    pub tasks: Option<Option<String>>,
 }

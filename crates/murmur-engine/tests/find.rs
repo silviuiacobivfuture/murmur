@@ -5,12 +5,20 @@ mod common;
 
 use common::{shop::*, *};
 use murmur_engine::{Engine, Words};
-use murmur_proto::{Change, Event, Level, PastBy, PastKind, PastLine, Preset, READS, Sender};
+use murmur_proto::{
+    Change, Event, Level, PastBy, PastKind, PastLine, Preset, Priority, READS, Sender, TaskAct,
+};
 
 fn past(engine: &Engine, kind: Option<PastKind>) -> Vec<PastLine> {
-    let (mut lines, mut next) = engine.past(kind, None, 2).unwrap();
+    past_by(engine, kind, None)
+}
+
+fn past_by(engine: &Engine, kind: Option<PastKind>, agent: Option<&str>) -> Vec<PastLine> {
+    let agent = agent.map(|agent| agent.parse().unwrap());
+    let agent = agent.as_ref();
+    let (mut lines, mut next) = engine.past(kind, agent, None, 2).unwrap();
     while let Some(before) = next {
-        let (more, after) = engine.past(kind, Some(before), 2).unwrap();
+        let (more, after) = engine.past(kind, agent, Some(before), 2).unwrap();
         lines.extend(more);
         next = after;
     }
@@ -99,4 +107,28 @@ fn tasks_are_named_and_what_did_not_count_is_left_out() {
         ["you on alpha: wrote “Customers can pay by card”"]
     );
     assert!(lines[0].task.is_some());
+}
+
+/// Also the steps without a text. What another agent, murmur or the Human did is not there.
+#[test]
+fn one_list_says_what_one_agent_did_to_tasks() {
+    let (mut a, mut b) = shop();
+    let task = begun(&mut a.engine, &mut b.engine);
+    let high = TaskAct::Priority {
+        task: task.clone(),
+        priority: Priority::High,
+    };
+    act(&mut b.engine, by("two"), finish(&task));
+    act(&mut a.engine, by("one"), high);
+    sync(&mut a.engine, &mut b.engine);
+    for engine in [&a.engine, &b.engine] {
+        let did = |who| told(&past_by(engine, Some(PastKind::Task), Some(who)));
+        let (lead, worker) = (did("one@alpha"), did("two@beta"));
+        assert!(lead[0].starts_with("one@alpha on alpha: set the priority of"));
+        assert!(worker[0].contains("to review"), "{worker:?}");
+        assert!(lead.iter().all(|line| line.starts_with("one@alpha ")));
+        assert!(worker.iter().all(|line| line.starts_with("two@beta ")));
+        // The same name on another machine is another agent.
+        assert!(did("two@alpha").is_empty());
+    }
 }
