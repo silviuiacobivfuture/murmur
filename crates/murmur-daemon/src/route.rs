@@ -16,6 +16,7 @@ pub(crate) use self::candidates::Candidate;
 use crate::{
     DaemonError, RouteError,
     clients::By,
+    drive,
     house::House,
     profile::ROUTER,
     router,
@@ -66,6 +67,10 @@ pub(crate) async fn handle(house: &House, ask: RouteAsk, by: &By) -> Result<Repl
                 ..kept(house)?
             };
             house.profile()?.save(ROUTER, &kept)?;
+            // Saved first: what fails here counts from the next start.
+            if let Some(group) = house.group() {
+                drive::of_router(&group.hub, &router::tune(&kept.tune))?;
+            }
             Ok(Reply::Done)
         }
         ask => router::handle(house, ask, by.is_agent).await,

@@ -3,7 +3,10 @@
 
 use murmur_proto::*;
 
-use super::router::{hand_on, route, routed, say, targets, turn_on};
+use super::{
+    drive::{ran, run, set},
+    router::{hand_on, route, routed, say, targets, turn_on},
+};
 use crate::common::{claude::*, *};
 
 const SESSION: &str = NEW;
@@ -122,6 +125,12 @@ async fn the_router_cannot_write_approve_or_change_anything() {
         Request::AllowStart { allowed: true },
         route(RouteAsk::Turn { on: false }),
         route(RouteAsk::Set { always_ask: false }),
+        route(RouteAsk::Tune {
+            tune: Tune::default(),
+        }),
+        run("router@beta", "compact", "", "x"),
+        set("router@beta", TuneOf::Agent, Tune::default(), true),
+        ran(SESSION, "x", RunEnd::Works),
     ];
     for ask in asks {
         // As its Claude would, on a connection that is its own.

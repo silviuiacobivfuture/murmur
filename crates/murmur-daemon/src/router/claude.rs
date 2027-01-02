@@ -3,6 +3,7 @@
 
 use std::{ffi::OsString, path::Path};
 
+use murmur_proto::Tune;
 use serde_json::json;
 
 use crate::{DaemonError, contexts::prompt::Prompt, hub::Hub, profile::PROMPT};
@@ -10,7 +11,7 @@ use crate::{DaemonError, contexts::prompt::Prompt, hub::Hub, profile::PROMPT};
 /// What Claude Code shows as the name of the session.
 pub(crate) const NAME: &str = "Router";
 /// It only reads and chooses, and the Human waits for it.
-pub(crate) const MODEL: &str = "sonnet";
+const MODEL: &str = "sonnet";
 const TEXT: &str = include_str!("router.md");
 const SERVERS: &str = "router_mcp.json";
 /// As Claude Code names them.
@@ -19,6 +20,14 @@ const TOOLS: &str = "mcp__murmur__places,mcp__murmur__hand_on";
 pub(crate) const BEGIN: &str = "[murmur] The Human turned the router on, and murmur started this Claude session \
     for it. Read what murmur gave to you. If messages of the Human wait in it, do them now. \
     Otherwise say in one sentence that you are ready, and finish.";
+
+/// What it uses, where the Human left something open.
+pub(crate) fn tune(chosen: &Tune) -> Tune {
+    chosen.or(&Tune {
+        model: Some(MODEL.into()),
+        effort: None,
+    })
+}
 
 /// Writes its text and its only MCP server into files.
 pub(crate) fn write(hub: &Hub, murmur: &Path) -> Result<Prompt, DaemonError> {

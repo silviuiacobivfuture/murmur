@@ -7,7 +7,7 @@ use murmur_daemon::Timing;
 use murmur_proto::*;
 use tokio::time::sleep;
 
-use super::own::together;
+use super::{drive::Plugin, own::together};
 use crate::common::{claude::*, *};
 
 const SESSION: &str = NEW;
@@ -198,6 +198,41 @@ async fn a_message_goes_on_word_for_word_with_the_note_beside_it() {
     };
     assert!(done.handed.by_human && done.handed.note.is_empty());
     assert_eq!(done.kept_by.unwrap().to_string(), "one@alpha");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_model_counts_for_the_router_that_runs() {
+    let (a, b, claude) = routed().await;
+    let tune = |tune| route(RouteAsk::Tune { tune });
+    let chosen = |tunes: Tunes| (tunes.agent.model, tunes.agent.effort);
+    let haiku = Tune {
+        model: Some("haiku".into()),
+        effort: Some(Effort::Low),
+    };
+    // Before its plugin is there. It gets the choice when it connects.
+    human(&b, tune(haiku.clone())).await.unwrap();
+    let (mut plugin, first) = Plugin::listen(&b, SESSION).await;
+    assert_eq!(chosen(first), (Some("haiku".into()), Some(Effort::Low)));
+    // While it runs, and nothing starts again for it.
+    let opus = Tune {
+        model: Some("opus".into()),
+        effort: None,
+    };
+    human(&b, tune(opus)).await.unwrap();
+    let DriveOrder::Tune(next) = plugin.next().await else {
+        panic!("no model");
+    };
+    assert_eq!(chosen(next), (Some("opus".into()), None));
+    // Without a choice it uses what a router usually has.
+    human(&b, tune(Tune::default())).await.unwrap();
+    let DriveOrder::Tune(next) = plugin.next().await else {
+        panic!("no model");
+    };
+    assert_eq!(chosen(next), (Some("sonnet".into()), None));
+    // The choice belongs to a machine, and the router runs on another one.
+    human(&a, tune(haiku)).await.unwrap();
+    plugin.silence().await;
+    assert_eq!(claude.calls("--bg").len(), 1);
 }
 
 #[tokio::test(flavor = "multi_thread")]

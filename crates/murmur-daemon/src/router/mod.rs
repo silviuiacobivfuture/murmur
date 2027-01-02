@@ -16,12 +16,12 @@ use std::sync::{Arc, Mutex};
 use murmur_core::Recipient;
 use murmur_engine::{Draft, Engine};
 use murmur_proto::{
-    Activity, Area, HandedOn, Reply, Request, RouteAsk, RouterInfo, RouterState, Sender,
+    Activity, Area, DriveAsk, HandedOn, Reply, Request, RouteAsk, RouterInfo, RouterState, Sender,
 };
 use tokio::{sync::Mutex as AsyncMutex, task::block_in_place};
 
 pub(crate) use self::{
-    claude::{BEGIN, MODEL, NAME, options, write},
+    claude::{BEGIN, NAME, options, tune, write},
     hand::{bring, take_back},
     targets::here as targets_here,
     told::{handover, news, run},
@@ -117,6 +117,8 @@ pub(crate) fn check(hub: &Hub, request: &Request) -> Result<(), DaemonError> {
             | Request::DialogDone { .. }
             | Request::Transcript { .. }
             | Request::Title(_)
+            // Its plugin gets the model of the Human this way. Commands never come.
+            | Request::Drive(DriveAsk::Listen { .. } | DriveAsk::Tell { .. })
             | Request::Route(RouteAsk::Places { .. } | RouteAsk::HandOn { .. })
     );
     match is_its || !own::is_group(hub) {

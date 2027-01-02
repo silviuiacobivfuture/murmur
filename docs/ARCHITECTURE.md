@@ -595,6 +595,9 @@ group of their machines, see `own`. That group is a hidden room with its own enc
 - It is off until the Human turns it on, and it starts when it is needed first.
 - Its Claude has no built-in tools. `murmur mcp --router` gives it two: `places` and `hand_on`.
   `router/router.md` says what it does. `clients.rs` refuses all other requests from its session.
+- A new model or effort reaches the one that runs as an order for its plugin, see `drive`. Each
+  machine keeps its own choice in `router.json`, and it counts where the router runs. Commands never
+  reach it. murmur does not wake a router in its conversation, as it would get the tools of an agent.
 - `hand_on` names the entry of the Human in the chat of the router, and the daemon copies the
   words from there. So the router cannot write in the name of the Human. Each entry goes out once.
   An entry that is not from the Human is refused.

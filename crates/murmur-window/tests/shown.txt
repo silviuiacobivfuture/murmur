@@ -86,7 +86,7 @@ settings | It proves that it is you who decides, and not an agent.
 settings | Always show me who gets a message first
 settings | If none runs, murmur sends at once when it is sure, and asks when it is not.
 settings | Let a router find who gets my messages
-settings | The model counts from the next start of the router.
+settings | The router of this machine uses the model from its next step.
 rooms | New room
 rooms | Join a room
 rooms | Not ready
