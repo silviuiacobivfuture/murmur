@@ -62,14 +62,17 @@ def start(command, **options):
     return process
 
 
-def stand_in():
-    """A `tailscale` that says it is connected."""
-    bin_folder = os.path.join(WORK, "bin")
-    os.makedirs(bin_folder, exist_ok=True)
-    status = {"BackendState": "Running", "Self": {
-        "HostName": "desk", "OS": "linux", "UserID": 1, "Online": True,
-        "TailscaleIPs": ["127.0.0.1"]}}
-    source = os.path.join(WORK, "tailscale.rs")
+ALONE = {"desk": "127.0.0.1"}
+
+
+def stand_in(machine, machines):
+    """A `tailscale` that says it is connected, and where the other machines are."""
+    bin_folder = os.path.join(WORK, "bin-" + machine)
+    os.makedirs(bin_folder)
+    nodes = {name: {"HostName": name, "OS": "linux", "UserID": 1, "Online": True,
+                    "TailscaleIPs": [address]} for name, address in machines.items()}
+    status = {"BackendState": "Running", "Self": nodes.pop(machine), "Peer": nodes}
+    source = os.path.join(bin_folder, "tailscale.rs")
     with open(source, "w", encoding="utf-8") as file:
         file.write("fn main() { println!(\"{}\", r#\"" + json.dumps(status) + "\"#) }")
     subprocess.run(["rustc", "-o", os.path.join(bin_folder, "tailscale" + EXE), source],
@@ -78,11 +81,11 @@ def stand_in():
 
 
 class Murmur:
-    def __init__(self):
-        home = os.path.join(WORK, "home")
+    def __init__(self, machine="desk", machines=ALONE, setup="--create home", more=None):
+        home = os.path.join(WORK, "home" if machine == "desk" else machine)
         os.makedirs(home)
-        self.env = dict(os.environ)
-        self.env["PATH"] = stand_in() + os.pathsep + self.env["PATH"]
+        self.env = dict(os.environ, **(more or {}))
+        self.env["PATH"] = stand_in(machine, machines) + os.pathsep + self.env["PATH"]
         self.env["MURMUR_SILENT"] = "1"
         if os.name != "nt" and sys.platform != "darwin":
             # Without a language, xterm drops a part of each letter such as "ž".
@@ -97,15 +100,22 @@ class Murmur:
                 self.env["HOME"] = home
                 # Else i3 and murmur look there, and not in this home.
                 self.env.pop("XDG_CONFIG_HOME", None)
-        start([PROGRAM, "daemon", "--port", "47913"], env=self.env)
+        self.start_daemon()
         until("the daemon", lambda: self.run("status").returncode != 3)
-        setup = "setup --create home --machine desk --password-stdin --no-autostart --no-pin --yes"
+        setup = f"setup {setup} --machine {machine} --password-stdin --no-autostart --no-pin --yes"
         made = self.run(*setup.split(), stdin=PASSWORD)
         say(made.stdout + made.stderr)
 
+    def start_daemon(self):
+        start([PROGRAM, "daemon", "--port", "47913"], env=self.env)
+
+    def command(self, *words):
+        """How to start a program on this machine."""
+        return list(words)
+
     def run(self, *arguments, stdin=b"", **options):
-        done = subprocess.run([PROGRAM, *arguments], input=stdin, capture_output=True,
-                              env=self.env, **options)
+        done = subprocess.run(self.command(PROGRAM, *arguments), input=stdin,
+                              capture_output=True, env=self.env, **options)
         done.stdout = done.stdout.decode("utf-8", "replace")
         done.stderr = done.stderr.decode("utf-8", "replace")
         return done
@@ -320,6 +330,7 @@ def text_and_files(murmur, field, copy, paste, folder_window, mark=lambda: None,
     until("the files", lambda: field.get("target", "pasted"), 15)
     got = field.get("target", "pasted") or {}
     names = [file[0] for file in got.get("files", [])]
-    check("the file arrives in the browser", names == [NAME],
-          f"{got} typed {field.get('target', 'typed')!r}")
+    typed = field.get("target", "typed")
+    check("the file arrives in the browser, and nothing else", names == [NAME] and not typed,
+          f"{got} typed {typed!r}")
     close(target)

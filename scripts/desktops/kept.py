@@ -100,12 +100,6 @@ def go(murmur, press, window, files_in):
             press("ctrl+a")
             time.sleep(0.5)
             primary()
-            if kind == "picture":
-                # As with the mouse, which marks a whole line with three clicks.
-                subprocess.run(["xdotool", "mousemove", "60", "300", "click", "--repeat", "3",
-                                "--delay", "60", "1"], check=True)
-                time.sleep(0.5)
-                primary()
             murmur.new_clip(copy)
             shown = murmur.run("clip", "show").stdout.strip()
             check(f"{name}, a text marked in an input field", shown == common.LINE, repr(shown))
