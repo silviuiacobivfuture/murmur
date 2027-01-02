@@ -1,0 +1,92 @@
+//! What two people in a room write to each other. Agents take no part in it: no tool, no
+//! history and no list of theirs has it.
+
+use murmur_core::{Label, Timestamp};
+use serde::{Deserialize, Serialize};
+
+use crate::{Attachment, EntryId, room::is_false};
+
+/// The body of `Event::Personal`, for the machines of two people only.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PersonNote {
+    Said {
+        text: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        attachments: Vec<Attachment>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reply_to: Option<EntryId>,
+    },
+    /// By a machine of the receiver: it has all that these authors wrote to them, up to
+    /// these entries.
+    Got { upto: Vec<EntryId> },
+    /// The same, and the person looked at it.
+    Read { upto: Vec<EntryId> },
+}
+
+/// How far a message to a person is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PersonState {
+    /// None of their machines has it yet.
+    Waits,
+    Arrived,
+    Read,
+}
+
+/// A message between this Human and another person, for display.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PersonLine {
+    pub id: EntryId,
+    pub at: Timestamp,
+    /// This Human wrote it.
+    pub is_yours: bool,
+    /// Where it was written.
+    pub machine: Label,
+    pub text: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attachments: Vec<Attachment>,
+    /// The beginning of what it answers, if that is still there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reply_to: Option<EntryId>,
+    pub state: PersonState,
+}
+
+/// What a list of chats says about one with a person. It has no word of it, since also
+/// programs read it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PersonChat {
+    /// Messages of theirs that this Human did not read.
+    #[serde(default, skip_serializing_if = "is_none_of")]
+    pub unread: usize,
+    /// When they wrote the newest of those, in Unix milliseconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wrote_at: Option<u64>,
+    /// When either of both wrote last.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_at: Option<u64>,
+    /// None of their machines has a version that can show it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub is_outdated: bool,
+    /// This Human takes nothing from them.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub is_blocked: bool,
+    /// They are not in the room any more.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub is_gone: bool,
+}
+
+fn is_none_of(count: &usize) -> bool {
+    *count == 0
+}
+
+/// For good: who takes nothing from whom. The body of `Event::Bond`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PersonBond {
+    /// Only for the machines of the one who says it.
+    Blocked {
+        who: Option<crate::HumanId>,
+        blocked: bool,
+    },
+}

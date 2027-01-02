@@ -267,7 +267,7 @@ pub(crate) fn discard(
 
 /// Deletes the uploads only if the daemon took them, so that a refused request
 /// can be repeated.
-async fn with_files(
+pub(crate) async fn with_files(
     daemon: &Daemon,
     uploads: &Uploads,
     request: &Request,

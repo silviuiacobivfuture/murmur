@@ -167,6 +167,7 @@ fn shown(hub: &Hub, peer: MachineId) -> Result<Option<Shown>, DaemonError> {
                 // learns what became of what they asked for.
                 (false, facts) => Facts {
                     version: facts.version,
+                    people: facts.people,
                     starts: hub.fleet.starts.asked_by(engine, peer),
                     ..Facts::default()
                 },

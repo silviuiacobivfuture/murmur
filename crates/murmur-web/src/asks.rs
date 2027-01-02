@@ -6,8 +6,8 @@ use std::time::Duration;
 
 use murmur_proto::{
     ArrangeAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, FindAsk, HELP_SECONDS, LoginAsk,
-    PlaneAsk, Reply, Request, RoomAsk, RouteAsk, Secret, Sender, ShareAsk, SoundAsk, SshAsk,
-    StartAsk, SubagentAsk, TaskAsk, UpdateAsk,
+    PeopleAsk, PlaneAsk, Reply, Request, RoomAsk, RouteAsk, Secret, Sender, ShareAsk, SoundAsk,
+    SshAsk, StartAsk, SubagentAsk, TaskAsk, UpdateAsk,
 };
 use serde::{Deserialize, de::DeserializeOwned};
 
@@ -30,7 +30,7 @@ const WRITING: Duration = Duration::from_secs(HELP_SECONDS + 60);
 const AFAR: Duration = Duration::from_secs(75);
 
 /// The paths below `/api/asks/`.
-pub(crate) const GROUPS: [&str; 17] = [
+pub(crate) const GROUPS: [&str; 18] = [
     "room",
     "change",
     "task",
@@ -48,6 +48,7 @@ pub(crate) const GROUPS: [&str; 17] = [
     "find",
     "login",
     "share",
+    "people",
 ];
 
 /// Access for another person, with the murmur password that was typed for it.
@@ -82,6 +83,8 @@ fn read<T: DeserializeOwned>(body: &[u8], group: fn(T) -> Request) -> Result<Req
             | StartAsk::Take { .. }
             | StartAsk::Ran { .. },
         )
+        // It names files of the computer. `/api/person` takes uploads.
+        | Request::People(PeopleAsk::Write { .. })
         // They need a program with a key, or are for an agent.
         | Request::Subagents(SubagentAsk::Take { .. } | SubagentAsk::Stop { .. })
         | Request::Sounds(SoundAsk::Desk | SoundAsk::Used { .. })
@@ -129,6 +132,7 @@ pub(crate) async fn handle(
         "start" => read::<StartAsk>(body, Request::Start),
         "ssh" => read::<SshAsk>(body, Request::Ssh),
         "subagents" => read::<SubagentAsk>(body, Request::Subagents),
+        "people" => read::<PeopleAsk>(body, Request::People),
         "share" => read::<ShareAsk>(body, Request::Share),
         "sounds" => read::<SoundAsk>(body, Request::Sounds),
         "find" => read::<FindAsk>(body, Request::Find),
@@ -203,6 +207,7 @@ pub(crate) async fn handle(
         | Reply::Router { .. }
         | Reply::Sounds(_)
         | Reply::Share(_)
+        | Reply::People(_)
         | Reply::Terminal(_)
         | Reply::Found(_)
         | Reply::Past(_)) => json(&reply),

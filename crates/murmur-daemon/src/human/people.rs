@@ -1,0 +1,83 @@
+//! What this Human and other people of the room write to each other. Nothing of it is for
+//! agents, and they can do none of it.
+
+use std::sync::Arc;
+
+use murmur_core::MachineId;
+use murmur_engine::{Engine, EngineError};
+use murmur_proto::{Activity, HumanId, PERSON_LINES, PeopleAsk, PeopleReply, Reply};
+
+use crate::{
+    DaemonError, LoginError,
+    clients::By,
+    files,
+    house::{House, Room},
+    hub::{Hub, now},
+};
+
+pub(crate) async fn people(
+    _house: &House,
+    room: &Arc<Room>,
+    ask: PeopleAsk,
+    by: &By,
+) -> Result<Reply, DaemonError> {
+    // The rule of each says the same. What people write must not depend on one table.
+    if by.is_agent {
+        return Err(LoginError::Agent.into());
+    }
+    let hub = &room.hub;
+    Ok(match ask {
+        PeopleAsk::Talk {
+            with,
+            before,
+            limit,
+        } => {
+            let limit = limit.clamp(1, PERSON_LINES).into();
+            let page = hub.with(|active| active.engine.person_page(&with, before, limit));
+            let (lines, more) = page?;
+            Reply::People(PeopleReply::Talk { lines, more })
+        }
+        PeopleAsk::Write {
+            to,
+            text,
+            files,
+            reply_to,
+        } => {
+            // Before its files are copied.
+            hub.with(|active| active.engine.human_named(&to))?;
+            let files = files::import(&*hub.blobs()?, &files)?;
+            let id = hub.update(|engine| engine.tell_person(&to, text, files, reply_to, now()))?;
+            hub.tell(Activity::HistoryChanged);
+            Reply::People(PeopleReply::Written { id })
+        }
+        PeopleAsk::Seen { with } => {
+            // Without news there is no change that would make each screen look again.
+            let has_news = hub.with(|active| {
+                let engine = &active.engine;
+                let who = engine.human_named(&with)?;
+                let chats = engine.person_chats();
+                Ok::<_, EngineError>(chats.get(&who).is_some_and(|chat| chat.unread > 0))
+            })?;
+            if has_news {
+                hub.update(|engine| engine.read_person(&with, now()))?;
+            }
+            Reply::Done
+        }
+        PeopleAsk::Block { who, blocked } => {
+            hub.update(|engine| engine.block_person(&who, blocked, now()))?;
+            hub.tell(Activity::HistoryChanged);
+            Reply::Done
+        }
+    })
+}
+
+/// Whether murmur is known to be too old, on all their machines, to show what is written
+/// to them. They see it after the update.
+pub(crate) fn is_outdated(hub: &Hub, engine: &Engine, human: Option<HumanId>) -> bool {
+    let machines = engine.machines().into_iter().map(|(id, _)| id);
+    let theirs: Vec<MachineId> = machines
+        .filter(|id| engine.human_of(*id) == human)
+        .collect();
+    let knows = |id: &MachineId| hub.fleet.of(*id).is_none_or(|facts| facts.people);
+    !theirs.is_empty() && !theirs.iter().any(knows)
+}

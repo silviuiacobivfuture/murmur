@@ -230,6 +230,8 @@ pub fn summary(names: &Names, item: &Item) -> String {
         | Event::Altered(_)
         | Event::Shared { .. }
         | Event::GuestDid { .. }
+        | Event::Personal { .. }
+        | Event::Bond { .. }
         | Event::Later { .. } => news::summary(names, item),
     }
 }

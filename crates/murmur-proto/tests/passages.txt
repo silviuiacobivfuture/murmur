@@ -3,6 +3,7 @@ agent_named: passes
 agent_renamed: passes
 altered: passes
 answer: waits
+bond: passes
 change_answered: passes
 change_asked: passes
 clip_files: waits
@@ -29,6 +30,7 @@ orchestrator_wait: passes
 order restart: refused
 order start: refused
 order update: passes
+personal: passes
 phone: passes
 phone_pass: passes
 policy_set: passes

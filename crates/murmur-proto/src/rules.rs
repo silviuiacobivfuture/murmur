@@ -6,8 +6,8 @@ mod agents;
 mod machines;
 
 use crate::{
-    ArrangeAsk, ChangeAsk, ContextAsk, DefaultsAsk, DialogReply, Passage, PlaneAsk, Request,
-    RoomAsk, RouteAsk, Sender, ShareAsk, SoundAsk, StartAsk, TaskAsk,
+    ArrangeAsk, ChangeAsk, ContextAsk, DefaultsAsk, DialogReply, Passage, PeopleAsk, PlaneAsk,
+    Request, RoomAsk, RouteAsk, Sender, ShareAsk, SoundAsk, StartAsk, TaskAsk,
 };
 
 /// What a client has to show first.
@@ -196,6 +196,7 @@ impl Request {
             Self::Login(ask) => ask.rule(),
             Self::Sounds(ask) => ask.rule(),
             Self::Share(ask) => ask.rule(),
+            Self::People(ask) => ask.rule(),
         }
     }
 }
@@ -328,6 +329,17 @@ impl ShareAsk {
             // Like a no, which is always possible.
             Self::End { .. } => OPEN,
             Self::Guest { .. } => LOGIN.refused(),
+        }
+    }
+}
+
+impl PeopleAsk {
+    fn rule(&self) -> Rule {
+        match self {
+            // Also reading: no agent may see what people write to each other.
+            Self::Talk { .. } | Self::Write { .. } | Self::Seen { .. } | Self::Block { .. } => {
+                LOGIN
+            }
         }
     }
 }

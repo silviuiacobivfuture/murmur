@@ -62,6 +62,7 @@ mod own;
 mod own_forgotten;
 mod own_messages;
 mod page_room;
+mod people;
 mod phones;
 mod projects;
 #[cfg(unix)]

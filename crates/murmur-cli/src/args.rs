@@ -10,6 +10,7 @@ mod levels;
 mod login;
 mod machines;
 mod on;
+mod person;
 mod plane;
 mod roles;
 mod room;
@@ -33,6 +34,7 @@ pub use levels::{CheckWord, LevelWord};
 pub use login::*;
 pub use machines::*;
 pub use on::On;
+pub use person::*;
 pub use plane::*;
 pub use roles::*;
 pub use room::*;
@@ -112,6 +114,12 @@ pub enum Command {
     Humans {
         #[command(subcommand)]
         command: Option<Humans>,
+    },
+    /// Write to another person in the room, and not to an agent
+    #[command(after_help = PERSON)]
+    Person {
+        #[command(subcommand)]
+        command: Person,
     },
     /// Show the room, its machines and what needs your attention
     Status {

@@ -149,6 +149,7 @@ fn human(name: &str, you: &str, machines: &[&str]) -> HumanInfo {
         is_owner: name == "ann",
         is_you: name == you,
         machines: machines.iter().map(|name| label(name)).collect(),
+        chat: None,
     }
 }
 

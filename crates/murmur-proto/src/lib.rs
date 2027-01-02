@@ -6,6 +6,7 @@
 
 mod asked;
 mod asks;
+mod attachment;
 mod change;
 mod claudes;
 mod codes;
@@ -35,7 +36,9 @@ mod own;
 mod packed;
 mod paste;
 mod people;
+mod people_ask;
 mod permit;
+mod person;
 mod plan;
 mod plane;
 mod points;
@@ -77,6 +80,7 @@ pub use asked::{Asked, READS};
 pub use asks::{
     AppAsk, ArrangeAsk, ChangeAsk, DefaultsAsk, FirstPin, PlaneAsk, RoomAsk, TaskAsk, UpdateAsk,
 };
+pub use attachment::Attachment;
 pub use change::{
     ApprovalOf, Change, ChangeInfo, Flow, GuestWish, MAX_OPEN_CHANGES, MAX_PROGRAM,
     MAX_ROOM_CHANGES, MAX_WHY, NamedChange, Outcome, REFUSED_MILLIS,
@@ -102,8 +106,7 @@ pub use disk::{
     DiskAsk, DiskScan, Found, Group, GroupKind, MAX_LEVELS, MAX_PARTS, Measure, Part, Progress,
 };
 pub use event::{
-    Answer, Attachment, Delivery, EntryId, Event, HumanId, MAX_HOPS, Message, Order, Question,
-    Reason, Sender,
+    Answer, Delivery, EntryId, Event, HumanId, MAX_HOPS, Message, Order, Question, Reason, Sender,
 };
 pub use facts::{ChosenAgent, Facts, LastTurn, Update};
 pub use failure::Failure;
@@ -147,7 +150,9 @@ pub use own::{
 pub use packed::{NotUnderstood, Packed};
 pub use paste::{PasteInfo, PasteState, Pasted};
 pub use people::{HumanInfo, InvitationInfo, RoomAgent, RoomBrief, RoomInfo, RoomMachine};
+pub use people_ask::{PERSON_LINES, PeopleAsk, PeopleReply};
 pub use permit::{Permit, Permits, Permitted, permit_terms};
+pub use person::{PersonBond, PersonChat, PersonLine, PersonNote, PersonState};
 pub use plan::{
     LOOSE_TASKS, MAX_AFTER, MAX_GOAL_TASKS, MAX_TASK_QUESTIONS, Planned, Risk, TaskAnswer,
     TaskPlace, TaskPlan, TaskQuestion,

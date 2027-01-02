@@ -37,6 +37,7 @@ function humanLine(human, isOwner, index) {
       h('p', { class: `small wrapped ${share ? 'shared' : 'soft'}` }, about)),
     h('div', { class: 'line wraps person-acts' },
       human.is_you && button(human.name ? 'Change your name' : 'Choose your name', () => openOverlay({ kind: 'name', name: human.name || '' }), { icon: 'PENCIL_SIMPLE', blocked: blocked() }),
+      !human.is_you && human.name && button('Write', () => withScript(personScript, ({ openPerson }) => openPerson(human.name)), { icon: 'CHAT_TEXT', 'aria-label': `Write to ${human.name}` }),
       !human.is_you && human.name && button(share ? 'Change' : 'Give access', () => openGive(human.name), { 'aria-label': share ? `Change the access of ${human.name}` : `Give ${human.name} access`, blocked: blocked() }),
       share && endButton(share, here.id || '', 'End access'),
       !human.is_you && human.name && isOwner && button('Remove', () => openOverlay(removeHuman(human.name)), {

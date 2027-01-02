@@ -287,3 +287,9 @@
 {"request":"share","ask":"guest","machine":"desk","guest":{"act":{"write":{"agent":"api","text":"t"}}}}
 {"request":"share","ask":"done","by":"ann"}
 {"request":"title","claude_session":"claude-1"}
+{"request":"people","ask":"talk","with":"ann","limit":20}
+{"request":"people","ask":"talk","with":"ann","before":{"millis":5,"counter":1},"limit":20}
+{"request":"people","ask":"write","to":"ann","text":"t"}
+{"request":"people","ask":"write","to":"ann","text":"","files":["/a"],"reply_to":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3}}
+{"request":"people","ask":"seen","with":"ann"}
+{"request":"people","ask":"block","who":"ann","blocked":true}

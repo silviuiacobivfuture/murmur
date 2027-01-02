@@ -14,13 +14,14 @@ function placeOfView(view) {
 function waitingIn(name) {
   const view = viewCalled(name);
   if (view === 'Home') return inboxEntries().length + (sharedPart('sharedCount') || 0);
+  if (view === 'Messages') return humans().reduce((sum, { chat: of }) => sum + ((of && !of.is_blocked && of.unread) || 0), 0);
   return view === 'Clipboard' ? state.transfers.filter((transfer) => !isOver(transfer)).length + (uploadingNow() ? 1 : 0) : 0;
 }
 
 // How much a view has for the Human, what that is, and its colour.
 function countOf(view) {
   const waiting = waitingIn(view === 'More' ? 'Clipboard' : view);
-  if (view !== 'Home') return [waiting, 'moving', 'news'];
+  if (view !== 'Home') return [waiting, view === 'Messages' ? 'new' : 'moving', 'news'];
   return waiting ? [waiting, 'waiting', 'urgent'] : [newAnswers().length, 'new', 'news'];
 }
 

@@ -108,7 +108,10 @@ fn entry(item: &Item, max: usize, me: &Identity) -> String {
         // Agents get tasks with their tools, and what waits once it counts.
         | Event::Task(_)
         | Event::Context(_) | Event::Later { .. } | Event::Settled(_) | Event::Altered(_)
-        | Event::Shared { .. } | Event::GuestDid { .. } => return String::new(),
+        | Event::Shared { .. }
+        | Event::GuestDid { .. }
+        | Event::Personal { .. }
+        | Event::Bond { .. } => return String::new(),
         // Each message already shows whether it was delivered.
         Event::Progress { .. } | Event::Decision { .. } | Event::Reason { .. } => {
             return String::new();

@@ -10,7 +10,7 @@ use crate::{
     daemon::{Daemon, PASSWORD},
     error::exit,
     look::{Look, Tone},
-    table::{cell, column, table},
+    table::{Cell, cell, column, table},
     text::count,
 };
 
@@ -219,6 +219,19 @@ pub fn called(human: &HumanInfo) -> String {
     }
 }
 
+/// What is between this Human and somebody else, without a word of it.
+fn written(human: &HumanInfo) -> Cell {
+    let Some(chat) = &human.chat else {
+        return "".into();
+    };
+    match (chat.is_blocked, chat.unread) {
+        (true, _) => cell(Tone::Warn, "blocked"),
+        (false, 0) if chat.is_outdated => cell(Tone::Quiet, "after their update"),
+        (false, 0) => "".into(),
+        (false, unread) => cell(Tone::Warn, format!("{unread} new")),
+    }
+}
+
 fn view(look: &Look, status: &Status) -> String {
     let row = |human: &HumanInfo| {
         let machines: Vec<_> = human.machines.iter().map(Label::as_str).collect();
@@ -226,11 +239,17 @@ fn view(look: &Look, status: &Status) -> String {
         vec![
             cell(Tone::Strong, called(human)),
             role.into(),
+            written(human),
             machines.join(", ").into(),
         ]
     };
     let rows: Vec<_> = status.humans.iter().map(row).collect();
-    let columns = [column("HUMAN"), column("ROLE"), column("MACHINES")];
+    let columns = [
+        column("HUMAN"),
+        column("ROLE"),
+        column("MESSAGES"),
+        column("MACHINES"),
+    ];
     let mut text = table(look, &columns, &rows);
     if !status.invitations.is_empty() {
         let open = count(status.invitations.len(), "invitation", "invitations");
@@ -245,6 +264,11 @@ fn view(look: &Look, status: &Status) -> String {
         .humans
         .iter()
         .any(|human| human.is_you && human.is_owner);
+    let mut chats = status.humans.iter().filter_map(|human| human.chat.as_ref());
+    if chats.any(|chat| chat.unread > 0) {
+        let hint = "`murmur person read <name>` shows what a person wrote to you.";
+        text += &format!("\n{}", look.hint(hint));
+    }
     if is_owner {
         text += &format!(
             "\n{}",

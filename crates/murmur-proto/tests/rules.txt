@@ -113,6 +113,10 @@ nets: nothing passes
 open_dialog: nothing passes
 pair_phone: login passes
 paste: nothing refused
+people block: login passes
+people seen: login passes
+people talk: login passes
+people write: login passes
 phone_passes: proof passes
 plane check: login passes
 plane connect: login passes

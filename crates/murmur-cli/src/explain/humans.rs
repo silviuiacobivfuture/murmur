@@ -144,6 +144,16 @@ pub const ENTRIES: &[Explanation] = &[
         &["Ask the owner to share the room again with this machine."],
     ),
     entry(
+        "person.is_you",
+        "`murmur person` is for other people in the room. This name is your own.",
+        &["Run `murmur humans` to see who else is there."],
+    ),
+    entry(
+        "person.you_blocked",
+        "You chose to get nothing from this person. So you could not see an answer.",
+        &["Run `murmur person unblock <name>`. Then write again."],
+    ),
+    entry(
         "human.too_many",
         "A room can have 64 Humans.",
         &["Create another room for the others."],

@@ -5,6 +5,7 @@ mod channel;
 mod dialogs;
 mod notice;
 mod pending;
+mod people;
 mod roles;
 mod shared;
 #[cfg(target_os = "linux")]
@@ -68,6 +69,7 @@ pub struct Notifier {
     dialogs: Dialogs,
     roles: roles::Told,
     shared: shared::Shared,
+    people: people::Told,
     /// When each problem was last shown.
     problems: HashMap<String, Instant>,
 }
@@ -103,6 +105,7 @@ impl Notifier {
             dialogs: Dialogs::default(),
             roles: roles::Told::default(),
             shared: shared::Shared::default(),
+            people: people::Told::default(),
             problems: HashMap::new(),
         }
     }

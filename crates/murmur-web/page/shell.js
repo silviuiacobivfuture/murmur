@@ -61,7 +61,7 @@ function loadFor(view) {
 // with moving agents, see `map.rs`. The way of work of the projects is in `flow.rs`, and
 // search with the history in `seek.rs`. The password and the machines of the Human are in
 // `own.rs`, sounds in `sounds.rs`, the tabs of the settings in `settings.rs`, and the viewer for files in `viewer.rs`. Each puts its parts into `made`, by their names.
-// The Inbox is in `inbox.rs`, and rooms shared with others are in `share.rs`. `style` is there before the parts are shown.
+// The Inbox is in `inbox.rs`, rooms shared with others are in `share.rs`, and chats with people in `persons.rs`. `style` is there before the parts are shown.
 const laterScript = (path, style = null) => ({ path, style, made: null, loading: null, failure: null });
 const lazy = laterScript('/more.js');
 const sheets = laterScript('/sheets.js');
@@ -81,6 +81,7 @@ const soundScript = laterScript('/sounds.js');
 const ownScript = laterScript('/own.js');
 const settingsScript = laterScript('/settings.js');
 const shareScript = laterScript('/share.js', '/share.css');
+const personScript = laterScript('/persons.js', '/persons.css');
 const viewerScript = laterScript('/viewer.js', '/viewer.css');
 // Shows files, first the one at this place. `more` is for a changed one, see viewer/sheet.js.
 const openFiles = (files, at, more) => withScript(chat, () => withScript(viewerScript, ({ open }) => open(files, at, more)));
@@ -216,7 +217,7 @@ function goTo({ room, view, who }) {
 }
 
 // Whether one conversation or agent fills the view, so that it needs a way back.
-const isAlone = () => Boolean(state.view === 'Rooms' && state.opened) || ['Work', 'Task', 'Plane', 'Guide', 'Text', 'Search', 'Machine', 'Terminal', 'Shared'].includes(state.view) || (state.view === 'Messages' && !isSplit() && Boolean(talk.selected));
+const isAlone = () => Boolean(state.view === 'Rooms' && state.opened) || ['Work', 'Task', 'Plane', 'Guide', 'Text', 'Search', 'Machine', 'Terminal', 'Shared', 'Person'].includes(state.view) || (state.view === 'Messages' && !isSplit() && Boolean(talk.selected));
 
 function goBack() {
   if (state.view === 'Messages' && isAlone()) {

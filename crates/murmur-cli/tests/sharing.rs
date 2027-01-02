@@ -18,6 +18,7 @@ fn two_people() -> Status {
         is_owner: is_you,
         is_you,
         machines: machines.iter().map(|name| label(name)).collect(),
+        chat: None,
     };
     Status {
         humans: vec![

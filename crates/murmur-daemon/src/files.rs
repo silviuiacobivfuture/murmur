@@ -12,6 +12,7 @@ use std::{
     time::{Duration, SystemTime},
 };
 
+use murmur_core::MachineId;
 use murmur_engine::{EngineError, MAX_FILES, read_event};
 use murmur_net::{NetError, Peer};
 use murmur_proto::{
@@ -141,9 +142,12 @@ fn media_type(path: &Path) -> &'static str {
 }
 
 /// Attachments this machine should have: those on the clipboard and those sent
-/// to its agents.
-fn wanted(hub: &Hub, event: Event) -> Vec<Attachment> {
+/// to its agents or to its Human.
+fn wanted(hub: &Hub, author: MachineId, event: Event) -> Vec<Attachment> {
     match event {
+        Event::Personal { .. } => hub
+            .with(|active| Ok::<_, DaemonError>(active.engine.person_files(author, &event)))
+            .unwrap_or_default(),
         Event::ClipFiles(files) => files,
         Event::Message(message) if message.machine == hub.key.id() => message.attachments,
         _ => Vec::new(),
@@ -153,8 +157,9 @@ fn wanted(hub: &Hub, event: Event) -> Vec<Attachment> {
 pub(crate) fn fetch_new(hub: &Arc<Hub>, entries: &[WireEntry]) {
     // The newest are wanted most.
     let events = entries.iter().rev();
-    let events = events.filter_map(|entry| read_event(&entry.body));
-    let files = events.flat_map(|event| wanted(hub, event)).collect();
+    let events = events.filter_map(|entry| Some((entry.author, read_event(&entry.body)?)));
+    let files = events.flat_map(|(author, event)| wanted(hub, author, event));
+    let files = files.collect();
     fetch_in_background(hub, files);
 }
 
@@ -168,7 +173,12 @@ pub(crate) fn fetch_missing(hub: &Arc<Hub>) {
 fn recent(hub: &Hub) -> Vec<Attachment> {
     let recent = hub.with(|active| active.engine.history(None, RECENT));
     let items = recent.unwrap_or_default().into_iter();
-    items.flat_map(|item| wanted(hub, item.event)).collect()
+    let mut files: Vec<_> = items
+        .flat_map(|item| wanted(hub, item.id.author, item.event))
+        .collect();
+    let of_people = hub.with(|active| active.engine.recent_person_files(RECENT));
+    files.extend(of_people.unwrap_or_default());
+    files
 }
 
 fn fetch_in_background(hub: &Arc<Hub>, mut files: Vec<Attachment>) {

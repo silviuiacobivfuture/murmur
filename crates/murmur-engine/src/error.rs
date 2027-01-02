@@ -51,6 +51,10 @@ pub enum EngineError {
     /// Access is for somebody else who is in the room.
     NoSuchGuest,
     UnknownHuman(Label),
+    /// A message to oneself.
+    OwnHuman,
+    /// This Human takes nothing from them, so they cannot talk.
+    PersonBlocked(Label),
     /// A request to move a role that is not open, or not any more.
     RequestEnded,
     /// Neither side of that request is this machine.
@@ -131,6 +135,8 @@ impl fmt::Display for EngineError {
             Self::NotYours(name) => write!(f, "{name} belongs to another Human"),
             Self::OwnerOnly => f.write_str("this room belongs to another Human"),
             Self::UnknownHuman(name) => write!(f, "nobody called {name} was invited here"),
+            Self::OwnHuman => f.write_str("this person is you"),
+            Self::PersonBlocked(name) => write!(f, "you blocked {name}"),
             Self::NoSuchGuest => {
                 f.write_str("only another person in this room can get access to it")
             }
@@ -180,6 +186,8 @@ impl Diagnostic for EngineError {
             Self::NoSuchGuest => "share.no_such_guest",
             Self::TooManyHumans => "human.too_many",
             Self::UnknownHuman(_) => "human.unknown",
+            Self::OwnHuman => "person.is_you",
+            Self::PersonBlocked(_) => "person.you_blocked",
             Self::RequestEnded => "role.unknown",
             Self::NotInRequest => "role.not_here",
             Self::RoleHeld(_) => "role.held",
@@ -221,6 +229,8 @@ impl Diagnostic for EngineError {
             Self::NoSuchGuest => "your own machines have full access already",
             Self::TooManyHumans => "the limit is 64",
             Self::UnknownHuman(_) => "they never joined, or have another name by now",
+            Self::OwnHuman => "this is for other people in the room",
+            Self::PersonBlocked(_) => "while it is so, you get nothing from them, also no answer",
             Self::RequestEnded => "it was answered, withdrawn or replaced",
             Self::NotInRequest => {
                 "only the machine that has the role and the one that gets it can accept"
@@ -267,6 +277,8 @@ impl Diagnostic for EngineError {
             Self::UnknownHuman(_) => "run `murmur humans` to see who is in the room",
             Self::NoSuchGuest => "invite them first: `murmur invite NAME`",
             Self::TooManyHumans => "create another room for the others",
+            Self::OwnHuman => "run `murmur humans` to see the others",
+            Self::PersonBlocked(name) => return format!("run `murmur person unblock {name}`"),
             Self::RequestEnded => "if the role still has to move, ask again",
             Self::NotInRequest => "answer it there, or on the page or phone",
             Self::RoleHeld(_) => "choose another machine",

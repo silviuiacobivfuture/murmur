@@ -7,9 +7,9 @@ use serde::{Deserialize, Serialize};
 use crate::{
     AppAsk, ArrangeAsk, Ask, BlockAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, DialogReply,
     EntryId, Failure, FileLimits, FindAsk, FirstPin, Limits, LocalAsk, LoginAsk, MachineAsk,
-    MessageAsk, NetChange, PhoneId, PlaneAsk, Role, RoomAsk, RouteAsk, Scope, Secret, Sender,
-    ShareAsk, SoundAsk, SshAsk, StartAsk, SubagentAsk, TaskAsk, TitleAsk, TransferAsk, TurnEnd,
-    UpdateAsk, WorkAsk,
+    MessageAsk, NetChange, PeopleAsk, PhoneId, PlaneAsk, Role, RoomAsk, RouteAsk, Scope, Secret,
+    Sender, ShareAsk, SoundAsk, SshAsk, StartAsk, SubagentAsk, TaskAsk, TitleAsk, TransferAsk,
+    TurnEnd, UpdateAsk, WorkAsk,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -337,10 +337,9 @@ pub enum Request {
         #[serde(default)]
         key: String,
     },
-    /// By the page only: lets a phone in where the page may move.
+    /// By the page only: lets a phone in where the page may move. It keeps what it `held`.
     PhonePasses {
         phone: PhoneId,
-        /// The marks of the passes that the phone has, which it can keep.
         #[serde(default)]
         held: Vec<String>,
     },
@@ -397,4 +396,5 @@ pub enum Request {
     Sounds(SoundAsk),
     Share(ShareAsk),
     Title(TitleAsk),
+    People(PeopleAsk),
 }

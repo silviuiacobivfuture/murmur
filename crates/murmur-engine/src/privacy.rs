@@ -109,6 +109,10 @@ impl Engine {
             | Event::NetAllowed { machine, .. } => shown_if(same(machine)),
             // They may know what they got. What others got is not their business.
             Event::Shared { with, .. } => shown_if(self.members.human(reader) == Some(*with)),
+            // For nobody else, whoever passes it on.
+            Event::Personal { to, .. } | Event::Bond { to, .. } => {
+                shown_if(self.members.human(reader) == Some(*to))
+            }
             // The other nets are nobody else's business.
             Event::NetNamed { net, .. } => shown_if(self.room_net() == Some(net)),
             Event::ClipText(_)
@@ -177,6 +181,7 @@ impl Engine {
     pub fn may_fetch(&self, hash: &Hash, reader: MachineId, now: u64) -> bool {
         self.members.same_human(reader, self.id())
             || self.guest_may_have(hash, reader, now)
+            || self.person_may_have(hash, reader)
             || self.history.mentions(hash).any(|id| {
                 let to = self.messages.receiver(id);
                 self.members.same_human(id.author, self.id())

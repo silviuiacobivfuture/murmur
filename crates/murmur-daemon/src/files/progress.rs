@@ -24,18 +24,26 @@ impl<'a> Progress<'a> {
         direction: Direction,
         done: u64,
     ) -> Self {
+        // Agents see the list of transfers too, and nothing of what people write.
+        let is_private =
+            hub.with(|active| Ok::<_, DaemonError>(active.engine.is_between_people(&file.hash)));
+        let is_private = is_private.unwrap_or(true);
+        let is_picture = file.media_type.starts_with("image/") && !is_private;
         let transfer = hub.machine_name(peer.id).map(|machine| Transfer {
             id: hub.next_id(),
             direction,
             what: Moving::File,
             machine,
-            name: file.name.clone(),
+            name: match is_private {
+                true => "a file between people".into(),
+                false => file.name.clone(),
+            },
             done,
             total: file.size,
             failed: false,
             cancelled: false,
             why: None,
-            picture: file.media_type.starts_with("image/").then_some(file.hash),
+            picture: is_picture.then_some(file.hash),
         });
         Self {
             hub,

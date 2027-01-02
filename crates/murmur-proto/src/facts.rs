@@ -75,6 +75,9 @@ pub struct Facts {
     /// machines.
     #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "readable")]
     pub sounds: Option<(u64, String)>,
+    /// It shows what people write to each other. `false` for 0.8.0 and older.
+    #[serde(skip_serializing_if = "crate::room::is_false")]
+    pub people: bool,
 }
 
 /// Nothing instead of what this version cannot read.

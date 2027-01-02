@@ -45,6 +45,7 @@ impl Engine {
             | Event::Reason { message, .. } => {
                 self.history.add_about(*message, id, weight);
             }
+            Event::Personal { to, note } => self.keep_note(id, *to, note, weight),
             // It was carried out when it arrived.
             Event::Order { .. } => self.history.add_useless(id, weight),
             // `Board::kept` says for how long. One that cannot be read may be about

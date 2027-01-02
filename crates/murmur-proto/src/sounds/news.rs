@@ -21,6 +21,7 @@ pub enum NewsKind {
     Task,
     Role,
     Person,
+    PersonWrote,
     SharedMessage,
     SharedQuestion,
     SharedPermission,
@@ -45,7 +46,7 @@ pub enum NewsKind {
 }
 
 impl NewsKind {
-    pub const ALL: [Self; 28] = [
+    pub const ALL: [Self; 29] = [
         Self::Message,
         Self::Question,
         Self::Permission,
@@ -53,6 +54,7 @@ impl NewsKind {
         Self::Task,
         Self::Role,
         Self::Person,
+        Self::PersonWrote,
         Self::SharedMessage,
         Self::SharedQuestion,
         Self::SharedPermission,
@@ -121,6 +123,12 @@ impl NewsKind {
                 People,
                 "Another person needs you",
                 "Messages, wishes and questions of other people in your rooms.",
+            ),
+            Self::PersonWrote => (
+                "person_wrote",
+                People,
+                "A person wrote to you",
+                "To you, and not to an agent.",
             ),
             Self::SharedMessage => (
                 "shared_message",

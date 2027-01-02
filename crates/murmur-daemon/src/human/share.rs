@@ -1,7 +1,7 @@
 //! The Human's side of access for other people: giving it, ending it, and using what
 //! somebody gave them.
 
-use murmur_core::{Label, MachineId};
+use murmur_core::MachineId;
 use murmur_engine::{Engine, EngineError};
 use murmur_net::NetError;
 use murmur_proto::{
@@ -35,7 +35,7 @@ pub(crate) async fn share(hub: &Hub, ask: ShareAsk, by: &By) -> Result<Reply, Da
             trusted,
         } => {
             hub.update(|engine| {
-                let human = person(engine, &with)?;
+                let human = engine.human_named(&with)?;
                 let machines = machines.iter().map(|name| engine.own_machine(name));
                 let share = Share {
                     level,
@@ -49,14 +49,14 @@ pub(crate) async fn share(hub: &Hub, ask: ShareAsk, by: &By) -> Result<Reply, Da
         }
         ShareAsk::End { with } => {
             hub.update(|engine| {
-                let human = person(engine, &with)?;
+                let human = engine.human_named(&with)?;
                 engine.share(human, None, now())
             })?;
             Reply::Done
         }
         ShareAsk::Done { by } => hub.with(|active| {
             let engine = &active.engine;
-            let human = person(engine, &by)?;
+            let human = engine.human_named(&by)?;
             let names = engine.machines();
             let name = |id| {
                 names
@@ -108,15 +108,6 @@ fn views(hub: &Hub, by: &By) -> Vec<SharedView> {
         }
     }
     all
-}
-
-/// By the name that this machine shows for them, which is never that of two.
-fn person(engine: &Engine, name: &Label) -> Result<Option<HumanId>, EngineError> {
-    let humans = engine.humans().into_iter().map(|(human, _)| human);
-    let mut found = humans.filter(|human| engine.human_name(*human).as_ref() == Some(name));
-    found
-        .next()
-        .ok_or_else(|| EngineError::UnknownHuman(name.clone()))
 }
 
 fn info(engine: &Engine, human: Option<HumanId>, share: Share) -> ShareInfo {

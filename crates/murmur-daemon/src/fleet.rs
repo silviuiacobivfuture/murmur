@@ -29,8 +29,7 @@ use crate::{
     work,
 };
 
-/// Starts `murmur update` on this machine, outside the daemon, which it will
-/// restart.
+/// Starts `murmur update` outside the daemon, which it will restart.
 pub type Updater = Arc<dyn Fn() -> std::io::Result<()> + Send + Sync>;
 
 /// An agent is not restarted long after the Human wanted it, for example when a
@@ -176,6 +175,7 @@ impl Fleet {
         let own = own::facts(&self.own, engine);
         roles.lead_on = lock(&self.places).get(&engine.id()).copied();
         Facts {
+            people: true,
             version: self.version.clone(),
             update: self.update(),
             subagents: engine.subagents(),

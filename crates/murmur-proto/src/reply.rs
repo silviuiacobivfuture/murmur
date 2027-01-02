@@ -9,11 +9,11 @@ use crate::{
     BlockText, ChangeInfo, ContextReply, ControlReply, Delivery, Device, DialogReply, EntryId,
     Event, Facts, Failure, Findings, FoundClaude, GuideFacts, HumanInfo, InboxItem, InvitationInfo,
     LocalReply, LoginInfo, LoginReply, MachineReply, Nets, NewsKind, Outcome, Pass, Past,
-    PasteInfo, Pasted, Picture, PlaneCheck, PlaneInfo, PlaneProject, ProjectLevels, Ran, Reach,
-    Reason, Release, RemovedTalk, RoleRequest, Roles, RoomInfo, RoomSettings, Routed, Secret,
-    ShareReply, SoundReply, SshAccess, SshInfo, StartReply, Storage, Task, TaskFlows, TaskInfo,
-    TaskList, TemplateInfo, TerminalReply, Transfer, UpdateNotice, Versions, Visit, WaitingChange,
-    WorkPage, room::is_false,
+    PasteInfo, Pasted, PeopleReply, Picture, PlaneCheck, PlaneInfo, PlaneProject, ProjectLevels,
+    Ran, Reach, Reason, Release, RemovedTalk, RoleRequest, Roles, RoomInfo, RoomSettings, Routed,
+    Secret, ShareReply, SoundReply, SshAccess, SshInfo, StartReply, Storage, Task, TaskFlows,
+    TaskInfo, TaskList, TemplateInfo, TerminalReply, Transfer, UpdateNotice, Versions, Visit,
+    WaitingChange, WorkPage, room::is_false,
 };
 
 mod activity;
@@ -176,6 +176,8 @@ pub enum Reply {
     Sounds(SoundReply),
     /// Answers `Share`.
     Share(ShareReply),
+    /// Answers `People`.
+    People(PeopleReply),
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

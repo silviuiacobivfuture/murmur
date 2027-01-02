@@ -15,6 +15,7 @@ use crate::{
     arrange::Arranged,
     board::Board,
     bound::Bound,
+    chats::Chats,
     contexts::Contexts,
     conversation::Talks,
     dialogs::Dialogs,
@@ -74,6 +75,7 @@ pub struct Engine {
     pub(crate) answers: Answers,
     pub(crate) arranged: Arranged,
     pub(crate) shares: Shares,
+    pub(crate) chats: Chats,
     pub(crate) templates: crate::templates::Templates,
     pub(crate) contexts: Contexts,
     pub(crate) board: Board,
@@ -146,6 +148,7 @@ impl Engine {
             answers: Answers::default(),
             arranged: Arranged::default(),
             shares: Shares::default(),
+            chats: Chats::default(),
             templates: crate::templates::Templates::default(),
             contexts: Contexts::default(),
             board: Board::default(),
@@ -318,6 +321,9 @@ impl Engine {
                 | Event::Altered(_)
                 | Event::Shared { .. }
                 | Event::GuestDid { .. }
+                // Agents read the history too. See `chats`.
+                | Event::Personal { .. }
+                | Event::Bond { .. }
                 | Event::Later { .. }
         ) {
             return None;

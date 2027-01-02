@@ -191,6 +191,7 @@ fn needs_author(request: &Request) -> bool {
             | Request::Login(_)
             // What others share is only for the Human.
             | Request::Share(_)
+            | Request::People(_)
             // To check less needs the Human.
             | Request::Task(TaskAsk::Levels { .. })
     );
