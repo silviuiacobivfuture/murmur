@@ -285,7 +285,7 @@ assert.deepEqual([last().path, last().body], ['revoke', { phone: 'tablet' }]);
 
 // Every kind of action says what became of it.
 for (const kind of Object.keys(plain(run('CARD_TEXTS')))) {
-  context.action = { kind, agent: 'api', who: 'api', reply: { allow: true }, to: 'laptop', machine: 'laptop', allow: true, allowed: true, key: 'SHOP-1', said: 'Finished', version: '0.4.1' };
+  context.action = { kind, agent: 'api', who: 'api', reply: { allow: true }, to: 'laptop', machine: 'laptop', allow: true, allowed: true, key: 'SHOP-1', said: 'Finished', version: '0.4.1', name: 'work', own: 'hotkeys' };
   for (const said of [run('failedText(action)'), run('doneText(action, null)')]) assert.ok(said && !/undefined|null|PIN/.test(said), `${kind}: ${said}`);
 }
 

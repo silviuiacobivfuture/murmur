@@ -22,7 +22,7 @@ class Node {
   get all() { return [this, ...this.kids.flatMap((kid) => kid.all)]; }
 }
 const asked = [];
-const answers = {};
+const answers = { status: () => [200, context.given] };
 const later = () => new Promise((ok) => { setTimeout(ok, 2); });
 const settled = () => quiet(8);
 const fetch = async (path, { body }) => {

@@ -145,7 +145,8 @@ assert.deepEqual([chosen(), focused], [['Access'], 'title-password']);
 
 // The search finds by title and by words, and Enter opens the first.
 await type('hot');
-assert.equal(foundNames()[0], 'A machine is too hot, in Notifications');
+// What begins so comes first.
+assert.deepEqual([foundNames()[0], foundNames().includes('A machine is too hot, in Notifications')], ['Hotkeys, in This machine', true]);
 assert.deepEqual(chosen(), []);
 await type('dark');
 assert.deepEqual(foundNames(), ['Theme, in General']);

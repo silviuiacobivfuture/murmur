@@ -128,8 +128,8 @@ run("selectConversation('old@desk'); talk.drafts.set('old@desk', { ...newDraft()
 const block = run("composer('old@desk')");
 assert.ok(block.text.includes(WHY) && block.text.includes('A new agent can go on with its work.') && block.text.includes('Start a new agent'), block.text);
 assert.equal(block.find(({ tag }) => ['textarea', 'input'].includes(tag)).length, 0);
-assert.deepEqual(buttons(block).map(({ text }) => text), ['Copy the text']);
-buttons(block)[0].onclick();
+assert.deepEqual(buttons(block).map(({ text }) => text), ['Start a new agent', 'Copy the text']);
+buttons(block)[1].onclick();
 assert.equal(context.copied, 'Half a thought');
 const refused = [
   "attach('old@desk', [{ name: 'a.png', size: 1, file: {} }])", "attachTo('old@desk')", "dropped({ files: [], items: [] }, 'old@desk')",
@@ -233,7 +233,7 @@ run("notices.problems = []; prefs.seen = {}; globalThis.opened = null; openMachi
 const press = (node, name) => node.find(({ tag, text, attributes }) => tag === 'button' && (text === name || attributes['aria-label'] === name))[0].onclick();
 assert.deepEqual(told(full), { faults: [], warnings: ['The disk / on desk is almost full'] });
 assert.equal(run('topLine()'), null);
-assert.match(run('warningLine()').text, /^The disk \/ on desk is almost fullRun murmur machines disk to see what fills itShow the machine$/);
+assert.match(run('warningLine()').text, /^The disk \/ on desk is almost fullRun murmur machines disk to see what fills itShow the machineSee the log$/);
 press(run('warningLine()'), 'Show the machine');
 assert.equal(context.opened, 'desk');
 // The same one again is one line with the newest text, and a fault is never among them.
