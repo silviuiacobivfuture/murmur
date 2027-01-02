@@ -1,6 +1,8 @@
 /* What waits: dialogs, takeovers and the lead. */
 
 .wrapped { white-space: normal; overflow-wrap: anywhere; }
+/* The small picture of what is asked. */
+.sign { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: color-mix(in srgb, currentColor 14%, transparent); }
 .ask-card .badge { max-width: 45%; }
 
 /* Claude itself asks here, which nothing else looks like. */

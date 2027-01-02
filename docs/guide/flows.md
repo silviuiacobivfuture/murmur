@@ -708,6 +708,18 @@ murmur room pace SHOP --writers 5 --testers 2
 
 murmur tells the agents what they may do now. It cannot stop a command.
 
+### Let one task pass a check
+
+I want one small task to go on without a review, and keep the review for all others.
+
+- Screen: open the task, and choose "Pass once" in "Checks of this task".
+
+```
+murmur tasks check SHOP-12 review once
+```
+
+It asks for your PIN, because murmur then checks less.
+
 ### Say when a task is due
 
 I want to say until when I need something, so that the agents see how much time is left.

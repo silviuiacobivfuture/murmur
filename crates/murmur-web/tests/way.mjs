@@ -251,6 +251,13 @@ assert.equal(taskTimes.dayEnd('2027-01-05'), 1_799_193_599_999);
 for (const wrong of ['2027-02-29', '2027-13-01', 'tomorrow', '']) assert.equal(taskTimes.dayEnd(wrong), null, wrong);
 assert.deepEqual({ ...taskTimes.saidTimes({ due: '', expect: '90m' }, { due: 1_799_193_599_999 }) }, { due: 0, expect: 5_400_000 });
 
+// Each kind of request has a sign of its own, and what can go wrong comes first.
+const signOf = (what) => { context.what = what; return run('signOf(what)'); };
+const permits = (tool) => ({ kind: 'dialog', item: { event: { dialog: { ask: { permission: { tool } } } } } });
+assert.deepEqual(['Bash', 'Edit', 'WebFetch', 'constructor'].map((tool) => signOf(permits(tool))), ['command', 'file', 'web', 'tool']);
+assert.deepEqual([signOf({ kind: 'task', wish: 'finish', task: { place: { careful: 'money' } } }), signOf({ kind: 'task', wish: 'allow', task: {} }), signOf({ kind: 'approval' }), signOf({ kind: 'leaderless' })], ['money', 'allow', 'message', 'lead']);
+assert.ok(run('Object.values(SIGNS).every(([glyph]) => ICONS[glyph])'));
+
 // One check of one task: more at once, less only after the sheet, and never one it is past.
 assert.ok(inside.isPastGate('order', 'in_work') && !inside.isPastGate('program', 'in_work') && inside.isPastGate('program', 'review'));
 const gatesSent = () => sent().filter(([, body]) => body.ask === 'gate').map(([, body]) => JSON.stringify(body));

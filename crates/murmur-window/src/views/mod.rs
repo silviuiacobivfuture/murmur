@@ -74,6 +74,7 @@ pub mod sending;
 pub mod settings;
 pub mod shared;
 mod short_flows;
+pub mod signs;
 pub mod sounds;
 pub mod starts;
 pub mod storage;

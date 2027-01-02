@@ -52,9 +52,6 @@ function overlayView(overlay) {
     case 'rename': return renameView(overlay);
     case 'pair': return lateView(sheets, 'pairView', overlay);
     case 'pin': return pinView(overlay);
-    case 'limits': return limitsView(overlay);
-    case 'space': return spaceView(overlay);
-    case 'net': return netView(overlay);
     case 'invite': return lateView(sheets, 'inviteView', overlay);
     case 'accept': return lateView(sheets, 'acceptView', overlay);
     case 'name': return nameView(overlay);

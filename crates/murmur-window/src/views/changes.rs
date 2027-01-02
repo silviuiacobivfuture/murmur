@@ -12,16 +12,14 @@ use murmur_proto::{
     ApprovalOf, Author, Change, ChangeInfo, Finisher, NamedChange, Outcome, RoomSettings,
 };
 
-use super::{short_flows, waiting};
+use super::{short_flows, signs, waiting};
 use crate::{
     app::App,
-    icons,
     kit::{self, Button},
     look,
     model::{MachinePolicy, machine_policy},
     overlays::{Overlay, change::Sheet},
     text,
-    theme::{self, Tone},
 };
 
 /// What a change is about. What was before is known only of the shown room.
@@ -321,8 +319,8 @@ pub fn card(app: &mut App, ui: &mut Ui, room: &str, info: &ChangeInfo) {
     let mut is_opened = false;
     let (mut is_refused, mut is_allowed) = (false, false);
     kit::block(ui, |ui| {
-        kit::line(ui, 22.0, |ui| {
-            kit::icon(ui, icons::HAND_PALM, theme::ICON_CARD, Tone::Warn);
+        kit::line(ui, signs::SIDE, |ui| {
+            signs::Sign::of_change(info.change.as_ref()).show(ui);
             kit::right(ui, |ui| {
                 let when = text::when(info.at, text::now());
                 kit::faint(ui, when).on_hover_text(text::exact(info.at));

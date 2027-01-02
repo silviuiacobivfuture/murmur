@@ -165,7 +165,7 @@ function changeCard(info, room = here.id) {
   const facts = change && changeFacts(change, room);
   const reason = blocked() || (isPending((action) => action.kind === 'change' && action.info && idOf(action.info.id) === key) ? 'Your answer is on its way' : null);
   return block({ key, class: 'approval' },
-    h('div', { class: 'line' }, icon('HAND_PALM', 20, 'warn'),
+    h('div', { class: 'line' }, signPicture(signOfChange(info)),
       who && !isTyped(info) ? agentName(who, { kind: 'strong', full: true, room, after: isRun(info) ? 'wants to run a command' : 'asks for a change', grow: true }) : h('span', { class: 'strong grow' }, wisherIn(info, room)),
       h('span', { class: 'faint', 'data-tip': exact(time) }, when(time))),
     h('div', { class: 'well changes' }, facts ? changeLine([facts.what, facts.before, facts.after]) : note('This machine cannot show it. Update murmur here, or say no.')),

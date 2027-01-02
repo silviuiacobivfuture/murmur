@@ -8,6 +8,8 @@ use crate::short::without_comments;
 
 /// A module like that of `more.rs`. Only `start.js`, which runs it, must be last.
 const SCRIPT: &str = concat!(
+    include_str!("../page/room/storage.js"),
+    include_str!("../page/room/nets.js"),
     include_str!("../page/room/room.js"),
     include_str!("../page/room/texts.js"),
     include_str!("../page/room/templates.js"),
@@ -24,7 +26,7 @@ mod tests {
 
     #[test]
     fn it_stays_small() {
-        assert!(SERVED.len() < 37_000, "{} bytes", SERVED.len());
+        assert!(SERVED.len() < 48_000, "{} bytes", SERVED.len());
     }
 
     #[test]

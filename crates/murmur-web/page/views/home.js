@@ -32,7 +32,7 @@ function waitingCard({ room, what }, first) {
   if (kind === 'task') return taskCard(what, room);
   if (kind === 'role') return takeoverCard(what.request, room);
   if (kind === 'versions') return versionsCard(what.versions, room);
-  if (kind === 'context') return block({ key: keyOf({ room, what }) }, word(contextTitle(what.proposal), 'medium wrapped'), what.proposal.why && note(`Why: ${oneLine(what.proposal.why, 200)}`),
+  if (kind === 'context') return block({ key: keyOf({ room, what }) }, cardTitle(...SIGNS.text, contextTitle(what.proposal), ''), what.proposal.why && note(`Why: ${oneLine(what.proposal.why, 200)}`),
     line(button('Look at it', () => {
       if (room !== here.id) switchRoom(room);
       withScript(contextScript, ({ openProposal }) => openProposal(what.proposal));

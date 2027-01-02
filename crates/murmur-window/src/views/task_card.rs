@@ -4,15 +4,14 @@
 use eframe::egui::{Label, RichText, Ui};
 use murmur_proto::{Mark, Request, TaskAct, TaskAsk, TaskInfo, TaskWish};
 
-use super::{task_acts::Act, tasks::title};
+use super::{signs::Sign, task_acts::Act, tasks::title};
 use crate::{
     action::Action,
     app::App,
-    board, icons,
+    board,
     kit::{self, Button},
     overlays::{Overlay, task::TaskSheet},
-    text,
-    theme::{self, Tone},
+    text, theme,
 };
 
 /// Why nothing can be done to a task now.
@@ -91,7 +90,7 @@ pub fn show(app: &mut App, ui: &mut Ui, room: &str, task: &TaskInfo, wish: TaskW
         ui.spacing_mut().item_spacing.y = 12.0;
         ui.horizontal_top(|ui| {
             ui.spacing_mut().item_spacing.x = 10.0;
-            kit::icon(ui, icons::CHECK_SQUARE, theme::ICON_CARD, Tone::Warn);
+            Sign::of_task(task, wish).show(ui);
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
                 let words = RichText::new(title(task, wish)).font(kit::strong(ui));

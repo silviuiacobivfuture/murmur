@@ -14,18 +14,13 @@ function topThings() {
   if (isElsewhere) {
     for (const entry of blocking().filter(({ what }) => !(what.item && isAnswering(what.item)))) {
       const place = rooms().length > 1 ? ` · ${entry.room_name}` : '';
-      things.push([iconOfWaiting(entry), 'warn', `${titleOfWaiting(entry)}${place}`, () => openWaitingCard(entry), 'Answer']);
+      things.push([SIGNS[signOf(entry.what)][0], 'warn', `${titleOfWaiting(entry)}${place}`, () => openWaitingCard(entry), 'Answer']);
     }
   }
   const stand = standInText();
   if (stand) things.push(['DESKTOP', 'warn', stand, () => openPart('machines'), 'Look at it']);
   return things;
 }
-
-const iconOfWaiting = ({ what: { kind, item } }) => {
-  if (kind === 'versions') return 'ARROWS_CLOCKWISE';
-  return kind === 'dialog' && askOf(item).permission ? 'SHIELD_CHECK' : 'BELL_RINGING';
-};
 
 function topLine() {
   const [first, ...more] = topThings();

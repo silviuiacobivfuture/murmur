@@ -12,6 +12,7 @@ use eframe::egui::{Align, Label, Layout, Rect, RichText, Ui, UiBuilder, pos2};
 use murmur_core::Label as Name;
 use murmur_proto::{Author, ContextAsk, ContextOf, ContextProposal, InboxItem};
 
+use super::{cards, signs::Sign};
 use crate::{
     app::App,
     icons,
@@ -29,8 +30,9 @@ const GAP: f32 = 32.0;
 pub fn card(app: &mut App, ui: &mut Ui, entry: &InboxItem, proposal: &ContextProposal) {
     let title = top::title(app, entry);
     kit::block(ui, |ui| {
-        let words = RichText::new(title).font(theme::medium(theme::BODY));
-        ui.add(Label::new(words).wrap());
+        let (glyph, tone) = Sign::Text.look();
+        let color = theme::Palette::of(ui).tone(tone);
+        cards::title(ui, glyph, color, &title, "");
         let why = text::one_line(&proposal.why, 200);
         if !why.is_empty() {
             kit::note(ui, format!("Why: {why}"));

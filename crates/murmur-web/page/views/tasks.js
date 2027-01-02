@@ -183,7 +183,7 @@ function taskCard({ task, wish }, room) {
   const [[yes, sign, name, said], [no, other, refusal]] = WISHES[wish] || WISHES.finish;
   const reason = whyNoAct(key);
   return block({ key: `task ${key}`, class: 'ask-card' },
-    cardTitle('CHECK_SQUARE', 'warn', taskTitle({ task, wish }), `${key} · ${when(task.since)}`),
+    cardTitle(...SIGNS[signOfTask({ task, wish })], taskTitle({ task, wish }), `${key} · ${when(task.since)}`),
     note(wishText(wish, task)),
     worker && h('p', { class: 'line' }, faint({ allow: 'For', refused: 'Its agent is' }[wish] || 'Done by'), agentName(at(worker), { room })),
     h('div', { key: 'answer', class: 'line wraps' }, button('Look at it', () => openTask(key, room), { look: 'primary', blocked: whyNotGo(room) }),

@@ -10,6 +10,7 @@ use murmur_proto::{Ask, Closed, Dialog, DialogReply, EntryId, Event, Item, Permi
 use super::{
     cards::{self, Ended},
     choices, home,
+    signs::Sign,
 };
 use crate::{
     action::Action,
@@ -125,10 +126,8 @@ pub fn of_claude(ui: &mut Ui, contents: impl FnOnce(&mut Ui)) {
 fn contents(app: &mut App, ui: &mut Ui, room: &str, item: &Item, dialog: &Dialog) {
     ui.spacing_mut().item_spacing.y = 12.0;
     let p = Palette::of(ui);
-    let (glyph, color) = match dialog.ask {
-        Ask::Permission(_) => (icons::SHIELD_CHECK, p.warn),
-        Ask::Questions(_) => (icons::ROBOT, p.agent),
-    };
+    let (glyph, tone) = Sign::of_dialog(&dialog.ask).look();
+    let color = p.tone(tone);
     let name = title(app, room, item, dialog);
     let from = origin(app, room, item, dialog);
     cards::title(ui, glyph, color, &name, &from);

@@ -33,7 +33,7 @@ function approvalShared(one, entry) {
   const message = messageOf(item);
   const reason = itemBusy(one, item);
   return [
-    cardTitle('ARROWS_LEFT_RIGHT', 'plain', titleOfShared('approval', item, one), `From ${writerShared(one, item, message)} · ${when(item.timestamp.millis)}`),
+    cardTitle(...SIGNS.message, titleOfShared('approval', item, one), `From ${writerShared(one, item, message)} · ${when(item.timestamp.millis)}`),
     messageSaid(idOf(item.id), message.text), filesShared(one, message),
     reasonLines(item),
     mayAnswer(one) && h('div', { key: 'answer', class: 'line' },
@@ -54,7 +54,7 @@ function questionShared(one, entry) {
   const { item } = entry;
   const { text, why, options } = item.event.question;
   const reason = itemBusy(one, item);
-  const title = cardTitle('BELL_RINGING', 'warn', titleOfShared('question', item, one), when(item.timestamp.millis));
+  const title = cardTitle(...SIGNS.question, titleOfShared('question', item, one), when(item.timestamp.millis));
   if (!mayAnswer(one)) {
     return [title, h('p', { key: 'text', class: 'text' }, text), reasonLine('Why', why),
       options.length > 0 && h('p', { key: 'options', class: 'small soft wrapped' }, `Answers to choose from: ${options.map((option) => oneLine(option, 200)).join(' · ')}`)];
@@ -83,11 +83,11 @@ function dialogRead(one, item) {
   const title = titleOfShared('dialog', item, one);
   if (permission) {
     const shown = clean(permission.detail);
-    return [cardTitle('SHIELD_CHECK', 'warn', title, when(item.timestamp.millis)),
+    return [cardTitle(...SIGNS[signOfAsk({ permission })], title, when(item.timestamp.millis)),
       permission.is_cut && note('Only a part of it is shown.'),
       h('div', { key: 'detail', class: 'well command' }, h('pre', null, shown.trim() ? shown : '(nothing to show)'))];
   }
-  return [cardTitle('ROBOT', 'agent', title, `stands still for ${span(item.timestamp.millis)}`),
+  return [cardTitle(...SIGNS.claude, title, `stands still for ${span(item.timestamp.millis)}`),
     questions.map(({ text, options }, index) => h('div', { key: `question ${index}`, class: 'lines' }, h('p', { class: 'text medium' }, text),
       options.length > 0 && h('ul', { class: 'shared-options' }, options.map(({ label }) => h('li', null, label)))))];
 }

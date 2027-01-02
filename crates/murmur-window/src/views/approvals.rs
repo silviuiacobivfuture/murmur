@@ -7,6 +7,7 @@ use murmur_proto::{Item, MAX_HOPS, Message};
 use super::{
     home,
     message::bubble,
+    signs,
     waiting::{self, is_answering, writer},
 };
 use crate::{
@@ -203,34 +204,39 @@ fn request(
                 + width(about, theme::regular(theme::SMALL))
                 + width(when, theme::regular(theme::SMALL));
             theme::LABEL + theme::ICON + width(&side.title, theme::bold(theme::BODY)) + about + GAPS
-                <= ui.available_width()
+                <= ui.available_width() - signs::SIDE - theme::GAP
         };
         let stacked = !parties.iter().all(fits);
-        for (name, side, about, when) in parties {
-            if stacked {
-                party(ui, name, &side, &about);
-                continue;
-            }
-            ui.horizontal(|ui| {
-                ui.set_height(22.0);
-                kit::label(ui, name);
-                kit::right(ui, |ui| {
-                    if !when.is_empty() {
-                        kit::faint(ui, when).on_hover_text(text::exact(time));
+        ui.horizontal_top(|ui| {
+            signs::Sign::Message.show(ui);
+            ui.vertical(|ui| {
+                for (name, side, about, when) in parties {
+                    if stacked {
+                        party(ui, name, &side, &about);
+                        continue;
                     }
-                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                        let whose = side.who.whose;
-                        kit::who_icon(ui, whose, theme::ICON);
-                        let color = whose.color(&Palette::of(ui));
-                        kit::text_in(ui, side.title, kit::strong(ui), color);
-                        if let Some(place) = &side.place {
-                            kit::place_mark(ui, place);
-                        }
-                        kit::faint(ui, about);
+                    ui.horizontal(|ui| {
+                        ui.set_height(22.0);
+                        kit::label(ui, name);
+                        kit::right(ui, |ui| {
+                            if !when.is_empty() {
+                                kit::faint(ui, when).on_hover_text(text::exact(time));
+                            }
+                            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                                let whose = side.who.whose;
+                                kit::who_icon(ui, whose, theme::ICON);
+                                let color = whose.color(&Palette::of(ui));
+                                kit::text_in(ui, side.title, kit::strong(ui), color);
+                                if let Some(place) = &side.place {
+                                    kit::place_mark(ui, place);
+                                }
+                                kit::faint(ui, about);
+                            });
+                        });
                     });
-                });
+                }
             });
-        }
+        });
         if message.hops >= MAX_HOPS {
             ui.horizontal_top(|ui| {
                 kit::icon(ui, icons::WARNING, theme::ICON, Tone::Warn);
