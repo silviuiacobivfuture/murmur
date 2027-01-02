@@ -2191,7 +2191,30 @@ comes from `NOTES.txt` of the release, only if `SHA256SUMS` lists it.
 ### Tasks
 
 Off until a room has a Plane, tasks turned on, and an agent with a project. Agents are
-named by labels. All of them share one account of murmur's own, not one for each role.
+named by labels. All of them share one account in Plane, which is normally the Human's own.
+
+**One account for the Human and murmur.** `is_one` in `plane/authors.rs` of the daemon is true if the
+account of the key is also "who you are". Then the name of the last author in Plane proves nothing:
+
+- What murmur wrote is known by its external source and by its own acts. It never counts as the
+  Human's by this rule, also if murmur of another room wrote it.
+- For a changed title or text, `Desk::find_authors` reads `Board::history`. The change is the Human's
+  only if the history shows that they wrote exactly this text. Plane joins changes of a text that
+  follow each other. So the last step must then be the Human's, seen two times.
+- Another author in between, a history that is cut, or an entry that is missing gives
+  `Mark::Rewritten`, and the Human is asked. While Plane does not answer, the new list is held back.
+- A label of an agent counts as a wish only after 30 seconds, or at once with one writer.
+
+With two accounts, nothing of this applies, and there is no extra request.
+
+**Who did what, in Plane.** `Engine::stories` makes one text for each task from the log
+(`board/story.rs`). All machines make the same text. The machine that reads writes it
+(`plane/story.rs`) as one comment with an external ID that follows from the task, and changes that
+comment later. It goes after all other requests: at most once a minute for a task, with 10 seconds
+between two comments. Only tasks with a step in the last 24 hours get it.
+
+**Who did what, in murmur.** `FindAsk::Past` with an agent gives only what that agent did. "Who did
+what" in Tasks and `murmur history --tasks` are this list for `PastKind::Task`.
 
 `TaskAct::allowed` is the table of who may do what. `tests/rules.txt` has all of it.
 What the table cannot say is in `board/may.rs` (0.9):

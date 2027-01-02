@@ -52,8 +52,8 @@ pub use id::Id;
 pub use key::ApiKey;
 pub use limits::Limits;
 pub use model::{
-    Api, Comment, Cycle, EstimatePoint, External, Label, Member, Module, Priority, Project,
-    Relation, RelationKind, Role, Server, State, StateGroup, User, WorkItem,
+    Activity, Api, Comment, Cycle, EstimatePoint, External, History, Label, Member, Module,
+    Priority, Project, Relation, RelationKind, Role, Server, State, StateGroup, User, WorkItem,
 };
 pub use plane::{InWorkspace, Plane, workspace_name};
 pub use project::{InProject, Membership};

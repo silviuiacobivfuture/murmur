@@ -93,6 +93,32 @@ fn what_was_decided_is_listed_and_filtered() {
 }
 
 #[test]
+fn who_did_what_opens_from_the_tasks_and_shows_one_agent() {
+    let mut stage = Stage::new(Some(state()), SIZE);
+    stage.view("Tasks");
+    stage.click("Who did what");
+    stage.wait_for("Show: Tasks");
+    stage.wait_for("to review");
+    let machine = {
+        let daemon = stage.daemon.as_ref().unwrap();
+        let state = daemon.state.lock().unwrap();
+        let machine = &state.status.machines[0];
+        format!("{}@{}", machine.agents[0].name, machine.name)
+    };
+    choose(&mut stage, "By: Everybody", &machine);
+    stage.wait_for(&format!("By: {machine}"));
+    let asked = finds(&stage).into_iter().map(|ask| match ask {
+        FindAsk::Past { kind, agent, .. } => (kind, agent.map(|agent| agent.to_string())),
+        other => panic!("{other:?}"),
+    });
+    let tasks = Some(PastKind::Task);
+    assert_eq!(
+        asked.collect::<Vec<_>>(),
+        [(tasks, None), (tasks, Some(machine))]
+    );
+}
+
+#[test]
 fn the_checks_are_reached_from_the_settings_and_from_the_room() {
     let mut stage = Stage::new(Some(state()), SIZE);
     stage.setting("Tasks");

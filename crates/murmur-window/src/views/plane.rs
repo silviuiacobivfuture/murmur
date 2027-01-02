@@ -2,7 +2,6 @@
 //! in `plane_now`, and all accounts are in `plane_accounts`.
 
 use eframe::egui::Ui;
-use murmur_proto::PlaneCheck;
 
 use super::{plane_accounts, plane_now, plane_steps};
 use crate::{
@@ -14,10 +13,8 @@ use crate::{
     theme,
 };
 
-const STEPS: [&str; 5] = [
-    "Give murmur an account of its own",
+const STEPS: [&str; 3] = [
     "Where is your Plane?",
-    "Make the account",
     "Make a key",
     "Look at what was found",
 ];
@@ -91,7 +88,7 @@ fn guide(app: &mut App, ui: &mut Ui) {
         ui,
         "Plane is a program for projects that you or your company runs, or its paid cloud. Your \
          agents get their tasks from it, and you see them here and in Plane. The setup \
-         takes about ten minutes.",
+         takes a few minutes.",
     );
     let setup = &app.board.setup;
     let now = setup.step;
@@ -109,7 +106,7 @@ fn guide(app: &mut App, ui: &mut Ui) {
         .map(|(index, title)| Step {
             title,
             went: went(index),
-            said: place.as_deref().filter(|_| index == 1 && now > 1),
+            said: place.as_deref().filter(|_| index == 0 && now > 0),
         })
         .collect();
     kit::steps(ui, &list, |ui, index| {
@@ -118,9 +115,7 @@ fn guide(app: &mut App, ui: &mut Ui) {
         }
         ui.spacing_mut().item_spacing.y = 12.0;
         match index {
-            0 => plane_steps::why(ui),
-            1 => plane_steps::place_field(app, ui),
-            2 => plane_steps::account(app, ui),
+            0 => plane_steps::place_field(app, ui),
             KEY_STEP => plane_steps::key(app, ui),
             _ => plane_steps::found(app, ui),
         }
@@ -141,27 +136,26 @@ fn buttons(app: &mut App, ui: &mut Ui, index: usize) {
     let is_busy = setup.busy.is_some();
     let no_key = setup.key.trim().is_empty().then_some("Paste the key first");
     let (word, blocked) = match index {
-        1 => ("Go on", wrong.as_deref()),
+        0 => ("Go on", wrong.as_deref()),
         KEY_STEP if is_busy => ("Looking", blocked),
         KEY_STEP => ("Look what it opens", blocked.or(no_key)),
-        4 => {
+        _ => {
             let word = if is_busy { "Connecting" } else { "Connect" };
             (word, blocked.or(lacks(app)))
         }
-        _ => ("Go on", None),
     };
     let mut wish = None;
     kit::controls(ui, |ui| {
         let next = ui.add(Button::new(word).primary().blocked(blocked));
         // Its field has the focus in the others.
-        if matches!(index, 0 | 2 | 4) && std::mem::take(&mut app.board.setup.is_new) {
+        if index > KEY_STEP && std::mem::take(&mut app.board.setup.is_new) {
             next.request_focus();
         }
         if next.clicked() {
             match index {
                 KEY_STEP => wish = Some(Wish::Check),
-                4 => wish = Some(Wish::Connect),
-                _ => app.board.setup.go(index + 1),
+                0 => app.board.setup.go(KEY_STEP),
+                _ => wish = Some(Wish::Connect),
             }
         }
         if index > 0 && ui.add(Button::new("Back").blocked(waits)).clicked() {
@@ -173,17 +167,10 @@ fn buttons(app: &mut App, ui: &mut Ui, index: usize) {
     }
 }
 
-pub fn is_own(found: &PlaneCheck) -> bool {
-    found.is_own_account || found.is_admin
-}
-
 /// What keeps it from being connected.
 fn lacks(app: &App) -> Option<&'static str> {
     let setup = &app.board.setup;
     let found = setup.found.as_ref()?;
-    if is_own(found) && !setup.is_sure && setup.of.is_none() {
-        return Some("Say above that you want this account");
-    }
     if !setup.is_name() {
         return Some("Correct the name");
     }

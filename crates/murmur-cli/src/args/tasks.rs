@@ -19,6 +19,7 @@ Examples:
   murmur tasks list --project SHOP --state review
   murmur tasks flow SHOP                    The way of work of a project
   murmur tasks show SHOP-12
+  murmur history --tasks api@desk           What one agent did to tasks, by day
   murmur tasks new \"Customers can pay by card\" --project SHOP
   murmur tasks plan SHOP-12 --part-of SHOP-10 --after SHOP-11 --risk money
   murmur tasks proposals                    What agents propose

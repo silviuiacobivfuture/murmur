@@ -9,6 +9,11 @@ pub struct World {
     pub key: String,
     pub items: Vec<Value>,
     pub comments: Vec<Value>,
+    /// What was done to work items, as Plane keeps it.
+    pub history: Vec<Value>,
+    /// Plane names whoever changed something last, also for the API. Off for tests from
+    /// before murmur looked at that.
+    pub names_all: bool,
     pub labels: Vec<Value>,
     pub members: Vec<Value>,
     /// Pairs with a kind: the first is `kind` to the second.
@@ -79,6 +84,8 @@ impl World {
             key: String::new(),
             items: Vec::new(),
             comments: Vec::new(),
+            history: Vec::new(),
+            names_all: false,
             labels: Vec::new(),
             members: vec![
                 member(10, 20, true),
@@ -158,8 +165,11 @@ impl World {
     pub fn edit(&mut self, item: Id, name: &str, value: Value) {
         let time = self.tick();
         let item = self.item(item);
-        item[name] = value;
+        let by = item["updated_by"].clone();
+        item[name] = value.clone();
         item["updated_at"] = json!(time);
+        let item = item["id"].clone();
+        self.remember(&item, by, (name, value), &time);
     }
 
     pub fn delete(&mut self, item: Id) {
@@ -343,6 +353,9 @@ impl World {
         let mut body = body.as_object().cloned().unwrap_or_else(Map::new);
         if let Some(Value::Array(all)) = body.get_mut("assignees") {
             all.retain(can);
+        }
+        if self.names_all {
+            self.item(item)["updated_by"] = json!(id(10));
         }
         for (name, value) in body {
             self.edit(item, &name, value);

@@ -69,6 +69,11 @@ impl View<'_> {
         }
     }
 
+    /// Whether Plane has all that was done to it.
+    pub(super) fn is_sent(&self) -> bool {
+        self.unsent.is_empty()
+    }
+
     /// Whether what was done to it must stay in the log.
     pub(super) fn is_needed(&self) -> bool {
         self.state.is_open() || !self.unsent.is_empty()

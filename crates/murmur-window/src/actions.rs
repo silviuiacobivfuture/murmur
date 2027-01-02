@@ -76,7 +76,7 @@ const fn deed(
     }
 }
 
-pub const ACTIONS: [Deed; 29] = [
+pub const ACTIONS: [Deed; 30] = [
     deed(
         ("New message", "write send"),
         icons::CHAT_TEXT,
@@ -111,6 +111,13 @@ pub const ACTIONS: [Deed; 29] = [
         "",
         always,
         |app, _| app.open_seek(None, Part::Past),
+    ),
+    deed(
+        ("See who did what", "tasks agents steps history by day"),
+        icons::CHECK_SQUARE,
+        "",
+        always,
+        |app, _| app.open_who_did_what(),
     ),
     deed(
         (

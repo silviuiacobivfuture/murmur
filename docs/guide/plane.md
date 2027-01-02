@@ -8,28 +8,33 @@ You need this page only if you want tasks. Without Plane there are no tasks in m
 everything else works as before. `murmur docs tasks` shows how to work with tasks after you
 connect.
 
-## Make an account for murmur
+## Make a key
 
-Give murmur an account of its own in Plane. murmur gets a key, and the key opens all that its
-account can open.
+Use your own account in Plane. murmur needs one key of it.
 
-- For it: agents reach only the projects into which you put that account. You see in Plane what
-  murmur did and what you did. A task from you counts as yours.
-- Against it: it takes a few minutes, and Plane can count it as one more member.
+1. In Plane, open Profile settings, then Personal access tokens.
+2. Press "Add personal access token". Call it murmur, without an end date.
+3. Copy the key. Plane shows it only once.
 
-If you use your own account, a program that gets the key can do all that you can do. The same is
-true for an account that manages the workspace. murmur then warns you, and goes on only if you
-say yes.
+The key can do all that its account can do. No agent gets it, and agents act only in the projects of
+their room. If you manage the whole workspace, keep the key as safe as your password.
 
-1. **Make the account.** In Plane, open the settings of the workspace, then Members. Invite an
-   address that you can read, such as murmur@example.com, with the role Member. If people sign in
-   to your Plane through another system, make a user there first.
-2. **Accept the invitation** in a private window of your browser. You then stay signed in as
-   yourself in the normal window.
-3. **Add the account to projects.** As yourself, open the settings of each project for your
-   agents, then Members. Add the account as Member, because a guest cannot change tasks.
-4. **Make the key.** As the account of murmur, open Profile settings, then Personal access tokens.
-   Copy the key. Plane shows it only once.
+You always see which agent did what, see "See which agent did what".
+
+### Use a second account
+
+You need this only if you want more separation. A second account opens only the projects into which
+you put it, and Plane shows its name for all that murmur does. Plane can count it as one more member.
+
+1. In Plane, open the settings of the workspace, then Members. Invite an address that you can read,
+   such as murmur@example.com, with the role Member. If people sign in to your Plane through another
+   system, make a user there first.
+2. Accept the invitation in a private window of your browser.
+3. Open the settings of each project for your agents, then Members. Add the account as Member,
+   because a guest cannot change tasks.
+4. Make the key as that account.
+
+If you connected murmur with a second account before, nothing changes for you.
 
 ## Connect
 
@@ -41,11 +46,11 @@ Only the owner of a room can connect it to Plane. You can do this in Settings:
 
 murmur looks at the key first and tells you:
 
-- whose account it is, and if it seems to be your own
+- whose account it is, and if it is your own
 - where the account is missing or is only a guest
-- which projects the key opens that no agent uses
-- which projects are public in the workspace. The account of murmur can see that they exist, and
-  can join them on the pages of Plane. If agents must not see a project, make it private.
+- with a second account: which projects the key opens that no agent uses, and which projects are
+  public in the workspace. That account can see that they exist, and can join them on the pages of
+  Plane. If it must not see a project, make that project private.
 
 In a terminal, one command leads you through all of this:
 
@@ -68,9 +73,9 @@ tells you how long it must wait. It then goes on by itself, and does not ask you
 
 ### Say who you are in Plane
 
-murmur also asks who you are in Plane. Tasks that you write there then start without a question.
-All other tasks wait for your yes. If the key is from your own account, choose that account here.
-Tasks that you write in murmur are always yours.
+Tasks that you write in Plane start without a question. All other tasks wait for your yes. So
+murmur must know who you are there. If the name or the address of the account is yours, murmur
+chooses it by itself. If not, murmur asks you. Tasks that you write in murmur are always yours.
 
 ### Give an agent a project
 
@@ -190,8 +195,13 @@ waits.
 saw. If somebody else then changes the text in Plane, the task waits again and tells you why. An
 agent that works on it stops, and keeps what it did. Your own changes there need no new yes.
 
-Plane tells murmur only who changed a task last. If you touch a task less than half a minute after
-somebody rewrote it, murmur takes that change for yours.
+**With your own account,** you and murmur have the same name in Plane. murmur knows what it wrote
+itself. For all other changes, it reads the history of the task in Plane. Your own change counts only if
+the history shows that you wrote this text. If the history does not say that, murmur asks you
+again. It never guesses.
+
+**With a second account,** Plane tells murmur only who changed a task last. If you touch a task less
+than half a minute after somebody rewrote it, murmur takes that change for yours.
 
 ## What murmur does in Plane
 
@@ -200,13 +210,43 @@ somebody rewrote it, murmur takes that change for yours.
 - It sets the priority, the dates, the estimate, the parent and the order of a task.
 - It makes one module for each goal, and ends it with the goal.
 - It writes comments, such as the result of a task.
+- It keeps one comment on each task that says which agent did what.
 - It changes the text only of tasks that murmur made.
 
 murmur never deletes anything. It does not touch members, states or settings.
 
 **Set these labels in murmur, not in Plane,** because murmur corrects them. If somebody sets such a
 label in Plane, murmur takes it as a wish. It records the wish, removes the label, and tells the
-lead whom they chose.
+lead whom they chose. With your own account, murmur first waits half a minute, because the label can
+be its own from another of your machines. With one machine it does not wait.
+
+### See which agent did what
+
+Each task that an agent worked on has one comment with the title "Who did what". It lists each step
+with its time and its agent:
+
+```
+Who did what (times in UTC)
+
+2027-01-02
+09:10 · lead · made
+09:12 · lead · given to api
+09:13 · api · begun
+10:40 · api · finished, now in review
+10:55 · web · accepted
+```
+
+- murmur changes this one comment, and does not write a new one for each step. It does this at most
+  once a minute for each task, after all more important requests.
+- It is in the language of the room, and it has the newest 80 steps.
+- It names no machines. If two agents have the same name, the second one gets a number, such as
+  `api-2`.
+- It does not name you. What you change in Plane is in the history that Plane keeps itself.
+- It starts with the steps of the last day before the update. Older tasks get it with their next step.
+- If you delete the comment, murmur writes it again only after the next step.
+- If a task is opened again, it gets a new comment.
+
+To see the same in murmur for all tasks, see "See which agent did what" in `murmur docs tasks`.
 
 ### The states that a project needs
 
@@ -319,8 +359,7 @@ you remove a machine from all your machines. You see `plane.key_lost` until you 
 Your other machines get the new key by themselves, and the tasks go on.
 
 Do the same if somebody took control of one of your machines. Programs that run as you on a machine
-can read the key, as they can read your other files. If murmur has an account of its own, they reach
-less with it.
+can read the key, as they can read your other files. With a second account, they reach less with it.
 
 ### From murmur 0.8 or older
 

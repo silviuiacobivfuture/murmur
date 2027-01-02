@@ -271,6 +271,7 @@
 {"request":"find","ask":"words","text":"card","before":null,"limit":50}
 {"request":"find","ask":"words","text":"card","before":{"millis":5,"counter":1},"limit":50}
 {"request":"find","ask":"past","kind":"decision","before":null,"limit":50}
+{"request":"find","ask":"past","kind":"task","agent":{"agent":"api","machine":"desk"},"before":null,"limit":50}
 {"request":"sounds","ask":"show"}
 {"request":"sounds","ask":"set","change":{"set":"on","on":false}}
 {"request":"sounds","ask":"set","change":{"set":"kind","kind":"needs","sound":"call"}}

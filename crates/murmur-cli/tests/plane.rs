@@ -8,19 +8,18 @@ use common::*;
 use murmur_proto::{PlaneAsk, PlaneCheck, Reply, Request, Secret};
 
 #[tokio::test]
-async fn five_steps_lead_to_a_connection() {
+async fn three_steps_lead_to_a_connection() {
     let mut world = World::new();
-    world.person(&["1", "nothing", PAGE, "", KEY, "1", "y"]);
+    world.person(&["nothing", PAGE, KEY, "2", "y"]);
     let line = ["plane", "connect"];
     let code = world.run(&line, finds(with_roles(), found())).await;
     assert_eq!(code, 0, "{}", world.err.text());
     let text = world.err.text();
     for part in [
-        "Step 1 of 5  Give murmur an account of its own",
-        "Whoever has the key can do all that you can, in every project.",
+        "Step 1 of 3  Where is your Plane?",
+        "no agent gets it, and agents act only in the projects of their room",
+        "For more separation, make a second account",
         "the name of your workspace is missing",
-        "https://plane.example.com/shop/settings/members",
-        "Gitea, GitHub, Google or a company login",
         "https://plane.example.com/settings/profile/api-tokens",
         "It is kept encrypted on all your machines",
         "It never goes to a machine of somebody else.",
@@ -35,7 +34,7 @@ async fn five_steps_lead_to_a_connection() {
         workspace: "shop".into(),
         key: Secret(KEY.into()),
         you: Some(person("Ana")),
-        own_account: false,
+        own_account: true,
         name: None,
         account: None,
         switch: false,
@@ -44,55 +43,54 @@ async fn five_steps_lead_to_a_connection() {
     assert_secret(&world);
 }
 
+/// The usual way has no detour: no warning to pass, and no question who they are.
 #[tokio::test]
-async fn an_own_account_needs_a_yes_of_its_own() {
+async fn with_their_own_account_the_human_answers_only_once() {
     let own = PlaneCheck {
         is_own_account: true,
+        is_admin: true,
         ..found()
     };
-    for (typed, is_connected) in [
-        (vec!["2", KEY, "n"], false),
-        (vec!["2", KEY, "y", "4", "y"], true),
-    ] {
-        let mut world = World::new();
-        world.person(&typed);
-        let line = ["plane", "connect", PAGE];
-        world.run(&line, finds(with_roles(), own.clone())).await;
-        assert!(world.err.text().contains("This is your own account."));
-        let sent = connected(&world);
-        assert_eq!(sent.is_some(), is_connected, "{}", world.err.text());
-        if let Some(Request::Plane(PlaneAsk::Connect {
-            own_account, you, ..
-        })) = sent
-        {
-            assert!(own_account && you.is_none());
-        }
-        assert_secret(&world);
-    }
+    let mut world = World::new();
+    world.person(&[KEY, "y"]);
+    let line = ["plane", "connect", PAGE];
+    let code = world.run(&line, finds(with_roles(), own.clone())).await;
+    assert_eq!(code, 0, "{}", world.err.text());
+    let text = world.err.text();
+    assert!(
+        text.contains("keep its key as safe as your password"),
+        "{text}"
+    );
+    assert!(text.contains("You are murmur there."), "{text}");
+    assert!(!text.contains("Who are you there?"), "{text}");
+    let Some(Request::Plane(PlaneAsk::Connect { you, .. })) = connected(&world) else {
+        panic!("{text}");
+    };
+    assert_eq!(you, Some(own.account));
+    assert_secret(&world);
 }
 
-/// Even if murmur does not see that the account is theirs.
+/// Names prove nothing, so murmur asks if it does not see that the key is theirs.
 #[tokio::test]
-async fn whoever_uses_their_own_account_can_say_that_it_is_them() {
-    let mut world = World::new();
-    world.person(&["2", KEY, "1", "y"]);
-    let line = ["plane", "connect", PAGE];
-    world.run(&line, finds(with_roles(), found())).await;
-    let Some(Request::Plane(PlaneAsk::Connect {
-        own_account, you, ..
-    })) = connected(&world)
-    else {
-        panic!("{}", world.err.text());
-    };
-    assert_eq!(you, Some(found().account));
-    assert!(own_account);
+async fn whoever_has_another_name_in_plane_says_who_they_are() {
+    for (typed, you) in [("1", Some(found().account)), ("4", None)] {
+        let mut world = World::new();
+        world.person(&[KEY, typed, "y"]);
+        let line = ["plane", "connect", PAGE];
+        world.run(&line, finds(with_roles(), found())).await;
+        assert!(world.err.text().contains("The key is from this account."));
+        let Some(Request::Plane(PlaneAsk::Connect { you: said, .. })) = connected(&world) else {
+            panic!("{}", world.err.text());
+        };
+        assert_eq!(said, you);
+    }
 }
 
 #[tokio::test]
 async fn a_key_can_come_from_a_file() {
     let mut world = World::new();
     std::fs::write(world.folder.path().join("key"), format!("{KEY}\nmore\n")).unwrap();
-    world.person(&["1", "", "1", "y"]);
+    world.person(&["1", "y"]);
     let line = ["plane", "connect", PAGE, "--key-file", "key"];
     assert_eq!(world.run(&line, finds(with_roles(), found())).await, 0);
     let Some(Request::Plane(PlaneAsk::Connect { key, .. })) = connected(&world) else {
@@ -133,7 +131,7 @@ async fn a_wrong_key_is_asked_for_again() {
         other => others(other),
     };
     let mut world = World::new();
-    world.person(&["1", "", "wrong", "y", KEY, "1", "y"]);
+    world.person(&["wrong", "y", KEY, "1", "y"]);
     let line = ["plane", "connect", PAGE];
     assert_eq!(world.run(&line, daemon).await, 0, "{}", world.err.text());
     assert!(connected(&world).is_some());
@@ -144,7 +142,7 @@ async fn a_key_without_a_project_to_work_in_is_not_kept() {
     let mut useless = found();
     useless.projects.remove(0);
     let mut world = World::new();
-    world.person(&["1", "", KEY]);
+    world.person(&[KEY]);
     let line = ["plane", "connect", PAGE];
     assert_eq!(world.run(&line, finds(with_roles(), useless)).await, 2);
     assert!(
@@ -226,7 +224,7 @@ async fn whoever_asks_too_often_waits_and_types_nothing_again() {
         Reply::Failed(failure)
     };
     let mut world = World::new();
-    world.person(&["1", "", KEY, "1", "y"]);
+    world.person(&[KEY, "1", "y"]);
     let line = ["plane", "connect", PAGE];
     assert_eq!(world.run(&line, daemon).await, 0, "{}", world.err.text());
     let text = world.err.text();

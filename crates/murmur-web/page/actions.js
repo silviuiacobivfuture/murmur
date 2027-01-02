@@ -22,6 +22,7 @@ const ACTIONS = [
   ['New task', 'write work', 'CHECK_SQUARE', '', () => openExtra('sheet', 'new', null), () => mayWork() && Boolean(plane() && taskProjects().length)],
   ['Search messages, tasks and files', 'find text words look', 'MAGNIFYING_GLASS', 'alt+f', () => openSeekView(), null],
   ['See what was decided', 'history log audit past who allowed', 'CLOCK', '', () => openSeekView(null, 'past'), null],
+  ['See who did what', 'tasks agents steps history by day', 'CHECK_SQUARE', '', () => openSeekView(null, 'did'), null],
   ['See what murmur did', 'log logs events error why gone reach connection', 'CLOCK', '', () => openLog(), () => !blocked()],
   ['Message all agents', 'everybody', 'USERS_THREE', '', () => openConversation(EVERYBODY), () => allAgents().length > 0],
   ['Go to what waits for you', 'answer allow deny', 'BELL_RINGING', 'o', () => openWaitingCard(), () => blocking().length > 0],

@@ -793,10 +793,8 @@ Details: `murmur docs plane` and `murmur docs tasks`.
 
 I want murmur to use my Plane, so that agents take their tasks from there.
 
-1. Make an account for murmur in Plane.
-2. Add it only to the projects for your agents.
-3. Make a key with that account.
-4. Connect Plane, and turn on tasks for the room.
+1. Make a key in Plane, with your own account.
+2. Connect Plane, and turn on tasks for the room.
 
 - Screen: Settings, "Tasks and Plane", "Connect Plane". It leads you through the steps.
 
@@ -810,6 +808,19 @@ murmur room tasks on
 in Plane.
 
 You type the key on one machine, and all your machines get it.
+
+### See which agent did what
+
+I want to know what each agent did to my tasks, and when.
+
+- Screen: "Tasks", then "Who did what". Choose an agent under "By".
+
+```
+murmur history --tasks
+murmur history --tasks api@desk
+```
+
+In Plane, each task has one comment with the same steps.
 
 ### Use another Plane in another room
 

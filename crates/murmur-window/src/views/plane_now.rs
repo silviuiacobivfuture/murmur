@@ -212,11 +212,21 @@ fn projects_here(app: &mut App, ui: &mut Ui) {
         };
         kit::text(ui, title, theme::medium(theme::BODY), None);
         projects(app, ui, all);
+        // The Human works in many projects themselves, so there is nothing to take away.
+        let plane = app.model.status.as_ref().and_then(|now| now.plane.as_ref());
+        let is_own =
+            plane.is_some_and(|now| now.you.as_ref().is_some_and(|you| you.id == now.account.id));
         if is_wide {
             kit::note(
                 ui,
-                "Your agents cannot reach these through murmur. But somebody who has the key can \
-                 reach them. So take the account out of those that no room of yours uses.",
+                match is_own {
+                    true => "Your agents cannot reach these through murmur.",
+                    false => {
+                        "Your agents cannot reach these through murmur. But somebody who has the \
+                         key can reach them. So take the account out of those that no room of \
+                         yours uses."
+                    }
+                },
             );
         }
     }

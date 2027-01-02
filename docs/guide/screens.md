@@ -452,19 +452,15 @@ In a browser, Ctrl+L, Ctrl+R and Ctrl+D belong to the browser. The page does not
 
 Tasks are off until you connect Plane, a program for projects that you or your company runs. Open
 "Tasks" and press "Connect Plane". You find the same in Settings, "Tasks and Plane".
-Five steps lead you through it, with buttons that open the correct page of your Plane:
+Three steps lead you through it:
 
-1. Choose between an account for murmur and your own account. An account for murmur is better. You
-   see in Plane what your agents did, and its key opens only the projects that you choose.
-2. Paste the address of any page of your projects.
-3. Make the account, and add it only to the projects for your agents. If you sign in to Plane with
-   Gitea, GitHub, Google or a company login, murmur needs a user there first.
-4. Make a key with that account, and paste it. murmur never shows it again. All your machines
-   get it from there.
-5. Look at what murmur found, and connect. murmur warns you if the key is from your own account. It
-   also warns you if the key opens projects that agents do not need.
+1. Paste the address of any page of your projects.
+2. Make a key with your own account, and paste it. A button opens the correct page of your Plane.
+   murmur never shows the key again. All your machines get it from there.
+3. Look at what murmur found, and connect. If the account is yours, murmur knows who you are in
+   Plane. If not, it asks you.
 
-murmur sends nothing before the fourth step. After you connect:
+murmur sends nothing before the second step. After you connect:
 
 1. Open the room and turn on "Work on tasks".
 2. Open each agent, and choose its project under "Its settings".

@@ -221,6 +221,12 @@ fn filters(app: &mut App, ui: &mut Ui, tasks: &[TaskInfo], is_project: bool) {
                 app.read_closed();
             }
         }
+        if ui
+            .add(Button::new("Who did what").icon(icons::CLOCK))
+            .clicked()
+        {
+            app.open_who_did_what();
+        }
         if !is_project {
             kit::right(ui, |ui| age(app, ui));
         }

@@ -11,7 +11,6 @@ use std::{
 };
 
 use murmur_core::{Diagnostic, Label};
-use murmur_engine::text_mark;
 use murmur_plane::{
     Address, ApiKey, Board, BoardError, Id, InWorkspace, Limits, Plane, PlaneBoard, PlaneError,
 };
@@ -25,6 +24,7 @@ use super::{
     port::Given,
     problem::PlaneProblem,
     shelf::{self, Known, Shelf, task_id},
+    story::Stories,
 };
 use crate::{PlaneTiming, hub::now};
 
@@ -74,6 +74,10 @@ pub(super) struct Desk {
     /// What murmur itself said last about a task. It can take one from an agent in two
     /// steps, for the same reason.
     pub(super) said: BTreeMap<Id, String>,
+    /// Whether the Human wrote this text of a task, see `authors`.
+    pub(super) judged: BTreeMap<Id, (String, bool)>,
+    owes_authors: bool,
+    pub(super) stories: Stories,
     pub(super) goals: Goals,
     pub(super) orderly: Orderly,
 }
@@ -119,6 +123,9 @@ impl Desk {
             mine: BTreeMap::new(),
             strange: BTreeMap::new(),
             said: BTreeMap::new(),
+            judged: BTreeMap::new(),
+            owes_authors: false,
+            stories: Stories::default(),
             goals: Goals::default(),
             orderly: Orderly::default(),
         })
@@ -142,6 +149,26 @@ impl Desk {
     /// Does the next thing that is due. An error is about Plane as a whole; what is
     /// wrong with one project or one act does not hold up the others.
     pub(super) fn step(&mut self, orders: &Orders) -> Result<Step, PlaneError> {
+        if orders.reads && self.owes_authors {
+            self.find_authors(orders)?;
+            self.owes_authors = false;
+            return Ok(Step {
+                heard: true,
+                is_new: true,
+                ..Step::default()
+            });
+        }
+        let mut step = self.next_step(orders)?;
+        // Nobody gets the new texts before that. What was done is told in any case, and the
+        // next step tries again and says what is wrong with Plane.
+        if step.is_new && orders.reads && self.find_authors(orders).is_err() {
+            self.owes_authors = true;
+            (step.is_new, step.next) = (false, Duration::ZERO);
+        }
+        Ok(step)
+    }
+
+    fn next_step(&mut self, orders: &Orders) -> Result<Step, PlaneError> {
         self.follow(&orders.given);
         if orders.share > 0 {
             self.plane.share(orders.share);
@@ -191,40 +218,25 @@ impl Desk {
                 ..Step::default()
             });
         }
-        if self.order_next()? {
+        if self.order_next()? || self.tell_next(orders)? {
             return Ok(Step {
                 heard: true,
                 ..Step::default()
             });
         }
         let next = due.map_or(orders.pause, |(wait, _)| wait);
+        let waits = [self.order_due(), self.story_due(orders)];
         Ok(Step {
-            next: self.order_due().map_or(next, |wait| wait.min(next)),
+            next: waits.into_iter().flatten().min().unwrap_or(next).min(next),
             ..Step::default()
         })
     }
 
-    /// Whether every project was read at least once, so that the list is whole.
+    /// Whether every project was read at least once, so that the list is whole, and it is
+    /// known who wrote the new texts.
     pub(super) fn is_ready(&self) -> bool {
         let mut shelves = self.shelves.values();
-        shelves.all(|shelf| shelf.is_ready() || shelf.trouble.is_some())
-    }
-
-    /// Tasks that the Human changed last in Plane, each with its text. Plane says
-    /// only who did so, and not what they changed. So if somebody else wrote the
-    /// text just before that, between two looks, it passes for the Human's.
-    pub(super) fn by_human(&self) -> Vec<(TaskId, String)> {
-        let shelves = self.shelves.iter();
-        let items = shelves.flat_map(|(project, shelf)| {
-            let items = shelf.items.values().map(|item| (*project, item));
-            items.filter(|(_, item)| self.known.you.is_some() && item.updated_by == self.known.you)
-        });
-        items
-            .map(|(project, item)| {
-                let text = text_mark(&item.title, &item.description.text);
-                (task_id(project, item.id), text)
-            })
-            .collect()
+        !self.owes_authors && shelves.all(|shelf| shelf.is_ready() || shelf.trouble.is_some())
     }
 
     pub(super) fn tasks(&self) -> Vec<Task> {

@@ -69,6 +69,7 @@ mod watch;
 mod watch_log;
 mod web;
 mod welcome;
+mod who_did_what;
 mod yes;
 
 use std::pin::Pin;

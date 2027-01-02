@@ -106,7 +106,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "The key opens no project where murmur could work. Its account is in none, or only a guest.",
         &[
             "In Plane, open the settings of the project, then Members.",
-            "Add murmur's account there as Member.",
+            "Add the account of the key there as Member.",
         ],
     ),
     entry(
@@ -137,7 +137,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "plane.open_projects",
-        "Some projects are public in the workspace. murmur's account can see that they exist. It can also join them in Plane's own pages.",
+        "Some projects are public in the workspace. The account of the key can see that they exist. It can also join them in Plane's own pages.",
         &["If agents do not need a project, make it private in its settings in Plane."],
     ),
     entry(
@@ -150,10 +150,10 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "plane.own_account",
-        "The key belongs to your own account, or to one that can manage the workspace. What agents do would look as if you did it, and they could reach all that you can.",
+        "Until version 0.8, murmur did not connect with your own account before you confirmed it. Now your own account is the usual way.",
         &[
-            "Make an account for murmur in Plane that is a member only of the projects that agents use.",
-            "If you still want to use yours, confirm it.",
+            "Run `murmur update` on all your machines, and connect again.",
+            "For more separation, make a second account for murmur in Plane, and use its key.",
         ],
     ),
     entry(
@@ -178,15 +178,15 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "plane.project_gone",
-        "Plane has no such project for murmur any more. It was deleted, or it is private and murmur's account was taken out of it.",
+        "Plane has no such project for murmur any more. It was deleted, or it is private and the account of the key was taken out of it.",
         &[
-            "If it still exists, add murmur's account to it in Plane.",
+            "If it still exists, add the account of the key to it in Plane.",
             "Otherwise take it from its agents, with `murmur room project <agent@machine> none`.",
         ],
     ),
     entry(
         "plane.project_guest",
-        "murmur's account is only a guest in the project, and guests cannot change tasks.",
+        "The account of the key is only a guest in the project, and guests cannot change tasks.",
         &[
             "In Plane, open the settings of the project, then Members.",
             "Make the account a Member.",
@@ -194,10 +194,10 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "plane.project_left",
-        "murmur's account is not in the project, so it cannot see the tasks there.",
+        "The account of the key is not in the project, so it cannot see the tasks there.",
         &[
             "In Plane, open the settings of the project, then Members.",
-            "Add murmur's account as Member.",
+            "Add the account of the key as Member.",
         ],
     ),
     entry(
@@ -274,7 +274,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "plane.wide",
         "The key opens more projects than your agents use. Agents do not reach those, but everybody who gets the key does.",
         &[
-            "Take murmur's account out of the projects that agents do not need.",
+            "Take the account of the key out of the projects that agents do not need.",
             "Or use an account of its own for murmur. `murmur docs plane` shows how.",
         ],
     ),

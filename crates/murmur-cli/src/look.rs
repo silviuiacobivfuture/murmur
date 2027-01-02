@@ -177,6 +177,28 @@ impl Look {
         time.strftime(format).to_string()
     }
 
+    /// A local day, such as 2027-01-31.
+    pub fn day(&self, millis: u64) -> String {
+        self.local(millis, "%Y-%m-%d")
+    }
+
+    /// A local time of a day that is named already.
+    pub fn clock(&self, millis: u64) -> String {
+        self.local(millis, "%H:%M")
+    }
+
+    fn local(&self, millis: u64, format: &str) -> String {
+        let time = i64::try_from(millis).ok();
+        let time = time.and_then(|millis| Timestamp::from_millisecond(millis).ok());
+        time.map_or_else(
+            || "unknown time".into(),
+            |time| {
+                let here = time.to_zoned_datetime(self.zone.clone());
+                here.strftime(format).to_string()
+            },
+        )
+    }
+
     /// In Unix milliseconds.
     pub fn now(&self) -> u64 {
         self.now

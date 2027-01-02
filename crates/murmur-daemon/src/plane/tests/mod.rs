@@ -19,9 +19,11 @@ mod goals;
 mod kept;
 mod lease;
 mod lists;
+mod one_account;
 mod outages;
 mod own;
 mod setup;
+mod stories;
 mod strangers;
 
 use murmur_core::MachineId;
