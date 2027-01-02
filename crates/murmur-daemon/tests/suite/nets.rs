@@ -101,6 +101,15 @@ pub async fn two() -> (Machine, Machine) {
     assert_eq!(listed.trusted[1].machines, [name("alpha")]);
     let found: Vec<_> = listed.found.iter().map(|net| net.trusted.clone()).collect();
     assert_eq!(found, [Some(name("home")), Some(name("work"))]);
+    // Beta can be stopped next, and would not know it then.
+    for left in (0..600).rev() {
+        let known = nets(&b).await.trusted;
+        if known.iter().any(|net| net.name.as_str() == "work") {
+            break;
+        }
+        assert!(left > 0, "beta never heard of it: {known:?}");
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
     (a, b)
 }
 
