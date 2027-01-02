@@ -52,11 +52,11 @@ pub use id::Id;
 pub use key::ApiKey;
 pub use limits::Limits;
 pub use model::{
-    Api, Comment, Cycle, External, Label, Member, Module, Priority, Project, Relation,
-    RelationKind, Role, Server, State, StateGroup, User, WorkItem,
+    Api, Comment, Cycle, EstimatePoint, External, Label, Member, Module, Priority, Project,
+    Relation, RelationKind, Role, Server, State, StateGroup, User, WorkItem,
 };
 pub use plane::{InWorkspace, Plane, workspace_name};
 pub use project::{InProject, Membership};
 pub use survey::{Survey, Surveyed};
 pub use time::{Date, Moment};
-pub use write::{Change, Created, NewWorkItem, WorkItemChange, Written};
+pub use write::{Change, Created, NewModule, NewWorkItem, WorkItemChange, Written};

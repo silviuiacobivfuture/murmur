@@ -23,6 +23,7 @@ pub struct NewWorkItem {
     pub parent: Option<Id>,
     pub start: Option<Date>,
     pub target: Option<Date>,
+    pub estimate: Option<Id>,
     /// Without it a repeated attempt can make a second work item.
     pub external: Option<External>,
 }
@@ -51,6 +52,17 @@ pub struct WorkItemChange {
     pub parent: Change<Id>,
     pub start: Change<Date>,
     pub target: Change<Date>,
+    pub estimate: Change<Id>,
+}
+
+/// A module to create.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewModule {
+    pub name: String,
+    /// Such as [`Module::PLANNED`](crate::Module::PLANNED).
+    pub status: &'static str,
+    pub target: Option<Date>,
+    pub external: External,
 }
 
 /// What came of creating something.

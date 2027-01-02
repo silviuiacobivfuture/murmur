@@ -4,8 +4,8 @@
 use murmur_core::{Address, EVERYBODY, Label, MachineId};
 use murmur_proto::{
     AgentRef, ApprovalOf, Author, Change, ContextOf, ContextRefused, ContextWay, ContextWish,
-    EntryId, Event, Lack, Level, Packed, Preset, ProjectInfo, ProjectRef, Refused, RoomBrief,
-    RoomPatch, RoomSettings, TaskState, Work, WorkRole, Written, group_of,
+    EntryId, Event, Lack, Level, Packed, PlaneId, Preset, ProjectInfo, ProjectRef, Refused,
+    RoomBrief, RoomPatch, RoomSettings, TaskState, Work, WorkRole, Written, group_of,
 };
 
 use crate::{
@@ -131,7 +131,19 @@ impl Engine {
         agents.sort_by(|a, b| {
             (&a.agent.agent, &a.agent.machine).cmp(&(&b.agent.agent, &b.agent.machine))
         });
-        let projects = self.projects().into_iter().map(|project| ProjectInfo {
+        let lack = |project: &PlaneId| {
+            let lack = self.board.plane_lack(project);
+            lack.map_or_else(Default::default, |one| {
+                (one.states.clone(), one.off.clone())
+            })
+        };
+        let projects = self
+            .projects()
+            .into_iter()
+            .map(|project| (lack(&project.id), project));
+        let projects = projects.map(|((missing, off), project)| ProjectInfo {
+            missing,
+            off,
             name: project.key.clone(),
             key: project.key,
             review: project.review.map(|state| state.0),

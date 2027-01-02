@@ -1,6 +1,6 @@
 use murmur_core::{MachineId, Timestamp};
 use murmur_proto::{
-    AgentRef, Author, EntryId, Finisher, FlowRules, Language, Level, Mark, Task, TaskAct,
+    AgentRef, Author, EntryId, Finisher, FlowRules, Language, Level, Mark, Priority, Task, TaskAct,
     TaskDraft, TaskEntry, TaskId, TaskInfo, TaskPart, TaskState, TriedPoint,
 };
 
@@ -163,6 +163,10 @@ fn acts() -> Vec<TaskAct> {
             task: task(),
             due: Some(1),
             expect: None,
+        },
+        TaskAct::Priority {
+            task: task(),
+            priority: Priority::High,
         },
     ]
 }

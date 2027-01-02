@@ -4,18 +4,18 @@
 use serde::Deserialize;
 
 use crate::{
-    Comment, Cycle, Date, External, Id, Label, Member, Module, Moment, Priority, Project, Relation,
-    RelationKind, RichText, Role, State, StateGroup, User, WorkItem,
+    Comment, Cycle, Date, EstimatePoint, External, Id, Label, Member, Module, Moment, Priority,
+    Project, Relation, RelationKind, RichText, Role, State, StateGroup, User, WorkItem,
     text::{NAME, line},
 };
 
 /// Plane can also tell a binary copy of each description, which is large.
 pub(super) const ITEM: &str = "id,project,sequence_id,name,description_html,state,priority,\
-    assignees,labels,parent,start_date,target_date,external_source,external_id,archived_at,\
+    assignees,labels,parent,start_date,target_date,estimate_point,external_source,external_id,archived_at,\
     created_by,updated_by,created_at,updated_at,completed_at";
 pub(super) const COMMENT: &str =
     "id,issue,comment_html,actor,external_source,external_id,created_at,updated_at";
-pub(super) const PROJECT: &str = "id,name,identifier,description,is_member,member_role,network,archived_at,module_view,cycle_view";
+pub(super) const PROJECT: &str = "id,name,identifier,description,is_member,member_role,network,archived_at,module_view,cycle_view,estimate";
 
 fn name(text: &str) -> String {
     line(text, NAME)
@@ -110,6 +110,8 @@ pub(super) struct WireProject {
     module_view: bool,
     #[serde(default)]
     cycle_view: bool,
+    #[serde(default)]
+    estimate: Option<Id>,
 }
 
 impl From<WireProject> for Project {
@@ -125,6 +127,7 @@ impl From<WireProject> for Project {
             is_archived: wire.archived_at.is_some(),
             has_modules: wire.module_view,
             has_cycles: wire.cycle_view,
+            estimate: wire.estimate,
         }
     }
 }
@@ -178,6 +181,10 @@ pub(super) struct WireModule {
     lead: Option<Id>,
     start_date: Option<Date>,
     target_date: Option<Date>,
+    #[serde(default)]
+    external_source: Option<String>,
+    #[serde(default)]
+    external_id: Option<String>,
 }
 
 impl From<WireModule> for Module {
@@ -190,6 +197,25 @@ impl From<WireModule> for Module {
             lead: wire.lead,
             start: wire.start_date,
             target: wire.target_date,
+            external: external(wire.external_source, wire.external_id),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+pub(super) struct WirePoint {
+    id: Id,
+    #[serde(default)]
+    key: i64,
+    value: String,
+}
+
+impl From<WirePoint> for EstimatePoint {
+    fn from(wire: WirePoint) -> Self {
+        Self {
+            id: wire.id,
+            order: wire.key,
+            value: line(&wire.value, 20),
         }
     }
 }
@@ -230,6 +256,8 @@ pub(super) struct WireItem {
     parent: Option<Id>,
     start_date: Option<Date>,
     target_date: Option<Date>,
+    #[serde(default)]
+    estimate_point: Option<Id>,
     external_source: Option<String>,
     external_id: Option<String>,
     archived_at: Option<String>,
@@ -256,6 +284,7 @@ impl From<WireItem> for WorkItem {
             parent: wire.parent,
             start: wire.start_date,
             target: wire.target_date,
+            estimate: wire.estimate_point,
             external: external(wire.external_source, wire.external_id),
             is_archived: wire.archived_at.is_some(),
             created_by: wire.created_by,

@@ -98,6 +98,8 @@ fn settings() -> RoomSettings {
             work("reviewer@laptop", &[WorkRole::Reviewer], Some("SHOP")),
         ],
         projects: vec![ProjectInfo {
+            missing: Vec::new(),
+            off: Vec::new(),
             program: None,
             level: murmur_proto::Level::default(),
             id: PlaneId("id of SHOP".into()),

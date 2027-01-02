@@ -8,6 +8,7 @@ use super::{desk::Desk, kept::Link, news, port, share, shelf};
 use crate::{
     DaemonError,
     hub::{Hub, lock, now},
+    log::events,
 };
 
 /// How the connection looks, from the key or the last list.
@@ -55,6 +56,16 @@ pub(super) fn publish(
         let old = live.list.clone();
         let old = old.as_ref().map(|list| &list.list);
         let lacks = lacks(desk.as_deref(), old, &given);
+        let is_off = lacks.iter().filter(|one| !one.off.is_empty());
+        for one in is_off {
+            let known = old.iter().flat_map(|old| &old.lacks);
+            if !known
+                .clone()
+                .any(|old| old.project == one.project && old.off == one.off)
+            {
+                events::plane_leaves_out(hub, one);
+            }
+        }
         let (tasks, seen, own, wishes) = contents(desk, old, &given);
         let own_name = engine.machines().into_iter();
         let mut own_name = own_name.filter(|(id, _)| *id == engine.id());

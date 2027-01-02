@@ -26,12 +26,19 @@ function timeLook(time) {
   return { spent, left, isOver: limit !== null && worked > limit, isLate: left !== null && left <= 0, isSoon: left !== null && left > 0 && left < Math.max((expect || usual || 0) - worked, SOON) };
 }
 
+// The most important first, as `Priority` in murmur-proto.
+const PRIORITIES = [['urgent', 'Urgent', 'ARROW_UP', 'warn'], ['high', 'High', 'ARROW_UP', 'warn'], ['medium', 'Medium', 'ARROWS_DOWN_UP', 'plain'], ['low', 'Low', 'ARROW_DOWN', 'plain'], ['none', 'No priority', 'ARROWS_DOWN_UP', 'plain']];
+const priorityBadge = ({ priority = 'none' } = {}) => {
+  const [id, name, glyph, tone] = PRIORITIES.find(([one]) => one === priority) || PRIORITIES[4];
+  return id === 'none' ? null : badge(glyph, `${name} priority`, tone);
+};
+
 const timeOf = ({ place }) => (place || {}).time || {};
 function timeBadges(task) {
   const time = timeOf(task);
   if (!OPEN_STATES.includes(task.state)) return null;
   const { isLate, isSoon } = timeLook(time);
-  const all = [time.written && badge('HOURGLASS', WRITTEN, 'warn', 'Its agent wrote it. Its tests did not run yet.'), isLate ? badge('WARNING', 'Late', 'bad') : isSoon && badge('CLOCK', 'Nearly late', 'warn')].filter(Boolean);
+  const all = [priorityBadge(task.place), time.written && badge('HOURGLASS', WRITTEN, 'warn', 'Its agent wrote it. Its tests did not run yet.'), isLate ? badge('WARNING', 'Late', 'bad') : isSoon && badge('CLOCK', 'Nearly late', 'warn')].filter(Boolean);
   return all.length ? h('div', { key: 'time badges', class: 'line wraps' }, all) : null;
 }
 

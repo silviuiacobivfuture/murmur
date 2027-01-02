@@ -10,7 +10,8 @@ use eframe::egui::{
 };
 use egui_kittest::kittest::{NodeT, Queryable};
 use murmur_proto::{
-    Check, FindAsk, Level, PastKind, Planned, Preset, Request, Risk, TaskAct, TaskAsk, TaskPlan,
+    Check, FindAsk, Level, PastKind, Planned, Preset, Priority, Request, Risk, TaskAct, TaskAsk,
+    TaskPlan,
 };
 use support::{
     State, board, data,
@@ -297,12 +298,13 @@ fn goal_order_and_risk_are_sent_as_they_are_chosen() {
     stage.click_on(WORK);
     stage.wait_for("What it says");
     stage.click("More");
-    stage.click_on("Goal, order, time and risk");
+    stage.click_on("Goal, order, priority, time and risk");
     choose(
         &mut stage,
         "What can go wrong? Nothing bad",
         "Money can be lost",
     );
+    choose(&mut stage, "How important is it? No priority", "Urgent");
     stage.click("Save");
     stage.wait_for("Planned SHOP-14");
     let Some(Request::Task(TaskAsk::Plan { task, plan, .. })) = last(&stage) else {
@@ -311,6 +313,7 @@ fn goal_order_and_risk_are_sent_as_they_are_chosen() {
     assert_eq!(task, Planned::Known("SHOP-14".to_owned()));
     let only = TaskPlan {
         risk: Some(Risk::Money),
+        priority: Some(Priority::Urgent),
         ..TaskPlan::default()
     };
     assert_eq!(plan, only);
@@ -392,7 +395,5 @@ fn help_leads_to_the_guide_for_the_open_view() {
         &["Tasks, goals and checks, about this view", "Plane"],
     );
     let first = stage.window.query_all_by_label_contains("about this view");
-    for one in first {
-        assert!(!one.accesskit_node().is_disabled());
-    }
+    first.for_each(|one| assert!(!one.accesskit_node().is_disabled()));
 }

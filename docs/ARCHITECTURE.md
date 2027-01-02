@@ -2016,7 +2016,23 @@ entries of one task in the order of their time, so every machine comes to the sa
 - **Which states are skipped** follows from the checks (`FlowRules::states`, `skips.rs`). The same
   function gives the words for the Human and for agents, so nobody waits for a state that is off.
 - **What each part of a task in Plane means** is one table (`plane_rules.rs`), for agents and the guide.
-  murmur writes no module, priority or start date of a task that exists.
+  murmur writes all of them (`plane/fields.rs`, `goals.rs`, `order.rs` in the daemon), and what Plane
+  says counts (`Paced::meet`). Each act writes its fields in the same request as the state. What
+  follows a new task at once goes into the request that makes it (`Desk::said_with`).
+  - **Goal and module**: the machine that reads keeps them the same, whoever made the goal. The
+    module has an external ID from the goal, so two machines make only one. An item goes into the
+    module once, so that what the Human takes out stays out as long as that daemon runs.
+  - **Order**: Plane tells relations only with one request for each task. So the reader asks for one
+    at a time, when nothing else is due, for tasks that changed and that nobody began
+    (`PlaneTiming::order`). A difference becomes an act of the Human (`Engine::ordered_in_plane`).
+    `Plan::ever` holds all that ever came before a task: version 1 of the API cannot remove a
+    relation, so one that the lead took back is still there and is not new.
+  - **Estimate**: a step of the scale stands for a range of time (`Estimate`). The expected time in
+    the log stays if it fits into the range, and else the time of the step counts.
+  - **What a project has turned off** is in `PlaneLack::off`. A refusal about modules or relations
+    never refuses the act itself (`softly`).
+- **Which task goes first** (`TaskInfo::turn`): the priority, then the due date. The message with a
+  task waits while the same worker has one that goes before it and that nothing holds back.
 - **A check of one task** (`murmur_proto::gate`, `board/gates.rs`, `tasks/gate.rs`): `TaskAct::Gate` is on,
   off or once, and wins over the project (`RoomSettings::rules_at`). Only the Human writes it. It comes
   only through `TaskAsk::Gate`, which asks for the PIN if less is checked, and `TaskAsk::Act` refuses
@@ -2033,7 +2049,7 @@ entries of one task in the order of their time, so every machine comes to the sa
   only the message with a new task. It cannot hold back a command, and no text may say so.
 - **Time** (`murmur_proto::clock`, `board/spent.rs`, `tasks/clock.rs`): `TaskTime` has the due date, the
   expected time, and where the time went (`SpentOn`). A day ends by UTC, so it ends at the same moment
-  on all machines. The due date is the target date in Plane. The expected time is only in the log.
+  on all machines. The due date is the target date in Plane. The expected time is exact only in the log.
   Each reminder about time has a token that is kept in `tasks_told`, so it is told once.
   `FlowTime` adds the times up for a project, and `Loss` names the largest one besides the work.
 - **Two agents in one copy of the files** (`board/copy.rs`): the machine of a worker holds its task

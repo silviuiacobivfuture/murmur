@@ -340,3 +340,5 @@
 {"request":"drive","ask":"tell","claude_session":"claude-1"}
 {"request":"drive","ask":"ran","claude_session":"claude-1","id":"abcd","how":"done","text":"t"}
 {"request":"route","ask":"tune","tune":{"model":"opus","effort":"high"}}
+{"request":"task","ask":"act","from":"user","act":{"act":"priority","task":"SHOP-12","priority":"urgent"},"sure":false}
+{"request":"task","ask":"plan","from":"user","task":{"known":"SHOP-12"},"plan":{"priority":"high"},"sure":false}

@@ -12,6 +12,7 @@ pub(crate) mod links;
 pub(crate) mod lists;
 pub(crate) mod marks;
 pub(crate) mod members;
+pub(crate) mod modules;
 mod wire;
 
 use serde::{Deserialize, de::DeserializeOwned};

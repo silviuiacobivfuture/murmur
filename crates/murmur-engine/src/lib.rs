@@ -56,8 +56,9 @@ mod waiting;
 mod why;
 
 pub use board::{
-    AgentSeen, BACK_MILLIS, Due, FlowRoom, Judging, LEAD_AWAY, Look, SILENT_MILLIS, Seats, Seen,
-    Telling, Unmet, due, flow, may_review, next_phase, pace_now, set_usual, task_text, text_mark,
+    AgentSeen, BACK_MILLIS, Due, FlowRoom, Judging, LEAD_AWAY, Look, OrderInPlane, SILENT_MILLIS,
+    Seats, Seen, Telling, Unmet, due, flow, may_review, next_phase, pace_now, set_usual, task_text,
+    text_mark,
 };
 pub use clean::Storage;
 pub use engine::{Engine, MAX_FILES, RoomId};

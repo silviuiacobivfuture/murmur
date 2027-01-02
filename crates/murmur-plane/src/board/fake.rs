@@ -7,8 +7,9 @@ use std::{
 
 use super::{Allowed, Board, BoardError, Lists, check_new, differs};
 use crate::{
-    Change, Changes, Comment, Created, External, Id, Label, Moment, NewWorkItem, PlaneError,
-    Project, RichText, Role, Watch, WorkItem, WorkItemChange, Written,
+    Change, Changes, Comment, Created, External, Id, Label, Module, Moment, NewModule, NewWorkItem,
+    PlaneError, Project, Relation, RelationKind, RichText, Role, Watch, WorkItem, WorkItemChange,
+    Written,
 };
 
 #[derive(Default)]
@@ -17,6 +18,8 @@ struct World {
     items: BTreeMap<Id, WorkItem>,
     comments: Vec<(Id, Comment)>,
     modules: Vec<(Id, Id)>,
+    /// Each comes after the second one.
+    after: Vec<(Id, Id)>,
     next: u64,
     faults: VecDeque<PlaneError>,
     writes: usize,
@@ -72,6 +75,7 @@ impl World {
         turn(&mut item.parent, new.parent);
         turn(&mut item.start, new.start);
         turn(&mut item.target, new.target);
+        turn(&mut item.estimate, new.estimate);
         item.updated = self.tick();
         self.items.insert(item.id, item.clone());
     }
@@ -147,11 +151,11 @@ impl FalseBoard {
 }
 
 impl Board for FalseBoard {
-    fn lists(&self, project: Id) -> Result<Lists, BoardError> {
+    fn lists(&self, project: &Project) -> Result<Lists, BoardError> {
         Ok(self
-            .at(project)?
+            .at(project.id)?
             .lists
-            .get(&project)
+            .get(&project.id)
             .cloned()
             .unwrap_or_default())
     }
@@ -195,6 +199,7 @@ impl Board for FalseBoard {
             parent: new.parent,
             start: new.start,
             target: new.target,
+            estimate: new.estimate,
             external: new.external.clone(),
             is_archived: false,
             created_by: None,
@@ -287,12 +292,83 @@ impl Board for FalseBoard {
         Ok(label)
     }
 
-    fn add_to_module(&self, project: Id, module: Id, item: Id) -> Result<(), BoardError> {
+    fn add_to_module(&self, project: Id, module: Id, items: &[Id]) -> Result<(), BoardError> {
+        let mut world = self.at(project)?;
+        for item in items {
+            world.found(project, *item)?;
+        }
+        world.writes += 1;
+        world
+            .modules
+            .extend(items.iter().map(|item| (module, *item)));
+        Ok(())
+    }
+
+    fn module(&self, project: Id, new: &NewModule) -> Result<Created<Module>, BoardError> {
+        let mut world = self.at(project)?;
+        let id = world.id()?;
+        let lists = world.lists.entry(project).or_default();
+        if let Some(there) = lists.modules.iter().find(|module| module.name == new.name) {
+            return Ok(Created {
+                value: there.clone(),
+                is_new: false,
+            });
+        }
+        let value = Module {
+            id,
+            name: new.name.clone(),
+            description: String::new(),
+            status: new.status.into(),
+            lead: None,
+            start: None,
+            target: new.target,
+            external: Some(new.external.clone()),
+        };
+        lists.modules.push(value.clone());
+        world.writes += 1;
+        Ok(Created {
+            value,
+            is_new: true,
+        })
+    }
+
+    fn set_module_status(
+        &self,
+        project: Id,
+        module: Id,
+        status: &str,
+    ) -> Result<Module, BoardError> {
+        let mut world = self.at(project)?;
+        world.writes += 1;
+        let lists = world.lists.entry(project).or_default();
+        let found = lists.modules.iter_mut().find(|one| one.id == module);
+        let found = found.ok_or(PlaneError::NotFound("this module"))?;
+        found.status = status.into();
+        Ok(found.clone())
+    }
+
+    fn comes_after(&self, project: Id, item: Id, first: &[Id]) -> Result<(), BoardError> {
         let mut world = self.at(project)?;
         world.found(project, item)?;
         world.writes += 1;
-        world.modules.push((module, item));
+        world.after.extend(first.iter().map(|first| (item, *first)));
         Ok(())
+    }
+
+    fn relations(&self, project: Id, item: Id) -> Result<Vec<Relation>, BoardError> {
+        let world = self.at(project)?;
+        let relation = |(kind, item)| Relation {
+            kind,
+            item,
+            project,
+        };
+        let of_item = world.after.iter().filter_map(|(after, first)| {
+            if *after == item {
+                return Some((RelationKind::BlockedBy, *first));
+            }
+            (*first == item).then_some((RelationKind::Blocking, *after))
+        });
+        Ok(of_item.map(relation).collect())
     }
 
     fn about(&self, project: Id) -> Result<Project, BoardError> {
@@ -308,6 +384,7 @@ impl Board for FalseBoard {
             is_archived: false,
             has_modules: true,
             has_cycles: false,
+            estimate: None,
         })
     }
 

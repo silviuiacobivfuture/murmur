@@ -360,6 +360,9 @@ fn whole(me: &Identity, max: usize) -> String {
         if let Some(way) = rules.way_for_agents() {
             out += &format!("    {way}\n");
         }
+        for lack in one.plane_lacks() {
+            out += &format!("    {lack}\n");
+        }
         let runs = rules.has(Check::Program);
         if let Some(program) = one.program.as_ref().filter(|_| runs) {
             out += &format!(

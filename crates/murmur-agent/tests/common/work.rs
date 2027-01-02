@@ -192,6 +192,8 @@ pub fn shop(agents: &[(&str, &[WorkRole])]) -> RoomSettings {
         agents: agents.iter().map(part).collect(),
         tasks: true,
         projects: vec![ProjectInfo {
+            missing: Vec::new(),
+            off: Vec::new(),
             program: None,
             level: murmur_proto::Level::default(),
             id: PlaneId("p1".into()),

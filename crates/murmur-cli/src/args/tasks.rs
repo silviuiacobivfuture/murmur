@@ -2,7 +2,7 @@
 
 use super::{CheckWord, TaskGate};
 use clap::{Args, Subcommand, ValueEnum};
-use murmur_proto::{Risk, TaskState, day_end, length_of};
+use murmur_proto::{Priority, Risk, TaskState, day_end, length_of};
 
 pub const CHECK: &str = "\
 Examples:
@@ -121,12 +121,37 @@ pub struct PlanWords {
     /// The worst that can happen if it is done wrong
     #[arg(long, value_name = "RISK")]
     pub risk: Option<RiskWord>,
+    /// How important it is. Your agents get urgent tasks before high ones
+    #[arg(long, value_name = "PRIORITY")]
+    pub priority: Option<PriorityWord>,
     /// The day until which it has to be done, such as 2027-01-05, or `none`
     #[arg(long, value_name = "DAY", value_parser = due)]
     pub due: Option<u64>,
     /// How long the work should take, such as 90m, 2h or 1d, or `none`
     #[arg(long, value_name = "TIME", value_parser = expect)]
     pub expect: Option<u64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum PriorityWord {
+    Urgent,
+    High,
+    Medium,
+    Low,
+    /// Takes the priority away
+    None,
+}
+
+impl From<PriorityWord> for Priority {
+    fn from(word: PriorityWord) -> Self {
+        match word {
+            PriorityWord::Urgent => Self::Urgent,
+            PriorityWord::High => Self::High,
+            PriorityWord::Medium => Self::Medium,
+            PriorityWord::Low => Self::Low,
+            PriorityWord::None => Self::None,
+        }
+    }
 }
 
 fn due(typed: &str) -> Result<u64, String> {
@@ -196,7 +221,8 @@ pub enum Tasks {
         #[command(flatten)]
         plan: PlanWords,
     },
-    /// Say what a task belongs to, what comes before it, what can go wrong, or when it is due
+    /// Say what a task belongs to, what comes before it, how important it is, what can go wrong,
+    /// or when it is due
     Plan {
         task: String,
         #[command(flatten)]

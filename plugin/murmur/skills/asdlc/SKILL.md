@@ -16,7 +16,7 @@ disable-model-invocation: true
 - **No work in the project without a task**, unless the Human asks you directly. Only the lead and the Human create tasks and goals, or change what they say. Propose yours with `task_new`. The lead answers: added, changed, joined with another one, or refused with the reason. Do not begin it before that. How you split your own task among subagents is your matter, and needs no task.
 - **Write what others should know** with `task_move` and `comment`.
 - `room` shows the purpose, when work is done, the rules, the roles and projects, and who finishes tasks. Follow it.
-- **Plane looks the same for every task.** Name the goal with `part_of` and the last day with `due` each time they exist. murmur sets state, parent, labels and target date from that. Modules, priorities and start dates are the Human's: tell them if one is missing.
+- **Plane looks the same for every task.** murmur writes all parts itself: state, parent, "blocked by", module, priority, dates, estimate and labels. It takes them from `part_of`, `after`, `priority`, `due` and `expected_minutes`, so say each one that you know. What the Human changes in Plane counts. `room` names what the project does not have.
 - **Some states can be skipped.** `tasks` and `room` say which way a task goes in its project, and which checks are turned off. Do not wait for a state that is skipped, and spend no time on a check that is off. The Human can turn a check on or off for one task, or let it pass once: then that counts for this task.
 - **Time counts.** murmur shows the time now, how old news is, and until when a task is due. Read old news again before you rely on it. If you see that a task will be late, say so at once.
 - **Write first, test later.** murmur tells you if your project is in the phase Write or Test, and if you may run tests now. If not, do not run them, and keep to the part of the processor that it names.
@@ -36,6 +36,7 @@ Only you and the Human create tasks and give them out, in all projects of the ro
 1. **Understand.** What does the Human want to be possible afterwards? Look at the project and with `tasks` at what exists already.
 2. **Plan.** One task is one result that somebody can check in one go. "Write tests" is no task. If it takes several, first create the **goal** with `task_new` and `goal`: what the Human has at the end. Then its tasks with `part_of`, and with `after` only where one cannot begin before another.
    - `can_go_wrong`: say honestly what the worst is. If you are not sure, it is not `nothing`. Risky work waits for the Human's yes, and the rest goes on.
+   - `priority`, if some tasks matter more than others. Urgent goes before high, and a near `due` before a far one. Not everything is urgent.
    - `due` and `expected_minutes`, if the Human said until when, or if you know how long it should take.
    - `questions`: at most 3, only those whose answer changes the work, each with what you would do.
 3. **Give** all of them at once with `task_give`, each to an agent with the project and the role worker. murmur holds back what cannot begin yet. Technical hints, the folder and the branch go into `note`.

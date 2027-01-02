@@ -118,7 +118,7 @@ const WRITTEN = 'Written, not tested';
 function timedState({ state: how, place }, word_) {
   const { due, written } = (place || {}).time || {};
   if (['done', 'cancelled'].includes(how)) return word_;
-  return [written ? WRITTEN : word_, due && `${due <= now() ? 'late, ' : ''}due ${dayByUtc(due)}`].filter(Boolean).join(', ');
+  return [written ? WRITTEN : word_, due && `${due <= now() ? 'late, ' : ''}due ${dayByUtc(due)}`, { urgent: 'urgent', high: 'high priority' }[(place || {}).priority]].filter(Boolean).join(', ');
 }
 
 function taskLine(task, room = here.id) {

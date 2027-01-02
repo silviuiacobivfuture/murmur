@@ -825,12 +825,24 @@ It asks for your PIN, because murmur then checks less.
 
 I want to say until when I need something, so that the agents see how much time is left.
 
-- Screen: open the task, and choose "Goal, order, time and risk" in its menu.
+- Screen: open the task, and choose "Goal, order, priority, time and risk" in its menu.
 
 ```
 murmur tasks plan SHOP-12 --due 2027-01-05 --expect 2h
 murmur tasks show SHOP-12
 ```
+
+### Say what goes first
+
+I want my agents to do the most important task first.
+
+- Screen: open the task, and choose "Goal, order, priority, time and risk" in its menu.
+
+```
+murmur tasks plan SHOP-12 --priority urgent
+```
+
+You can also set the priority in Plane.
 
 ### See where the time goes
 

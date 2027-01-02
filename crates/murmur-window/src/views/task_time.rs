@@ -2,7 +2,7 @@
 //! which commit. The page has the same words in `task-time.js`.
 
 use eframe::egui::Ui;
-use murmur_proto::{SpentOn, TaskInfo, TaskTime, day_of, long};
+use murmur_proto::{Priority, SpentOn, TaskInfo, TaskTime, day_of, long};
 
 use super::task::part;
 use crate::{
@@ -16,6 +16,19 @@ const WRITTEN_TIP: &str = "Its agent wrote it. Its tests did not run yet.";
 
 /// In place of its state in a list.
 pub fn short(task: &TaskInfo) -> Option<String> {
+    let is_open = task.state.is_open();
+    let time = of_time(task);
+    // Only these two change what anybody does next.
+    let word = match task.place.priority {
+        Priority::Urgent if is_open => "urgent",
+        Priority::High if is_open => "high priority",
+        _ => return time,
+    };
+    let time = time.unwrap_or_else(|| super::tasks::state(task.state).word.into());
+    Some(format!("{time}, {word}"))
+}
+
+fn of_time(task: &TaskInfo) -> Option<String> {
     let (time, now) = (&task.place.time, text::now());
     let is_open = task.state.is_open();
     let due = time.due.filter(|_| is_open).map(|due| {
@@ -41,6 +54,15 @@ pub fn badges(ui: &mut Ui, task: &TaskInfo) {
     let (time, now) = (&task.place.time, text::now());
     if !task.state.is_open() {
         return;
+    }
+    let priority = task.place.priority;
+    if !priority.is_none() {
+        let (glyph, tone) = match priority {
+            Priority::Urgent | Priority::High => (icons::ARROW_UP, Tone::Warn),
+            Priority::Low => (icons::ARROW_DOWN, Tone::Plain),
+            Priority::Medium | Priority::None => (icons::ARROWS_DOWN_UP, Tone::Plain),
+        };
+        kit::badge(ui, glyph, &format!("{} priority", priority.word()), tone);
     }
     if time.written.is_some() {
         kit::badge(ui, icons::HOURGLASS, WRITTEN, Tone::Warn).on_hover_text(WRITTEN_TIP);
@@ -168,12 +190,16 @@ mod tests {
         for words in [
             WRITTEN_TIP,
             "Nearly late",
+            " priority`",
             "It takes longer than expected",
             "murmur saw it",
             "its agent says so",
             "A check that passed counts until the commit changes. It need not run again.",
         ] {
             assert!(page.contains(words), "{words}");
+        }
+        for one in Priority::ALL {
+            assert!(page.contains(&format!("'{}'", one.word())), "{one:?}");
         }
         for on in SpentOn::ALL {
             assert!(page.contains(&format!("'{}'", on.word())), "{on:?}");

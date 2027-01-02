@@ -18,7 +18,9 @@ use murmur_plane::{
 use murmur_proto::{EntryId, Failure, PlaneKey, Task, TaskId};
 
 use super::{
+    goals::Goals,
     news::News,
+    order::Orderly,
     orders::Orders,
     port::Given,
     problem::PlaneProblem,
@@ -72,6 +74,8 @@ pub(super) struct Desk {
     /// What murmur itself said last about a task. It can take one from an agent in two
     /// steps, for the same reason.
     pub(super) said: BTreeMap<Id, String>,
+    pub(super) goals: Goals,
+    pub(super) orderly: Orderly,
 }
 
 pub(super) fn plane(key: &PlaneKey, timing: &PlaneTiming) -> Result<Plane, PlaneError> {
@@ -115,6 +119,8 @@ impl Desk {
             mine: BTreeMap::new(),
             strange: BTreeMap::new(),
             said: BTreeMap::new(),
+            goals: Goals::default(),
+            orderly: Orderly::default(),
         })
     }
 
@@ -178,15 +184,22 @@ impl Desk {
                 ..Step::default()
             });
         }
-        if self.repair_next(orders)? {
+        if self.repair_next(orders)? || self.goals_next()? {
             return Ok(Step {
                 heard: true,
                 is_new: true,
                 ..Step::default()
             });
         }
+        if self.order_next()? {
+            return Ok(Step {
+                heard: true,
+                ..Step::default()
+            });
+        }
+        let next = due.map_or(orders.pause, |(wait, _)| wait);
         Ok(Step {
-            next: due.map_or(orders.pause, |(wait, _)| wait),
+            next: self.order_due().map_or(next, |wait| wait.min(next)),
             ..Step::default()
         })
     }

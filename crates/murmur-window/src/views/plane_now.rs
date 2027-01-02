@@ -189,6 +189,9 @@ fn projects_here(app: &mut App, ui: &mut Ui) {
                         kit::faint(ui, "no agent yet");
                     }
                 });
+                for lack in project.plane_lacks() {
+                    kit::small(ui, lack);
+                }
             }
             if used.is_empty() {
                 kit::note(
@@ -336,5 +339,32 @@ pub fn projects(app: &App, ui: &mut Ui, all: &[PlaneProject]) {
                 kit::faint(ui, format!("used by {names}"));
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use murmur_proto::{PlanePart, ProjectInfo};
+
+    #[test]
+    fn the_page_has_the_same_words_for_what_is_missing() {
+        let page = include_str!("../../../murmur-web/page/views/plane.js");
+        let project = ProjectInfo {
+            off: vec![PlanePart::Module, PlanePart::Estimate],
+            missing: vec![murmur_proto::TaskState::Review],
+            ..serde_json::from_str(
+                r#"{"id": "p", "key": "SHOP", "name": "Shop", "review": null, "open": 0}"#,
+            )
+            .expect("a project of an older murmur")
+        };
+        let lacks = project.plane_lacks();
+        assert_eq!(lacks.len(), 2);
+        for lack in &lacks {
+            let (words, _) = lack.split_once(": ").unwrap_or_default();
+            assert!(page.contains(words), "{words}");
+        }
+        for part in project.off {
+            assert!(page.contains(&format!("'{}'", part.word())), "{part:?}");
+        }
     }
 }

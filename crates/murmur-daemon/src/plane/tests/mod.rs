@@ -14,6 +14,7 @@ mod before;
 mod daemons;
 mod desk;
 mod engine;
+mod fields;
 mod goals;
 mod kept;
 mod lease;

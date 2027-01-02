@@ -19,6 +19,8 @@ const NOW: u64 = 100 * DAY;
 
 fn info() -> ProjectInfo {
     ProjectInfo {
+        missing: Vec::new(),
+        off: Vec::new(),
         program: None,
         level: murmur_proto::Level::default(),
         id: project(),

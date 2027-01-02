@@ -43,10 +43,11 @@ impl Orders {
         let Some((_, entry)) = self.acts.get(index) else {
             return false;
         };
-        let goal = match &entry.act {
-            TaskAct::Plan { part_of, .. } => part_of.as_ref(),
-            _ => None,
+        let (goal, first) = match &entry.act {
+            TaskAct::Plan { part_of, after, .. } => (part_of.as_ref(), after.as_deref()),
+            _ => (None, None),
         };
+        let first = first.unwrap_or_default();
         let wanted = [entry.act.task(), goal];
         self.acts[..index].iter().any(|(id, before)| {
             let made = TaskId::New(*id);
@@ -54,7 +55,9 @@ impl Orders {
                 TaskAct::New { .. } => Some(&made),
                 act => act.task(),
             };
-            !self.is_mine(*id) && about.is_some() && wanted.contains(&about)
+            // Of those that come before it, only that they are there matters.
+            !self.is_mine(*id)
+                && (about.is_some() && wanted.contains(&about) || first.contains(&made))
         })
     }
 }

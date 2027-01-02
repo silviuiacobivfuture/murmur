@@ -34,6 +34,18 @@ pub(super) enum Danger {
     NoWayBack,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum PriorityWord {
+    /// Everything else waits for it
+    Urgent,
+    High,
+    Medium,
+    Low,
+    /// Takes the priority away
+    None,
+}
+
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct QuestionArguments {
@@ -60,6 +72,9 @@ pub(crate) struct TaskPlanArguments {
     /// At most 3 questions that only the Human can answer, and without which the work could be for nothing. Nobody begins it before the answers
     #[serde(default)]
     pub(super) questions: Vec<QuestionArguments>,
+    /// How important it is. Agents get urgent tasks before high ones. Leave it out if nobody said so
+    #[serde(default)]
+    pub(super) priority: Option<PriorityWord>,
     /// The day until which it has to be done, such as 2027-01-05. With none nobody waits for it
     #[serde(default)]
     pub(super) due: Option<String>,
@@ -104,6 +119,9 @@ pub(crate) struct TaskNewArguments {
     /// At most 3 questions that only the Human can answer, and without which the work could be for nothing. Nobody begins it before the answers
     #[serde(default)]
     pub(super) questions: Vec<QuestionArguments>,
+    /// How important it is. Agents get urgent tasks before high ones. Leave it out if nobody said so
+    #[serde(default)]
+    pub(super) priority: Option<PriorityWord>,
     /// The day until which it has to be done, such as 2027-01-05. With none nobody waits for it
     #[serde(default)]
     pub(super) due: Option<String>,

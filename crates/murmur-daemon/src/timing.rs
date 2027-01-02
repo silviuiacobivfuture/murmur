@@ -74,6 +74,8 @@ pub struct PlaneTiming {
     pub answer: Duration,
     /// Requests of all machines together. Plane allows 60 with one key.
     pub per_minute: usize,
+    /// Between two questions about the order of tasks, which takes one for each.
+    pub order: Duration,
     /// Another machine reads once the one that did was away this long.
     pub lease: Duration,
 }
@@ -90,6 +92,7 @@ impl PlaneTiming {
         alarm: Duration::from_secs(24 * 60 * 60),
         answer: Duration::from_secs(30),
         per_minute: 56,
+        order: Duration::from_secs(6),
         lease: Duration::from_secs(15),
     };
 }
