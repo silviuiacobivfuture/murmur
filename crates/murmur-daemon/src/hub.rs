@@ -1,13 +1,14 @@
 //! State shared by all of the daemon's tasks.
 
 mod active;
+mod held;
 
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     net::SocketAddr,
     path::PathBuf,
     sync::{
-        Arc, Mutex, MutexGuard, PoisonError,
+        Arc, Mutex,
         atomic::{AtomicBool, AtomicU64, Ordering},
     },
     time::{SystemTime, UNIX_EPOCH},
@@ -23,7 +24,7 @@ use tokio::{
     task::JoinSet,
 };
 
-pub(crate) use self::active::Active;
+pub(crate) use self::{active::Active, held::lock};
 use crate::{
     DaemonError, Network,
     door::Door,
@@ -378,12 +379,6 @@ pub(crate) fn is_removed(engine: &Engine) -> bool {
 }
 
 pub(crate) type Net = Arc<Endpoint>;
-
-/// A panic while holding a lock cannot leave our data half changed in a way
-/// that matters more than keeping the daemon running.
-pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
 
 pub(crate) fn now() -> u64 {
     SystemTime::now()
