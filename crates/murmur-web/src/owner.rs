@@ -14,6 +14,7 @@ use crate::{
     WebError,
     api::parse,
     daemon::{Daemon, unexpected},
+    log::Logs,
     phones::Paired,
     respond::{Response, done, json},
     unlocked::{Unlocked, ask, connect},
@@ -142,6 +143,7 @@ struct Pairing {
 #[derive(Default)]
 pub(crate) struct Owners {
     pub unlocked: Unlocked,
+    pub logs: Logs,
 }
 
 impl Owners {

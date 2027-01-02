@@ -16,7 +16,7 @@ const isIn = (...views) => () => views.includes(state.view);
 const inTalk = () => state.view === 'Messages' && Boolean(talk.selected);
 const onMarked = (what) => Boolean(chat.made) && chat.made.withMarked(what);
 const withAgent = () => ['Work', 'Messages'].includes(state.view) && openedWith();
-const searchField = () => document.getElementById({ Messages: 'conversation-filter', Clipboard: 'clip-search', Settings: 'setting-search' }[state.view]);
+const searchField = () => document.getElementById({ Messages: 'conversation-filter', Clipboard: 'clip-search', Settings: 'setting-search', Log: 'log-search' }[state.view]);
 const asksHere = (kinds) => () => state.view === 'Home' && blocking().some((entry) => kinds.includes(isPermission(entry) ? 'permission' : entry.what.kind));
 const turnView = (by) => {
   const place = VIEWS.findIndex(([view]) => view === tabOf(state.view));
@@ -53,8 +53,8 @@ const KEYS = [
   [HERE, 'f', 'Search in this chat', inTalk, () => Boolean(chat.made) && chat.made.openFind()],
   [HERE, 'g', 'To the newest message', inTalk, () => Boolean(chat.made) && chat.made.toNewest()],
   [HERE, 'v', 'Its work, or its messages', () => (state.view === 'Home' ? blocking().length > 0 : withAgent() && !isGroup(withAgent())), () => changeSide()],
-  [HERE, '/', 'Search here', () => ['Messages', 'Clipboard', 'Settings'].includes(state.view), () => search()],
-  [HERE, '/', 'Find anything', () => !['Messages', 'Clipboard', 'Settings'].includes(state.view), () => search()],
+  [HERE, '/', 'Search here', () => ['Messages', 'Clipboard', 'Settings', 'Log'].includes(state.view), () => search()],
+  [HERE, '/', 'Find anything', () => !['Messages', 'Clipboard', 'Settings', 'Log'].includes(state.view), () => search()],
   [HERE, 'alt+arrowdown', 'Next chat', isIn('Messages'), () => stepConversation(1)],
   [HERE, 'alt+arrowup', 'The one before', isIn('Messages'), () => stepConversation(-1)],
   [HERE, 'alt+o', 'Attach files', () => state.view === 'Messages' && Boolean(talk.selected), () => attachTo(talk.selected)],

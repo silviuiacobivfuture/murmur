@@ -76,6 +76,7 @@ function moreView() {
   const about = {
     Rooms: rooms().length > 1 ? `${room} and ${rooms().length - 1} more` : room,
     Machines: `${plural(machines().length, 'machine', 'machines')}${away ? `, ${away} offline` : ''}`,
+    Log: 'What murmur did, and who reaches whom',
     Clipboard: 'What you copied, and files on their way', Settings: 'For this page and for the computer',
   };
   return [

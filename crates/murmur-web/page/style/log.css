@@ -1,0 +1,52 @@
+/* The screen of the log. */
+.log { display: flex; flex-direction: column; gap: var(--s4); }
+.log-part-view { display: flex; flex-direction: column; gap: var(--s4); }
+.log-open { display: flex; flex-direction: column; gap: var(--s3); max-width: 30rem; }
+.log-filters { gap: var(--s2); }
+.log-search { min-width: 11rem; }
+.log-list { display: flex; flex-direction: column; }
+.log-entry { border-radius: var(--r1); }
+.log-entry + .log-entry { border-top: 1px solid var(--edge); }
+.log-entry.open { background: var(--card); }
+.log-entry.meant { box-shadow: inset 3px 0 0 var(--accent); }
+.log-row { display: grid; grid-template-columns: 4.5rem 20px 6.5rem 7.5rem 1fr; gap: var(--s3); align-items: start; width: 100%; min-height: 44px; padding: 10px; border-radius: var(--r1); }
+.log-row:hover { background: var(--card); }
+.log-row .icon { margin-top: 1px; }
+.log-text { overflow-wrap: anywhere; }
+.log-of { display: none; }
+.log-more { display: flex; flex-direction: column; gap: var(--s2); padding: 0 var(--s3) var(--s3) calc(4.5rem + 20px + 34px); color: var(--soft); overflow-wrap: anywhere; }
+.log-more b, .log-card b { color: var(--text); font-weight: 600; }
+.log-day { padding: var(--s3) 10px var(--s1); }
+.log-held { position: sticky; top: 0; z-index: 1; display: flex; justify-content: center; }
+.log-away, .log-around { padding: var(--s3); border-radius: var(--r1); background: var(--card); }
+.log-card { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s4) 0; }
+.log-card + .log-card { border-top: 1px solid var(--edge); }
+.log-says { align-items: flex-start; }
+.log-facts { padding-left: 1.2em; }
+.log-lines { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s5); }
+.log-line svg:not(.icon) { display: block; width: 100%; height: 46px; margin-top: var(--s1); }
+.log-line .way { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.log-line.high .way { stroke: var(--warn); }
+.log-line .away { fill: color-mix(in srgb, var(--bad) 20%, transparent); }
+.log-line .unknown { fill: var(--raised); }
+.log-key::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: var(--s1); border-radius: 2px; background: var(--raised); }
+.log-key.away::before { background: color-mix(in srgb, var(--bad) 40%, transparent); }
+.log-note { display: flex; flex-direction: column; gap: var(--s1); padding: var(--s3) var(--s4); border-radius: var(--r1); background: var(--card); }
+.log-note:is(.warning, .error) { background: color-mix(in srgb, var(--bad) 16%, var(--page)); }
+.log-table { overflow-x: auto; }
+.log-table table { width: 100%; table-layout: fixed; border-spacing: 6px; }
+.log-table th { padding: var(--s1) var(--s2); text-align: left; font-weight: 500; color: var(--soft); overflow-wrap: anywhere; }
+.log-table td { height: 62px; padding: var(--s3); border-radius: var(--r1); background: var(--card); vertical-align: top; }
+.log-table td.bad { background: color-mix(in srgb, var(--bad) 16%, var(--page)); }
+.log-table td.warn { background: color-mix(in srgb, var(--warn) 14%, var(--page)); }
+.log-table td.none { background: none; color: var(--faint); }
+.log-way { min-height: 52px; padding: var(--s2) 0; }
+.log-way + .log-way { border-top: 1px solid var(--edge); }
+@media (max-width: 599px) {
+  .log-row { grid-template-columns: 20px 1fr auto; }
+  .log-row .log-time { order: 3; }
+  .log-row :is(.log-machine, .log-part) { display: none; }
+  .log-of { display: block; }
+  .log-more { padding-left: 42px; }
+  .log-lines { grid-template-columns: 1fr 1fr; gap: var(--s4); }
+}

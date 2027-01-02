@@ -20,6 +20,7 @@
 //! - `passes`: how a phone gets from the page of one machine to another.
 //! - `people`: other Humans in a room.
 //! - `roles`: roles, dialogs, the inbox, and what agents did.
+//! - `log`: the screen of the log, and for which open page the password was given.
 //! - `unlocked`: for which phone and room the PIN was given.
 
 mod agents;
@@ -46,6 +47,7 @@ mod inbox;
 mod inside;
 mod limits;
 mod live;
+mod log;
 mod machines;
 mod map;
 mod media;

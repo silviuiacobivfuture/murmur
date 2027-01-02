@@ -224,6 +224,7 @@ async fn clean(context: Arc<Context>) {
         context.uploads.clean();
         context.media.clean();
         context.owners.unlocked.clean();
+        context.owners.logs.clean();
     }
 }
 

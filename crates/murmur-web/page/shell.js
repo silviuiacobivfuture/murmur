@@ -64,7 +64,7 @@ function loadFor(view) {
 // with moving agents, see `map.rs`. The way of work of the projects is in `flow.rs`, and
 // search with the history in `seek.rs`. The password and the machines of the Human are in
 // `own.rs`, sounds in `sounds.rs`, the tabs of the settings in `settings.rs`, and the viewer for files in `viewer.rs`. Each puts its parts into `made`, by their names.
-// The Inbox is in `inbox.rs`, and rooms shared with others are in `share.rs`. `style` is there before the parts are shown.
+// The Inbox is in `inbox.rs`, and rooms shared with others are in `share.rs`, the log in `log.rs`. `style` is there before the parts are shown.
 const laterScript = (path, style = null) => ({ path, style, made: null, loading: null, failure: null });
 const lazy = laterScript('/more.js');
 const sheets = laterScript('/sheets.js');
@@ -83,6 +83,7 @@ const mapScript = laterScript('/map.js');
 const soundScript = laterScript('/sounds.js');
 const ownScript = laterScript('/own.js');
 const settingsScript = laterScript('/settings.js');
+const logScript = laterScript('/log.js', '/log.css');
 const shareScript = laterScript('/share.js', '/share.css');
 const viewerScript = laterScript('/viewer.js', '/viewer.css');
 // Shows files, first the one at this place. `more` is for a changed one, see viewer/sheet.js.
@@ -211,6 +212,12 @@ function openMachine(name, view = 'Machine') {
   const machine = machines().find((other) => other.name === name);
   if (machine) state.machine = hex(machine.id);
   openView(machine ? view : 'Machines');
+}
+
+// What murmur did, how the machines are (`machines`) or who reaches whom (`reach`).
+function openLog(tab = 'events', machine = null) {
+  openView('Log');
+  withScript(logScript, ({ aim }) => aim(tab, machine));
 }
 
 // Opens a place in any room: a view, or with `who` an agent or group.

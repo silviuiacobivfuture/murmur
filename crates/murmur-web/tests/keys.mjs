@@ -72,7 +72,7 @@ says('3', 'tab Tasks');
 says('4', 'tab Agents');
 says('5', 'tab Rooms');
 says('6', 'tab Machines');
-says('8', 'tab Settings');
+says('9', 'tab Settings');
 says('1', 'tab Home');
 run("state.view = 'Messages'");
 says('PageDown', 'view Tasks', { altKey: true });
