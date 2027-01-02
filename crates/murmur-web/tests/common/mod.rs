@@ -277,7 +277,6 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         }
         Request::SetPopups { popups } => status.popups = *popups,
         Request::SetFastSending { enabled } => status.fast_sending = *enabled,
-        Request::SetLead { agent } => status.lead = Some(agent.clone()),
         Request::Update { .. } | Request::Task(_) | Request::Plane(_) | Request::Updates(_) => {
             return board::answer(status, request);
         }
@@ -335,10 +334,7 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         Request::SetLimits { limits } => world.storage.limits = *limits,
         Request::SetFileLimits { limits } => world.storage.files = *limits,
         Request::Preview { hash, .. } => return chat::preview(hash),
-        Request::StartLead { .. }
-        | Request::WaitForLead
-        | Request::AllowStart { .. }
-        | Request::AnswerDialog { .. } => cards::answer(request, status),
+        Request::AllowStart { .. } | Request::AnswerDialog { .. } => cards::answer(request, status),
         Request::Arrange(murmur_proto::ArrangeAsk::SetGuide { hidden, skipped }) => {
             if let Some(guide) = &mut status.guide {
                 (guide.hidden, guide.skipped) = (*hidden, skipped.clone());

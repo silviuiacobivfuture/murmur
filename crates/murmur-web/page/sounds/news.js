@@ -30,7 +30,7 @@ const NEWS = [
   ['access', 'people', 'Access to a room began or ended', 'Somebody gave you access to their agents, or it ended.', 'both'],
   ['stopped', 'trouble', 'An agent stopped', 'It ended with an error, or went offline while it worked.', 'sound'],
   ['stuck', 'trouble', 'A task is stuck', 'Nobody works on it, or its agent is away.', 'sound'],
-  ['leaderless', 'trouble', 'The lead is away', 'Nobody leads the agents of a room.', 'both'],
+  ['leaderless', 'trouble', 'A room has no lead', 'murmur can start none, and needs you.', 'both'],
   ['not_sent', 'trouble', 'A file failed', 'It was not sent or not received.', 'both'],
   ['problem', 'trouble', 'murmur has a problem', 'Something in murmur did not work.', 'both'],
   ['answer', 'answers', 'An agent answered you', 'The answer to a message that you wrote.', 'both'],

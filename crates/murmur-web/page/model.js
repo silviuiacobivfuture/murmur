@@ -160,9 +160,12 @@ function reach(machine, { name, policy: { policy, source } }) {
   const isOfRoom = source !== 'agent' && approval && (workOf(`${name}@${machine.name}`) || {}).counts;
   return isOfRoom ? [approval, 'room'] : [policy, source];
 }
-const NEEDS = { lead: 'a lead', worker: 'a worker' };
 // What the room still needs before its lead can give out work, or null.
-const roomLacks = () => Object.keys(NEEDS).filter((what) => roomNow().lacks.includes(what)).map((what) => NEEDS[what]).join(' and ') || null;
+const roomLacks = () => {
+  const needs = (what) => roomNow().lacks.includes(what);
+  if (!needs('lead')) return needs('worker') ? 'a worker' : null;
+  return needs('worker') ? 'a worker, and murmur chooses a lead' : 'a lead, which murmur chooses';
+};
 
 // Groups that a message can go to: everybody, and the agents of each project.
 const EVERYBODY = '@all';

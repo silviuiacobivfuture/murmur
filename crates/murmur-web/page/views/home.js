@@ -36,7 +36,7 @@ function waitingCard({ room, what }, first) {
   if (what.knock || what.asked) return latePart(shareScript, 'netCard', what, room);
   if (what.notice) return latePart(limitsScript, 'noticeCard', what, room);
   // Of another room only this much is known.
-  return leadCard(room === here.id ? rolesNow() : { leading: { state: 'away', agent, since, removed } }, room);
+  return leadCard(room === here.id ? rolesNow() : { leading: { state: 'away' }, lead_asks: 'repair' }, room);
 }
 
 // What waits, in a few words.
@@ -55,7 +55,7 @@ function titleOfWaiting({ room, what }) {
     case 'limit': return `${nameIn(at(what.notice.agent), room)} waits at a limit`;
     case 'rule': return what.notice.ended ? 'A rule ended' : 'A rule ends soon';
     case 'wish': return `${clean(what.wish.person)} asks you for an agent`;
-    default: return what.removed ? 'This room has no lead' : `The lead ${nameIn(at(agent), room)} is away`;
+    default: return 'This room has no lead';
   }
 }
 

@@ -72,7 +72,7 @@ const drawn = async () => {
 };
 const at = async (name, view = 'Home') => {
   guide = typeof name === 'string' ? GUIDES[name] : name;
-  // Whom the choices of a lead and a worker offer.
+  // Whom the choice of a worker offers.
   const own = status.machines[0] || {};
   own.agents = ['agents', 'talk', 'works'].includes(name) ? [agent('api'), agent('web')] : [];
   status.settings.agents = own.agents.map((one) => ({ agent: { agent: one.name, machine: 'desk' }, roles: [], project: null, counts: true }));

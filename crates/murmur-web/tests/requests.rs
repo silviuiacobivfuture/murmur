@@ -107,7 +107,6 @@ async fn agents_can_be_steered_from_the_page() {
             "decide",
             json!({"message": message, "allow": false, "note": "Use main"}),
         ),
-        ("lead", agent.clone()),
         ("restart", agent),
         ("update", json!({"machines": ["laptop"]})),
         ("update", json!({"machines": []})),
@@ -129,20 +128,19 @@ async fn agents_can_be_steered_from_the_page() {
     let asked = setup.daemon.asked();
     let docs = || "docs@laptop".parse().unwrap();
     assert!(matches!(&asked[0], Request::Decide { allow: false, note, .. } if note == "Use main"));
-    assert_eq!(asked[1], Request::SetLead { agent: docs() });
-    assert_eq!(asked[2], Request::RestartAgent { agent: docs() });
+    assert_eq!(asked[1], Request::RestartAgent { agent: docs() });
     let machines = vec!["laptop".parse().unwrap()];
-    assert_eq!(asked[3], Request::Update { machines });
+    assert_eq!(asked[2], Request::Update { machines });
     let machines = Vec::new();
-    assert_eq!(asked[4], Request::Update { machines });
+    assert_eq!(asked[3], Request::Update { machines });
     let popups = Popups::Off;
-    assert_eq!(asked[5], Request::SetPopups { popups });
-    assert_eq!(asked[6], Request::ContinuePaste);
-    assert_eq!(asked[7], Request::SetFastSending { enabled: true });
+    assert_eq!(asked[4], Request::SetPopups { popups });
+    assert_eq!(asked[5], Request::ContinuePaste);
+    assert_eq!(asked[6], Request::SetFastSending { enabled: true });
     let text = "https://shop.example".into();
-    assert_eq!(asked[8], Request::CopyText { text });
+    assert_eq!(asked[7], Request::CopyText { text });
     assert!(matches!(
-        asked[9],
+        asked[8],
         Request::Send {
             together: false,
             reply_to: Some(_),
@@ -176,6 +174,10 @@ async fn everything_else_is_refused_even_when_paired() {
         "enable_agent",
         "team",
         "orchestrator",
+        // Nobody chooses, starts or replaces a lead.
+        "lead",
+        "start",
+        "wait",
         "session",
         "asks/team",
         "subscribe",

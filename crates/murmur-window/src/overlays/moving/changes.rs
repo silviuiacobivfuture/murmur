@@ -80,10 +80,6 @@ pub fn of(
         );
         add(true, icons::WIFI_SLASH, format!("{on} is offline"), about);
     }
-    if app.model.is_lead(who) {
-        let about = format!("{from} has no lead until you choose a new one.");
-        add(true, icons::CROWN, "Lead".into(), about);
-    }
     if let Some(task) = room_agents::task_of(app, who) {
         let about = match task.state {
             TaskState::Review => "It waits for another reviewer.",
@@ -142,4 +138,18 @@ pub fn of(
         add(false, icons::PENCIL_SIMPLE, "Name".into(), about);
     }
     all
+}
+
+/// Why the lead is neither moved nor removed.
+pub const LEAD_STAYS: &str = "It is the lead, and a room always has one";
+
+/// murmur takes the lead from it only when it is gone.
+pub(super) fn stays(ui: &mut Ui, title: &str) -> super::Next {
+    if crate::overlays::title(ui, &format!("{title} stays here")) {
+        return super::Next::Close;
+    }
+    let words =
+        "If you close its Claude, murmur chooses another lead. Then you can move this agent.";
+    kit::note(ui, format!("{LEAD_STAYS}. {words}"));
+    super::cancel(ui)
 }

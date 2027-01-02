@@ -138,7 +138,7 @@ shown.stopped = talk();
 
 // Those of the page alone.
 for (const [screen, ...texts] of [
-  ['room', 'Overview', 'What it is for', 'Agents: api on desk, web on desk, texts on laptop'], ['home', 'Inbox', 'From murmur', 'It needs a lead.', '2 messages wait for it'], ['agent', 'Project of api@desk: SHOP', 'Set for the room.'],
+  ['room', 'Overview', 'What it is for', 'Agents: api on desk, web on desk, texts on laptop'], ['home', 'Inbox', 'From murmur', 'It needs a lead, which murmur chooses.', '2 messages wait for it'], ['agent', 'Project of api@desk: SHOP', 'Set for the room.'],
 ]) for (const one of texts) assert.ok(shown[screen].includes(one), `${screen} | ${one} in ${shown[screen]}`);
 
 const LIST = process.env.SHOWN || '../murmur-window/tests/shown.txt';

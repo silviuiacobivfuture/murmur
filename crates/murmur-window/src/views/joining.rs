@@ -87,7 +87,7 @@ pub fn begin(app: &mut App, ui: &mut Ui, machine: Option<&MachineInfo>) {
             let word = format!("Ask {owner} for an agent");
             let ask = Button::new(&word).icon(icons::PLUS);
             if ui.add(ask.blocked(app.model.blocked())).clicked() {
-                app.new_agent_on(machine.map(|one| one.name.clone()), None);
+                app.new_agent_on(machine.map(|one| one.name.clone()));
             }
             return;
         }
@@ -117,7 +117,7 @@ pub fn begin(app: &mut App, ui: &mut Ui, machine: Option<&MachineInfo>) {
             };
             let start = start.blocked(app.model.blocked().or(why.as_deref()));
             if ui.add(start).clicked() {
-                app.new_agent_on(machine.map(|one| one.name.clone()), None);
+                app.new_agent_on(machine.map(|one| one.name.clone()));
             }
             let add = Button::new(ADD_CLAUDE).small();
             let add = add.blocked(
@@ -159,7 +159,7 @@ pub fn lack_line(app: &mut App, ui: &mut Ui, machine: &MachineInfo, lack: StartL
         let word = format!("Start one on {}", other.name);
         let start = Button::new(&word).icon(icons::PLUS);
         if ui.add(start.blocked(app.model.blocked())).clicked() {
-            app.new_agent_on(Some(other.name.clone()), None);
+            app.new_agent_on(Some(other.name.clone()));
         }
     }
 }

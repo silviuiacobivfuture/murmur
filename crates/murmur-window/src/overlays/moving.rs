@@ -2,6 +2,8 @@
 //! happens without its yes. A move for a machine that is off waits until it is back.
 
 mod changes;
+
+pub use changes::LEAD_STAYS;
 mod further;
 
 use eframe::egui::{Id, Key, ScrollArea, Ui};
@@ -142,6 +144,9 @@ impl MoveSheet {
         let machine = machine.clone();
         if let Some(owner) = people::other(&machine) {
             return not_yours(ui, &app.model.title(&who), owner);
+        }
+        if app.model.is_lead(&who) {
+            return changes::stays(ui, &app.model.title(&who));
         }
         let targets = self.targets(app);
         let room = self.room.as_ref();

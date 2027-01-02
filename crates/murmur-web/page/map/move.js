@@ -14,8 +14,9 @@ function openMove(who = null, room = null) {
 OVERLAY_FOCUS.move = (sheet) => (sheet.who && sheet.room ? 'move-later' : 'move-0');
 
 // Why an agent cannot go to a room, or null.
-function whyNotTo({ machine }, room) {
+function whyNotTo({ machine, agent }, room) {
   if (machine.is_foreign) return `Only ${otherOf(machine)} can move it`;
+  if (isLead(`${agent.name}@${machine.name}`)) return LEAD_STAYS;
   if (room.is_shown) return 'It is here now';
   if (room.isFurther) return machine.is_this ? null : `${machine.name} does not serve this room yet. Log in there and choose it`;
   const { members } = room;
@@ -29,6 +30,7 @@ function moveView(sheet) {
   if (!found) return chooseMoved(sheet);
   const room = [...rooms(), ...(sheet.further || [])].find(({ id }) => id === sheet.room);
   if (found.machine.is_foreign) return notYours(sheet, found);
+  if (isLead(sheet.who)) return [overlayTitle(`${titleOf(sheet.who)} stays here`), note(`${LEAD_STAYS}. If you close its Claude, murmur chooses another lead. Then you can move this agent.`), overlayButtons()];
   return room ? askMove(sheet, found, room) : chooseTarget(sheet, found);
 }
 
@@ -78,7 +80,6 @@ function whatMoves(who, { machine, agent }, room) {
   const owner = ownerOf(room);
   return [
     !machine.online && ['WIFI_SLASH', `${machine.name} is offline`, `The move waits until ${machine.name} is back, for up to 7 days. Until then you can take it back.`, true],
-    isLead(who) && ['CROWN', 'Lead', `${from} has no lead until you choose a new one.`, true],
     task && ['CHECK_SQUARE', `Task ${task.key}`, task.state === 'review' ? 'It waits for another reviewer.' : 'It goes back to To do. Another agent can take it.', true],
     open > 0 && ['PAPER_PLANE_RIGHT', plural(open, 'open message', 'open messages'), 'What did not reach it yet ends here.', true],
     ['CHAT_TEXT', 'Chats', `They stay in ${from}, where you can read them.`],

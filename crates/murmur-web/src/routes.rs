@@ -206,7 +206,6 @@ impl Context {
             "/api/policy" => api::forward::<api::SetPolicy>(daemon, body).await,
             "/api/machine" => api::forward::<api::Rename>(daemon, body).await,
             "/api/dismiss" => api::forward::<api::Dismiss>(daemon, body).await,
-            "/api/lead" => api::forward::<api::Lead>(daemon, body).await,
             "/api/restart" => api::forward::<api::Restart>(daemon, body).await,
             "/api/update" => api::forward::<api::Update>(daemon, body).await,
             "/api/sending" => api::forward::<api::SetSending>(daemon, body).await,
@@ -261,9 +260,7 @@ impl Context {
             "/api/work" => roles::work(daemon, body).await,
             "/api/about" => roles::machine(daemon, body).await,
             "/api/block" => roles::block(daemon, body).await,
-            "/api/wait" => api::forward::<roles::Wait>(daemon, body).await,
             "/api/claude" => owners.forward::<roles::AddClaude>(daemon, body).await,
-            "/api/start" => owners.forward::<roles::Start>(daemon, body).await,
             "/api/allow" => owners.forward::<roles::AllowStart>(daemon, body).await,
             _ => Err(WebError::NotOffered),
         }
@@ -359,11 +356,11 @@ fn room_of(path: &str) -> (Option<String>, String) {
 fn is_known(path: &str) -> bool {
     const CHANGES: &[&str] = &[
         "decide", "policy", "machine", "dismiss", "send", "share", "upload", "discard", "unlock",
-        "lock", "pin", "remove", "web", "revoke", "page", "limits", "space", "nets", "lead",
-        "restart", "update", "popups", "paste", "sending", "invite", "uninvite", "name", "exclude",
-        "accept", "dialog", "read", "work", "block", "about", "wait", "claude", "start", "allow",
-        "passes", "create", "join", "find", "leave", "password", "key", "takeback", "again",
-        "tell", "transfer", "template", "person", "clip", "explain", "say",
+        "lock", "pin", "remove", "web", "revoke", "page", "limits", "space", "nets", "restart",
+        "update", "popups", "paste", "sending", "invite", "uninvite", "name", "exclude", "accept",
+        "dialog", "read", "work", "block", "about", "claude", "allow", "passes", "create", "join",
+        "find", "leave", "password", "key", "takeback", "again", "tell", "transfer", "template",
+        "person", "clip", "explain", "say",
     ];
     let Some(name) = path.strip_prefix("/api/") else {
         return false;

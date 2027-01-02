@@ -1,7 +1,6 @@
 //! What the cards of the page are about: dialogs, and a
 //! lead that is away.
 
-use murmur_core::Label;
 use murmur_proto::{
     Ask, Choice, Closed, Dialog, DialogReply, Event, Facts, Failure, Item, Leading, Offer,
     Permission, Request, RoleFacts, Status,
@@ -118,6 +117,7 @@ pub fn away(status: &mut Status, failure: Option<Failure>) {
         restartable: false,
         failure,
     };
+    status.roles.lead_asks = Some(murmur_proto::LeadAsk::Repair);
 }
 
 fn close(world: &mut World, how: Closed) {
@@ -188,26 +188,12 @@ pub fn play(command: &str, world: &mut World) -> bool {
 
 /// What the daemon does with an answer.
 pub fn answer(request: &Request, status: &mut Status) {
-    let start = |status: &mut Status, machine: &Label| {
-        let machine = machine.clone();
-        status.roles.leading = Leading::Starting { machine };
-    };
     match request {
         Request::AnswerDialog { dialog, reply } => {
             if let DialogReply::Picks(picks) = reply {
                 assert!(picks.iter().all(|pick| pick.options.is_sorted()));
             }
             status.dialogs.retain(|item| item.id != *dialog);
-        }
-        Request::StartLead { machine, .. } => start(status, machine),
-        Request::WaitForLead => {
-            if let Leading::Away { agent, .. } = &status.roles.leading {
-                let agent = agent.clone();
-                status.roles.leading = Leading::Waiting {
-                    agent,
-                    removed: false,
-                };
-            }
         }
         Request::AllowStart { allowed } => {
             status.roles.tells_starts = false;

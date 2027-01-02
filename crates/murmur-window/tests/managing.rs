@@ -86,7 +86,7 @@ fn a_room_is_created_after_everything_is_right() {
 }
 
 #[test]
-fn claudes_are_added_and_the_one_that_leads_comes_first() {
+fn claudes_are_added_and_nobody_asks_who_leads() {
     let mut state = support::people::shared();
     managed::managed(&mut state.status);
     support::settings::own_only(&mut state.status);
@@ -95,19 +95,15 @@ fn claudes_are_added_and_the_one_that_leads_comes_first() {
     state.status.settings.lacks = vec![murmur_proto::Lack::Lead];
     let mut stage = Stage::new(Some(state), SIZE);
     stage.room("home");
-    shows(
-        &stage,
-        &["Not ready", "It needs a lead, which splits up the work"],
-    );
+    shows(&stage, &["Not ready", "murmur chooses one by itself"]);
     stage.reach("Add agents");
     stage.wait_for("Till");
-    shows(&stage, &["leaves attic, which is then without a lead"]);
+    shows(&stage, &["leaves attic, where it leads, so it cannot move"]);
     assert!(!enabled(&stage, "Add"));
     stage.reach("Till, not taken");
     stage.reach("scout, not taken");
     shows(&stage, &["Till, taken", "scout, taken"]);
-    assert!(!enabled(&stage, "Add 2 agents"));
-    stage.reach("Let scout lead");
+    hides(&stage, &["Let scout lead", "Choose which one leads"]);
     stage.click("Add 2 agents");
     let added: Vec<_> = stage
         .seen()
@@ -121,7 +117,7 @@ fn claudes_are_added_and_the_one_that_leads_comes_first() {
             _ => None,
         })
         .collect();
-    assert_eq!(added, [("s2".into(), true), ("s1".into(), false)]);
+    assert_eq!(added, [("s1".into(), false), ("s2".into(), true)]);
 }
 
 #[test]
