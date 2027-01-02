@@ -38,7 +38,7 @@ pub(super) fn step(status: &Status, step: Step, mark: GuideMark) -> GuideStep {
         action: action(status, step, is_open),
         other: match step {
             Step::Passing if is_open => Some("Use Auto"),
-            Step::Agents if is_open => Some("Add open sessions"),
+            Step::Agents if is_open => Some("Add a running Claude"),
             _ => None,
         },
         can_skip: step.can_skip() && is_open,

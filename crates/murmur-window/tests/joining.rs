@@ -61,8 +61,11 @@ fn without_agents_both_lists_say_how_one_joins() {
         explains(&stage);
         let mut stage = Stage::new(Some(nobody()), size);
         stage.ctrl(Key::N);
-        assert!(stage.shows("On the machine where it should work:"));
+        assert!(stage.shows("Or bring in a Claude. On its machine:"));
         explains(&stage);
+        // The shortest way is one press, also from the search.
+        stage.click("New agent");
+        stage.wait_for("Folder");
     }
 }
 

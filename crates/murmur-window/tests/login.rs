@@ -97,8 +97,7 @@ fn an_error_about_the_login_has_its_button() {
     }
     state.login.password = Some(PASSWORD);
     let mut stage = Stage::new(Some(state), (1280.0, 4_000.0));
-    stage.view("Machines");
-    stage.reach("laptop");
+    stage.machine("laptop");
     stage.wait_for("you are not logged in here");
     shows(&stage, &["It is not the PIN of a room"]);
     hides(&stage, &["Try again"]);

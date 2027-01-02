@@ -68,7 +68,7 @@ const withRooms = (name) => lateView(roomScript, name);
 // Each opens the dialog that is there for it anyway. It gets the word on the button, for
 // steps with two of them.
 const GUIDE_DOES = {
-  agents: (word) => (word === 'Add open sessions' ? openWithPin(membersEdit()) : startAgent()),
+  agents: (word) => (word === 'Add a running Claude' ? openWithPin(membersEdit()) : startAgent()),
   roles: () => startAgent(),
   passing: (word) => approveIn(word === 'Use Auto' ? 'auto' : 'ask'),
   talk: () => (state.status.lead ? openConversation(at(state.status.lead)) : openOverlay(finder('write'))),

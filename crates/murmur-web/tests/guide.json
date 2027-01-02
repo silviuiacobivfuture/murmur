@@ -256,7 +256,7 @@
           }
         ],
         "mark": "later",
-        "other": "Add open sessions",
+        "other": "Add a running Claude",
         "state": "No agent is in the room.",
         "step": "agents",
         "title": "Agents",
@@ -447,7 +447,7 @@
           }
         ],
         "mark": "now",
-        "other": "Add open sessions",
+        "other": "Add a running Claude",
         "state": "No agent is in the room.",
         "step": "agents",
         "title": "Agents",

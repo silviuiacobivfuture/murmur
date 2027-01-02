@@ -127,7 +127,7 @@ fn the_whole_list_has_every_word() {
 fn its_buttons_open_what_is_there_for_it() {
     let mut stage = Stage::new(Some(state("machines")), TALL);
     stage.wait_for("Set up your room");
-    stage.click("Add open sessions");
+    stage.click("Add a running Claude");
     stage.wait_for("Add agents to the room");
 
     let mut stage = opened("empty");
