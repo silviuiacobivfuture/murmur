@@ -22,6 +22,7 @@ pub(super) fn fast() -> Timing {
             retry: Duration::from_millis(100),
             longest_retry: Duration::from_millis(400),
             per_minute: 100_000,
+            story: Duration::from_millis(60),
             ..PlaneTiming::USUAL
         },
         missing: Duration::from_secs(3),
@@ -76,11 +77,20 @@ pub(super) async fn connect(addresses: &Addresses, fake: &Fake) -> (Machine, Mac
     connect_with(addresses, fake, fast()).await
 }
 
-/// The room of `shop` with that Plane.
 pub(super) async fn connect_with(
     addresses: &Addresses,
     fake: &Fake,
     timing: Timing,
+) -> (Machine, Machine) {
+    connect_as(addresses, fake, timing, person(ANN, "Ann")).await
+}
+
+/// The room of `shop` with that Plane, where the Human is this person.
+pub(super) async fn connect_as(
+    addresses: &Addresses,
+    fake: &Fake,
+    timing: Timing,
+    you: PlanePerson,
 ) -> (Machine, Machine) {
     let (a, b) = room(addresses, timing).await;
     give_project(&a, &b, PlaneId(id(PROJECT).to_string())).await;
@@ -88,7 +98,7 @@ pub(super) async fn connect_with(
         address: fake.address.clone(),
         workspace: "team".into(),
         key: Secret(fake.key.clone()),
-        you: Some(person(ANN, "Ann")),
+        you: Some(you),
         own_account: true,
         name: None,
         account: None,
