@@ -123,6 +123,17 @@ pub struct TaskProgram {
     pub at: u64,
 }
 
+/// `TaskStep::what` of a remark, which moves nothing.
+pub const COMMENTED: &str = "Comment";
+
+impl Task {
+    /// The last thing that was done to it. A remark is none.
+    pub fn last_step(&self) -> Option<&TaskStep> {
+        let mut steps = self.steps.iter().rev();
+        steps.find(|step| step.what != COMMENTED)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TaskStep {
     /// In Unix milliseconds.
@@ -147,6 +158,9 @@ pub struct TaskList {
     /// There are more than fit.
     #[serde(default)]
     pub more: bool,
+    /// What agents propose, the oldest first. With `closed`, also those with an answer.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub proposals: Vec<crate::Proposal>,
     /// Why there are none, or why they may be old.
     #[serde(default)]
     pub problem: Option<Failure>,

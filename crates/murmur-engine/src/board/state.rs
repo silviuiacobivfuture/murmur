@@ -8,8 +8,8 @@
 use std::collections::BTreeSet;
 
 use murmur_proto::{
-    AgentRef, Author, EntryId, PlaneId, REVIEW_ROUNDS, TaskAct, TaskDraft, TaskEntry, TaskPart,
-    TaskProgram, TaskState, TriedPoint,
+    AgentRef, Author, EntryId, PlaneId, TaskAct, TaskDraft, TaskEntry, TaskPart, TaskProgram,
+    TaskState, TriedPoint,
 };
 
 use super::{
@@ -157,10 +157,14 @@ impl Fold {
         }
         let part = part.or(who.first().copied()).unwrap_or(TaskPart::Human);
         self.apply(id, at, entry, (from, to), people);
+        let is_comment = matches!(entry.act, TaskAct::Comment { .. });
         self.state = Some(to);
         self.last = Some(id);
         self.counted.insert(id);
-        self.since = at.0.millis;
+        // A remark is no step, so nobody looks after the time anew.
+        if !is_comment {
+            self.since = at.0.millis;
+        }
         self.latest = Some(at);
         self.steps.push(Step {
             at: at.0.millis,
@@ -170,73 +174,6 @@ impl Fold {
             note: note(&entry.act),
             did: Did::of(&entry.act),
         });
-    }
-
-    /// What whoever did this is to the task at that moment. `TaskEntry::murmur` is
-    /// only a claim by the machine that wrote it, so it never adds anything here.
-    fn parts(
-        &self,
-        at: Moment,
-        entry: &TaskEntry,
-        actor: Option<&AgentRef>,
-        people: &People,
-    ) -> Vec<TaskPart> {
-        let Some(actor) = actor else {
-            return vec![TaskPart::Human];
-        };
-        let mut parts = Vec::new();
-        if people.lead_at(at).as_ref() == Some(actor) {
-            parts.push(TaskPart::Lead);
-        }
-        let is_worker = self.worker.as_ref() == Some(actor);
-        // Only the machine of its worker can know that a task reached it.
-        if is_worker && matches!(entry.act, TaskAct::Begin { .. } | TaskAct::Checked { .. }) {
-            parts.push(TaskPart::Murmur);
-        }
-        if entry.free {
-            use TaskPart::{Lead, Murmur, Reviewer, Worker};
-            parts.extend([Worker, Reviewer, Lead, Murmur]);
-            return parts;
-        }
-        // What murmur does in the name of an agent is never its work or review.
-        if !entry.murmur {
-            if is_worker {
-                parts.push(TaskPart::Worker);
-            }
-            if self.reviewer.as_ref() == Some(actor) {
-                parts.push(TaskPart::Reviewer);
-            }
-        }
-        parts
-    }
-
-    /// What the table cannot say, since it depends on the task's past.
-    fn fits(&self, entry: &TaskEntry, at: Moment, part: Option<TaskPart>, people: &People) -> bool {
-        let is_human = part == Some(TaskPart::Human);
-        match &entry.act {
-            TaskAct::Review { by, .. } => entry.free || !self.has_worked(&people.present(by, at)),
-            TaskAct::Accept { .. } => {
-                is_human
-                    || entry.free
-                    || (self.rounds < REVIEW_ROUNDS
-                        && self
-                            .reviewer
-                            .as_ref()
-                            .is_some_and(|one| !self.has_worked(one)))
-            }
-            TaskAct::GiveBack { .. } => {
-                is_human
-                    || entry.free
-                    || self
-                        .reviewer
-                        .as_ref()
-                        .is_some_and(|one| !self.has_worked(one))
-            }
-            TaskAct::Cancel { .. } | TaskAct::Edit { .. } => is_human || self.by_agent,
-            TaskAct::Follow { .. } => self.plan.is_goal,
-            TaskAct::Risk { risk, .. } => is_human || !self.plan.is_lowered_by(*risk),
-            _ => true,
-        }
     }
 
     /// Whether this is what the agent that has the task now was told last.
@@ -269,6 +206,7 @@ impl Fold {
                 | TaskAct::Plan { .. }
                 | TaskAct::Risk { .. }
                 | TaskAct::Checked { .. }
+                | TaskAct::Comment { .. }
         );
         if !is_remark {
             self.waits = None;
@@ -370,6 +308,9 @@ impl Fold {
             | TaskAct::Follow { .. }
             | TaskAct::Cancel { .. }
             | TaskAct::Carried { .. }
+            | TaskAct::Comment { .. }
+            | TaskAct::Propose { .. }
+            | TaskAct::Judge { .. }
             | TaskAct::PutAway { .. } => {}
         }
     }

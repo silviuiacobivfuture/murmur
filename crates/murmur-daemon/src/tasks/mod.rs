@@ -5,6 +5,7 @@
 //!   back.
 //! - `around`: who is there, for that.
 //! - `tell`: what happened to tasks, for the agents here, and `lead` for the lead.
+//! - `led`: that an agent leads now or does not any more, and the notes of leads.
 //! - `unmet`: what Plane did not take, for whoever did it.
 //! - `tried`: whether a reviewer tried anything.
 //! - `turns`: how the last turn of agents ended.
@@ -14,6 +15,7 @@
 //! - `plan`: goals, the order of tasks, and what the Human has to say first.
 //! - `program`: whether the command of the project ended well before a task is finished.
 //! - `handover`: what the next worker has to know of the one before.
+//! - `propose`: what agents propose that do not lead, and the answers.
 //! - `resolve`: from what people type to what the log names.
 //!
 //! The engine decides what counts, so nothing here has to be right for the state
@@ -25,9 +27,11 @@ mod flow;
 mod give;
 mod handover;
 mod lead;
+mod led;
 mod levels;
 mod plan;
 mod program;
+mod propose;
 mod resolve;
 mod tell;
 mod tried;
@@ -46,10 +50,11 @@ use std::{
 
 use murmur_core::{Label, MachineId};
 use murmur_proto::{
-    Facts, Mark, RoomSettings, Task, TaskId, TaskInfo, TaskState, TaskWish, Waiting,
+    Facts, Mark, Proposal, RoomSettings, Task, TaskId, TaskInfo, TaskState, TaskWish, Waiting,
 };
 
 pub(crate) use self::{
+    around::asking,
     flow::flows,
     give::act,
     levels::levels,
@@ -147,6 +152,15 @@ fn refused(task: &TaskInfo) -> bool {
 pub(crate) fn open(hub: &Hub, active: &Active) -> Vec<TaskInfo> {
     let tasks = all(hub, active).into_iter().map(|task| task.info);
     tasks.filter(is_listed).collect()
+}
+
+/// What agents propose. Only what waits for an answer, unless `all`.
+pub(crate) fn proposals(active: &Active, all: bool) -> Vec<Proposal> {
+    if !active.engine.has_tasks() {
+        return Vec::new();
+    }
+    let known = active.engine.proposals(all).into_iter();
+    known.map(|(_, proposal)| proposal).collect()
 }
 
 /// Whether agents work free of all this in the project of a task.

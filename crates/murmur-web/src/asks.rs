@@ -69,7 +69,7 @@ impl From<Given> for (Request, Option<Secret>) {
 fn read<T: DeserializeOwned>(body: &[u8], group: fn(T) -> Request) -> Result<Request, WebError> {
     let mut request = group(parse(body)?);
     match &mut request {
-        Request::Room(RoomAsk::Change { from, .. } | RoomAsk::UseTemplate { from, .. })
+        Request::Room(RoomAsk::Change { from, .. } | RoomAsk::UseTemplate { from, .. } | RoomAsk::LeadNotes { from, .. })
         | Request::Change(ChangeAsk::Ask { from, .. })
         | Request::Task(TaskAsk::Act { from, .. } | TaskAsk::Plan { from, .. })
         | Request::Context(ContextAsk::Set { from, .. } | ContextAsk::Propose { from, .. }) => {

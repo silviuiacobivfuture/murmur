@@ -128,3 +128,4 @@
 {"reply":"activity","activity":"moved","id":1,"direction":"sending","what":"file","machine":"desk","name":"a","done":1,"total":2,"failed":false,"picture":null,"set":{"id":9,"at":2,"of":3,"before":10,"total":60}}
 {"reply":"local","place":{"cursor":"all","terminal":null,"keys":{"desktop":"i3","installed":true,"loaded":true,"keys":[],"problem":null,"second":true},"screen":{"settings":{"style":"murmur","progress":true,"boxes":{"spot":"top_right","monitor":"pointer","edge":24},"files":{"spot":"bottom","monitor":"main","edge":8}},"problem":{"code":"c","message":"m","why":"w","fix":"f"}}}}
 {"reply":"plane_accounts","accounts":[{"id":"a1","name":"work","address":"https://plane.example.com","workspace":"w","account":{"id":"p1","name":"Bob"},"rooms":["studio"],"here":true,"machines":["desk"],"problem":null}]}
+{"reply":"lead_notes","notes":[{"by":{"agent":"api","machine":"desk"},"at":5,"text":"x"}]}

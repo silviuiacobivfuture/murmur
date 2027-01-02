@@ -4,6 +4,7 @@ mod act;
 mod flow;
 mod place;
 mod possible;
+mod proposals;
 mod show;
 mod write;
 
@@ -48,6 +49,13 @@ pub async fn run(env: &mut Env, command: Option<Tasks>) -> Outcome {
             let reply = daemon.perform(env, &ask).await?;
             finish(env, &reply, "murmur looks in Plane now.")
         }
+        Tasks::Proposals { all } => proposals::list(env, all).await,
+        Tasks::Answer {
+            proposal,
+            answer,
+            task,
+            why,
+        } => proposals::answer(env, (proposal, answer), task, why).await,
         command => act::run(env, command).await,
     }
 }
@@ -167,9 +175,12 @@ async fn list(env: &mut Env, filter: TaskFilter) -> Outcome {
         }
         // What is wrong was said above.
         None if list.tasks.is_empty() && list.problem.is_some() => "No tasks to show.".into(),
-        None if list.tasks.is_empty() => NONE.into(),
+        None if list.tasks.is_empty() && list.proposals.is_empty() => NONE.into(),
         None => {
             let mut text = show::list(&look, &list.tasks) + "\n";
+            if !list.proposals.is_empty() && !is_filtered {
+                text += &(proposals::section(&look, &list.proposals) + "\n");
+            }
             if list.more {
                 text += "There are more than fit here. Choose a project with --project.\n";
             }

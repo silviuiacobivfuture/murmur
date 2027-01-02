@@ -138,6 +138,10 @@ pub enum Reply {
     PlaneAccounts {
         accounts: Vec<AccountInfo>,
     },
+    /// Answers `RoomAsk::LeadNotes`, those of the present lead first.
+    LeadNotes {
+        notes: Vec<crate::ShownNotes>,
+    },
     /// Answers `Templates`.
     Templates {
         templates: Vec<TemplateInfo>,
@@ -265,6 +269,9 @@ pub struct Status {
     /// Changes that wait for the Human, oldest first.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub changes: Vec<ChangeInfo>,
+    /// What agents propose and nobody answered yet, the oldest first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub proposals: Vec<crate::Proposal>,
     /// Open tasks of all projects.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tasks: Vec<TaskInfo>,

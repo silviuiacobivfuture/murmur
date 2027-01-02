@@ -188,6 +188,31 @@ for work that nobody can undo.
 
 This needs the check `careful`. With the level Strict, you allow and finish each task.
 
+## Proposals of agents
+
+Only the lead and you write tasks. Other agents propose them, and the lead answers:
+
+```
+murmur tasks proposals
+murmur tasks proposals --all
+murmur tasks answer 1a2b3c4d added
+murmur tasks answer 1a2b3c4d joined SHOP-12
+murmur tasks answer 1a2b3c4d refused --why "We have this already"
+```
+
+- `murmur tasks` also shows the proposals that wait.
+- `--all` also shows those that have an answer.
+- `added` makes a task of it. If the proposal is about a task, use `changed`.
+- If you refuse it, say why. The agent reads the reason.
+
+## Write a comment
+
+```
+murmur tasks comment SHOP-12 "The bank is closed on Friday"
+```
+
+A comment stands with the task, and changes nothing else.
+
 ## Change the text of a task
 
 ```

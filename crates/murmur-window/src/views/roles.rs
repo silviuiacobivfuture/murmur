@@ -1,11 +1,9 @@
-//! The main machine, who stands in for it, and where new leads start, as part of
-//! the settings.
+//! The main machine and who stands in for it, as part of the settings.
 
 use eframe::egui::{Align, Layout, Ui};
 use murmur_core::Label;
 use murmur_proto::{Holder, Holding, MachineInfo, Request, Role, RoleFacts, RoleRequest, Status};
 
-use super::begin;
 use crate::{
     action::Action,
     app::App,
@@ -95,24 +93,6 @@ pub fn main(app: &mut App, ui: &mut Ui, status: &Status) {
                  the one that is on the most.";
     role(app, ui, status, Role::Main, about);
     order(app, ui, status);
-}
-
-/// Said while the following is not shown.
-pub fn leads_in_short(status: &Status) -> String {
-    let on = status.roles.lead_on.as_ref();
-    on.map_or("Not known yet".into(), |on| {
-        format!("Start on {}", on.machine)
-    })
-}
-
-/// Where new leads start, and whether that is allowed here.
-pub fn settings(app: &mut App, ui: &mut Ui, status: &Status) {
-    kit::block(ui, |ui| {
-        let about = "Unless you choose another machine when you start one. It need not be the \
-                     main machine.";
-        role(app, ui, status, Role::Lead, about);
-    });
-    kit::block(ui, |ui| begin::settings(app, ui, status));
 }
 
 fn role(app: &mut App, ui: &mut Ui, status: &Status, role: Role, about: &str) {

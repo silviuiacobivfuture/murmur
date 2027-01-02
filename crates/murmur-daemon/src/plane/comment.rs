@@ -24,6 +24,7 @@ pub(super) fn comment(entry: &TaskEntry) -> Option<String> {
             result, checked, ..
         } => format!("{}\n\n{}", result.trim(), checked.trim()),
         TaskAct::GiveBack { missing: text, .. }
+        | TaskAct::Comment { text, .. }
         | TaskAct::Wait { what: text, .. }
         | TaskAct::Stop { why: text, .. }
         | TaskAct::Move { why: text, .. }

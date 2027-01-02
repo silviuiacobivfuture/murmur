@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use murmur_core::{Address, Label, NameCheck, NameError, Named};
-use murmur_proto::{AgentRef, Delivery, Event};
+use murmur_proto::{AgentRef, Delivery, EntryId, Event, LeadGone};
 
 use crate::{Engine, EngineError};
 
@@ -58,6 +58,26 @@ impl Engine {
             let address = engine.address(claude_session)?;
             engine.set_lead(&address, now)?;
             Ok(address)
+        })
+    }
+
+    /// As `enable_lead`, by murmur itself, because the one of `replaces` cannot lead.
+    pub fn start_lead(
+        &mut self,
+        claude_session: &str,
+        title: &str,
+        folder: &Path,
+        (replaces, why): (EntryId, LeadGone),
+        now: u64,
+    ) -> Result<Address, EngineError> {
+        self.transact(now, |engine| {
+            engine.require_owner()?;
+            engine
+                .agents
+                .enable(claude_session, None, Some(title), folder, true, now)?;
+            engine.save_agents()?;
+            engine.free_names(now)?;
+            engine.take_lead(claude_session, replaces, why, true, now)
         })
     }
 

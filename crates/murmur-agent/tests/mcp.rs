@@ -11,7 +11,7 @@ use murmur_proto::{Delivery, Event, MachineVersion, Request, Sender, Versions};
 use serde_json::{Value, json};
 use tokio::io::{BufReader, split};
 
-const TOOLS: [&str; 23] = [
+const TOOLS: [&str; 25] = [
     "status",
     "send",
     "ask_human",
@@ -30,6 +30,8 @@ const TOOLS: [&str; 23] = [
     "template_use",
     "tasks",
     "task_new",
+    "task_answer",
+    "lead_notes",
     "task_plan",
     "task_give",
     "task_move",

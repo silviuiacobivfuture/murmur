@@ -30,7 +30,10 @@ pub(super) async fn handle(
                             .as_ref()
                             .is_none_or(|of| of.eq_ignore_ascii_case(&info.project))
                 });
+                let mut proposals = tasks::proposals(active, closed);
+                proposals.retain(|one| project.is_none() || one.project == project);
                 Ok::<_, DaemonError>(Reply::Tasks(TaskList {
+                    proposals,
                     more: all.len() > murmur_proto::MAX_TASKS,
                     tasks: all.into_iter().take(murmur_proto::MAX_TASKS).collect(),
                     problem: problem(active, plane),

@@ -208,6 +208,8 @@ pub fn summary(names: &Names, item: &Item) -> String {
         | Event::RoleAnswered { .. }
         | Event::RoleClosed { .. }
         | Event::LeadWait { .. }
+        | Event::LeadStep(_)
+        | Event::LeadNotes(_)
         | Event::Phone { .. }
         | Event::PhonePass { .. }
         | Event::Dialog(_)

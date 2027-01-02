@@ -18,7 +18,7 @@ use murmur_proto::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::{chosen, lead, unmet};
+use super::{chosen, lead, led, propose, unmet};
 use crate::{
     DaemonError,
     hub::{Active, Hub, lock, now},
@@ -41,6 +41,12 @@ struct Told {
     /// What Plane did not take.
     #[serde(default)]
     unmet: Vec<EntryId>,
+    /// Proposals, as the lead.
+    #[serde(default)]
+    proposals: Vec<EntryId>,
+    /// Answers to its own ones.
+    #[serde(default)]
+    answers: Vec<EntryId>,
 }
 
 type All = BTreeMap<String, Told>;
@@ -49,7 +55,9 @@ type All = BTreeMap<String, Told>;
 pub(crate) struct News {
     pub(crate) item: Item,
     session: String,
-    told: Told,
+    /// `None` if nothing of it is about tasks.
+    told: Option<Told>,
+    led: Option<led::Told>,
 }
 
 impl News {
@@ -57,9 +65,15 @@ impl News {
     pub(crate) fn confirm(self, hub: &Hub) -> Result<(), DaemonError> {
         lock(&hub.board.woken).insert(self.session.clone(), Instant::now());
         hub.with(|active| {
-            let mut all = load(&active.engine)?;
-            all.insert(self.session, self.told);
-            save(&active.engine, &all)
+            if let Some(told) = self.told {
+                let mut all = load(&active.engine)?;
+                all.insert(self.session.clone(), told);
+                save(&active.engine, &all)?;
+            }
+            match self.led {
+                Some(led) => led::confirm(&active.engine, self.session, led),
+                None => Ok(()),
+            }
         })
     }
 }
@@ -89,7 +103,7 @@ pub(super) fn said(text: &str) -> String {
 
 /// Whether the last thing that happened to a task was done by this agent.
 pub(super) fn is_by(task: &Task, agent: &Address) -> bool {
-    let last = task.steps.last();
+    let last = task.last_step();
     last.is_some_and(|step| step.part != TaskPart::Murmur && step.by.as_ref() == Some(agent))
 }
 
@@ -102,7 +116,7 @@ fn is_moved_by(task: &Task, agent: &Address) -> bool {
 }
 
 pub(super) fn note_of(task: &Task) -> String {
-    let note = task.steps.last().map_or("", |step| step.note.as_str());
+    let note = task.last_step().map_or("", |step| step.note.as_str());
     match note {
         "" => String::new(),
         note => format!(": {}", said(note)),
@@ -200,17 +214,29 @@ fn compare(hub: &Hub, active: &Active, session: &str, told: &Told) -> (Vec<Strin
     let (mut lines, unmet) = unmet::news(engine, &told.unmet, &me, leads);
     let (more, own) = own_news(&tasks, &canonical(&told.own), &me);
     lines.extend(more);
-    let mut lead = Vec::new();
+    let (mut lead, mut proposals) = (Vec::new(), Vec::new());
     // Whoever becomes the lead hears of everything that is not as it should be.
     if leads {
         let (more, all) = lead::news(&tasks, &canonical(&told.lead), &me, &chosen::load(engine));
         lines.extend(more);
         lead = all;
+        let (more, all) = propose::for_lead(engine, &told.proposals);
+        lines.extend(more);
+        proposals = all;
     }
-    (lines, Told { lead, own, unmet })
+    let (more, answers) = propose::answers(engine, &told.answers, &me);
+    lines.extend(more);
+    let told = Told {
+        lead,
+        own,
+        unmet,
+        proposals,
+        answers,
+    };
+    (lines, told)
 }
 
-fn address(engine: &Engine, session: &str) -> Option<Address> {
+pub(super) fn address(engine: &Engine, session: &str) -> Option<Address> {
     let name = engine
         .agents_where(|one| one == session)
         .into_iter()
@@ -252,14 +278,14 @@ pub(crate) fn has_news(hub: &Hub, active: &Active, session: &str) -> bool {
     may_wake(hub, session) && news(hub, active, session, true).is_some()
 }
 
-/// News for an agent, as one message from murmur. It is not in the log.
-pub(crate) fn news(hub: &Hub, active: &Active, session: &str, waking: bool) -> Option<News> {
+/// What is new about tasks, and what it knows then.
+fn about_tasks(hub: &Hub, active: &Active, session: &str) -> Option<(String, Told)> {
     if !hub.board.is_loaded() {
         return None;
     }
     let engine = &active.engine;
     let told = load(engine).ok()?.remove(session).unwrap_or_default();
-    if !engine.has_tasks() && told == Told::default() || waking && !may_wake(hub, session) {
+    if !engine.has_tasks() && told == Told::default() {
         return None;
     }
     let (mut lines, told) = compare(hub, active, session, &told);
@@ -271,7 +297,29 @@ pub(crate) fn news(hub: &Hub, active: &Active, session: &str, waking: bool) -> O
     if more > 0 {
         lines.push(format!("And {more} more. The tool `tasks` lists them all."));
     }
-    let to = address(engine, session)?;
+    let text = format!("News about tasks:\n- {}", lines.join("\n- "));
+    Some((text, told))
+}
+
+/// News for an agent, as one message from murmur. It is not in the log.
+pub(crate) fn news(hub: &Hub, active: &Active, session: &str, waking: bool) -> Option<News> {
+    if waking && !may_wake(hub, session) {
+        return None;
+    }
+    let engine = &active.engine;
+    let me = address(engine, session)?;
+    let led = led::news(engine, session, &me);
+    let tasks = about_tasks(hub, active, session);
+    let texts = [
+        led.as_ref().map(|(text, _)| text.clone()),
+        tasks.as_ref().map(|(text, _)| text.clone()),
+    ];
+    let texts: Vec<_> = texts.into_iter().flatten().collect();
+    if texts.is_empty() {
+        return None;
+    }
+    let (told, led) = (tasks.map(|(_, told)| told), led.map(|(_, led)| led));
+    let to = me;
     let machine = to.machine.clone();
     let id = EntryId {
         author: engine.id(),
@@ -284,7 +332,7 @@ pub(crate) fn news(hub: &Hub, active: &Active, session: &str, waking: bool) -> O
         machine: engine.id(),
         to,
         group: None,
-        text: format!("News about tasks:\n- {}", lines.join("\n- ")),
+        text: texts.join("\n\n"),
         attachments: Vec::new(),
         reply_to: None,
         hops: 0,
@@ -309,5 +357,6 @@ pub(crate) fn news(hub: &Hub, active: &Active, session: &str, waking: bool) -> O
         item,
         session,
         told,
+        led,
     })
 }

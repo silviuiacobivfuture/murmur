@@ -10,11 +10,12 @@ use std::{
 use murmur_core::{Label, MachineId};
 use murmur_engine::Engine;
 use murmur_proto::{
-    Area, EntryId, Failure, NewAgent, RoleFacts, Start, StartInfo, StartRun, StartStep, Starts,
+    Area, EntryId, Failure, LeadGone, NewAgent, RoleFacts, Start, StartInfo, StartRun, StartStep,
+    Starts,
 };
 use tokio::{sync::Notify, time::Instant};
 
-use super::{asleep, claude, desk::Desk, known, watch, wishes::Wish};
+use super::{asleep, claude, desk::Desk, follow, known, watch, wishes::Wish};
 use crate::{
     DaemonError, StartError,
     hub::{lock, now},
@@ -39,6 +40,8 @@ pub(crate) struct State {
     pub(super) able: Mutex<bool>,
     pub(super) folders: Mutex<BTreeMap<MachineId, Vec<String>>>,
     pub(super) seen: Mutex<BTreeMap<MachineId, watch::Seen>>,
+    /// What follows when the lead of a room is gone.
+    pub(super) follow: Mutex<BTreeMap<MachineId, follow::Follow>>,
     pub(super) care: Mutex<HashMap<String, asleep::Care>>,
     pub(super) wishes: Mutex<Vec<Wish>>,
     pub(crate) desk: Desk,
@@ -51,6 +54,8 @@ pub(super) enum What {
     Lead {
         replaces: Option<EntryId>,
         model: Option<String>,
+        /// murmur starts it by itself, because the one before cannot lead.
+        why: Option<LeadGone>,
     },
     New(Box<NewAgent>),
     /// An agent that is offline, in its old conversation.
@@ -86,7 +91,7 @@ pub(super) struct Attempt {
 }
 
 impl Attempt {
-    fn is_running(&self) -> bool {
+    pub(super) fn is_running(&self) -> bool {
         self.over.is_none()
     }
 
@@ -153,6 +158,10 @@ impl State {
             .get(&engine.id())
             .cloned()
             .unwrap_or_default();
+        facts.follows = true;
+        facts.lead_gone = lock(&self.follow)
+            .get(&engine.id())
+            .and_then(follow::Follow::seen);
         let attempts = lock(&self.attempts);
         let chosen = engine.last_lead().map(|lead| lead.chosen);
         let mut leads = attempts.iter().rev();
@@ -306,6 +315,7 @@ impl State {
         let what = What::Lead {
             replaces,
             model: None,
+            why: None,
         };
         attempts.push(Attempt {
             id: String::new(),

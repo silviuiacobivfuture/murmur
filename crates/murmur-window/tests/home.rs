@@ -93,6 +93,7 @@ fn questions_of_another_room_are_answered_there() {
 fn leaderless(is_own: bool) -> State {
     let mut state = office(|other| {
         other.status.roles.leading = Leading::Away {
+            missing: None,
             agent: "docs@desk".parse().unwrap(),
             since: data::now() - 5 * data::MINUTE,
             restartable: false,

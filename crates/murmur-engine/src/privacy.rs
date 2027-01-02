@@ -120,6 +120,7 @@ impl Engine {
             | Event::RoleAnswered { .. }
             | Event::RoleClosed { .. }
             | Event::LeadWait { .. }
+            | Event::LeadNotes(_)
             | Event::Phone { .. }
             | Event::PhonePass { .. }
             | Event::Dialog(_)
@@ -148,6 +149,8 @@ impl Engine {
             | Event::HumanNamed { .. }
             | Event::TeamChanged { .. }
             | Event::Lead { .. }
+            // Guests see who leads.
+            | Event::LeadStep(_)
             | Event::RoomMoved { .. }
             | Event::RoomRenamed { .. }
             | Event::AgentRenamed { .. }

@@ -32,6 +32,7 @@ fn ask_task(status: &mut Status, ask: &TaskAsk) -> Reply {
             let is_in = |task: &TaskInfo| project.as_ref().is_none_or(|key| *key == task.project);
             let tasks = status.tasks.iter().cloned().chain(more);
             return Reply::Tasks(TaskList {
+                proposals: status.proposals.clone(),
                 tasks: tasks.filter(is_in).collect(),
                 more: false,
                 problem: None,

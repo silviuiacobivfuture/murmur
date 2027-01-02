@@ -146,6 +146,8 @@ pub(crate) async fn call(
             "templates" => caller.templates(parse(arguments)?).await,
             "template_use" => caller.template_use(parse(arguments)?).await,
             "tasks" => caller.tasks(parse(arguments)?).await,
+            "task_answer" => caller.task_answer(parse(arguments)?).await,
+            "lead_notes" => caller.lead_notes(parse(arguments)?).await,
             "task_new" => caller.task_new(refusals, parse(arguments)?).await,
             "task_plan" => caller.task_plan(refusals, parse(arguments)?).await,
             "task_give" => caller.task_give(parse(arguments)?).await,

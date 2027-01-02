@@ -1,10 +1,10 @@
 //! What somebody does to a task from here, with the messages that go with it.
 
-use murmur_core::{Address, Recipient, quote};
-use murmur_engine::{Draft, Engine, EngineError, Telling, task_text};
+use murmur_core::{Address, quote};
+use murmur_engine::{Engine, EngineError, Telling};
 use murmur_proto::{AgentRef, Author, NamedAct, Reply, Sender, Task, TaskAct, TaskId, TaskState};
 
-use super::{handover::before, program, resolve::resolve, tried, turns};
+use super::{handover::before, program, propose, resolve::resolve, tried, turns};
 use crate::{
     DaemonError,
     clients::By,
@@ -50,30 +50,6 @@ pub(super) fn check_asked(
     }
 }
 
-/// Whether a new task is only a wish, which then went to the lead.
-pub(super) fn wish_of(
-    engine: &mut Engine,
-    from: &Sender,
-    act: &NamedAct,
-) -> Result<bool, EngineError> {
-    let (Sender::Agent(agent), TaskAct::New { project, .. }) = (from, act) else {
-        return Ok(false);
-    };
-    if engine.is_free_project(project.as_ref()) {
-        return Ok(false);
-    }
-    let own = engine.last_name(engine.id());
-    let lead = engine.lead();
-    let is_lead = lead
-        .as_ref()
-        .is_some_and(|lead| lead.agent == *agent && own.as_ref() == Some(&lead.machine));
-    let Some(lead) = lead.filter(|_| !is_lead) else {
-        return Ok(false);
-    };
-    wish(engine, from, lead, act)?;
-    Ok(true)
-}
-
 /// The task that something was done to, as it is now.
 pub(super) fn shown(hub: &Hub, done: Option<TaskId>) -> Result<Reply, DaemonError> {
     hub.tell(murmur_proto::Activity::HistoryChanged);
@@ -104,10 +80,10 @@ pub(crate) fn act(
     let author = &asked.author;
     let done = hub.update(|engine| {
         check_asked(engine, &from, &asked)?;
-        if wish_of(engine, &from, &act)? {
-            return Ok::<_, DaemonError>(None);
+        let act = propose::instead(engine, author, resolve(engine, act)?, None);
+        if let TaskAct::Judge { .. } = &act {
+            return Ok::<_, DaemonError>(propose::judge(engine, author, act, sure)?);
         }
-        let act = resolve(engine, act)?;
         let id = act.task().cloned();
         let mut tasks = engine.tasks().into_iter();
         let mut task = tasks.find(|task| task.id == id);
@@ -127,53 +103,33 @@ pub(crate) fn act(
         }
         let tell = task.map(|task| telling(engine, &from, &act, &task));
         let tell = tell.unwrap_or_default();
-        let acts = (checked, act.clone());
-        let entry = engine.act_after(author.clone(), acts, sure, tell, now())?;
-        if let Author::Agent(agent) = author {
-            turns::acted(engine, agent)?;
+        let takes = match (&act, author) {
+            (TaskAct::Give { task, to, .. }, Author::Agent(agent)) => {
+                (to.agent == *agent && to.machine == engine.id()).then(|| task.clone())
+            }
+            _ => None,
+        };
+        // What nobody can begin now stays free for others.
+        if takes.is_some() && !engine.may_lead(author) {
+            engine.claim_task(author, act, sure, now())?;
+            turns::acted_by(engine, author)?;
+            return Ok(id);
         }
-        // Whoever gives itself a task needs no message to begin.
-        if let (TaskAct::Give { task, to, .. }, Author::Agent(agent)) = (&act, author)
-            && to.agent == *agent
-            && to.machine == engine.id()
-        {
-            let begin = TaskAct::Begin { task: task.clone() };
+        let is_proposal = matches!(act, TaskAct::Propose { .. });
+        let entry = engine.act_after(author.clone(), (checked, act), sure, tell, now())?;
+        turns::acted_by(engine, author)?;
+        // One agent alone in its room begins at once, or as soon as the task before is done.
+        if let Some(task) = takes {
+            let begin = TaskAct::Begin { task };
             match engine.act_alone(author.clone(), begin, Vec::new(), now()) {
                 Ok(_) | Err(EngineError::Refused(_)) => {}
                 Err(error) => return Err(error.into()),
             }
         }
-        Ok(Some(id.unwrap_or(TaskId::New(entry))))
+        // It is no task yet.
+        Ok((!is_proposal).then(|| id.unwrap_or(TaskId::New(entry))))
     })?;
     shown(hub, done)
-}
-
-/// An agent that does not lead cannot make a task. The lead hears what it wants.
-fn wish(
-    engine: &mut Engine,
-    from: &Sender,
-    lead: Address,
-    act: &NamedAct,
-) -> Result<(), EngineError> {
-    let TaskAct::New { project, draft, .. } = act else {
-        return Err(EngineError::Internal);
-    };
-    let known = engine.room_settings().projects;
-    let mut wanted = known.iter().filter(|one| Some(&one.id) == project.as_ref());
-    let place = wanted.next().map(|one| format!(" for {}", one.key));
-    let place = place.unwrap_or_default();
-    let text = format!(
-        "I propose a task{place}. Create it, add it to another one, or tell me why \
-         not.\n\n{}\n{}",
-        draft.title.trim(),
-        task_text(draft)
-    );
-    let draft = Draft {
-        text,
-        ..Draft::default()
-    };
-    engine.send(from.clone(), &Recipient::Agent(lead), draft, now())?;
-    Ok(())
 }
 
 /// What is said of a task, line by line marked. It comes from Plane or from other

@@ -1,6 +1,6 @@
 //! Log lines about roles, phones, and what Claude Code asked.
 
-use murmur_proto::{Ask, Closed, DialogReply, Event, Item, Role, RoleEnd};
+use murmur_proto::{Ask, Closed, DialogReply, Event, Item, LeadStep, Role, RoleEnd};
 
 use super::{Names, short};
 
@@ -36,6 +36,23 @@ pub(super) fn summary(names: &Names, item: &Item) -> String {
             };
             format!("request {} {how}", short(*request))
         }
+        Event::LeadStep(step) => match step.read() {
+            Ok(LeadStep::Takes { agent, started, .. }) => {
+                let how = if started {
+                    "was started and leads"
+                } else {
+                    "took over the lead"
+                };
+                format!("{agent}@{who} {how}")
+            }
+            Ok(LeadStep::Renamed { agent, .. }) => format!("the lead is called {agent}@{who} now"),
+            Ok(LeadStep::Starts { .. }) => format!("{who} starts a new lead"),
+            Err(_) => String::new(),
+        },
+        Event::LeadNotes(notes) => match notes.read() {
+            Ok(notes) => format!("{}@{who} wrote notes for the next lead", notes.agent),
+            Err(_) => String::new(),
+        },
         Event::LeadWait { .. } => {
             format!("{who} waits for the lead to come back")
         }

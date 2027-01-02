@@ -5,8 +5,8 @@ use std::collections::BTreeSet;
 
 use murmur_proto::{
     AgentRef, Author, Check, FlowRules, Held, Lack, MAX_TASK_NOTE, MAX_TASK_TEXT, MAX_TITLE,
-    MOST_POINTS, ProjectRef, Refused, TASKS_PER_HOUR, TaskAct, TaskDraft, TaskEntry, TaskPart,
-    TaskState, WorkRole, points,
+    MOST_POINTS, PlaneId, ProjectRef, Refused, TASKS_PER_HOUR, TaskAct, TaskDraft, TaskEntry,
+    TaskPart, TaskState, WorkRole, points,
 };
 
 use super::{
@@ -33,29 +33,10 @@ impl Engine {
         };
         let is_free = by_agent.is_some() && self.is_free_project(project.as_ref());
         if by_agent.is_some() && !is_free {
-            if self.present_lead() != by_agent {
-                let (state, who) = (TaskState::ToDo, &[TaskPart::Human, TaskPart::Lead]);
-                return Err(Refused::TaskNotAllowed { state, who }.into());
-            }
+            self.require_lead(&entry.by)?;
             self.require_ready()?;
         }
-        let projects = self.task_projects();
-        match (&project, projects.as_slice()) {
-            (_, []) => {
-                let missing = self.no_tasks_because(true);
-                return Err(missing.unwrap_or(Refused::TasksOff).into());
-            }
-            (None, [only]) => *project = Some(only.id.clone()),
-            (None, several) => {
-                let keys: Vec<_> = several.iter().map(|one| one.key.as_str()).collect();
-                let which = format!("it does not say for which project, {}", keys.join(" or "));
-                return Err(Refused::TaskForm(which).into());
-            }
-            (Some(id), all) if !all.iter().any(|one| one.id == *id) => {
-                return Err(Refused::PlaneProject(id.0.clone()).into());
-            }
-            _ => {}
-        }
+        self.settle_project(project)?;
         let rules = project.as_ref().map(|id| self.room_state().rules_for(id));
         let rules = rules.unwrap_or_default();
         check_draft(draft, rules.has(Check::Ready))?;
@@ -75,6 +56,28 @@ impl Engine {
             return Err(Refused::TaskTooMany(TASKS_PER_HOUR).into());
         }
         entry.free = is_free;
+        Ok(())
+    }
+
+    /// Fills in the project if the room has only one, and refuses one that no agent has.
+    pub(super) fn settle_project(&self, project: &mut Option<PlaneId>) -> Result<(), Refused> {
+        let projects = self.task_projects();
+        match (&project, projects.as_slice()) {
+            (_, []) => {
+                let missing = self.no_tasks_because(true);
+                return Err(missing.unwrap_or(Refused::TasksOff));
+            }
+            (None, [only]) => *project = Some(only.id.clone()),
+            (None, several) => {
+                let keys: Vec<_> = several.iter().map(|one| one.key.as_str()).collect();
+                let which = format!("it does not say for which project, {}", keys.join(" or "));
+                return Err(Refused::TaskForm(which));
+            }
+            (Some(id), all) if !all.iter().any(|one| one.id == *id) => {
+                return Err(Refused::PlaneProject(id.0.clone()));
+            }
+            _ => {}
+        }
         Ok(())
     }
 
@@ -103,12 +106,17 @@ impl Engine {
         })
     }
 
+    /// The one agent of a room leads and works.
+    pub fn is_alone(&self) -> bool {
+        self.own_agents().len() <= 1
+    }
+
     /// Work is handed out only in a room with a lead and somebody who works.
     fn require_ready(&self) -> Result<(), Refused> {
         match self.lacks().first() {
             Some(Lack::Lead) => Err(Refused::RoomNotReady("lead")),
-            Some(Lack::Worker) => Err(Refused::RoomNotReady("worker")),
-            None => Ok(()),
+            Some(Lack::Worker) if !self.is_alone() => Err(Refused::RoomNotReady("worker")),
+            _ => Ok(()),
         }
     }
 
@@ -155,7 +163,8 @@ impl Engine {
                 if entry.act.allowed(view.state).is_none() {
                     return Err(not_allowed(view, &entry.act).into());
                 }
-                if view.fold.plan.is_goal {
+                // One agent can have a goal as a whole, as long as it has no tasks.
+                if view.fold.plan.is_goal && !self.parts(view, all).is_empty() {
                     return Err(Refused::Held(Held::Goal(view.key())).into());
                 }
                 if actor.is_some() && self.is_foreign_task(view) {
@@ -163,6 +172,14 @@ impl Engine {
                 }
                 if actor.is_some() {
                     self.require_ready()?;
+                }
+                if actor.is_some()
+                    && self.present_lead() != actor
+                    && let Some(worker) = view.fold.worker.as_ref().filter(|one| *one != to)
+                {
+                    let worker = self.address_of(worker).map(|one| one.to_string());
+                    let worker = worker.unwrap_or_else(|| "another agent".into());
+                    return Err(Refused::Held(Held::Taken(view.key(), worker)).into());
                 }
                 self.check_role(to, &project, WorkRole::Worker)?;
             }
@@ -259,12 +276,16 @@ impl Engine {
             return wrong("it belongs to another Human".into());
         }
         self.require_agent(&address)?;
+        let leads = role == WorkRole::Worker && self.present_lead().as_ref() == Some(agent);
+        if leads && !self.is_alone() {
+            return Err(Refused::Held(Held::LeadFree).into());
+        }
         match self.project_of(agent) {
             Some(own) if own.id == project.id => {}
             Some(own) => return wrong(format!("it works in {}, not in {}", own.key, project.key)),
             None => return wrong("it has no project".into()),
         }
-        match self.roles_of(agent).contains(&role) {
+        match leads || self.roles_of(agent).contains(&role) {
             true => Ok(()),
             false => wrong(format!("it does not have the role {}", role.word())),
         }
@@ -301,7 +322,7 @@ fn check_size(draft: &TaskDraft) -> Result<(), Refused> {
 }
 
 /// Only what no list could show. The tools check how it is written.
-fn check_draft(draft: &TaskDraft, is_checked: bool) -> Result<(), Refused> {
+pub(super) fn check_draft(draft: &TaskDraft, is_checked: bool) -> Result<(), Refused> {
     let title = draft.title.trim();
     let count = title.chars().count();
     if title.is_empty() {
@@ -338,6 +359,7 @@ fn check_texts(act: &TaskAct, rules: &FlowRules) -> Result<(), Refused> {
             (&[why], "it does not say why")
         }
         TaskAct::Unclear { what, .. } => (&[what], "it does not say what is not clear"),
+        TaskAct::Comment { text, .. } => (&[text], "the comment is empty"),
         // Without a text it waits no longer.
         TaskAct::Wait { what, .. } => (&[what], ""),
         TaskAct::Give { note, .. } => (&[note], ""),

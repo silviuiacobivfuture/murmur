@@ -1,5 +1,5 @@
 // The page of the shown room: an overview, its agents, tasks, people, machines, what it is
-// for, where new leads start, networks, storage, its name, and leaving it.
+// for, who leads, networks, storage, its name, and leaving it.
 
 // Opens a dialog of /more.js.
 const openRooms = (name, ...more) => withScript(lazy, (made) => openWithPin(made[name](...more)));
@@ -21,7 +21,7 @@ function roomPage() {
       ['people', 'USERS_THREE', 'People', () => lateView(shareScript, 'peoplePart'), peopleWords()],
       ['machines', 'LAPTOP', 'Machines and phones', machinesPart, machineWords()],
       ['about', 'FILE', 'What it is for', textsPart, oneLine((roomNow().purpose || {}).text || '', 80) || 'Nothing written yet'],
-      ['leads', 'DESKTOP', 'New leads', leadSettings, rolesNow().home ? `Start on ${rolesNow().home.machine}` : 'Not known yet'],
+      ['leads', 'CROWN', 'The lead', leadSettings, state.status.lead ? `${at(state.status.lead)} leads` : 'Nobody leads'],
       ['nets', 'PLUGS', 'Networks', netSettings, netWords()],
       ['storage', 'FILES', 'Storage', storagePart, storageWords()],
       ['name', 'STACK', 'Name and leaving', namePart, `Its name is ${room}`],

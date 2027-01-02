@@ -162,9 +162,22 @@ impl Engine {
             *key = self.board.known_key(*act, task.as_ref());
             return self.write_entry(None, &entry, now);
         }
+        if let TaskAct::Propose {
+            project,
+            draft,
+            about,
+        } = &mut entry.act
+        {
+            self.check_proposal(&entry.by, project, draft, about.as_ref())?;
+            return self.write_entry(None, &entry, now);
+        }
         let own = self.id();
         let mut begun = None;
         let mut latest = self.board.people.last_choice().map(|at| at.0);
+        if let TaskAct::Judge { .. } = &entry.act {
+            self.check_judge(&entry)?;
+            return self.write_entry(latest, &entry, now);
+        }
         if let TaskAct::New { .. } = &entry.act {
             self.check_new(&mut entry, now)?;
         } else {

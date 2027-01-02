@@ -11,8 +11,8 @@ pub use order::Order;
 
 use crate::{
     AgentRef, Altered, Author, Change, Closed, ContextEvent, Dialog, DialogReply, GuestAct,
-    NamedSubagent, NetId, Packed, PhoneId, Role, RoleEnd, RoomPatch, Settled, Share, Talk,
-    TaskEntry, TeamPatch, Template, UpdateAnswer,
+    LeadNotes, LeadStep, NamedSubagent, NetId, Packed, PhoneId, Role, RoleEnd, RoomPatch, Settled,
+    Share, Talk, TaskEntry, TeamPatch, Template, UpdateAnswer,
 };
 
 /// After this many messages between agents without a Human, one must approve.
@@ -388,6 +388,10 @@ pub enum Event {
         /// The entry that came of it, if it was one.
         entry: Option<EntryId>,
     },
+    /// What murmur did about a lead that was gone. Machines before 0.9 keep it without effect.
+    LeadStep(Packed<LeadStep>),
+    /// By the machine of an agent that leads, or that led until now.
+    LeadNotes(Packed<LeadNotes>),
 }
 
 #[cfg(test)]

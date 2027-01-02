@@ -411,9 +411,10 @@ Some things can be done by only one machine or agent at a time.
 | Machine | a key for each room, name, version | its Human; the owner can remove it | log; its present state in `Facts` |
 | Main machine | the only one that serves the page, and who stands in for it | its Human | `Event::Main` |
 | Room | ID, name, owner, net, password | owner | log, `session.json` |
-| Where new leads start | one of the owner's machines, not always the main one | owner | `Event::LeadPlace` |
+| Where new leads start | the machine that is offered first | owner | `Event::LeadPlace` |
 | Agent | name, folder, policy, state | its Human | its machine; live list to the others |
-| Lead | the one agent that leads a room | owner | `Event::Lead` |
+| Lead | the one agent that leads a room | owner; their machines if it is gone | `Event::Lead`, `Event::LeadStep` |
+| Notes of the lead | what the next lead needs | each lead its own | `Event::LeadNotes` |
 | Room settings | texts, language, approval, tasks | owner | log |
 | Role | worker, reviewer, both or none | owner | log |
 | Project of an agent | none or one, of the owner's agents only | owner; the lead among those of the room | log |
@@ -488,13 +489,31 @@ before the page's own script and says why that one did not start.
   comes first. If somebody stands in, it becomes a signpost. Its restart within 2
   minutes changes nothing.
 
-**Where new leads start** is only a place, so nothing has to be given back. While that
-machine is away, the main machine stands in if it is the owner's and in the room, else
-the owner's next one. If it leaves, the place is the founder again, or the owner's
-machine with the lowest key.
+**Where new leads start** (`Event::LeadPlace`) is only the machine that is offered first when the
+Human starts a lead. Nothing that murmur does by itself depends on it.
 
-**Lead.** The first agent of a room becomes it, once. After that only the Human
-chooses. If it is gone, no other agent follows, and none gets its name.
+**Lead.** A room always has one (0.9). A room that is created on a machine that may start agents
+starts its first lead at once (`start/follow.rs`, `first`), one time. Else the first agent becomes
+it. After that the Human chooses, or a machine of the owner puts another one in its place:
+
+- `start/gone.rs` says since when the lead is gone and why (`LeadGone`): its machine is away, its
+  Claude is closed or stuck, its account is at its limit, or it stopped with an error. The
+  machine that looks must have been awake and on the net for all of `lead_takes` (3 minutes), so
+  a laptop that wakes up takes nothing. All times are measured on the own clock.
+- All machines of the owner that can be reached must see the same (`RoleFacts::lead_gone`, for
+  the same choice). If one of them reaches the lead, nothing happens.
+- `start/rule.rs` is the whole decision, without any input or output. Each machine works it out
+  alone and acts only for itself. The order: an agent that murmur started to lead before, a new
+  Claude, a free agent, and else the words about what is missing (`LeadLack`).
+- **Never two starts for one absence.** The machine writes `LeadStep::Starts` into the log
+  first, waits `lead_settles`, and starts only if its entry is the first one. What it began is in
+  memory only, so after a restart it starts nobody a second time. At most 3 in one hour.
+- `LeadStep::Takes` names the choice of the Human that it follows (`after`) and the lead that it
+  replaces. The latest one after the latest choice counts on every machine, in whatever order
+  the entries come. So a split net ends with the same lead for all, and the Human always wins.
+  Only the machine of an agent can write it, and only a machine of the owner.
+- The one that leads no more hears it as news from murmur, and writes `lead_notes`. The notes of
+  the last leads are entries of their own (`Event::LeadNotes`), not part of a conversation.
 
 | Lead | Becomes | When |
 |---|---|---|
@@ -503,6 +522,7 @@ chooses. If it is gone, no other agent follows, and none gets its name.
 | Away | Waiting | the Human waits |
 | Away, Waiting | Starting | the Human starts it again, or a new one on any machine that allows that |
 | Away, Waiting | Here | the Human chooses another agent |
+| Away | Starting, Here | after 3 minutes murmur starts one, or gives the lead to a free agent |
 | Starting | Here | the new one reports in, and gets a handover |
 | Starting | Away | 90 seconds of silence. The reason is shown |
 
@@ -525,7 +545,7 @@ The handover comes from the log of that machine and marks what agents wrote. It 
 made before the new one is chosen, as it tells what the old one was doing. Claude Code
 moves text of a hook with more than 10,000 characters to a file, so it has at most
 7,000 bytes. The old
-conversation stays where it was. The old lead is told in the Human's name
+conversation stays where it was. murmur tells the old lead
 that it does not lead any more, once it is there again.
 
 **What it may do.** This is so for each Claude that murmur starts. It runs in Claude Code's
@@ -1799,6 +1819,19 @@ Off until a room has a Plane, tasks turned on, and an agent with a project. Agen
 named by labels. All of them share one account of murmur's own, not one for each role.
 
 `TaskAct::allowed` is the table of who may do what. `tests/rules.txt` has all of it.
+What the table cannot say is in `board/may.rs` (0.9):
+
+- Only the lead and the Human create tasks and goals, or change what they say. The engine refuses
+  all others with `task.lead_only`, on the machine that writes and on each one that reads.
+- The lead holds no task (`lead.no_tasks`), except when it is the only agent of the room
+  (`is_alone`). If an agent becomes the lead, its tasks go back to "To do".
+- A claim is a `Give` of a worker to itself, with `Begin` in the same step. It counts only for a
+  task that nobody has. If two machines claim at the same moment, the first entry in the log
+  counts, and the other agent hears `task.taken`.
+- `TaskAct::Propose` is no task. `board/proposals.rs` folds proposals beside the tasks, and nothing
+  of them goes to Plane. `TaskAct::Judge` answers one, by the lead or the Human, and the first
+  answer counts. An agent can have 10 without an answer.
+
 
 | From | To | By |
 |---|---|---|

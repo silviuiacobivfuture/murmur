@@ -24,6 +24,7 @@ mod handover;
 mod history;
 mod humans;
 mod kinds;
+mod leads;
 mod log;
 mod members;
 mod messages;
@@ -54,8 +55,8 @@ mod waiting;
 mod why;
 
 pub use board::{
-    AgentSeen, BACK_MILLIS, Due, FlowRoom, LEAD_AWAY, Look, SILENT_MILLIS, Seats, Seen, Telling,
-    Unmet, due, flow, may_review, task_text, text_mark,
+    AgentSeen, BACK_MILLIS, Due, FlowRoom, Judging, LEAD_AWAY, Look, SILENT_MILLIS, Seats, Seen,
+    Telling, Unmet, due, flow, may_review, task_text, text_mark,
 };
 pub use clean::Storage;
 pub use engine::{Engine, MAX_FILES, RoomId};

@@ -178,7 +178,7 @@ fn is_sure(hub: &Hub) -> bool {
     since.elapsed() >= hub.board.timing().own_net
 }
 
-fn asking(active: &Active) -> Vec<Address> {
+pub(crate) fn asking(active: &Active) -> Vec<Address> {
     let engine = &active.engine;
     let open = engine.questions().into_iter().chain(engine.dialogs());
     let who = open.filter_map(|item| {

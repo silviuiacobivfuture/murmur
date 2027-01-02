@@ -85,6 +85,7 @@ fn away(since: u64, restartable: bool) -> Status {
         since,
         restartable,
         failure: None,
+        missing: None,
     })
 }
 

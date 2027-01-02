@@ -14,7 +14,7 @@ pub fn possible(task: &TaskInfo) -> String {
     let is_refused = task.marks.iter().any(is_refused);
     let is_unmade = |mark: &Mark| matches!(mark, Mark::Refused { unmade: true, .. });
     let is_unmade = task.marks.iter().any(is_unmade);
-    let acts: [(&str, NamedAct); 10] = [
+    let acts: [(&str, NamedAct); 11] = [
         (
             "put-away",
             TaskAct::PutAway {
@@ -75,6 +75,13 @@ pub fn possible(task: &TaskInfo) -> String {
             TaskAct::Unclear {
                 task: to(),
                 what: text(),
+            },
+        ),
+        (
+            "comment",
+            TaskAct::Comment {
+                task: to(),
+                text: text(),
             },
         ),
         (

@@ -97,8 +97,8 @@ impl<'a> Past<'a> {
         );
         if let Some(lead) = &self.lead {
             out += &format!(
-                "Until now {} led. Its own conversation is not part of this: what it did, thought \
-                 or was told in its terminal is known only there.\n",
+                "Until now {} led. Its own conversation is not part of this. What it wrote down \
+                 for you is in its notes.\n",
                 self.address(&(lead.machine, lead.agent.clone()))
             );
         }

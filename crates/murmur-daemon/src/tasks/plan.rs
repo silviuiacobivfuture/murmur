@@ -3,10 +3,11 @@
 
 use murmur_core::Address;
 use murmur_engine::{Engine, EngineError};
-use murmur_proto::{Author, Planned, Reply, Sender, TaskAct, TaskId, TaskPlan};
+use murmur_proto::{Planned, Reply, Sender, TaskAct, TaskId, TaskPlan};
 
 use super::{
-    give::{Asked, check_asked, shown, wish_of},
+    give::{Asked, check_asked, shown},
+    propose,
     resolve::{find, resolve},
     turns,
 };
@@ -43,11 +44,14 @@ pub(crate) fn plan(
         check_asked(engine, from, &asked)?;
         let task = match task {
             Planned::New(act) => {
-                if wish_of(engine, from, &act)? {
-                    return Ok::<_, DaemonError>(None);
-                }
-                match resolve(engine, act)? {
+                let act = resolve(engine, act)?;
+                match propose::instead(engine, &asked.author, act, Some(&plan)) {
                     act @ TaskAct::New { .. } => Planned::New(act),
+                    act @ TaskAct::Propose { .. } => {
+                        engine.act(asked.author.clone(), act, None, sure, now())?;
+                        turns::acted_by(engine, &asked.author)?;
+                        return Ok::<_, DaemonError>(None);
+                    }
                     _ => return Err(EngineError::Internal.into()),
                 }
             }
@@ -55,9 +59,7 @@ pub(crate) fn plan(
         };
         let plan = known(engine, plan)?;
         let id = engine.plan_task(&asked.author, task, plan, sure, now())?;
-        if let Author::Agent(agent) = &asked.author {
-            turns::acted(engine, agent)?;
-        }
+        turns::acted_by(engine, &asked.author)?;
         Ok(Some(id))
     })?;
     shown(hub, done)

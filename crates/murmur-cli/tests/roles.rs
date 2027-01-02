@@ -129,7 +129,7 @@ async fn asking_moves_nothing_and_says_where_to_accept() {
     }
     let mut world = World::new();
     world.run(&["lead"], daemon(with_roles(), vec![])).await;
-    assert!(world.out.text().contains("New leads on  desk  this one"));
+    assert!(!world.out.text().contains("New leads on"));
 }
 
 #[tokio::test]

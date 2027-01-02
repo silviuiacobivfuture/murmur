@@ -248,6 +248,7 @@ mod tests {
             since: 7,
             restartable: false,
             failure: None,
+            missing: None,
         };
         assert_eq!(leaderless(away), Some((7, waits(7).what)));
         for leading in [

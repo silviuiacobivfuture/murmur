@@ -3,7 +3,7 @@
 use murmur_core::{Policy, show_command};
 use murmur_proto::{
     ApprovalOf, Ask, Change, ContextEnd, ContextEvent, DialogReply, EntryId, Event, Finisher,
-    Order, PastKind, Preset, Role, RoomPatch, UpdateAnswer,
+    LeadStep, Order, PastKind, Preset, Role, RoomPatch, UpdateAnswer,
 };
 
 use crate::Engine;
@@ -141,6 +141,17 @@ impl Engine {
             Event::Lead { machine, agent } => {
                 said(Agent, format!("made {agent}@{} the lead", name(*machine)))
             }
+            Event::LeadStep(step) => match step.read().ok()? {
+                LeadStep::Takes { agent, started, .. } => {
+                    let how = match started {
+                        true => "started as the new lead",
+                        false => "took over as the lead",
+                    };
+                    said(Agent, format!("let {agent} lead, which {how}"))
+                }
+                LeadStep::Starts { .. } => said(Agent, "began to start a new lead"),
+                LeadStep::Renamed { .. } => None,
+            },
             Event::PolicySet {
                 machine,
                 agent,

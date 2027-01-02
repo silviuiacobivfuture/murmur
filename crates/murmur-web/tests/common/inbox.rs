@@ -230,6 +230,7 @@ pub fn play(state: &str, world: &mut World) -> bool {
             });
             for (_, office) in &mut world.elsewhere {
                 office.status.roles.leading = Leading::Away {
+                    missing: None,
                     agent: "docs@laptop".parse().unwrap(),
                     since: now() - 5 * MINUTE,
                     restartable: false,

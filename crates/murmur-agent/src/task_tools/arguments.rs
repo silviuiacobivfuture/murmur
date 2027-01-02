@@ -98,7 +98,7 @@ pub(crate) struct TaskNewArguments {
     /// At most 3 questions that only the Human can answer, and without which the work could be for nothing. Nobody begins it before the answers
     #[serde(default)]
     pub(super) questions: Vec<QuestionArguments>,
-    /// The key of a task to write again with these texts, instead of a new one. Only by the lead
+    /// The key of a task to write again with these texts, instead of a new one. From any agent but the lead it is a proposal
     #[serde(default)]
     pub(super) rewrite: Option<String>,
     /// Repeats exactly the same after it was refused, because the refusal is wrong here
@@ -124,6 +124,10 @@ pub(crate) struct TaskGiveArguments {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub(super) enum Step {
+    /// By a worker of its project: you take a task that nobody has, and begin it now
+    Claim,
+    /// By anybody: something to know about it. It changes nothing else
+    Comment,
     /// By its worker: it is done, and somebody else should look at it
     Finished,
     /// Something else has to happen first
@@ -150,7 +154,7 @@ pub(crate) struct TaskMoveArguments {
     /// Such as SHOP-12
     pub(super) task: String,
     pub(super) to: Step,
-    /// Everybody can read it in Plane. Finished: what somebody can do now, without files or code. Waiting: what for. Give back: everything that is missing. Else the reason. Not for accept and goes_on
+    /// Everybody can read it in Plane. Finished: what somebody can do now, without files or code. Waiting: what for. Comment: what to know. Give back: everything that is missing. Else the reason. Not for accept, goes_on and claim
     #[serde(default)]
     pub(super) text: String,
     /// Only for finished: how you checked it yourself, and what the reviewer should look at. No paths and no agent@machine, since this is in Plane too: send those to the reviewer with `send`, before you finish

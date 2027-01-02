@@ -3,10 +3,14 @@
 
 use murmur_core::{Address, Label};
 use murmur_engine::{Engine, Lead};
-use murmur_proto::{AgentStatus, EntryId, Leading, RoleFacts, Start};
+use murmur_proto::{EntryId, LeadGone, Leading, RoleFacts, Start};
 use tokio::time::Instant;
 
-use super::{State, summary};
+use super::{
+    State,
+    gone::{Sign, why},
+    summary,
+};
 use crate::{
     DaemonError,
     house::House,
@@ -19,29 +23,12 @@ const WAITED: &str = "waited";
 /// What this machine saw of the present choice.
 pub(super) struct Seen {
     chosen: EntryId,
-    /// Since when it is gone: by the steady clock, and for display.
-    gone: Option<(Instant, u64)>,
+    /// Since when it cannot lead: by the steady clock, and for display.
+    gone: Option<(Instant, u64, LeadGone)>,
+    /// Its last sign of life.
+    sign: Option<Sign>,
     /// What screens were told last.
     shown: Leading,
-}
-
-/// Whether the one who was chosen is there. `None` if this machine cannot tell.
-fn is_here(hub: &Hub, engine: &Engine, lead: &Lead) -> Option<bool> {
-    let is_own = lead.machine == engine.id();
-    // Without a network, others are not reachable, but that says nothing.
-    let is_on_net = hub.network.client().is_none() || lock(&hub.active_net).is_some();
-    if !is_own && !is_on_net {
-        return None;
-    }
-    let agents = match is_own {
-        true => engine.agents(),
-        false if !lock(&hub.links).contains_key(&lead.machine) => return Some(false),
-        false => engine.agents_on(lead.machine),
-    };
-    let is_it = |agent: &murmur_proto::AgentInfo| {
-        agent.name == lead.agent && agent.status != AgentStatus::Offline
-    };
-    Some(engine.is_member(lead.machine) && agents.iter().any(is_it))
 }
 
 /// Looks at the lead, tells screens if something changed, and returns
@@ -55,26 +42,29 @@ pub(super) fn look(house: &House, hub: &Hub) -> Instant {
         };
         summary::tidy(&mut active.engine)?;
         let engine = &active.engine;
-        let here = is_here(hub, engine, &lead);
-        if here == Some(true) && engine.waits_since() != waited(engine)? {
+        let mut all = lock(&hub.fleet.starts.seen);
+        let seen = all.entry(engine.id()).or_insert_with(|| Seen::new(&lead));
+        if seen.chosen != lead.chosen {
+            *seen = Seen::new(&lead);
+        }
+        let why = why(hub, active, &lead, &mut seen.sign, &house.timing);
+        if let Ok(Some(why)) = &why {
+            let (since, wall) = match seen.gone {
+                Some((since, wall, _)) => (since, wall),
+                None => (Instant::now(), now()),
+            };
+            seen.gone = Some((since, wall, why.clone()));
+            let asks = since + house.timing.missing;
+            if asks > Instant::now() {
+                due = due.min(asks);
+            }
+        } else {
+            seen.gone = None;
+        }
+        drop(all);
+        if why == Ok(None) && engine.waits_since() != waited(engine)? {
             let json = serde_json::to_vec(&engine.waits_since());
             engine.set_setting(WAITED, &json.unwrap_or_default())?;
-        }
-        {
-            let mut all = lock(&hub.fleet.starts.seen);
-            let seen = all.entry(engine.id()).or_insert_with(|| Seen::new(&lead));
-            if seen.chosen != lead.chosen {
-                *seen = Seen::new(&lead);
-            }
-            if here == Some(false) {
-                let (since, _) = *seen.gone.get_or_insert((Instant::now(), now()));
-                let asks = since + house.timing.missing;
-                if asks > Instant::now() {
-                    due = due.min(asks);
-                }
-            } else {
-                seen.gone = None;
-            }
         }
         let shown = leading(house, hub, active);
         let mut all = lock(&hub.fleet.starts.seen);
@@ -98,6 +88,7 @@ impl Seen {
         Self {
             chosen: lead.chosen,
             gone: None,
+            sign: None,
             shown: Leading::Here,
         }
     }
@@ -106,6 +97,14 @@ impl Seen {
 fn waited(engine: &Engine) -> Result<Option<u64>, DaemonError> {
     let stored = engine.setting(WAITED)?;
     Ok(stored.and_then(|json| serde_json::from_slice(&json).ok()?))
+}
+
+/// Since when, and why, the chosen one cannot lead, as far as this machine can tell.
+pub(super) fn gone(hub: &Hub, engine: &Engine, lead: &Lead) -> Option<(Instant, LeadGone)> {
+    let all = lock(&hub.fleet.starts.seen);
+    let seen = all.get(&engine.id())?;
+    let (since, _, why) = seen.gone.clone().filter(|_| seen.chosen == lead.chosen)?;
+    Some((since, why))
 }
 
 /// How the lead is doing, for screens. The Human is asked only after
@@ -127,15 +126,26 @@ pub(crate) fn leading(house: &House, hub: &Hub, active: &Active) -> Leading {
             machine: machine.clone(),
         };
     }
-    if is_here(hub, engine, &lead) == Some(true) {
+    // It may have come back since the last look.
+    if matches!(why(hub, active, &lead, &mut None, &house.timing), Ok(None))
+        && !is_stuck(hub, engine, &lead)
+    {
         return Leading::Here;
     }
-    let State { seen, .. } = &hub.fleet.starts;
+    let State { seen, follow, .. } = &hub.fleet.starts;
     let gone = lock(seen)
         .get(&engine.id())
         .filter(|seen| seen.chosen == lead.chosen)
-        .and_then(|seen| seen.gone);
-    let Some((_, since)) = gone.filter(|(since, _)| since.elapsed() >= house.timing.missing) else {
+        .and_then(|seen| seen.gone.clone());
+    let lasts = |(since, _, why): &(Instant, u64, LeadGone)| {
+        // One that is there can go on by itself, such as after an error.
+        let limit = match why {
+            LeadGone::MachineAway | LeadGone::Closed | LeadGone::Left => house.timing.missing,
+            LeadGone::Limit | LeadGone::Failed(_) | LeadGone::Stuck => house.timing.lead_takes,
+        };
+        since.elapsed() >= limit
+    };
+    let Some((_, since, _)) = gone.filter(lasts) else {
         return Leading::Here;
     };
     let Some(machine) = engine.last_name(lead.machine) else {
@@ -164,7 +174,15 @@ pub(crate) fn leading(house: &House, hub: &Hub, active: &Active) -> Leading {
         since,
         restartable,
         failure,
+        missing: lock(follow)
+            .get(&engine.id())
+            .and_then(|follow| follow.missing(lead.chosen)),
     }
+}
+
+/// Only the look that saw its signs of life knows this.
+fn is_stuck(hub: &Hub, engine: &Engine, lead: &Lead) -> bool {
+    gone(hub, engine, lead).is_some_and(|(_, why)| why == LeadGone::Stuck)
 }
 
 /// What the Human's machines say that are there now, this one first.

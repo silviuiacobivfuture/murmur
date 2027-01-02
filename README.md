@@ -325,13 +325,14 @@ murmur requests accept 3f9c2a-7
 
 ### Continue when the lead is gone
 
-When the Claude of the lead ends, murmur asks you what to do. You can start a new lead, which gets a
-summary of the open work. It opens in a window on that machine, and needs a PIN. Allow it once on the
-machine where the lead starts:
+A room always has a lead. If the lead is gone for 3 minutes, another agent takes over by itself, or
+murmur starts a new one. It continues from the notes of the old one. To let murmur start one, set a
+PIN and allow it once on a machine:
 
 ```
+murmur pin set
 murmur agents allow-start on
-murmur lead --start desk
+murmur lead
 ```
 
 ### Work with another person

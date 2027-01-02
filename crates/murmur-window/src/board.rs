@@ -10,7 +10,8 @@ use std::{
 
 use murmur_core::Label;
 use murmur_proto::{
-    Failure, PlaneAsk, ProjectInfo, Reply, Request, Task, TaskAsk, TaskInfo, TaskState,
+    Failure, PlaneAsk, ProjectInfo, Reply, Request, RoomAsk, Sender, ShownNotes, Task, TaskAsk,
+    TaskInfo, TaskState,
 };
 
 pub use self::marks::{Marked, Why, marked, marks, refusal, why_risky};
@@ -82,6 +83,8 @@ pub(crate) enum Asked {
     /// The task with this key.
     Task(String),
     Closed,
+    /// What the leads wrote down.
+    LeadNotes,
     Plane(Wish),
     /// The way of work of all projects.
     Flows,
@@ -113,6 +116,9 @@ pub struct Board {
     pub marked: Option<String>,
     pub listed: Listed,
     pub closed: Option<Closed>,
+    /// The proposal that is being refused, and why.
+    pub refusing: Option<(String, String)>,
+    pub lead_notes: Option<Result<Vec<ShownNotes>, Failure>>,
     /// The task that is open.
     pub key: Option<String>,
     pub task: Option<Task>,
@@ -217,6 +223,16 @@ impl App {
         }
     }
 
+    pub(crate) fn read_lead_notes(&mut self) {
+        let ask = RoomAsk::LeadNotes {
+            from: Sender::User,
+            text: None,
+        };
+        if let Some(id) = self.link.ask(Request::Room(ask)) {
+            self.board.asked.insert(id, Asked::LeadNotes);
+        }
+    }
+
     /// Asks about Plane. The request holds the key, so it is kept nowhere.
     pub(crate) fn ask_plane(&mut self, wish: Wish, ask: PlaneAsk) {
         self.board.setup.failure = None;
@@ -262,6 +278,11 @@ impl App {
             }
             (Asked::Flows, Ok(_)) => {}
             (Asked::Flows, Err(failure)) => board.flows.failure = Some(failure),
+            (Asked::LeadNotes, Ok(Reply::LeadNotes { notes })) => {
+                board.lead_notes = Some(Ok(notes));
+            }
+            (Asked::LeadNotes, Ok(_)) => {}
+            (Asked::LeadNotes, Err(failure)) => board.lead_notes = Some(Err(failure)),
             (Asked::Closed, Ok(Reply::Tasks(list))) => {
                 let closed = list.tasks.into_iter().filter(|task| !task.state.is_open());
                 board.closed = Some((closed.collect(), list.problem));

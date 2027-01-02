@@ -284,7 +284,7 @@ async fn an_agent_is_told_at_its_start_and_then_only_what_changed() {
     println!("{news}");
     for part in [
         "You are maker@desk in the room home. You are its lead.",
-        "You lead, so you plan.",
+        "You lead, so you plan, and hold no task yourself.",
         "As a reviewer",
         "You have no open task now.",
         "| Hello",

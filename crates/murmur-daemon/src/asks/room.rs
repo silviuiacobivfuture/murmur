@@ -1,6 +1,7 @@
 //! How a room works: its texts, templates, and which approval setting counts.
 
-use murmur_proto::{Reply, RoomAsk, Template, TemplateFrom};
+use murmur_engine::EngineError;
+use murmur_proto::{Reply, RoomAsk, Sender, Template, TemplateFrom};
 
 use crate::{
     DaemonError, changes,
@@ -15,6 +16,19 @@ pub(super) fn handle(hub: &Hub, ask: RoomAsk, by: &By) -> Result<Reply, DaemonEr
         RoomAsk::Why { from, to } => {
             let verdict = hub.with(|active| active.engine.why(&from, &to))?;
             Ok(Reply::Why(verdict))
+        }
+        RoomAsk::LeadNotes { from, text } => {
+            let notes = hub.update(|engine| {
+                if let Some(text) = text {
+                    let Sender::Agent(agent) = &from else {
+                        return Err(EngineError::NotEnabled);
+                    };
+                    let claude = engine.session_named(agent).ok_or(EngineError::NotEnabled)?;
+                    engine.write_lead_notes(&claude, &text, now())?;
+                }
+                Ok(engine.lead_notes())
+            })?;
+            Ok(Reply::LeadNotes { notes })
         }
         RoomAsk::Templates => Ok(Reply::Templates {
             templates: hub.with(|active| Ok::<_, DaemonError>(active.engine.templates()))?,

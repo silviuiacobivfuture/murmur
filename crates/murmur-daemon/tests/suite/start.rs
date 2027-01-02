@@ -65,7 +65,7 @@ async fn a_new_one_takes_over_on_another_machine() {
     let told = |items: &[murmur_proto::Item]| {
         items.iter().any(|item| {
             matches!(&item.event, Event::Message(message)
-                if message.from == Sender::User && message.text.contains("lead@beta is"))
+                if message.text.contains("lead@beta leads"))
         })
     };
     let wait = async {

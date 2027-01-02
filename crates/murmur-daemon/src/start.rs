@@ -4,7 +4,8 @@
 //! agents may start, and `begin` starts one: with a window, which `desk` opens, or in
 //! the background. `claude` runs Claude Code. `joined` makes the new one an agent, or
 //! the lead. `known` remembers which ones murmur started, `asleep` wakes them, and
-//! `watch` tells how the present lead is doing.
+//! `watch` tells how the present lead is doing. `gone` says whether it can still lead,
+//! `rule` who follows, and `follow` makes that so.
 
 mod allowing;
 mod asks;
@@ -12,11 +13,14 @@ mod asleep;
 mod begin;
 mod claude;
 mod desk;
+mod follow;
+mod gone;
 mod joined;
 mod known;
 mod open;
 mod options;
 mod places;
+mod rule;
 mod run;
 mod state;
 pub(crate) mod summary;
@@ -37,6 +41,7 @@ pub(crate) use self::{
     asleep::hook_ended,
     begin::{check_open, require_pin},
     claude::letters,
+    follow::wants_first,
     joined::handover,
     open::{Open, claude_with, open_ones},
     places::forget as forget_folders,
@@ -83,6 +88,7 @@ pub(crate) async fn run(house: Arc<House>) {
                 note_folders(&house, &room.hub);
             }
             due = due.min(watch::look(&house, &room.hub));
+            due = due.min(follow::look(&house, &room.hub));
             due = due.min(asleep::look(&house, &room.hub));
         }
         tokio::select! {
@@ -144,6 +150,7 @@ pub(crate) fn check_start(
         what: What::Lead {
             replaces,
             model: None,
+            why: None,
         },
         window: false,
     };

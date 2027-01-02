@@ -43,7 +43,7 @@ You need the PIN also for these actions:
 
 - allow a tool
 - look at the work of an agent
-- move the main machine, or the machine where new leads start
+- move the main machine
 - start an agent or a lead, or allow that on a machine
 - open another machine with a key of murmur, or let an agent run a command there
 - see or change the settings of another machine. See `murmur docs afar`

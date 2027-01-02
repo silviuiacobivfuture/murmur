@@ -13,7 +13,7 @@ use murmur_engine::{
 use murmur_proto::{Author, Mark, Sender, Task, TaskAct, TaskPart, TaskState};
 use tokio::time::sleep;
 
-use super::{around::Around, chosen, give, resolve::agent_ref, tried};
+use super::{around::Around, chosen, give, led, resolve::agent_ref, tried};
 use crate::{
     DaemonError,
     house::House,
@@ -62,6 +62,7 @@ fn look(hub: &Hub) -> Result<(), DaemonError> {
         // Whoever waits for news was told that there is none.
         hub.changed();
     }
+    led::note(hub)?;
     let has_tasks = hub.with(|active| {
         let engine = &active.engine;
         Ok::<_, DaemonError>(engine.has_tasks() || !engine.tasks().is_empty())
@@ -235,7 +236,7 @@ fn step(engine: &Engine, task: &Task, due: Due) -> Option<Step> {
 /// Whether murmur took a task from an agent only because that was away, and it
 /// is there again.
 fn is_back(task: &Task, seen: &Seen) -> bool {
-    let was_away = task.steps.last().is_some_and(|step| {
+    let was_away = task.last_step().is_some_and(|step| {
         step.part == TaskPart::Murmur && step.state == TaskState::ToDo && !step.note.is_empty()
     });
     let is_there = |worker: &AgentSeen| worker.fits && worker.look != Look::Away;

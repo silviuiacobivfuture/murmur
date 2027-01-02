@@ -66,7 +66,28 @@ async fn no_tool_can_do_what_needs_the_human() {
             json!({"task": "SHOP-1", "to": "accept", "tried": [TRIED]}),
         ),
     ];
-    for to in ["waiting", "cannot", "give_back", "later", "to_do", "cancel"] {
+    calls.extend([
+        ("task_move", json!({"task": "SHOP-1", "to": "claim"})),
+        (
+            "task_answer",
+            json!({"proposal": "1a2b3c4d", "answer": "added"}),
+        ),
+        (
+            "task_answer",
+            json!({"proposal": "1a2b3c4d", "answer": "joined", "task": "SHOP-1"}),
+        ),
+        ("lead_notes", json!({})),
+        ("lead_notes", json!({"text": "Ann wants cards first."})),
+    ]);
+    for to in [
+        "comment",
+        "waiting",
+        "cannot",
+        "give_back",
+        "later",
+        "to_do",
+        "cancel",
+    ] {
         let text = "Lipsesc prețurile de la furnizor.";
         calls.push((
             "task_move",
@@ -114,6 +135,52 @@ async fn no_tool_can_do_what_needs_the_human() {
         arguments[more] = "1234".into();
         assert!(client.call("ask_change", arguments).await.1, "{more}");
     }
+}
+
+#[tokio::test]
+async fn an_answer_to_a_proposal_says_enough() {
+    let (fake, mut client) = shopping().await;
+    for wrong in [
+        json!({"proposal": "1a2b3c4d", "answer": "refused"}),
+        json!({"proposal": "1a2b3c4d", "answer": "joined"}),
+        json!({"proposal": "1a2b3c4d", "answer": "forgotten"}),
+    ] {
+        let (text, failed) = client.call("task_answer", wrong).await;
+        assert!(failed, "{text}");
+    }
+    assert!(work(&fake).is_empty());
+    let text = "Avem deja lista asta în altă parte.";
+    let refuse = json!({"proposal": "1a2b3c4d", "answer": "refused", "text": text});
+    assert!(!client.call("task_answer", refuse).await.1);
+    let said = work(&fake);
+    assert_eq!(
+        *act(&said[0]).0,
+        TaskAct::Judge {
+            proposal: "1a2b3c4d".into(),
+            verdict: murmur_proto::Judged::Refused,
+            task: None,
+            note: text.into(),
+        }
+    );
+}
+
+/// What a worker writes is no task, and what the lead writes is one.
+#[tokio::test]
+async fn only_the_lead_writes_a_task_and_others_propose_it() {
+    let (fake, mut client) = shopping().await;
+    fake.state().work.lead = "reviewer@laptop".parse().ok();
+    let (text, failed) = client.call("task_new", good()).await;
+    assert!(!failed && text.contains("lead"), "{text}");
+    fake.state().work.lead = "builder@desk".parse().ok();
+    let (text, failed) = client.call("task_new", good()).await;
+    assert!(!failed, "{text}");
+    let all = work(&fake);
+    let acts: Vec<_> = all.iter().map(|one| act(one).0).collect();
+    assert!(
+        matches!(acts[0], TaskAct::Propose { about: None, .. }),
+        "{acts:?}"
+    );
+    assert!(matches!(acts[1], TaskAct::New { .. }), "{acts:?}");
 }
 
 #[tokio::test]

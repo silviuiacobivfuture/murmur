@@ -4,7 +4,7 @@
 use murmur_core::{Address, Label, MachineId, Recipient};
 use murmur_proto::{EntryId, Event, Item, Question, Sender};
 
-use crate::{Draft, Engine, EngineError, Lead, engine::MAX_TEXT, members::Moment};
+use crate::{Draft, Engine, EngineError, Lead, engine::MAX_TEXT, leads::Choice, members::Moment};
 
 /// Longest reason, and longest answer to choose from.
 pub(crate) const MAX_REASON: usize = 4 * 1024;
@@ -28,6 +28,17 @@ impl Chosen {
             chosen: EntryId { author, sequence },
             machine: self.machine,
             agent: self.agent.clone(),
+            at: self.at.0.millis,
+        }
+    }
+}
+
+impl From<(Moment, &Choice)> for Chosen {
+    fn from((at, choice): (Moment, &Choice)) -> Self {
+        Self {
+            at,
+            machine: choice.machine,
+            agent: choice.agent.clone(),
         }
     }
 }
@@ -140,13 +151,6 @@ impl Engine {
         })
     }
 
-    pub(crate) fn note_lead(&mut self, at: Moment, machine: MachineId, agent: &Label) {
-        if self.lead.as_ref().is_none_or(|now| now.at < at) {
-            let agent = agent.clone();
-            self.lead = Some(Chosen { at, machine, agent });
-        }
-    }
-
     /// The agent that coordinates the others, while there is one.
     pub fn lead(&self) -> Option<Address> {
         let chosen = self.lead.as_ref()?;
@@ -178,7 +182,8 @@ impl Engine {
         agent: Label,
         now: u64,
     ) -> Result<(), EngineError> {
-        let replaced = self.lead.as_ref().map(|chosen| chosen.at.0);
+        // Later than all that murmur did by itself, or that would count again.
+        let replaced = self.board.people.choices.last().map(|at| at.0);
         self.transact(now, |engine| {
             engine.record_over(replaced, Event::Lead { machine, agent }, now)?;
             // The name goes with the role.
@@ -187,8 +192,8 @@ impl Engine {
     }
 
     /// Follows an agent here that was enabled or has a new name. The first one
-    /// of a room becomes the lead by itself, but only once: when that
-    /// one is gone, the Human decides who follows.
+    /// of a room becomes the lead by itself, but only once: who follows that one is
+    /// for `take_lead` and the Human.
     pub(crate) fn follow_lead(
         &mut self,
         old: Option<&Label>,
@@ -203,8 +208,10 @@ impl Engine {
             .lead
             .as_ref()
             .is_some_and(|chosen| chosen.machine == own && Some(&chosen.agent) == old);
-        let renamed = was_this && old != Some(new);
-        if renamed || self.lead.is_none() {
+        if was_this && old != Some(new) {
+            return self.rename_lead(new.clone(), now);
+        }
+        if self.lead.is_none() {
             self.choose(own, new.clone(), now)?;
         }
         Ok(())

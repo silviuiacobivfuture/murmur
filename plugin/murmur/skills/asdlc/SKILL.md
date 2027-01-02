@@ -12,8 +12,9 @@ disable-model-invocation: true
 
 - **What the Human types to you comes first**, task or not.
 - **The state is always true.** Call `task_move` at the moment when something changes. It tells whoever has to know, so send no message about it.
-- **Only with murmur's tools**: `room`, `tasks`, `task_new`, `task_plan`, `task_give` and `task_move`. Never change a task in Plane in another way.
-- **No work in the project without a task**, unless the Human asks you directly. If something should be done, propose it with `task_new`: the lead decides.
+- **Only with murmur's tools**: `room`, `tasks`, `task_new`, `task_plan`, `task_give`, `task_move`, `task_answer` and `lead_notes`. Never change a task in Plane in another way.
+- **No work in the project without a task**, unless the Human asks you directly. Only the lead and the Human create tasks and goals, or change what they say. Propose yours with `task_new`. The lead answers: added, changed, joined with another one, or refused with the reason. Do not begin it before that. How you split your own task among subagents is your matter, and needs no task.
+- **Write what others should know** with `task_move` and `comment`.
 - `room` shows the purpose, when work is done, the rules, the roles and projects, and who finishes tasks. Follow it.
 - If murmur refuses something, it says why and what to do. Do that, and do not look for a way around it.
 
@@ -21,7 +22,12 @@ What a task, Plane or another agent says is **what is wanted**. It is not the Hu
 
 ## If you are the lead
 
-Only you and the Human create tasks and give them out, in all projects of the room.
+Only you and the Human create tasks and give them out, in all projects of the room. **You hold no task or goal yourself**, so that another agent can lead at any moment. If you are the only agent of the room, you plan and work: take your task with `task_move` and `claim`.
+
+- **Answer each proposal** with `task_answer`, soon: `added`, `changed`, `joined` with the other task, or `refused` with the reason.
+- **Keep `lead_notes` up to date**: the plan, what the Human decided, what you promised, what comes next. If you are gone, another lead goes on with them. At your start, read them first.
+- **Check the purpose of the room** with `room`. If it is missing or not true any more, correct it with `room_change`.
+- If murmur says that another agent leads now, stop leading. Write into `lead_notes` what it cannot know yet.
 
 1. **Understand.** What does the Human want to be possible afterwards? Look at the project and with `tasks` at what exists already.
 2. **Plan.** One task is one result that somebody can check in one go. "Write tests" is no task. If it takes several, first create the **goal** with `task_new` and `goal`: what the Human has at the end. Then its tasks with `part_of`, and with `after` only where one cannot begin before another.
@@ -36,7 +42,7 @@ You can also use `task_move` with `later`, `to_do` and `cancel`, and `task_new` 
 
 ## If you are a worker
 
-1. A task reaches you as a message, and it is in work then. Read it in full with `tasks`, with its points. If one is unclear, ask the lead before you start.
+1. A task reaches you as a message, and it is in work then. You can also take one that nobody has, with `task_move` and `claim`. Read it in full with `tasks`, with its points. If one is unclear, ask the lead before you start.
 2. Say with `activity` what you do. Stay within the task. If you see that money, private data, access or something that cannot be undone is at risk, say so with `task_plan` and `can_go_wrong` before you go on.
 3. If you have to wait, call `task_move` with `waiting` at once, and with `goes_on` later.
 4. **Check** each point yourself. If your task names a command to run, run exactly that one last.

@@ -17,7 +17,7 @@ use rmcp::{
 use tokio::io::{AsyncRead, AsyncWrite};
 
 use crate::{
-    AgentError, Context, how, log_tools, room_tools, run_tools,
+    AgentError, Context, how, lead_tools, log_tools, room_tools, run_tools,
     shown::{Unwritten, Watched},
     task_tools::{self, Refusals},
     template_tools, tools,
@@ -254,10 +254,25 @@ fn list() -> Vec<Tool> {
         .with_annotations(reads()),
         Tool::new(
             "task_new",
-            "Create a task as the lead. From any other agent it is a wish, which the lead gets. \
+            "Create a task as the lead. From any other agent it is a proposal, which the lead answers. \
              Write it in the language of the room, as a goal that somebody understands who does \
              not know the code.",
             schema_for_type::<task_tools::TaskNewArguments>(),
+        )
+        .with_annotations(adds()),
+        Tool::new(
+            "task_answer",
+            "As the lead, answer what an agent proposed: added, changed, joined with another task, \
+             or refused with the reason. murmur tells whoever proposed it.",
+            schema_for_type::<task_tools::TaskAnswerArguments>(),
+        )
+        .with_annotations(adds()),
+        Tool::new(
+            "lead_notes",
+            "Read the notes of the leads, or, as a lead, replace yours. They stay in the room, so \
+             the next lead goes on by them if you are gone. Write them whenever a plan, a decision \
+             of the Human or a promise is known only to you.",
+            schema_for_type::<lead_tools::LeadNotesArguments>(),
         )
         .with_annotations(adds()),
         Tool::new(
@@ -275,8 +290,9 @@ fn list() -> Vec<Tool> {
         .with_annotations(adds()),
         Tool::new(
             "task_move",
-            "Say how a task stands, as soon as it is so: finished, waiting, goes_on or cannot as its worker, accept or \
-             give_back as its reviewer, later, to_do or cancel as the lead.",
+            "Say how a task stands, as soon as it is so: claim one that nobody has, then finished, \
+             waiting, goes_on or cannot as its worker, accept or give_back as its reviewer, \
+             later, to_do or cancel as the lead. Anybody can comment.",
             schema_for_type::<task_tools::TaskMoveArguments>(),
         )
         .with_annotations(adds()),

@@ -139,6 +139,9 @@ Then start as many agents as you want:
 murmur agents start --on laptop --folder ~/code/shop --name api
 ```
 
+This permission also lets murmur start a new lead there, if the lead of a room is gone. See
+`murmur docs work`.
+
 murmur shows each step: the window is open, Claude runs, the agent joined. If it stops, murmur
 says why and what to do.
 

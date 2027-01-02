@@ -6,6 +6,7 @@
 
 mod board;
 mod layout;
+mod notes;
 mod past;
 mod people;
 mod talk;
@@ -25,6 +26,8 @@ pub struct Lead {
     pub chosen: EntryId,
     pub machine: MachineId,
     pub agent: Label,
+    /// When it was signed, in Unix milliseconds.
+    pub at: u64,
 }
 
 impl Engine {
@@ -58,7 +61,7 @@ impl Engine {
         Some(at.millis.min(received))
     }
 
-    /// Open tasks of the Human and what became of them, who works on what, what
+    /// Notes of earlier leads, open tasks, proposals, tasks of the Human and what became of them, who works on what, what
     /// waits for the Human, messages under way, the last results and decisions,
     /// and projects, in at most `limit` bytes. What agents wrote is marked as theirs
     /// and never as an instruction. It says that the conversation before is not
@@ -71,7 +74,9 @@ impl Engine {
         let past = Past::read(self, limit)?;
         let tasks = tasks::Tasks::find(&past);
         let sections = [
+            notes::notes(self),
             board::section(self),
+            notes::proposals(self),
             tasks.section(&past),
             people::agents(&past, &tasks),
             people::waiting(&past),

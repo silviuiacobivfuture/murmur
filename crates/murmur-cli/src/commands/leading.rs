@@ -4,7 +4,9 @@
 use std::path::PathBuf;
 
 use murmur_core::{Address, Label};
-use murmur_proto::{Holding, Leading, NewAgent, Request, Role, RoleFacts, Status};
+use murmur_proto::{
+    Holding, Leading, NewAgent, Reply, Request, Role, RoleFacts, RoomAsk, Sender, Status,
+};
 use serde_json::json;
 
 use super::{Outcome, finish, roles, starting};
@@ -15,10 +17,13 @@ use crate::{
     error::exit,
     look::{Look, Tone},
     refused::Refused,
-    text::clean,
+    text::{clean, clean_lines, indent},
 };
 
 pub async fn run(env: &mut Env, args: Lead) -> Outcome {
+    if args.notes {
+        return notes(env).await;
+    }
     if args.on.is_some() {
         return place(env, args.on).await;
     }
@@ -28,6 +33,37 @@ pub async fn run(env: &mut Env, args: Lead) -> Outcome {
     let mut daemon = Daemon::connect(env).await?;
     let status = daemon.status().await?;
     choose(env, &mut daemon, &status, args).await
+}
+
+/// What the next lead goes on by, if this one is gone.
+async fn notes(env: &mut Env) -> Outcome {
+    let mut daemon = Daemon::connect(env).await?;
+    let ask = Request::Room(RoomAsk::LeadNotes {
+        from: Sender::User,
+        text: None,
+    });
+    let Reply::LeadNotes { notes } = daemon.request(env, &ask).await? else {
+        return Err(CliError::UnexpectedReply);
+    };
+    if env.json {
+        env.print_json(&json!({ "notes": notes }))?;
+        return Ok(exit::OK);
+    }
+    let look = env.look();
+    let shown = notes.iter().map(|one| {
+        let title = format!("{} wrote at {}", one.by, look.time(one.at));
+        format!(
+            "{}{}\n",
+            look.heading(&title),
+            indent(&clean_lines(&one.text), 2, None)
+        )
+    });
+    let text = match notes.is_empty() {
+        true => "No lead wrote notes yet. A lead writes down what the next one needs.".into(),
+        false => shown.collect::<Vec<_>>().join("\n"),
+    };
+    env.print(&text)?;
+    Ok(exit::OK)
 }
 
 /// Asks that new leads start on a machine, or shows where they do.
@@ -130,7 +166,7 @@ pub async fn allow_start(
     let done = match allowed {
         true => format!(
             "You can start agents on {this} from any of your machines now, and from \
-             your phone."
+             your phone. If the lead of a room is gone, murmur starts a new one there by itself."
         ),
         false => format!("Your other machines cannot start a Claude on {this} any more."),
     };

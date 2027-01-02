@@ -50,9 +50,23 @@ pub const ENTRIES: &[Explanation] = &[
         &["There is nothing to do. When the main machine is back, it asks for the role."],
     ),
     entry(
-        "lead.away",
-        "Nobody leads this room now. murmur never chooses a new lead without you.",
+        "lead.no_tasks",
+        "The lead plans the work and holds no task, so that another agent can lead at any moment.",
         &[
+            "Give the task to an agent with the role worker.",
+            "If the lead is the only agent of the room, it can also work.",
+        ],
+    ),
+    entry(
+        "lead.not_leading",
+        "Only an agent that leads, or that led before, writes notes for the next lead.",
+        &["Send what you know to the lead instead."],
+    ),
+    entry(
+        "lead.away",
+        "Nobody leads this room now. murmur gives the lead to another agent after three minutes, or starts a new one. If it cannot do that, it says what is missing.",
+        &[
+            "Run `murmur lead`. It says what is missing.",
             "Choose another agent with `murmur lead <agent@machine>`.",
             "Start a new one with `murmur lead --start <machine>`.",
             "If you know that it comes back, run `murmur lead --wait`.",

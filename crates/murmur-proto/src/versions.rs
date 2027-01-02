@@ -68,6 +68,8 @@ impl Event {
             | Self::ChangeAnswered { .. }
             | Self::AgentNamed { .. }
             | Self::LeadWait { .. }
+            | Self::LeadStep(_)
+            | Self::LeadNotes(_)
             // An end of access must never wait. To use it, a request has to pass first.
             | Self::Shared { .. }
             | Self::GuestDid { .. }

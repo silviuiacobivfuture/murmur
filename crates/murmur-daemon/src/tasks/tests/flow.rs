@@ -128,22 +128,34 @@ async fn under_ask_the_human_sees_the_task_first() {
 async fn only_the_lead_makes_tasks_and_others_ask_it() {
     let (a, b, _plane) = shop(timing()).await;
     let wished = b.act(agent("api"), new("Customers can pay by card")).await;
-    assert_eq!(wished.unwrap(), Reply::Done);
+    assert!(wished.is_ok());
     let told = a.woken("s-one").await;
     assert!(
-        told.contains("I propose a task") && told.contains("pay by card"),
+        told.contains("proposes") && told.contains("task_answer") && told.contains("pay by card"),
         "{told}"
     );
     assert!(a.status().await.tasks.is_empty());
     let key = made(&a, "Customers can pay by card").await;
     b.until("it is known", |s| !s.tasks.is_empty()).await;
-    assert_eq!(
-        code(b.act(agent("api"), give(&key)).await),
-        "task.not_allowed"
-    );
     // What only murmur knows, nobody can claim.
-    let begin = TaskAct::Begin { task: key };
+    let begin = TaskAct::Begin { task: key.clone() };
     assert_eq!(code(b.act(agent("api"), begin).await), "task.not_allowed");
+    let edit = TaskAct::Edit {
+        task: key.clone(),
+        draft: TaskDraft {
+            title: "Customers can pay by letter".into(),
+            why: "Some have no card.".into(),
+            done_when: "A letter pays an order.".into(),
+            not: String::new(),
+        },
+    };
+    assert!(b.act(agent("api"), edit).await.is_ok());
+    let told = a.woken("s-one").await;
+    assert!(told.contains("pay by letter"), "{told}");
+    // To take what nobody has is no order to somebody else.
+    b.act(agent("api"), give(&key)).await.unwrap();
+    a.until_task(TaskState::InWork).await;
+    assert!(a.status().await.tasks[0].title.contains("by card"));
 }
 
 #[tokio::test(flavor = "multi_thread")]

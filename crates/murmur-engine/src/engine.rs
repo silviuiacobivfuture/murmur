@@ -19,6 +19,7 @@ use crate::{
     conversation::Talks,
     dialogs::Dialogs,
     history::History,
+    leads::Leads,
     log::Pending,
     log::id_of,
     members::Members,
@@ -62,6 +63,7 @@ pub struct Engine {
     pub(crate) nets: Nets,
     pub(crate) names: Names,
     pub(crate) lead: Option<Chosen>,
+    pub(crate) leads: Leads,
     pub(crate) roles: Roles,
     pub(crate) phones: Phones,
     pub(crate) dialogs: Dialogs,
@@ -135,6 +137,7 @@ impl Engine {
             nets: Nets::default(),
             names: Names::default(),
             lead: None,
+            leads: Leads::default(),
             roles: Roles::default(),
             phones: Phones::default(),
             dialogs: Dialogs::default(),
@@ -313,6 +316,7 @@ impl Engine {
                 | Event::ConversationRemoved { .. }
                 | Event::UpdateAnswered { .. }
                 | Event::AgentNamed { .. }
+                | Event::LeadNotes(_)
                 | Event::Task(_)
                 | Event::Context(_)
                 | Event::Altered(_)

@@ -8,7 +8,7 @@ use murmur_proto::{ProjectInfo, Request, Status, TaskAsk, TaskInfo, TaskState, T
 mod plane;
 
 use self::plane::{age, plane_problem};
-use super::{home, home_rows, no_tasks, way};
+use super::{home, home_rows, no_tasks, task_proposals, way};
 use crate::{
     action::Action,
     app::{App, View},
@@ -154,13 +154,17 @@ fn list(app: &mut App, ui: &mut Ui, status: &Status, project: Option<&str>) {
         overlays::failure_lines(ui, failure);
     }
     let has_overview = project.is_none() && app.board.listed == Listed::Open;
-    if listed.is_empty() && !has_overview {
+    let proposes = app.board.listed == Listed::Open && task_proposals::any(status, project);
+    if listed.is_empty() && !has_overview && !proposes {
         return no_tasks::none(app, ui, true, status.tasks.len());
     }
     kit::column(ui, "tasks", theme::WIDEST, |ui| {
         ui.spacing_mut().item_spacing.y = 8.0;
         if has_overview {
             way::overview(app, ui);
+        }
+        if proposes {
+            task_proposals::show(app, ui, status, project);
         }
         if listed.is_empty() {
             no_tasks::none(app, ui, true, 0);

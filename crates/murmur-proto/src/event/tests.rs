@@ -120,6 +120,15 @@ fn the_newest_kinds_keep_their_numbers() {
     ];
     let kinds: Vec<_> = new.iter().map(|event| encode(event).unwrap()[0]).collect();
     assert_eq!(kinds, (32..43).collect::<Vec<u8>>());
+    let leads = [
+        Event::LeadStep(Packed::raw(String::new())),
+        Event::LeadNotes(Packed::raw(String::new())),
+    ];
+    let kinds: Vec<_> = leads
+        .iter()
+        .map(|event| encode(event).unwrap()[0])
+        .collect();
+    assert_eq!(kinds, [51, 52]);
     let start = Order::Start {
         folder: None,
         replaces: None,

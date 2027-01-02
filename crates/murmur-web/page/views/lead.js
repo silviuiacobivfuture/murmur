@@ -6,7 +6,7 @@ const mayStart = (machine) => Boolean(roleFacts(machine) && roleFacts(machine).s
 function cannotStart(machine) {
   if (!machine.online) return `${machine.name} is offline.`;
   if (!roleFacts(machine)) return `${machine.name} needs a newer murmur.`;
-  return mayStart(machine) ? null : `${machine.name} does not allow it yet.${` Allow it once in ${machine.is_this ? 'the room, under “New leads”' : `Machines, on the page of ${machine.name}, under “Start agents”`}.`}`;
+  return mayStart(machine) ? null : `${machine.name} does not allow it yet.${` Allow it once in ${machine.is_this ? 'the room, under “The lead”' : `Machines, on the page of ${machine.name}, under “Start agents”`}.`}`;
 }
 
 const isLeaderless = () => rolesNow().leading.state === 'away';
@@ -23,7 +23,8 @@ function leadCard({ leading }, room) {
   return block({ key: 'lead', class: 'ask-card' },
     cardTitle('CROWN', waits ? 'plain' : 'warn', waits ? 'You are waiting for the lead' : 'The lead is away',
       `${at(agent)}${since ? ` · for ${span(since)}` : ''}`),
-    note('It leads the work of this room: it splits up tasks and gathers the results. Your other agents go on with what they have, but nobody leads them. You decide what to do.'),
+    note('It leads the work of this room: it splits up tasks and gathers the results. Your other agents go on with what they have, but nobody leads them. After 3 minutes, murmur gives the lead to another one by itself. You can also decide now.'),
+    leading.missing && h('div', { key: 'missing', class: 'notice warn', role: 'status' }, h('h3', { class: 'strong' }, 'murmur found nobody to lead'), note(leading.missing)),
     leading.failure && h('div', { key: 'failure', class: 'notice bad', role: 'alert' },
       h('h3', { class: 'strong' }, 'The last start did not work'), failureLines(leading.failure)),
     leaderChoices(leading, waits, room));
@@ -55,7 +56,7 @@ function leaderChoices({ agent, restartable }, waits, room) {
         kind: 'lead', path: 'lead', agent: to, body: { agent: address(to) },
       }))
       : button('Choose another', null, { icon: 'CROWN', blocked: 'No other agent of yours is running' }),
-    others.length ? 'One of your running agents leads from now on, besides its own work.' : 'No other agent of yours is running now.'),
+    others.length ? 'One of your running agents leads from now on. Its tasks go back to To do.' : 'No other agent of yours is running now.'),
     beginView(agent, !restartable, reason));
 }
 
@@ -103,7 +104,7 @@ function beginView(gone, isMain, reason) {
     others);
 }
 
-const START_MEANS = 'When the lead is gone, you can then start a new Claude there from any screen, also from your phone. It uses your Claude plan. Nothing starts without you.';
+const START_MEANS = 'If the lead is gone for 3 minutes, murmur then starts a new one there by itself, at most 3 in an hour. This needs a PIN for the room. A new room also gets its first lead this way. You can start agents there from any screen, also from your phone. It uses your Claude plan.';
 
 const allowStart = (allowed) => act({ kind: 'allow', path: 'allow', allowed, body: { allowed } });
 

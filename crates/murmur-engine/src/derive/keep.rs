@@ -45,8 +45,8 @@ impl Engine {
             | Event::Reason { message, .. } => {
                 self.history.add_about(*message, id, weight);
             }
-            // It was carried out when it arrived.
-            Event::Order { .. } => self.history.add_useless(id, weight),
+            // It was carried out when it arrived, or newer ones replace it.
+            Event::Order { .. } | Event::LeadNotes(_) => self.history.add_useless(id, weight),
             // `Board::kept` says for how long. One that cannot be read may be about
             // an open task.
             Event::Task(entry) if entry.read().is_ok() => self.history.add_useless(id, weight),

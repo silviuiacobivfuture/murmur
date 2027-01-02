@@ -222,6 +222,7 @@ pub fn show(rows: &mut Rows, status: &Status) {
         since,
         restartable,
         failure,
+        missing,
     } = &status.roles.leading
     {
         let gone = format!("The lead {agent} is gone for {}", rows.look.since(*since));
@@ -235,6 +236,10 @@ pub fn show(rows: &mut Rows, status: &Status) {
                 clean(&failure.fix)
             );
             rows.text(Tone::Bad, 2, &text);
+        }
+        if let Some(missing) = missing {
+            let text = format!("murmur found nobody to lead. {}", clean(missing));
+            rows.text(Tone::Warn, 2, &text);
         }
         if *restartable {
             let restart = format!("`murmur agents restart {agent}` starts the same one again.");

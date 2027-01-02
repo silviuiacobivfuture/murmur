@@ -7,27 +7,35 @@ use murmur_proto::{
     Check, Finisher, Lack, RoomSettings, Status, TaskInfo, TaskState, Work, WorkRole,
 };
 
-use crate::{frame, overview};
+use crate::{
+    frame, overview,
+    task_tools::{is_alone, waiting},
+};
 
 /// For the list of tasks, in bytes.
 pub(crate) const TASKS: usize = 1_200;
 /// For the keys of all projects, in bytes.
 const PROJECTS: usize = 130;
 
-const LEAD: &str = "You lead, so you plan. Only you and the Human create tasks and give them out. \
+const LEAD: &str = "You lead, so you plan, and hold no task yourself. Only you and the Human create \
+    tasks or change what they say. Answer each proposal with `task_answer`. \
     Split what the Human wants into tasks with one result each, which somebody can check in one \
     go. Look with `tasks` whether it exists already, create it with `task_new`, and give it with \
     `task_give` to one free worker of the same project. Technical hints go into the note, never \
     into the task. If one is stuck, act: ask, give it to another agent, or make it smaller. When \
     all is done, report to the Human: what is possible now, what is not, and what only they can \
     decide.";
-const WORKER: &str = "As a worker you do one task at a time. It reaches you as a message, and \
-    murmur marks it as begun. Say with `activity` what you do, and stay within the task. Say with \
+/// One agent alone in its room leads and works.
+const ALONE: &str = "You are the only agent here, so you plan and work. Create the tasks with \
+    `task_new`, and take one at a time with `task_move` and `claim`. Once another agent is here, \
+    it gets the tasks, and you hold none.";
+const WORKER: &str = "As a worker you do one task at a time. It reaches you as a message, or \
+    you take one that nobody has with `claim`. Say with `activity` what you do, and stay within the task. Say with \
     `task_move` how it stands, at the moment when that is true: `waiting` with what for, \
     `goes_on` once that is there, `finished` with what is possible now and how you checked it, \
     or `cannot` with the reason. Never end your turn without one of these, and never call \
     something finished that you did not check. Without a task, do no work in the project, unless \
-    the Human asks you directly. Propose it with `task_new` instead.";
+    the Human asks you directly. Propose it with `task_new` instead: the lead answers.";
 const REVIEWER: &str = "As a reviewer you try the real result yourself, against the task's \"done \
     when\" and the room's \"done means\". The report alone is no proof. Then call `task_move`: \
     `give_back` with everything that is missing, the most important first, or";
@@ -162,6 +170,9 @@ fn work(status: &Status, me: &Address) -> Option<String> {
         return Some(format!("Your project: {}.", frame::key(key)));
     }
     let mut out = match roles(own) {
+        _ if is_lead && settings.tasks && !is_alone(status) => {
+            "You lead, so you get no task, whatever your roles are.".into()
+        }
         roles if !roles.is_empty() => format!("Your roles: {roles}."),
         _ if is_lead => "You lead, and have no other role.".into(),
         _ => "You have no role, so you get no tasks.".into(),
@@ -209,8 +220,9 @@ fn steps(status: &Status, me: &Address) -> Option<String> {
         return None;
     }
     let mut said = Vec::new();
+    let is_alone = is_lead && is_alone(status);
     if is_lead {
-        said.push(LEAD.to_owned());
+        said.push(if is_alone { ALONE } else { LEAD }.to_owned());
     }
     // Without a project no task ever reaches it.
     let own = work_of(settings, me);
@@ -218,7 +230,7 @@ fn steps(status: &Status, me: &Address) -> Option<String> {
     let rules = rules.map(|key| settings.rules_of(key));
     let rules = rules.filter(|rules| !rules.is_off());
     let has = |role| rules.is_some() && own.is_some_and(|own| own.roles.contains(&role));
-    if has(WorkRole::Worker) {
+    if has(WorkRole::Worker) && (!is_lead || is_alone) {
         said.push(WORKER.into());
     }
     let checks = |check| rules.as_ref().is_some_and(|rules| rules.has(check));
@@ -261,7 +273,14 @@ fn tasks(status: &Status, me: &Address) -> Option<String> {
     if open.iter().any(is_mine) {
         lines += ANSWER;
     }
-    (!lines.is_empty()).then(|| format!("Open tasks that need you:\n{lines}"))
+    let proposed = is_lead
+        .then(|| waiting(&status.proposals, &status.settings))
+        .flatten()
+        .unwrap_or_default();
+    match lines.is_empty() {
+        true => (!proposed.is_empty()).then_some(proposed),
+        false => Some(format!("{proposed}Open tasks that need you:\n{lines}")),
+    }
 }
 
 #[cfg(test)]

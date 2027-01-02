@@ -102,8 +102,11 @@ pub struct Lead {
     /// Ask no more about the one that is gone until it was back
     #[arg(long)]
     pub wait: bool,
+    /// Show what leads wrote down for the next one
+    #[arg(long, conflicts_with_all = ["agent", "start", "wait", "on"])]
+    pub notes: bool,
     /// Ask that new ones start on this machine if you name no other
-    #[arg(long, value_name = "MACHINE")]
+    #[arg(long, value_name = "MACHINE", hide = true)]
     pub on: Option<String>,
     #[command(flatten)]
     pub yes: Yes,

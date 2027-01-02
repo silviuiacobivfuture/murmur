@@ -18,6 +18,7 @@ use crate::{
     conversation::Talks,
     dialogs::{Dialogs, Here},
     history::{Bucket, History, Weight},
+    leads::Leads,
     log::id_of,
     members::Members,
     messages::Messages,
@@ -207,12 +208,8 @@ impl Engine {
             }
             Event::Question(_) => self.messages.ask(id),
             Event::Answer(answer) => self.answers.learn(id, at, answer),
-            Event::Lead { machine, agent } => {
-                self.note_unsure(*machine);
-                if self.members.is_owners(id.author) && self.members.is_owners(*machine) {
-                    self.board.people.led(moment, *machine, agent);
-                    self.note_lead(moment, *machine, agent);
-                }
+            Event::Lead { .. } | Event::LeadStep(_) | Event::LeadNotes(_) => {
+                self.learn_lead(moment, received, event);
             }
             Event::NetNamed { .. } | Event::NetAllowed { .. } | Event::RoomMoved { .. } => {
                 if self.members.is_owners(id.author) {
@@ -348,7 +345,7 @@ impl Engine {
         self.nets = Nets::default();
         self.names = Names::default();
         self.unsure.clear();
-        self.lead = None;
+        self.leads = Leads::default();
         self.roles = Roles::default();
         self.phones = Phones::default();
         self.dialogs = Dialogs::default();

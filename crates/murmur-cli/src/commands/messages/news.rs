@@ -2,7 +2,7 @@
 
 use murmur_core::show_command;
 use murmur_proto::{
-    Author, Change, ContextEvent, Event, Item, RoomPatch, Talk, TaskAct, UpdateAnswer,
+    Author, Change, ContextEvent, Event, Item, Judged, RoomPatch, Talk, TaskAct, UpdateAnswer,
 };
 
 use super::{Names, short};
@@ -127,6 +127,16 @@ fn task(act: &TaskAct) -> String {
             refused: Some(_), ..
         } => "could not bring a change of a task to Plane",
         TaskAct::Carried { .. } => "brought a task to Plane",
+        TaskAct::Comment { .. } => "commented on a task",
+        TaskAct::Propose { draft, .. } => {
+            return format!("proposed the task “{}”", clean(&draft.title));
+        }
+        TaskAct::Judge { verdict, .. } => match verdict {
+            Judged::Added => "added a proposal as a task",
+            Judged::Changed => "changed a task for a proposal",
+            Judged::Joined => "joined a proposal with a task",
+            Judged::Refused => "refused a proposal",
+        },
         TaskAct::PutAway { .. } => "put away what Plane refused",
     };
     did.into()

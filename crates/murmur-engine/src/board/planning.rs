@@ -202,6 +202,9 @@ impl Engine {
         if !goal.state.is_open() {
             return form("that goal is over");
         }
+        if goal.fold.worker.is_some() {
+            return form("an agent has that goal as a whole, so it gets no tasks");
+        }
         if goal.project() != view.project() {
             return form("a goal has only tasks of its own project");
         }

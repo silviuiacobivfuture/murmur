@@ -25,6 +25,7 @@ mod holds;
 mod inbox;
 mod invitation;
 mod item;
+mod leading;
 mod level;
 mod local;
 mod log;
@@ -43,6 +44,7 @@ mod plan;
 mod plane;
 mod points;
 mod proof;
+mod proposal;
 mod reach;
 mod refused;
 mod reply;
@@ -130,6 +132,9 @@ pub use holds::Hold;
 pub use inbox::{INBOX_ITEMS, InboxItem, MAX_READ, Waiting};
 pub use invitation::{InvalidInvitation, Invitation};
 pub use item::Item;
+pub use leading::{
+    LeadChange, LeadGone, LeadLack, LeadNotes, LeadStep, MAX_LEAD_NOTES, ShownNotes,
+};
 pub use level::{Check, FlowCheck, FlowRules, Level, Preset, ProjectLevel, ProjectLevels};
 pub use local::{
     AtLogin, LocalAsk, LocalCheck, LocalKey, LocalKeys, LocalPlace, LocalReply, MAX_KEY_TEST,
@@ -171,6 +176,7 @@ pub use points::{
     points,
 };
 pub use proof::{Area, Knows, Opening, PeerAnswer, PeerAsked, PinMark, ProofProblem, ProofStep};
+pub use proposal::{Judged, MAX_PROPOSALS, Proposal, ProposalAnswer};
 pub use reach::{
     AWAY_FIX, CANNOT_TELL, CANNOT_TELL_FIX, IDLE_FIX, KEEP_ANDROID, KEEP_IOS, NO_PHONE,
     NO_PHONE_FIX, NearPhone, PageReach, PhoneState, PhoneSystem, Reach, ReachLine, ReachTone,
@@ -180,7 +186,7 @@ pub use reply::{Activity, AgentInfo, AgentStatus, FoundRoom, MachineInfo, Reply,
 pub use request::Request;
 pub use roles::{
     CONTEXT_MARKS, EndedRequest, Holder, Holding, Leading, MAX_HANDOVER, OWN_PROMPT, Pass, PhoneId,
-    ROLE_REQUEST_MILLIS, Role, RoleEnd, RoleFacts, RoleRequest, Roles, START_KEY, Start,
+    ROLE_REQUEST_MILLIS, Role, RoleEnd, RoleFacts, RoleRequest, Roles, START_KEY, SeenGone, Start,
 };
 pub use room::{
     AgentRef, AgentRoles, Author, Finisher, Lack, Language, MAX_DONE, MAX_PROJECTS, MAX_PURPOSE,
@@ -221,7 +227,7 @@ pub use task::{
     MAX_TASK_NOTE, MAX_TASK_TEXT, MAX_TASKS, MAX_TITLE, MIN_TITLE, NamedAct, REVIEW_ROUNDS,
     TASKS_PER_HOUR, TaskAct, TaskDraft, TaskEntry, TaskId, TaskPart, TaskState,
 };
-pub use task_shown::{Mark, Task, TaskInfo, TaskList, TaskProgram, TaskStep, TaskWish};
+pub use task_shown::{COMMENTED, Mark, Task, TaskInfo, TaskList, TaskProgram, TaskStep, TaskWish};
 pub use template::{
     MAX_TEMPLATE, MAX_TEMPLATES, Place, Template, TemplateFrom, TemplateInfo, Wishes,
 };

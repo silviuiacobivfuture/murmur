@@ -54,7 +54,9 @@ fn entry(by: Author, act: TaskAct) -> TaskEntry {
 /// `lead` on the desk leads, `api` on the laptop works and `eye` there reviews.
 fn people() -> People {
     let mut people = People::default();
-    people.led(at(DESK, 1), DESK, &"lead".parse().unwrap());
+    people
+        .choices
+        .add(at(DESK, 1), DESK, &"lead".parse().unwrap());
     people
 }
 

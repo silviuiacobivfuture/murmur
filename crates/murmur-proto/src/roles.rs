@@ -4,7 +4,7 @@
 use murmur_core::{Address, Label, MachineId};
 use serde::{Deserialize, Serialize};
 
-use crate::{EntryId, Failure, Secret, TrustFacts};
+use crate::{EntryId, Failure, LeadChange, LeadGone, Secret, TrustFacts};
 
 /// A request to move a role ends by itself after this long.
 pub const ROLE_REQUEST_MILLIS: u64 = 10 * 60 * 1000;
@@ -133,6 +133,9 @@ pub enum Leading {
         /// Why the last attempt to start a new one failed.
         #[serde(default)]
         failure: Option<Failure>,
+        /// murmur could give the lead to nobody: what is missing, and what to do.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        missing: Option<String>,
     },
     /// As `Away`, but the Human wants to wait.
     Waiting {
@@ -155,6 +158,9 @@ pub struct Roles {
     #[serde(rename = "home")]
     pub lead_on: Option<Holder>,
     pub leading: Leading,
+    /// Why the present one leads, if murmur chose it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lead_change: Option<LeadChange>,
     /// Requests that ended in the last day, newest first.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub ended: Vec<EndedRequest>,
@@ -184,6 +190,16 @@ pub struct RoleFacts {
     /// one that was chosen shows that it knows.
     #[serde(rename = "home")]
     pub lead_on: Option<MachineId>,
+    /// It puts another lead in place of one that is gone, as murmur does since 0.9.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub follows: bool,
+    /// What it thinks of a lead that seems to be gone. Only together do machines know
+    /// whether it is the lead or the network.
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::facts::readable"
+    )]
+    pub lead_gone: Option<SeenGone>,
     /// How many phones are paired there.
     pub phones: usize,
     /// How many rooms its page shows.
@@ -204,6 +220,14 @@ pub struct RoleFacts {
         deserialize_with = "crate::facts::readable"
     )]
     pub trust: Option<TrustFacts>,
+}
+
+/// That a lead is gone, as one machine sees it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SeenGone {
+    /// The choice of lead that this is about.
+    pub chosen: EntryId,
+    pub why: LeadGone,
 }
 
 /// The last attempt to start a lead on a machine.
