@@ -21,6 +21,14 @@ pub struct Extras {
     pub hotkey: Option<String>,
 }
 
+/// See `Env::program`.
+#[derive(Clone, Copy)]
+pub struct Program {
+    pub extras: fn() -> Extras,
+    /// Shows the hotkeys, and asks before it sets them up.
+    pub hotkeys: fn(&mut Env) -> Result<(), CliError>,
+}
+
 const MORE: &str = "`murmur setup` goes on with this list. `murmur ui` opens the window. `murmur --help` \
                     lists all commands. If something does not work, run `murmur fix`.";
 

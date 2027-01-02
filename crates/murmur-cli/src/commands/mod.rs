@@ -84,8 +84,8 @@ pub use guide::lead as lead_on;
 pub use machines::update as update_machines;
 pub use status::begin;
 pub use versions::answer as answer_update;
-pub use welcome::Extras;
 use welcome::join_command;
+pub use welcome::{Extras, Program};
 
 const NO_ROOM: &str = "This machine is not in a room yet. Run `murmur setup` to create \
                           or join one.";

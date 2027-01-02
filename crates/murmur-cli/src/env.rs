@@ -16,7 +16,7 @@ use crate::{
     CliError,
     ask::{Ask, ControllingTerminal, Terminal},
     check::{Host, Hotkeys},
-    commands::Extras,
+    commands::Program,
     json,
     look::{Look, Tone},
     service::{Service, System, Tools},
@@ -30,14 +30,6 @@ pub(crate) const PASSWORD_STDIN: &str = "--password-stdin";
 /// The session of the Claude where a command was typed, from the program that runs it there.
 /// An agent can set it too, so it only leads to a question.
 pub const TYPED_IN: &str = "MURMUR_TYPED_IN";
-
-/// See `Env::program`.
-#[derive(Clone, Copy)]
-pub struct Program {
-    pub extras: fn() -> Extras,
-    /// Shows the hotkeys, and asks before it sets them up.
-    pub hotkeys: fn(&mut Env) -> Result<(), CliError>,
-}
 
 pub struct Env {
     /// The daemon's socket.
@@ -155,7 +147,10 @@ impl Env {
             system: Box::new(Tools),
             service: Service::current(),
             tailnet: murmur_tailnet::Client::default(),
-            tailscale: tailscale_program(),
+            tailscale: murmur_tailnet::Client::default()
+                .program()
+                .to_string_lossy()
+                .into_owned(),
             claude: "claude".into(),
             editor: crate::editor::program(),
             has_plugin: true,
@@ -373,11 +368,6 @@ fn many_colours() -> bool {
             .any(|name| term.contains(name))
         || !var("COLORTERM").is_empty()
         || var("TERM_PROGRAM") == "Apple_Terminal"
-}
-
-fn tailscale_program() -> String {
-    let program = murmur_tailnet::Client::default().program();
-    program.to_string_lossy().into_owned()
 }
 
 #[cfg(test)]

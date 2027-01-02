@@ -21,7 +21,7 @@ async fn the_page_gets_the_finished_list() {
     // An older murmur does not know what is done.
     assert_eq!(guide().await, Value::Null);
     let mut all = Map::new();
-    for stage in guided::STAGES {
+    for stage in guided::STAGES.into_iter().chain(guided::WITHOUT_ROOM) {
         let world = setup.daemon.world.clone();
         assert!(guided::play(stage, &mut world.lock().unwrap().status));
         all.insert(stage.into(), guide().await);

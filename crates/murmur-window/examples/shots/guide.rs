@@ -1,4 +1,4 @@
-//! What is left to do in a new room, from an empty one on.
+//! The steps to the first answer, without a room and in a new one.
 
 use eframe::egui;
 use egui_kittest::kittest::Queryable;
@@ -24,6 +24,9 @@ pub fn all(shots: &Shots) {
             let save = |stage: &mut Stage, name: &str| {
                 shots.save(stage, &format!("guide-{name}-{width}-{look}"));
             };
+            for name in guided::WITHOUT_ROOM {
+                save(&mut stage(name, true), &name.replace(' ', "-"));
+            }
             for name in guided::STAGES {
                 save(&mut stage(name, true), name);
             }
