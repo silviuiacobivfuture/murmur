@@ -1,4 +1,4 @@
-//! The lead, dialogs, work and the page itself, as a phone asks for them.
+//! Starts, dialogs, work and the page itself, as a phone asks for them.
 #![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -23,14 +23,12 @@ fn agent() -> Value {
 }
 
 #[tokio::test]
-async fn a_phone_can_start_a_lead_and_answer_dialogs() {
+async fn a_phone_can_allow_starts_and_answer_dialogs() {
     let setup = setup(0).await;
     let cookie = setup.pair().await;
     let picks = json!([{"options": [0], "other": "", "notes": ""}]);
     let cursor = "abc";
     for (path, body, expected) in [
-        ("start", json!({"machine": "laptop", "folder": null}), 204),
-        ("wait", json!({}), 204),
         ("allow", json!({"allowed": true}), 204),
         (
             "dialog",
@@ -60,7 +58,7 @@ async fn a_phone_can_start_a_lead_and_answer_dialogs() {
     let inbox = setup.get("/api/inbox", &cookie).await;
     assert_eq!(inbox.status, 200);
     let asked = setup.daemon.asked();
-    assert!(matches!(asked[0], Request::StartLead { .. }));
+    assert!(matches!(asked[0], Request::AllowStart { allowed: true }));
 }
 
 #[tokio::test]
@@ -69,8 +67,8 @@ async fn starting_needs_the_pin_but_refusing_does_not() {
     let cookie = setup.pair().await;
     setup.daemon.world.lock().unwrap().pin = Some("1234".into());
     setup.daemon.world.lock().unwrap().status.pin_set = true;
-    let start = json!({"machine": "laptop", "folder": null});
-    let (status, text) = post(&setup, &cookie, "start", start.clone()).await;
+    let start = json!({"allowed": true});
+    let (status, text) = post(&setup, &cookie, "allow", start.clone()).await;
     assert_eq!(status, 409, "{text}");
     assert!(text.contains("control.locked"), "{text}");
     assert!(setup.daemon.asked().is_empty());
@@ -88,7 +86,7 @@ async fn starting_needs_the_pin_but_refusing_does_not() {
     }
     let pin = json!({"pin": "1234"});
     assert_eq!(post(&setup, &cookie, "unlock", pin).await.0, 204);
-    assert_eq!(post(&setup, &cookie, "start", start).await.0, 204);
+    assert_eq!(post(&setup, &cookie, "allow", start).await.0, 204);
     assert_eq!(post(&setup, &cookie, "dialog", allow).await.0, 204);
 }
 

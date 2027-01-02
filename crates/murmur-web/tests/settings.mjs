@@ -36,7 +36,7 @@ const there = {
   result: 'settings', control: 'no', starts: 'no', ssh: 'no', popups: 'simple', fast_sending: false, update_check: true, always_ask: false, rooms: [], phones: [], nets: null, page: null,
   storage: { limits: {}, received: 0, files: { space: 1, automatic: 1 } },
   local: {
-    cursor: 'files', terminal: null, at_login: null, keys: { desktop: 'i3', installed: true, loaded: true, keys: [{ action: 'copy', keys: 'Ctrl+Alt+Shift+C' }], problem: null, second: true },
+    cursor: 'files', terminal: null, at_login: null, keys: { desktop: 'i3', installed: true, loaded: true, keys: [{ action: 'copy', keys: 'Ctrl+Alt+Super+C' }], problem: null },
     screen: { settings: { style: 'system', progress: true, boxes: place('top_right'), files: place('bottom_right') } },
   },
 };
@@ -204,7 +204,7 @@ await settled();
 assert.deepEqual(change2().change, { set: 'style', style: 'murmur' });
 run("openSettings('hotkeys')");
 await drawn();
-assert.ok(tree.text.includes('Both sets of keys work. The second set is for a Moonlight stream.'));
+assert.ok(tree.text.includes('In a Moonlight stream, the keys of murmur work there.'));
 byId('set-keys-change').onclick();
 await drawn();
 const hotkeySheet = () => run("h('div', null, state.overlay.view(state.overlay))");

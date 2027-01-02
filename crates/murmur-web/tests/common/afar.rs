@@ -77,7 +77,7 @@ fn fresh(name: &Label, open: impl Fn(Area) -> Allowed) -> MachineSettings {
                 loaded: Some(true),
                 keys: vec![key("copy", "Super+C"), key("paste", "Super+V")],
                 problem: None,
-                second: true,
+                stream: Some("In a Moonlight stream, the keys of murmur work there.".into()),
             }),
             screen: Some(LocalScreen {
                 settings: ScreenSettings::default(),

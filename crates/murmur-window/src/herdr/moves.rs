@@ -48,7 +48,7 @@ impl App {
         let id = id.unwrap_or(tab.focus);
         if tab.root.panes().len() >= MOST_PANES {
             let full = format!("A tab has room for {MOST_PANES} panes. Open a new tab");
-            return self.notices.done(full, None);
+            return self.notices.refused(full);
         }
         let space = self.space_id();
         self.herdr.spaces.split(&space, id, cut);

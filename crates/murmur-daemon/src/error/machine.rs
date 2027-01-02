@@ -102,6 +102,12 @@ impl MachineError {
                         "close programs that work hard, and keep its air openings free. \
                          `murmur machines show` names the busy programs",
                     ),
+                    WarningKind::NoNotices => (
+                        "machine.no_notices",
+                        what,
+                        "murmur tried it there, and no program showed the notification",
+                        "run `murmur doctor` on that machine. It names what is missing",
+                    ),
                     WarningKind::MemoryShort | WarningKind::Other => (
                         "machine.memory_short",
                         what,

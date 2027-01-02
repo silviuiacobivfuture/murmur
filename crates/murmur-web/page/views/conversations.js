@@ -25,6 +25,10 @@ const newTalk = () => ({
   notes,
   // Messages that are shown in full.
   expanded: new Set(),
+  // Messages of a long exchange between agents that is not folded, and the time of the
+  // newest one when the chat was opened.
+  spread: new Set(),
+  until: 0,
   // How many of the latest messages can be scrolled to.
   shown: 60,
   // The first new message when it was opened, and how many were.
@@ -52,6 +56,7 @@ const isSplit = () => viewWidth() >= SPLIT;
 function selectConversation(who) {
   if (talk.selected !== who) {
     talk.expanded.clear();
+    talk.spread.clear();
     Object.assign(talk, { shown: STEP, fresh: null, away: false, jump: null, find: null, found: null, names: null });
   }
   talk.selected = who;

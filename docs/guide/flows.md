@@ -189,7 +189,7 @@ murmur agents start
 murmur room agents
 ```
 
-This Claude session is now an agent, for example `api@desk`. The first agent of a room leads it.
+This Claude session is now an agent, for example `api@desk`. murmur chooses the lead of the room.
 
 If Claude Code does not know `/murmur`, add the plugin. `murmur plugin remove` takes it out
 again.
@@ -243,11 +243,8 @@ I want an agent to leave, so that nobody writes to it.
 murmur agents remove web@laptop
 ```
 
-If it is the lead, murmur asks who leads next: another agent, a new lead, or nobody for now.
-
-```
-murmur agents remove api@desk --next web@laptop
-```
+The lead stays, as a room always has one. Close its Claude first. Then murmur chooses another lead,
+and you can remove the old one.
 
 ### Give an agent another name
 
@@ -701,15 +698,17 @@ murmur send api@desk "Release 2.4. Tell me when all is done."
 
 The lead splits the work, gives out the parts, checks them, and gives you one answer.
 
-### Choose the lead
+### See who leads
 
-I want another agent to lead, so that the best one plans the work.
+I want to know who leads the room and why, so that I understand who plans the work.
 
-- Screen: open the room and choose the lead.
+- Screen: open the room, then "The lead".
 
 ```
-murmur lead api@desk
+murmur lead
 ```
+
+murmur chooses the lead and its machine by itself. You cannot choose, move or remove it.
 
 ### Let the work continue when the lead is gone
 
@@ -732,15 +731,7 @@ murmur lead
 murmur lead --notes
 ```
 
-You can also decide yourself:
-
-```
-murmur lead review@desk
-murmur lead --wait
-murmur lead --start laptop
-```
-
-`--start` opens a new Claude that leads, in a window on that machine.
+If murmur needs you for a start, the Inbox says it once, with one button.
 
 Details: `murmur docs work`.
 
@@ -1113,11 +1104,12 @@ Details: `murmur docs clipboard`.
 
 I want to copy on one machine and paste on another, so that I do not send files to myself.
 
-1. Copy as usual. Then press Ctrl+Alt+Shift+C.
-2. On the other machine, press Ctrl+Alt+Shift+V. Then paste as usual.
+1. Mark something, and press Ctrl+Alt+Super+C.
+2. On the other machine, click where you want it, and press Ctrl+Alt+Super+V.
 
-On X11, macOS and Windows, one press is enough: mark something and press the first key. The second
-key pastes where the cursor is. `murmur docs clipboard` has the exceptions.
+This is enough on X11, sway, macOS and Windows. On GNOME, KDE and COSMIC with Wayland, press Ctrl+C
+before the first key, and Ctrl+V after the second one. If a step is left for you, the notification
+begins with it. `murmur docs clipboard` has the exceptions.
 
 Your machine can have other keys: run `murmur hotkeys`. If a key does nothing, run
 `murmur hotkeys test` on both machines.
@@ -1130,6 +1122,7 @@ murmur paste
 murmur paste --here
 murmur paste --save
 murmur config set paste-at-cursor off
+murmur config set stream-keys off
 ```
 
 `murmur paste --here` saves the files in the folder of the terminal. This works with text, pictures, files and folders. Agents cannot read it. `murmur hotkeys` shows
@@ -1184,7 +1177,7 @@ Details: `murmur docs screens`.
 
 I want one key for murmur, so that it is there when I need it.
 
-- Press Ctrl+Alt+Shift+M. Press it again to hide the window.
+- Press Ctrl+Alt+Super+M. Press it again to hide the window.
 
 ```
 murmur ui

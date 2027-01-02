@@ -34,7 +34,7 @@ const wishAct = (kind, body, wish, room, more = {}) => ({ kind, path: 'asks/peop
 
 Object.assign(CARD_TEXTS, {
   'ask-agent': [({ person }) => `${person} did not get your request`, ({ person }) => `You asked ${person} for an agent. They have 7 days to answer`],
-  'lend-agent': [({ person }) => `${person} did not get the agent`, ({ person, body }) => `${person} can use ${body.agent} now`],
+  'lend-agent': [({ person }) => `${person} did not get the agent`, ({ person, body }) => `${person} can use ${at(body.agent)} now`],
   'refuse-wish': [({ person }) => `${person} did not get your answer`, ({ person }) => `You said no to ${person}`],
   'end-wish': [() => 'It did not end', ({ done }) => done],
 });

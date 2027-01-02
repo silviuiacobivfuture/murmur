@@ -8,7 +8,7 @@ use murmur_proto::{
     StartStep, Status, start_terms,
 };
 
-use super::{Outcome, finish, rooms, success, yes};
+use super::{Outcome, rooms, success, yes};
 use crate::{
     CliError, Env,
     args::{AllowStart, EffortWord, Places, Resume, Start, Stop, Switch},
@@ -124,8 +124,6 @@ pub async fn begin(
 async fn follow(env: &mut Env, daemon: &mut Daemon, on: &Label, request: StartAsk) -> Outcome {
     let id = match daemon.request(env, &Request::Start(request)).await? {
         Reply::Start(StartReply::Begun { id }) => id,
-        // A script or an agent asked for a new lead, so the Human decides.
-        waits @ Reply::ChangeWaits { .. } => return finish(env, &waits, ""),
         _ => return Err(CliError::UnexpectedReply),
     };
     let mut told: Option<StartStep> = None;
@@ -170,7 +168,7 @@ async fn follow(env: &mut Env, daemon: &mut Daemon, on: &Label, request: StartAs
         }
         if is_over {
             let who = info.name.as_ref();
-            let who = who.map_or("The new lead".into(), |name| format!("{name}@{on}"));
+            let who = who.map_or("The new agent".into(), |name| format!("{name}@{on}"));
             return done(env, &format!("{who} is in the room now."));
         }
         tokio::time::sleep(LOOK).await;

@@ -70,6 +70,7 @@ function copyText(text, done) {
     });
   }
   draw();
+  return copied;
 }
 
 // Whoever is under the pointer, or else the open conversation.

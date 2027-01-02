@@ -50,7 +50,7 @@ pub use button::{Button, icon_button, icon_button_if};
 #[cfg(test)]
 pub(crate) use button::{INK_HOVERED, INK_PRESSED};
 pub use card_row::CardRow;
-pub use diff::diff;
+pub use diff::{Line, changed, compare, diff, folded};
 pub use edits::{Checked, Edited, ValueRow};
 pub use empty::empty;
 pub use facts::{Fact, facts, facts_width};
@@ -71,7 +71,7 @@ pub use tall::{Tall, sign, small, tall_row, two_lines};
 pub use tip::tip;
 pub use undo::{Entry, Undo, Undone, action_menu, actions, actions_at};
 pub use versions::{Chosen, Updating, Versioned, versions};
-pub use whose::{agent_name, is_tight, machine_icon, place_mark};
+pub use whose::{agent_name, cut, is_tight, machine_icon, place_mark};
 
 pub fn text(ui: &mut Ui, text: impl Into<String>, font: FontId, tone: Option<Tone>) -> Response {
     let p = Palette::of(ui);

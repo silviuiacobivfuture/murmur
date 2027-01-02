@@ -87,7 +87,14 @@ pub fn show(app: &mut App, ui: &mut Ui, task: &TaskInfo) {
         }
     }
     if !more.is_empty() {
-        let entries: Vec<_> = more.iter().map(|one| entry(one, task, blocked)).collect();
+        let entries: Vec<_> = more
+            .iter()
+            .map(|one| {
+                let is_give = matches!(one, Press::Do(Act::Give));
+                let not_yet = not_yet.as_deref().filter(|_| is_give);
+                entry(one, task, blocked.or(not_yet))
+            })
+            .collect();
         let place = kit::action_menu(ui, "task-more", "More", &entries);
         drop(entries);
         if let Some(place) = place {

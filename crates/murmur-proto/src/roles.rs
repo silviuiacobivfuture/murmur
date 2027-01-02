@@ -5,7 +5,9 @@
 use murmur_core::{Address, Label, MachineId};
 use serde::{Deserialize, Serialize};
 
-use crate::{EntryId, Failure, LeadChange, LeadGone, PageInfo, PageRank, Secret, TrustFacts};
+use crate::{
+    EntryId, Failure, LeadAsk, LeadChange, LeadGone, PageInfo, PageRank, Record, Secret, TrustFacts,
+};
 
 /// The longest handover to a new lead.
 pub const MAX_HANDOVER: usize = 16 * 1024;
@@ -135,11 +137,11 @@ pub enum Leading {
         /// murmur could give the lead to nobody: what is missing, and what to do.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         missing: Option<String>,
-        /// The Human removed it, so it does not come back by itself.
+        /// Nobody is to come back: an older version removed it, or nobody ever led.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         removed: bool,
     },
-    /// As `Away`, but the Human wants to wait, or nobody is to lead for now.
+    /// The Human wanted to wait, or nobody to lead. Only from a daemon before 0.9.
     Waiting {
         agent: Address,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -169,6 +171,15 @@ pub struct Roles {
     /// Why the present one leads, if murmur chose it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lead_change: Option<LeadChange>,
+    /// Why murmur started it on its machine, in one sentence.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lead_place: Option<String>,
+    /// The room has no lead, and murmur needs the Human for one.
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::facts::readable"
+    )]
+    pub lead_asks: Option<LeadAsk>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub ended: Vec<EndedRequest>,
     /// `None` from a daemon before 0.9.
@@ -207,6 +218,13 @@ pub struct RoleFacts {
         deserialize_with = "crate::facts::readable"
     )]
     pub lead_gone: Option<SeenGone>,
+    /// What it counted about itself, to choose where a lead starts. `None` for a machine
+    /// with murmur from before 0.9.
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::facts::readable"
+    )]
+    pub record: Option<Record>,
     /// How many devices are signed in there.
     pub phones: usize,
     /// How many rooms its page shows.

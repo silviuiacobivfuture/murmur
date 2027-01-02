@@ -2,7 +2,8 @@
 //! what it exchanged with others, and everything about it.
 
 use eframe::egui::{Align, Layout, Rect, Ui, UiBuilder, Vec2};
-use murmur_core::{Address, Recipient};
+use murmur_core::{Address, Label, Recipient};
+use murmur_proto::Failure;
 
 use super::{
     agent_about, agent_acts, composer, fleet, other_side, painted, subagent, subagents,
@@ -191,7 +192,7 @@ fn below(app: &mut App, ui: &mut Ui, list: Rect) {
     }
 }
 
-fn carry_out(app: &mut App, ui: &Ui, wish: Wish) {
+pub fn carry_out(app: &mut App, ui: &Ui, wish: Wish) {
     match wish {
         Wish::Toggle(place) => app.work.toggle(place),
         Wish::More(track, piece) => app.load_block(&track, &piece),
@@ -264,26 +265,9 @@ pub fn cannot_read(app: &mut App, ui: &mut Ui, who: &Address) -> bool {
     false
 }
 
-/// Why there is nothing yet, or why it could not be read.
-fn nothing_read(app: &mut App, ui: &mut Ui, who: &Address, name: &str) -> bool {
-    let Some(track) = app.work.track(&None) else {
-        return true;
-    };
-    let Some(stuck) = &track.stuck else {
-        if !track.is_loaded {
-            kit::loading(ui, &format!("Reading what {name} did"));
-        }
-        return !track.is_loaded;
-    };
-    let Some(machine) = app.machine_of(who).cloned() else {
-        return true;
-    };
-    if !track.pieces.is_empty() {
-        return false;
-    }
-    let failure = stuck.failure.clone();
-    let on = &machine.name;
-    let (glyph, title, help) = match failure.code.as_str() {
+/// Why the work of an agent was not read: a sign, that in a few words, and what helps.
+pub fn not_read(failure: &Failure, name: &str, on: &Label) -> (&'static str, String, String) {
+    match failure.code.as_str() {
         "work.pin_needed" => (
             icons::LOCK,
             "This needs a PIN".to_owned(),
@@ -323,7 +307,28 @@ fn nothing_read(app: &mut App, ui: &mut Ui, who: &Address, name: &str) -> bool {
                 text::clean(&format!("{what}. {why}. Fix: {fix}.")),
             )
         }
+    }
+}
+
+/// Why there is nothing yet, or why it could not be read.
+fn nothing_read(app: &mut App, ui: &mut Ui, who: &Address, name: &str) -> bool {
+    let Some(track) = app.work.track(&None) else {
+        return true;
     };
+    let Some(stuck) = &track.stuck else {
+        if !track.is_loaded {
+            kit::loading(ui, &format!("Reading what {name} did"));
+        }
+        return !track.is_loaded;
+    };
+    let Some(machine) = app.machine_of(who).cloned() else {
+        return true;
+    };
+    if !track.pieces.is_empty() {
+        return false;
+    }
+    let failure = stuck.failure.clone();
+    let (glyph, title, help) = not_read(&failure, name, &machine.name);
     kit::empty(ui, glyph, &title, &help);
     let blocked = app.model.blocked();
     let has_pin = app.model.status.as_ref().is_some_and(|s| s.pin_set);

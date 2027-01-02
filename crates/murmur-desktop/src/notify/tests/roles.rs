@@ -3,7 +3,7 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use murmur_core::MachineId;
-use murmur_proto::{EntryId, Leading, PageInfo, PhoneId, Roles, SignIn};
+use murmur_proto::{EntryId, LeadAsk, Leading, PageInfo, PhoneId, Roles, SignIn};
 
 use super::*;
 
@@ -81,54 +81,42 @@ fn led(leading: Leading) -> Status {
     Status { roles, ..status() }
 }
 
-fn away(since: u64, restartable: bool) -> Status {
-    led(Leading::Away {
+fn away(since: u64, asks: Option<LeadAsk>) -> Status {
+    let mut status = led(Leading::Away {
         agent: "lead@desk".parse().unwrap(),
         since,
-        restartable,
+        restartable: false,
         failure: None,
-        missing: None,
+        missing: Some("No machine lets murmur start a Claude.".into()),
         removed: false,
-    })
+    });
+    status.roles.lead_asks = asks;
+    status
 }
 
 #[test]
-fn the_human_is_told_once_that_nobody_leads() {
+fn the_human_is_told_once_and_only_if_murmur_needs_them() {
     let mut s = setup();
     let mut told = |room: &str, status: Status| {
         s.notifier.set_roles(room, Some(&status));
         std::mem::take(&mut s.fake.log().system)
     };
+    let asks = Some(LeadAsk::AllowStart);
     assert!(told("home", led(Leading::None)).is_empty());
     assert!(told("home", led(Leading::Here)).is_empty());
-    let shown = told("home", away(5, true));
+    assert!(told("home", away(5, None)).is_empty(), "murmur does it");
+    let shown = told("home", away(5, asks));
     assert_eq!(shown.len(), 1);
-    assert_eq!(shown[0].title, "The lead lead@desk is away");
-    assert!(
-        shown[0].body.contains("start it again"),
-        "{}",
-        shown[0].body
-    );
-    assert!(told("home", away(5, true)).is_empty(), "known already");
-    // The Human decided. If that fails, the card says so.
-    let agent = "lead@desk".parse().unwrap();
-    assert!(
-        told(
-            "home",
-            led(Leading::Waiting {
-                agent,
-                removed: false
-            })
-        )
-        .is_empty()
-    );
+    assert_eq!(shown[0].title, "This room has no lead");
+    assert!(shown[0].body.contains("No machine lets murmur start"));
+    assert!(told("home", away(5, asks)).is_empty(), "known already");
     let machine = "desk".parse().unwrap();
     assert!(told("home", led(Leading::Starting { machine })).is_empty());
-    assert!(told("home", away(5, true)).is_empty());
+    assert!(told("home", away(5, asks)).is_empty());
     // Another room, and another time.
-    assert_eq!(told("work", away(5, false)).len(), 1);
+    assert_eq!(told("work", away(5, asks)).len(), 1);
     assert!(told("home", led(Leading::Here)).is_empty());
-    assert_eq!(told("home", away(9, true)).len(), 1);
+    assert_eq!(told("home", away(9, asks)).len(), 1);
 }
 
 #[test]
@@ -170,21 +158,4 @@ fn what_was_typed_in_a_claude_is_told_once_with_the_whole_command() {
     assert!(told(with(vec![api()])).is_empty());
     let other = "Typed in a Claude on desk. Allow it? | send web@laptop \"Hello\"";
     assert_eq!(told(with(vec![api(), info(Author::Somebody, 2)])), [other]);
-}
-
-#[test]
-fn a_lead_that_the_human_removed_is_not_called_away() {
-    let mut s = setup();
-    let gone = led(Leading::Away {
-        agent: "lead@desk".parse().unwrap(),
-        since: 5,
-        restartable: false,
-        failure: None,
-        missing: None,
-        removed: true,
-    });
-    s.notifier.set_roles("home", Some(&gone));
-    let shown = std::mem::take(&mut s.fake.log().system);
-    assert_eq!(shown[0].title, "This room has no lead");
-    assert!(shown[0].body.contains("You removed lead@desk"));
 }

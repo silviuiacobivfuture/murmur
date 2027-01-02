@@ -29,7 +29,6 @@ impl Action {
             Self::Update(Some(machine)) => format!("{machine} was not asked to update"),
             Self::Update(None) => "The machines were not asked to update".into(),
             Self::Restart(agent) => format!("{agent} was not restarted"),
-            Self::Lead(agent) => format!("{agent} did not become the lead"),
             Self::Change(Change::Decide { from, .. }) => {
                 format!("The message from {from} was not answered")
             }
@@ -78,7 +77,6 @@ impl Action {
             Self::LogIn => "You are not logged in".into(),
             Self::SetPin(_) => "The PIN is unchanged".into(),
             Self::Dialog { agent, .. } => format!("Your answer to {agent} was not used"),
-            Self::Wait => "murmur keeps asking about the lead".into(),
             Self::AllowStart(..) => "Whether Claude may start here is unchanged".into(),
             Self::Warnings(machine) => format!("The warnings of {machine} are unchanged"),
             Self::Afar { machine, .. } => format!("Nothing was changed on {machine}"),
@@ -114,7 +112,6 @@ impl Action {
             Self::Update(Some(machine)) => format!("Asked {machine} to update"),
             Self::Update(None) => "Asked every machine to update".into(),
             Self::Restart(agent) => format!("Restarting {agent}"),
-            Self::Lead(agent) => format!("{agent} is the lead now"),
             Self::Change(Change::Decide { from, allow, .. }) => match allow {
                 true => format!("Allowed the message from {from}"),
                 false => format!("Denied the message from {from}"),
@@ -204,7 +201,6 @@ impl Action {
                 DialogReply::Allow(true) => format!("Allowed it for {agent}"),
                 DialogReply::Allow(false) => format!("Denied it to {agent}"),
             },
-            Self::Wait => "Waiting for the lead".into(),
             Self::AllowStart(machine, true) => format!("A Claude may start on {machine}"),
             Self::AllowStart(machine, false) => format!("No Claude starts on {machine}"),
             Self::Warnings(machine) => format!("The warnings of {machine} are changed"),

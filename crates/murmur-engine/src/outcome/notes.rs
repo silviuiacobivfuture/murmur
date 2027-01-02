@@ -36,10 +36,6 @@ impl Engine {
                  people in this room."
                     .into(),
             ),
-            Change::StartLead {
-                folder: Some(folder),
-                ..
-            } => notes.push(format!("It starts in the folder {folder}.")),
             // The key is only what whoever asks calls it.
             Change::Work {
                 project: Some(project),

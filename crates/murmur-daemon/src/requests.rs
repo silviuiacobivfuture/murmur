@@ -9,7 +9,8 @@ use murmur_proto::{Activity, Invitation, Reply, Request, SubagentEnd, TurnEnd};
 use crate::{
     DaemonError, InvitationError, agents, asks, backup, changes,
     clients::By,
-    clipboard, control, defaults, dispatch, drive, entering, files, find, fleet, guard,
+    clipboard::{self, New},
+    control, defaults, dispatch, drive, entering, files, find, fleet, guard,
     handover::{self, Handed},
     house::{House, Room},
     hub::{Active, now},
@@ -127,7 +128,11 @@ pub(crate) async fn handle(
             Reply::Done
         }
         Request::DismissAgent { agent, next } => {
-            start::dismiss(hub, &agent, next, &by)?;
+            if next.is_some() {
+                // An older program lets somebody choose who leads next.
+                return Err(start::nobody_chooses());
+            }
+            hub.update(|engine| engine.dismiss_agent(&agent, now()))?;
             Reply::Done
         }
         Request::Leave => {
@@ -150,7 +155,7 @@ pub(crate) async fn handle(
             agents::join(house, room, &by, joining)?
         }
         Request::DisableAgent { claude_session } => {
-            hub.update(|engine| engine.disable_agent(&claude_session, now()))?;
+            hub.update(|engine| engine.take_out(&claude_session, now()))?;
             Reply::Done
         }
         Request::FindAgent { claude_session } => Reply::Enabled {
@@ -243,9 +248,7 @@ pub(crate) async fn handle(
             hub.update(|engine| engine.decide_with(message, allow, &note, now()))?;
             Reply::Done
         }
-        request @ (Request::SetPolicy { .. }
-        | Request::SetLead { .. }
-        | Request::StartLead { .. }) => changes::make(house, hub, &by, &request).await?,
+        request @ Request::SetPolicy { .. } => changes::make(house, hub, &by, &request).await?,
         Request::CopyText { text } => {
             clipboard::copy_text(house, room, text).await?;
             Reply::Done
@@ -254,9 +257,8 @@ pub(crate) async fn handle(
             clipboard::copy_files(house, room, files).await?;
             Reply::Done
         }
-        Request::AddFiles { files } => Reply::Added {
-            files: clipboard::add_files(house, room, files).await?,
-        },
+        Request::AddFiles { files } => clipboard::add(house, room, New::Files(files)).await?,
+        Request::Clip(ask) => clipboard::answer(house, room, ask).await?,
         Request::Paste { resume } => clipboard::paste(house, resume).await?,
         Request::ContinuePaste => {
             clipboard::ask_to_continue(house)?;
@@ -312,6 +314,8 @@ pub(crate) async fn handle(
         | Request::RevokePhone { .. }
         | Request::Page(_)
         | Request::SetWeb { .. }
+        | Request::SetLead { .. }
+        | Request::StartLead { .. }
         | Request::WaitForLead
         | Request::AllowStart { .. }
         | Request::Start(_)

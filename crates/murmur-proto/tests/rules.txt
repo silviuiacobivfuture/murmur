@@ -32,6 +32,9 @@ change ask: nothing passes
 change preview: nothing passes
 change_nets: proof passes
 change_password: proof passes manages
+clip add_text: nothing passes
+clip clear: nothing passes
+clip remove: nothing passes
 context accept: login passes
 context as_read: nothing passes
 context back: login passes
@@ -58,6 +61,7 @@ control look: login refused
 control not_now: nothing passes
 control permit: login refused manages
 control permits: login passes
+control press: nothing refused
 control take_back: login passes
 control waiting: nothing passes
 copy_files: nothing passes
@@ -72,8 +76,8 @@ defaults pin: proof passes manages
 defaults show: nothing passes
 dialog_done: nothing passes
 disable_agent: nothing passes
-dismiss_agent  next="nobody": login passes
-dismiss_agent  next={"agent":{"agent":"web","machine":"desk"}}: human refused
+dismiss_agent  next="nobody": login refused
+dismiss_agent  next={"agent":{"agent":"web","machine":"desk"}}: login refused
 dismiss_agent: login passes
 drive change: login refused
 drive fresh: login refused
@@ -111,6 +115,7 @@ limits used: nothing passes
 local at_login: login passes manages
 local check: nothing passes
 local cursor: login passes manages
+local in_stream: login passes manages
 local install_keys: login passes manages
 local look: nothing passes
 local remove_keys: login passes manages
@@ -122,6 +127,7 @@ local terminal: login passes manages
 local test_keys: login passes manages
 local try_screen: login passes manages
 log by_agent: nothing passes
+log can_show: nothing passes
 log clipboard: nothing passes
 log close: nothing passes
 log look: login passes
@@ -223,7 +229,7 @@ set_fast_sending: nothing passes
 set_file_limits: login passes
 set_limits: login passes
 set_main_order: login passes
-set_orchestrator: human refused
+set_orchestrator: nothing refused
 set_pin: proof passes
 set_policy: human passes
 set_popups: login passes
@@ -264,7 +270,7 @@ start show: login refused
 start stop: login refused
 start take: nothing passes
 start wish: nothing refused
-start_orchestrator: human refused
+start_orchestrator: nothing refused
 status: nothing passes
 storage: nothing passes
 subagent: nothing passes
@@ -296,5 +302,5 @@ updates answer: login passes
 updates check: nothing passes
 updates look: login passes
 wait: nothing passes
-wait_for_orchestrator: login passes
+wait_for_orchestrator: nothing refused
 work: login refused

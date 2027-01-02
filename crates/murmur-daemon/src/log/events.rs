@@ -158,7 +158,10 @@ pub(crate) fn clipboard(house: &House, used: &ClipboardUse) {
     if !names.is_empty() {
         text += &format!(". The program offered {}", names.join(", "));
     }
-    let record = match &used.failure {
+    if !used.told.is_empty() {
+        text += &format!(". The Human was told {}", short(&used.told, 80));
+    }
+    let record = match used.failure.as_ref().or(used.untold.as_ref()) {
         Some(why) => LogRecord {
             level: LogLevel::Warning,
             part: LogPart::Clipboard,

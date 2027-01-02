@@ -242,7 +242,7 @@ fn the_right_click_and_the_three_dots_show_the_same_entries() {
         assert!(menu(&stage).is_empty());
         stage.reach(name);
         stage.reach(&format!("More for {with}"));
-        assert_eq!(menu(&stage), pointer[first.len()..], "{with}");
+        assert_eq!(menu(&stage), pointer, "{with}");
     }
 }
 

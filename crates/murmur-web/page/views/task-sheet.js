@@ -78,7 +78,10 @@ function agentsFor(what, { project, worker }) {
 
 function agentChoice(overlay, agents) {
   const { task: { project }, what } = overlay;
-  if (!agents.length) return note(`No agent of ${project} is a ${what === 'give' ? 'worker' : 'reviewer'} yet. Open an agent and give it that role.`);
+  if (!agents.length) {
+    return [note(`No agent of ${project} is a ${what === 'give' ? 'worker' : 'reviewer'} yet. Open an agent and give it that role.`),
+      line(button('Show the agents', () => { closeOverlay(); openPart('agents'); }, { icon: 'ROBOT' }))];
+  }
   return h('div', { key: 'agents', class: 'choices', role: 'group', 'aria-label': 'Agent' }, agents.map((who) => {
     const found = agentAt(who);
     const mark = found && agentLook(found.machine, found.agent);

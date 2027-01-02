@@ -1,31 +1,26 @@
-//! Puts another lead in place of one that is gone. `gone` says whether it is, `rule` who
-//! follows, and this does it on this machine.
+//! Puts another lead in place of one that is gone, and the first one into a room that has
+//! none. `gone` says whether it is gone, `view` who is there, `rule` who follows, and this
+//! does it on this machine.
 
-use std::collections::BTreeMap;
-
-use murmur_core::MachineId;
 use murmur_engine::{Engine, Lead};
-use murmur_proto::{
-    AgentInfo, AgentRef, AgentStatus, EntryId, LeadGone, Leading, SeenGone, Start, TaskState, Tune,
-};
+use murmur_proto::{EntryId, LEAD_BEGIN, LeadAsk, LeadGone, LeadLack, SeenGone};
 use tokio::time::Instant;
 
 use super::{
-    gone::{Steady, can_lead, is_on_net},
-    rule::{Candidate, Claim, Machine, Own, Step, View},
+    gone::{Steady, is_on_net},
+    record,
+    rule::{Own, Step},
     state::{Wanted, What},
+    view::{Others, others, view},
     watch,
 };
 use crate::{
-    DaemonError, guard,
+    DaemonError,
     house::House,
     hub::{Active, Hub, lock, now},
     own,
-    seen::{Reach, reach},
-    tasks,
+    seen::Reach,
 };
-
-const HOUR_MILLIS: u64 = 60 * 60 * 1000;
 
 /// What this machine knows about the lead of one room. None of it outlasts the daemon, so
 /// after a restart it starts nobody a second time.
@@ -36,8 +31,11 @@ pub(crate) struct Follow {
     seen: Option<SeenGone>,
     /// Its own claim to start one in place of this choice.
     claimed: Option<(EntryId, Instant, bool)>,
-    /// Why nobody can lead, in plain words, and for which choice.
-    lacks: Option<(EntryId, String)>,
+    /// Why nobody can lead, in plain words, for which choice, and what the Human has to do.
+    lacks: Option<(EntryId, String, Option<LeadAsk>)>,
+    /// When this machine claimed a start. The clock of the log can be wrong, and this one
+    /// cannot.
+    began: Vec<Instant>,
 }
 
 impl Follow {
@@ -46,11 +44,20 @@ impl Follow {
     }
 
     pub(super) fn missing(&self, chosen: EntryId) -> Option<String> {
-        let lacks = self.lacks.as_ref().filter(|(of, _)| *of == chosen);
-        lacks.map(|(_, words)| words.clone())
+        let lacks = self.lacks.as_ref().filter(|(of, ..)| *of == chosen);
+        lacks.map(|(_, words, _)| words.clone())
     }
 
-    fn own(&self, chosen: EntryId, settles: std::time::Duration) -> Own {
+    pub(super) fn asks(&self, chosen: EntryId) -> Option<LeadAsk> {
+        let lacks = self.lacks.as_ref().filter(|(of, ..)| *of == chosen);
+        lacks.and_then(|(.., asks)| *asks)
+    }
+
+    pub(super) fn began(&self) -> Vec<Instant> {
+        self.began.clone()
+    }
+
+    pub(super) fn own(&self, chosen: EntryId, settles: std::time::Duration) -> Own {
         match self.claimed {
             Some((of, _, true)) if of == chosen => Own::Begun,
             Some((of, at, false)) if of == chosen && at.elapsed() >= settles => Own::Settled,
@@ -60,90 +67,87 @@ impl Follow {
     }
 }
 
-/// In the settings of a room that was made here: nobody led it yet.
+/// In the settings of a room that was made here, so this machine knows all of its log.
 const FIRST: &str = "first_lead";
 
 /// A new room gets a lead at once, if murmur may start one.
 pub(crate) fn wants_first(hub: &Hub) {
-    let noted = hub.with(|active| Ok::<_, DaemonError>(active.engine.set_setting(FIRST, b"1")?));
+    let noted = hub.update(|engine| {
+        engine.set_setting(FIRST, b"1")?;
+        engine.keep_lead(true, now())
+    });
     if let Err(error) = noted {
         hub.problem(&error);
     }
     hub.fleet.starts.look.notify_one();
 }
 
-/// Starts the first lead of a room that was made here, once. If the Human opened an agent
-/// meanwhile, that one leads.
-fn first(house: &House, hub: &Hub, steady: Option<Instant>) -> Result<(), DaemonError> {
-    let waits = hub.with(|active| {
-        let engine = &active.engine;
-        let is_new = engine.setting(FIRST)?.is_some_and(|set| !set.is_empty());
-        if is_new && engine.last_lead().is_some() {
-            engine.set_setting(FIRST, &[])?;
-            return Ok(false);
-        }
-        Ok::<_, DaemonError>(is_new && engine.is_owners())
-    })?;
-    let is_settled = steady.is_some_and(|since| since.elapsed() >= house.timing.lead_settles);
-    // Without the permission it waits, and the list for a new room says what is missing.
-    let is_starting = lock(&hub.fleet.starts.attempts)
-        .iter()
-        .any(|one| one.machine == hub.key.id() && one.is_lead() && one.is_running());
-    if !waits || !is_settled || is_starting || super::check_open(house, hub).is_err() {
-        return Ok(());
-    }
-    hub.with(|active| Ok::<_, DaemonError>(active.engine.set_setting(FIRST, &[])?))?;
-    let what = What::Lead {
-        replaces: None,
-        tune: Tune::default(),
-        why: None,
-    };
-    let wanted = Wanted {
-        machine: hub.key.id(),
-        folder: None,
-        what,
-        window: false,
-    };
-    super::want(hub, wanted);
-    Ok(())
+/// Stands for the lead of a room that never had one. No machine has this key.
+fn nobody() -> Option<Lead> {
+    Some(Lead {
+        chosen: LEAD_BEGIN,
+        machine: LEAD_BEGIN.author,
+        agent: "lead".parse().ok()?,
+        at: 0,
+    })
 }
 
-type Others = BTreeMap<MachineId, Reach>;
+/// Whether it is sure that nobody ever led. A machine that just joined has not read all of
+/// the log, and must not take the room for an empty one.
+fn is_sure(engine: &Engine, others: &Others) -> Result<bool, DaemonError> {
+    let is_made_here = engine.setting(FIRST)?.is_some_and(|set| !set.is_empty());
+    // `agree` looked that none of them says something else.
+    let says_so = |reach: &Reach| matches!(reach, Reach::Direct(Some(facts)) if facts.follows);
+    Ok(is_made_here || others.is_empty() || others.values().any(says_so))
+}
+
+/// After the update from a version in which the Human chose: the present lead stays, and no
+/// such choice counts any more. Not before the other machines could tell what they know.
+fn keep(house: &House, hub: &Hub, steady: Option<Instant>) -> Result<(), DaemonError> {
+    let has_old = hub.with(|active| Ok::<_, DaemonError>(active.engine.has_old_lead()))?;
+    let is_settled = steady.is_some_and(|since| since.elapsed() >= house.timing.lead_settles);
+    match has_old && is_settled {
+        true => hub.update(|engine| engine.keep_lead(false, now())),
+        false => Ok(()),
+    }
+}
 
 /// Looks at the lead of a room, and returns when to look again at the latest.
 pub(super) fn look(house: &House, hub: &Hub) -> Instant {
     let own = hub.key.id();
     let mut due = Instant::now() + house.timing.look;
-    let others = hub.with(|active| {
-        let engine = &active.engine;
-        let all = engine.machines().into_iter();
-        let all = all.filter(|(id, _)| *id != own && engine.is_own_member(*id));
-        Ok::<_, DaemonError>(all.map(|(id, _)| id).collect::<Vec<_>>())
-    });
-    // Not while the engine is held, see `seen::reach`.
-    let others = others.unwrap_or_default().into_iter();
-    let others: Others = others.map(|id| (id, reach(hub, id))).collect();
+    let others = others(hub);
     let steady = {
         let mut all = lock(&hub.fleet.starts.follow);
         let steady = &mut all.entry(own).or_default().steady;
         steady.note(&house.timing, is_on_net(hub))
     };
-    if let Err(error) = first(house, hub, steady) {
+    if let Err(error) = keep(house, hub, steady) {
         hub.problem(&error);
     }
     let looked = hub.with(|active| {
-        let found = match active
-            .engine
-            .last_lead()
-            .filter(|_| active.engine.is_owners())
+        let engine = &active.engine;
+        let is_ours = engine.is_owners() && engine.is_own_member(own);
+        let found = match engine.last_lead() {
+            _ if !is_ours => None,
             // Nobody follows a router that the Human turned off.
-            .filter(|_| !active.engine.has_router() || active.engine.is_router_on())
-        {
+            Some(_) if engine.has_router() && !engine.is_router_on() => None,
             Some(lead) => {
                 let why = gone(house, hub, active, &lead, steady, &mut due);
                 why.map(|why| (lead, why))
             }
-            None => None,
+            // The group of the machines has no lead before the Human wants a router.
+            None if own::is_group(hub) => None,
+            None => {
+                let settled = steady.map(|since| since + house.timing.lead_settles);
+                let is_settled = settled.is_some_and(|at| at <= Instant::now());
+                due = settled
+                    .filter(|_| !is_settled)
+                    .map_or(due, |at| due.min(at));
+                nobody()
+                    .filter(|_| is_settled)
+                    .map(|lead| (lead, LeadGone::Left))
+            }
         };
         let seen = found.as_ref().map(|(lead, why)| SeenGone {
             chosen: lead.chosen,
@@ -159,10 +163,11 @@ pub(super) fn look(house: &House, hub: &Hub) -> Instant {
             let had = all.entry(own).or_default().lacks.take().is_some();
             return Ok((has_changed || had, None));
         };
-        if !agree(&lead, &others) {
+        let is_empty = lead.chosen == LEAD_BEGIN;
+        if !agree(&lead, &others) || (is_empty && !is_sure(&active.engine, &others)?) {
             return Ok((has_changed, None));
         }
-        let step = view(house, hub, active, &lead, &why, &others)?.step();
+        let step = view(house, hub, active, (&lead, &why), &others)?.step();
         // A Claude costs something. So none starts before the Human wrote to the router.
         let waits = active.engine.has_router() && !active.engine.is_router_needed();
         let step = match step {
@@ -207,9 +212,13 @@ fn gone(
     due: &mut Instant,
 ) -> Option<LeadGone> {
     let (since, why) = watch::gone(hub, &active.engine, lead)?;
-    // Nobody was in the place of the router yet, so nobody can come back.
-    let is_empty = active.engine.has_router() && why == LeadGone::Left;
-    let takes = match is_empty {
+    let engine = &active.engine;
+    // Nobody was in the place of the router yet, so nobody can come back. Nor can a lead
+    // whose machine left the room, or that an older version removed.
+    let is_over = (engine.has_router() && why == LeadGone::Left)
+        || engine.lead_removed().is_some()
+        || !engine.is_member(lead.machine);
+    let takes = match is_over {
         true => house.timing.lead_settles,
         false => house.timing.lead_takes,
     };
@@ -218,8 +227,7 @@ fn gone(
         *due = (*due).min(asks);
         return None;
     }
-    let waits = matches!(watch::leading(house, hub, active), Leading::Waiting { .. });
-    (!waits).then_some(why)
+    Some(why)
 }
 
 /// Whether all machines of the Human that are there see the same. If one of them sees the
@@ -243,95 +251,6 @@ fn agree(lead: &Lead, others: &Others) -> bool {
     })
 }
 
-fn view(
-    house: &House,
-    hub: &Hub,
-    active: &Active,
-    lead: &Lead,
-    why: &LeadGone,
-    others: &Others,
-) -> Result<View, DaemonError> {
-    let engine = &active.engine;
-    let own = engine.id();
-    let asking = tasks::asking(active);
-    let busy: Vec<_> = engine
-        .tasks()
-        .into_iter()
-        .filter_map(|task| match task.info.state {
-            TaskState::InWork => Some((task.info.worker?, true)),
-            TaskState::Review => Some((task.info.reviewer?, true)),
-            TaskState::ToDo => Some((task.info.worker?, false)),
-            _ => None,
-        })
-        .collect();
-    let mut machines = Vec::new();
-    for (id, name) in engine.machines() {
-        if !engine.is_own_member(id) {
-            continue;
-        }
-        let (facts, turns, agents) = if id == own {
-            let mut facts = murmur_proto::RoleFacts::default();
-            hub.fleet.starts.describe(engine, &mut facts);
-            (facts, tasks::turns::own(engine), engine.agents())
-        } else {
-            let Some(Reach::Direct(Some(facts))) = others.get(&id) else {
-                continue;
-            };
-            let turns = hub.fleet.of(id).unwrap_or_default().turns;
-            (facts.clone(), turns, engine.agents_on(id))
-        };
-        // An older version could not do its part.
-        if !facts.follows {
-            continue;
-        }
-        let candidate = |info: &AgentInfo| {
-            let agent = AgentRef {
-                machine: id,
-                agent: info.name.clone(),
-            };
-            let is_it = |one: &murmur_core::Address| one.agent == info.name && one.machine == name;
-            let is_lead = id == lead.machine && info.name == lead.agent;
-            (!is_lead && can_lead(info, turns.get(&info.name))).then(|| Candidate {
-                agent: info.name.clone(),
-                is_warm: engine.was_started_to_lead(&agent),
-                is_busy: info.status == AgentStatus::Working
-                    || asking.iter().any(&is_it)
-                    || busy.iter().any(|(one, works)| *works && is_it(one)),
-                has_tasks: busy.iter().any(|(one, _)| is_it(one)),
-            })
-        };
-        let is_at_limit = *why == LeadGone::Limit && id == lead.machine;
-        machines.push(Machine {
-            id,
-            may_start: facts.start_allowed && !is_at_limit,
-            is_starting: matches!(facts.start, Some(Start::Running(_))),
-            has_failed: matches!(facts.start, Some(Start::Failed(_))),
-            agents: agents.iter().filter_map(candidate).collect(),
-            name,
-        });
-    }
-    let timing = &house.timing;
-    let lasts = timing.start_silent + timing.lead_takes + timing.lead_settles;
-    let lasts = u64::try_from(lasts.as_millis()).unwrap_or(u64::MAX);
-    let claims = engine.lead_starts().into_iter();
-    let claims = claims.map(|(machine, received)| Claim {
-        machine,
-        is_old: received.saturating_add(lasts) <= now(),
-    });
-    let mine = lock(&hub.fleet.starts.follow)
-        .get(&own)
-        .map_or(Own::None, |one| one.own(lead.chosen, timing.lead_settles));
-    Ok(View {
-        own,
-        // `router::note_start` looked for it.
-        has_pin: engine.has_router() || guard::stored_pin(engine)?.1.is_some(),
-        recent: engine.lead_starts_since(now().saturating_sub(HOUR_MILLIS)),
-        claims: claims.collect(),
-        mine,
-        machines,
-    })
-}
-
 /// Does its step on this machine. Returns whether something changed.
 fn act(hub: &Hub, lead: &Lead, why: LeadGone, step: Step) -> Result<bool, DaemonError> {
     let own = hub.key.id();
@@ -347,7 +266,10 @@ fn act(hub: &Hub, lead: &Lead, why: LeadGone, step: Step) -> Result<bool, Daemon
                 false => lack.words(),
             });
             let words: Vec<_> = words.filter(|words| !words.is_empty()).collect();
-            Some((lead.chosen, words.join(" ")))
+            // One that is busy now leads as soon as it is free.
+            let waits = lacks.contains(&LeadLack::Busy);
+            let asks = lacks.iter().find_map(LeadLack::asks).filter(|_| !waits);
+            Some((lead.chosen, words.join(" "), asks))
         }
         _ => None,
     };
@@ -357,10 +279,15 @@ fn act(hub: &Hub, lead: &Lead, why: LeadGone, step: Step) -> Result<bool, Daemon
     });
     match step {
         Step::Wait | Step::Nobody(_) => return Ok(is_other),
-        Step::Claim => {
-            hub.update(|engine| engine.claim_lead_start(why, now()))?;
+        Step::Claim(place) => {
+            let record = hub.fleet.starts.record.told().unwrap_or_default();
+            // What came of the one before says nothing about this one.
+            hub.fleet.starts.forget_failed(own);
+            hub.update(|engine| engine.claim_lead_start(why, (place, record), now()))?;
             note(&|follow| {
                 follow.claimed = Some((lead.chosen, Instant::now(), false));
+                follow.began.retain(|at| at.elapsed() < record::WITHIN);
+                follow.began.push(Instant::now());
                 true
             });
         }
@@ -372,9 +299,8 @@ fn act(hub: &Hub, lead: &Lead, why: LeadGone, step: Step) -> Result<bool, Daemon
                 true
             });
             let what = What::Lead {
-                replaces: Some(lead.chosen),
-                tune: Tune::default(),
-                why: Some(why),
+                replaces: lead.chosen,
+                why,
             };
             let wanted = Wanted {
                 machine: own,

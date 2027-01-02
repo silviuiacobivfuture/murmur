@@ -113,11 +113,16 @@ function loadOlder() {
 }
 
 // Long texts arrive cut. This gets the rest of one, once.
-const fetching = new Set();
-async function loadWhole(key) {
+const fetching = new Map();
+// Whoever asks while it comes waits for the same answer.
+function loadWhole(key) {
   const item = log.items.get(key);
-  if (!item || !item.cut || fetching.has(key)) return;
-  fetching.add(key);
+  if (!item || !item.cut) return Promise.resolve();
+  if (!fetching.has(key)) fetching.set(key, fetchWhole(key));
+  return fetching.get(key);
+}
+async function fetchWhole(key) {
+  const item = log.items.get(key);
   try {
     const whole = await call(`item?id=${key}&at=${timeOf(item.timestamp)}`);
     const known = log.items.get(key);

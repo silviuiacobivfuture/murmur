@@ -6,17 +6,23 @@ use std::{
         Arc, Mutex, PoisonError,
         mpsc::{self, RecvTimeoutError},
     },
+    time::{Duration, Instant},
 };
 
 use murmur_client::ClientError;
 use murmur_desktop::notify::{Decision, Notifier, Subject};
-use murmur_proto::{Activity, EntryId, Failure, LogAsk, PasteState, Request, Status, TransferAsk};
+use murmur_proto::{
+    Activity, EntryId, LogAsk, PasteState, Request, Status, TransferAsk, WarningKind,
+};
 
 use super::{
     follow::{News, connect},
     options, show_problem,
 };
 use crate::settings::Settings;
+
+/// How often to try whether the system can show notifications again.
+const LOOK_AGAIN: Duration = Duration::from_secs(30);
 
 /// The room that each question is from.
 type Rooms = Arc<Mutex<HashMap<EntryId, String>>>;
@@ -33,6 +39,7 @@ pub(super) fn show(incoming: &mpsc::Receiver<(String, News)>, runtime: &tokio::r
         rooms,
         statuses: HashMap::new(),
         paste: None,
+        looked: None,
     };
     loop {
         let next = match screen.notifier.tell_dialogs() {
@@ -40,21 +47,25 @@ pub(super) fn show(incoming: &mpsc::Receiver<(String, News)>, runtime: &tokio::r
             None => incoming.recv().map_err(RecvTimeoutError::from),
         };
         match next {
-            Ok((room, news)) => screen.take(room, news),
+            Ok((room, news)) => {
+                screen.take(room, news);
+                if screen.can_show_again() {
+                    runtime.spawn(log(LogAsk::CanShow));
+                }
+            }
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return,
         }
         if let Some(failure) = screen.notifier.take_missed() {
-            runtime.spawn(note(failure));
+            runtime.spawn(log(LogAsk::NotShown { failure }));
         }
     }
 }
 
 /// The log of murmur says why a pop-up did not come.
-async fn note(failure: Failure) {
+async fn log(ask: LogAsk) {
     if let Ok(mut client) = connect("").await {
-        let request = Request::Log(LogAsk::NotShown { failure });
-        let _ = client.request(&request).await;
+        let _ = client.request(&Request::Log(ask)).await;
     }
 }
 
@@ -65,6 +76,8 @@ struct Screen {
     statuses: HashMap<String, Status>,
     /// When the paste began that the Human was asked about.
     paste: Option<u64>,
+    /// When it was last tried whether the system can show notifications again.
+    looked: Option<Instant>,
 }
 
 impl Screen {
@@ -99,13 +112,14 @@ impl Screen {
                 title,
                 body,
                 offers_files,
+                anyway,
                 answer,
             } => {
                 let is_shown = match offers_files {
                     true => self.offer_files(&title, &body),
                     false => {
                         self.look_at(&room);
-                        self.notifier.show_for(&title, &body)
+                        self.notifier.show_for(&title, &body, anyway)
                     }
                 };
                 let _ = answer.send(is_shown);
@@ -117,6 +131,10 @@ impl Screen {
             News::Answer(item) => {
                 self.look_at(&room);
                 let _ = self.notifier.answer(&item);
+            }
+            News::Clip { title, body } => {
+                self.look_at(&room);
+                self.notifier.show_for(&title, &body, false);
             }
             News::Router(item) => {
                 // It is in no room, so any of them says how to notify.
@@ -143,6 +161,24 @@ impl Screen {
                 }
             },
         }
+    }
+
+    /// Whether this machine warns that it can show no notices, and now it can.
+    fn can_show_again(&mut self) -> bool {
+        let this = |status: &Status| {
+            let this = status.machines.iter().find(|one| one.is_this);
+            let warnings = this
+                .and_then(|one| one.facts.as_ref())
+                .map(|it| &it.warnings);
+            let mut all = warnings.into_iter().flatten();
+            all.any(|one| one.kind == WarningKind::NoNotices)
+        };
+        let is_recent = self.looked.is_some_and(|at| at.elapsed() < LOOK_AGAIN);
+        if is_recent || !self.statuses.values().any(this) {
+            return false;
+        }
+        self.looked = Some(Instant::now());
+        self.notifier.check_system().is_ok()
     }
 
     /// Whatever shows the boxes, since only this process stays to hear the answer.

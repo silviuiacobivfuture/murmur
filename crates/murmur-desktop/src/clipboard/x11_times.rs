@@ -23,6 +23,21 @@ use crate::{
 
 const NAME: &str = "MURMUR_SELECTION_TIMES";
 
+/// On a window of murmur that has an older copy again: when that was copied.
+const COPIED: &str = "MURMUR_COPIED";
+
+/// Says it with the window that gets the selection. `CURRENT_TIME` if nobody knows.
+pub(super) fn say(connection: &RustConnection, window: Window, time: u32) -> Result<(), XError> {
+    let (name, kind) = (x11::atom(connection, COPIED)?, AtomEnum::CARDINAL);
+    connection.change_property32(PropMode::REPLACE, window, name, kind, &[time])?;
+    Ok(())
+}
+
+pub(super) fn said(connection: &RustConnection, owner: Window) -> Option<u32> {
+    let name = x11::atom(connection, COPIED).ok()?;
+    x11::values(connection, owner, name).ok()?.first().copied()
+}
+
 /// Watches until the X server ends.
 pub fn watch(display: Option<&str>) -> Result<(), DesktopError> {
     let (connection, root) = x11::connect(display)?;

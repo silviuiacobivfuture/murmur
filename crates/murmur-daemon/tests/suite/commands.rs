@@ -138,44 +138,33 @@ async fn the_pin_stands_before_moving_the_page() {
 
 #[cfg(unix)]
 #[tokio::test(flavor = "multi_thread")]
-async fn a_lead_is_started_and_waited_for() {
-    use crate::common::claude::{NEW, PIN, is_starting, leaderless, report, role_facts};
-    use murmur_proto::Leading;
+async fn murmur_starts_a_lead_and_the_command_only_shows_it() {
+    use crate::common::claude::{
+        NEW, PIN, follows, leads, may_follow, offline, report, role_facts,
+    };
 
-    let (a, b, claude) = leaderless().await;
+    let (a, b, claude) = may_follow(follows()).await;
     let human = By::Human(&[], &[PIN]);
-    done(&a, human, "lead --wait").await;
-    let waits = |s: &Status| matches!(s.roles.leading, Leading::Waiting { .. });
-    b.until("the Human waits", waits).await;
-
-    let start = "lead --start beta";
-    // It only asks for it. The yes to that is the Human's.
-    let said = done(&a, By::Agent, start).await;
-    assert!(said.contains("Nothing has changed yet."), "{said}");
-    let status = a.status().await;
-    assert!(status.changes.len() == 1 && !is_starting(&status, "beta"));
+    for line in ["lead two@beta", "lead --start beta", "lead --wait"] {
+        let (code, said) = murmur(&a, human, line).await;
+        assert!(code != 0, "{line}: {said}");
+    }
     refused(&b, By::Agent, "agents allow-start on", "cli.by_hand").await;
     done(&b, human, "agents allow-start off").await;
     let is_off = |s: &Status| role_facts(s, "beta").is_some_and(|it| !it.start_allowed);
     a.until("no permission", is_off).await;
-    refused(&a, human, start, "start.not_allowed").await;
+    a.ask(offline("sa")).await.unwrap();
+    a.until("it asks", |s| s.roles.lead_asks.is_some()).await;
     done(&b, human, "agents allow-start on").await;
-    let is_on = |s: &Status| role_facts(s, "beta").is_some_and(|it| it.start_allowed);
-    a.until("permission", is_on).await;
-    let said = done(&a, NOBODY, "agents allow-start").await;
-    assert!(said.contains("beta  yes"), "{said}");
-
-    let claude = async {
-        a.until("it starts", |s| is_starting(s, "beta")).await;
-        // What the agent asked for is done with that.
-        a.until("nothing is asked", |s| s.changes.is_empty()).await;
-        let key = claude.key().await;
-        assert!(!report(&b, NEW, &key).await.is_empty());
-    };
-    let (said, ()) = tokio::join!(done(&a, human, start), claude);
-    assert!(said.contains("The new lead is in the room now"), "{said}");
-    a.until("it leads", |s| s.roles.leading == Leading::Here)
-        .await;
+    let key = claude.key().await;
+    claude.is_running(true);
+    assert!(!report(&b, NEW, &key).await.is_empty());
+    a.until("it leads", leads("lead@beta")).await;
+    let said = done(&a, NOBODY, "lead").await;
+    assert!(
+        said.contains("lead@beta") && said.contains("It is on beta, because"),
+        "{said}"
+    );
 }
 
 /// Whoever runs it and however: nothing gets looser, and the Human is asked.

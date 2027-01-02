@@ -46,6 +46,10 @@ function drawMenu() {
   if (!anchor) state.menu = null;
   box.hidden = !anchor;
   if (!anchor) return;
+  // A dialog is above everything else, and nothing outside it can be pressed.
+  const opener = document.getElementById(menu.id);
+  const parent = (state.overlay && opener && opener.closest('dialog')) || document.body;
+  if (box.parentNode !== parent) parent.append(box);
   const why = menu.why && menu.why();
   show(box, h('div', { role: 'menu', 'aria-label': menu.label }, menu.title && menu.title(), menu.options.map(([value, name, about, glyph, cannot], index) => {
     const reason = why || cannot;

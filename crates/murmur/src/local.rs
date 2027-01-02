@@ -14,7 +14,9 @@ use murmur_desktop::{DesktopError, hotkeys::Place, overlay::is_possible};
 use murmur_proto::{Failure, LocalAsk, LocalPlace, LocalReply};
 use tokio::io::AsyncWriteExt;
 
-use crate::{Outcome, companion, equip, failure, hotkeys, settings, spread, start_again, update};
+use crate::{
+    Outcome, clip, companion, equip, failure, hotkeys, settings, spread, start_again, update,
+};
 
 const NAME: &str = "local";
 /// The answer gets to the Human first.
@@ -107,6 +109,9 @@ async fn carry_out(ask: LocalAsk) -> Answer {
                 at_login: Some(afar::at_login(&mut Env::real())),
                 ..hotkeys::for_afar(settings)
             });
+        }
+        LocalAsk::InStream { act } => {
+            reply.pressed = tokio::task::block_in_place(|| clip::in_stream(act))?;
         }
         LocalAsk::Cursor { shows } => settings::set_cursor(&shows)?,
         LocalAsk::Terminal { program } => {

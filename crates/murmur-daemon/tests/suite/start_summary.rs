@@ -1,15 +1,15 @@
 //! What a new lead has to know is given to it until it says that it has it, and
 //! to nobody else.
 
-use murmur_core::Address;
-use murmur_proto::{Request, Status};
+use murmur_daemon::Timing;
+use murmur_proto::Request;
 
-use crate::common::claude::{NEW, fetch, human, leaderless, report, start_on};
+use crate::common::claude::{NEW, fetch, follows, leads, may_follow, offline, quick, report, turn};
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_summary_comes_again_until_it_is_confirmed() {
-    let (a, mut b, claude) = leaderless().await;
-    human(&a, start_on("beta", None)).await.unwrap();
+    let (a, mut b, claude) = may_follow(follows()).await;
+    a.ask(offline("sa")).await.unwrap();
     let key = claude.key().await;
     claude.is_running(true);
     let (text, hook) = fetch(&b, NEW, &key).await;
@@ -41,27 +41,21 @@ async fn a_summary_comes_again_until_it_is_confirmed() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_summary_is_gone_once_somebody_else_leads() {
-    let (a, b, claude) = leaderless().await;
-    human(&a, start_on("beta", None)).await.unwrap();
+    let (a, b, claude) = may_follow(Timing {
+        start_silent: quick().start_silent * 3,
+        ..follows()
+    })
+    .await;
+    a.ask(offline("sa")).await.unwrap();
     let key = claude.key().await;
     claude.is_running(true);
     let (text, _hook) = fetch(&b, NEW, &key).await;
     assert!(!text.is_empty());
-    let has_both = |s: &Status| s.machines.iter().flat_map(|m| &m.agents).count() == 2;
-    a.until("the new one", has_both).await;
-    for leads in ["one@alpha", "lead@beta"] {
-        let agent: Address = leads.parse().unwrap();
-        let choose = Request::SetLead {
-            agent: agent.clone(),
-        };
-        human(&a, choose).await.unwrap();
-        // Its name changes with its role.
-        let leads_there = |s: &Status| {
-            let lead = s.lead.as_ref();
-            lead.is_some_and(|lead| lead.machine == agent.machine)
-        };
-        b.until("the choice", leads_there).await;
-        // Not even if it leads again: it is about a time long ago by then.
-        assert_eq!(fetch(&b, NEW, &key).await.0, "", "{leads}");
-    }
+    a.until("the new one", leads("lead@beta")).await;
+    // The old one is back and has nothing to do, and the new one ends.
+    a.ask(turn("sa", false)).await.unwrap();
+    b.ask(offline(NEW)).await.unwrap();
+    b.until("the next one", leads("one@alpha")).await;
+    // It is about a time long ago by then.
+    assert_eq!(fetch(&b, NEW, &key).await.0, "");
 }

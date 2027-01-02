@@ -52,6 +52,11 @@ impl Accept {
         self.on.is_some()
     }
 
+    /// Whether it brings this other machine in.
+    pub fn is_for(&self, machine: &Label) -> bool {
+        self.on.as_ref() == Some(machine)
+    }
+
     pub fn refused(&mut self, failure: Failure) {
         self.failure = Some(failure);
         self.waiting = false;

@@ -4,18 +4,38 @@ const CLIP_HEIGHT = 54;
 // Longer texts are cut in the preview. Copying always takes all of it.
 const PREVIEW = 20000;
 
+// A long text arrives cut, and then has a mark made from all of it.
+const contentsOf = (item) => item.mark || JSON.stringify(item.event);
+const repeats = (newer, older) => newer.machine === older.machine
+  && (newer.other_human || null) === (older.other_human || null) && contentsOf(newer) === contentsOf(older);
+
 function findClips() {
   const wanted = `${log.version} ${clips.query}`;
   if (clips.foundFor !== wanted) {
     clips.foundFor = wanted;
-    clips.found = clips.query.trim() ? sorted.clips.filter((item) =>
-      contains(clips.query, item.machine, ...clipTexts(item))) : sorted.clips;
+    // The same clip again is one line, with the time of the newest.
+    const once = sorted.clips.filter((item, place) => !place || !repeats(sorted.clips[place - 1], item));
+    clips.found = clips.query.trim() ? once.filter((item) =>
+      contains(clips.query, item.machine, ...clipTexts(item))) : once;
   }
   if (!clips.found.some((item) => item.key === clips.selected)) {
     clips.selected = clips.found.length ? clips.found[0].key : null;
   }
   return clips.found;
 }
+
+// A text that was copied with other things is a part with this type. Its name is its first line.
+const isTextPart = (file) => file.media_type === 'text/x-murmur-clip';
+const titleOf = (file) => (isTextPart(file) ? file.name.replace(/\.txt$/, '') : file.name);
+const countParts = (files) => {
+  const texts = files.filter(isTextPart).length;
+  return [texts && plural(texts, 'text', 'texts'), files.length > texts && plural(files.length - texts, 'file', 'files')].filter(Boolean).join(' and ');
+};
+// What the next paste gives. Older clips are only kept.
+const isLastClip = (item) => item === sorted.clips.find((one) => !one.other_human);
+const uncopy = (body, name) => act({ kind: 'uncopy', name, path: 'asks/clip', body });
+const clearClip = () => button('Clear', () => uncopy({ ask: 'clear' }), { id: 'clip-clear', icon: 'TRASH', blocked: blocked(), tip: 'Empty the shared clipboard. The history stays' });
+const removePart = (file) => iconButton('TRASH', `Remove ${oneLine(titleOf(file), 80)}`, () => uncopy({ ask: 'remove', hash: file.hash }, oneLine(titleOf(file), 80)), { small: true, blocked: blocked() });
 
 const clipTexts = ({ event }) => (event.clip_files ? event.clip_files.map((file) => file.name) : [event.clip_text]);
 const selectedClip = () => clips.found.find((item) => item.key === clips.selected);
@@ -27,11 +47,13 @@ function clipboardView() {
   // A search covers everything, and a short list is filled up.
   if (searching || found.length < 30) loadOlder();
   const split = isSplit();
+  const about = latePart(ways, 'streamHere');
   return [
     header('Clipboard', `${count}${hasOlder() ? '+' : ''}`),
     parts('Clipboard'),
     uploadLine(),
     pasteCard(),
+    about && note(about),
     line(field('clip-search', 'Search text, file names and machines', clips.query, (value) => { clips.query = value; }, {
       icon: 'MAGNIFYING_GLASS',
       onkeydown: (event) => { if (event.key === 'Enter' && !event.isComposing) copyClip(); },
@@ -72,7 +94,7 @@ function clipRow(item, css) {
   const name = clipSummary(item);
   return row({ key: item.key, height: CLIP_HEIGHT - 2, selected: clips.selected === item.key, name, css, onfocus: select }, select,
     (item.event.clip_files && item.event.clip_files[0] && filePicture(item.event.clip_files[0], 'tiny'))
-      || icon(item.event.clip_files ? 'FILES' : 'TEXT_T', 18),
+      || icon(item.event.clip_files && !item.event.clip_files.every(isTextPart) ? 'FILES' : 'TEXT_T', 18),
     h('span', { class: 'lines grow' }, word(name),
       faint(`${item.machine} · ${when(item.timestamp.millis)}`)));
 }
@@ -80,8 +102,9 @@ function clipRow(item, css) {
 function clipSummary({ event }) {
   if (!event.clip_files) return oneLine(event.clip_text, 120) || '(only spaces)';
   const [first, ...rest] = event.clip_files;
-  if (!first) return '(no files)';
-  return rest.length ? `${oneLine(first.name, 100)} and ${rest.length} more` : oneLine(first.name, 120);
+  if (!first) return '(cleared)';
+  if (event.clip_files.some(isTextPart) && rest.length) return `${countParts(event.clip_files)}: ${oneLine(titleOf(first), 80)}`;
+  return rest.length ? `${oneLine(first.name, 100)} and ${rest.length} more` : oneLine(titleOf(first), 120);
 }
 
 // While searching, the arrow keys move the selection and Enter copies it.
@@ -113,17 +136,24 @@ function clipPreview(item) {
   const origin = faint(`From ${item.machine}, ${exact(item.timestamp.millis)}`);
   const files = item.event.clip_files;
   if (files) {
-    return block({ key: item.key, class: 'preview' }, origin,
+    if (!files.length) return block({ key: item.key, class: 'preview' }, origin, note('The shared clipboard was cleared here.'));
+    const isLast = isLastClip(item);
+    return block({ key: item.key, class: 'preview' }, isLast ? line(clearClip(), origin) : origin,
+      isLast && faint(`The next paste gives ${countParts(files)}`),
       faint('Files are saved by your browser, usually to Downloads'),
       h('div', { class: 'scroll' }, files.map((file, index) => [
-        fileView(file, () => openFiles(files, index)),
+        fileView(file, () => openFiles(files, index), isLast && removePart(file)),
       ])));
   }
   // Loaded ahead, because browsers allow copying only right after a click.
   if (item.cut && !item.broken) loadWhole(item.key);
   const [body, cut] = excerpt(item.event.clip_text, PREVIEW);
   return block({ key: item.key, class: 'preview' },
-    line(button('Copy', copyClip, { icon: 'COPY', look: 'primary', tip: `${COMMAND}+C, or Enter while searching` }), origin),
+    line(button('Copy', copyClip, { icon: 'COPY', look: 'primary', tip: `${COMMAND}+C, or Enter while searching` }), isLastClip(item) && clearClip(), origin),
     h('div', { class: 'scroll', tabindex: 0, 'aria-label': 'The copied text' }, h('pre', null, body),
       (cut || item.cut) && note('Only the start is shown. Copy takes the whole text.')));
 }
+
+Object.assign(CARD_TEXTS, {
+  uncopy: [() => 'The shared clipboard is unchanged', ({ name }) => (name ? `Removed ${name}` : 'The shared clipboard is empty')],
+});

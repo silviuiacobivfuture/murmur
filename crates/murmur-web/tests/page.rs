@@ -56,6 +56,11 @@ fn a_person_has_a_chat_apart_from_agents() {
 }
 
 #[test]
+fn what_agents_write_and_do_stands_in_their_chats() {
+    run("tests/steps.mjs");
+}
+
+#[test]
 fn what_people_ask_each_other_for_is_text_and_a_yes_needs_the_password() {
     run("tests/around.mjs");
 }
@@ -118,6 +123,11 @@ fn the_page_checks_names_as_the_program_does() {
 #[test]
 fn the_style_of_a_late_script_comes_first() {
     run("tests/late.mjs");
+}
+
+#[test]
+fn the_parts_of_the_last_copy_go_one_by_one_or_all() {
+    run("tests/clips.mjs");
 }
 
 #[test]

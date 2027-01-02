@@ -117,7 +117,14 @@ impl Engine {
             engine.record_over(before, Event::RouterSet(set), now)?;
             // A place for one that starts later. Until then it is a lead that left.
             match on {
-                true => engine.choose(machine, name, now),
+                true => {
+                    let agent = name;
+                    // Later than any that was there. Only in the log of the machines does this
+                    // entry count: it is no room, and nobody leads there.
+                    let place = Event::Lead { machine, agent };
+                    let replaced = engine.board.people.choices.last().map(|at| at.0);
+                    engine.record_over(replaced, place, now).map(|_| ())
+                }
                 false => Ok(()),
             }
         })

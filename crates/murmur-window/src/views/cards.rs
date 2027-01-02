@@ -8,7 +8,7 @@ use std::{
 use eframe::egui::{
     Align, Color32, Label, Layout, Rect, Response, RichText, Sense, Ui, UiBuilder, Vec2, pos2,
 };
-use murmur_proto::{EntryId, Item, Leading, Status};
+use murmur_proto::{EntryId, Item, Status};
 
 use super::choices::Draft;
 use crate::{
@@ -128,7 +128,7 @@ pub fn settle_elsewhere(app: &mut App, open: &HashSet<Key>) {
 }
 
 pub fn is_leaderless(status: &Status) -> bool {
-    matches!(status.roles.leading, Leading::Away { .. })
+    super::lead::asks(status).is_some()
 }
 
 /// Compares what is open with what was open before. What ended elsewhere while

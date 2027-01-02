@@ -169,8 +169,10 @@ pub fn act(app: &mut App, ctx: &Context) {
 }
 
 fn act_on(app: &mut App, ctx: &Context) {
-    // The menu at the pointer is none of those that egui counts.
-    if app.overlay.is_some() || Popup::is_any_open(ctx) || app.moving.menu.is_some() {
+    // The menus at the pointer are none of those that egui counts.
+    let has_menu = app.moving.menu.is_some()
+        || (app.board.lifted.as_ref()).is_some_and(|lifted| lifted.is_menu());
+    if app.overlay.is_some() || Popup::is_any_open(ctx) || has_menu {
         return;
     }
     let events = ctx.input(|input| input.events.clone());

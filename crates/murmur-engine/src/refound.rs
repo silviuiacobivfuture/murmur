@@ -131,10 +131,9 @@ impl Engine {
             own.is_some_and(|(_, name)| *name == lead.machine)
         });
         if let Some(lead) = lead.filter(|lead| self.agents.has(&lead.agent))
-            && let Some(machine) = self.members.name(self.id())
+            && let Some(session) = self.agents.session_of(&lead.agent)
         {
-            let agent = lead.agent.clone();
-            self.set_lead(&Address { agent, machine }, now)?;
+            self.lead_first(&session, false, now)?;
         }
         Ok(gone
             .into_iter()

@@ -12,8 +12,8 @@ fn good() -> Hotkeys {
     Hotkeys {
         place: "i3".into(),
         installed: true,
-        copy: "Ctrl+Alt+Shift+C".into(),
-        paste: "Ctrl+Alt+Shift+V".into(),
+        copy: "Ctrl+Alt+Super+C".into(),
+        paste: "Ctrl+Alt+Super+V".into(),
         ..Hotkeys::default()
     }
 }
@@ -28,13 +28,13 @@ async fn doctor(hotkeys: fn(bool) -> Option<Hotkeys>) -> String {
 #[tokio::test]
 async fn doctor_names_the_keys_of_this_machine() {
     let text = doctor(|_| Some(good())).await;
-    assert!(text.contains("Ctrl+Alt+Shift+C copies and"), "{text}");
+    assert!(text.contains("Ctrl+Alt+Super+C copies and"), "{text}");
     assert!(!text.contains("usual"), "{text}");
     // Other keys are a choice, so this is no warning.
     let text = doctor(|_| {
         Some(Hotkeys {
             copy: "Alt+Shift+Super+C".into(),
-            usual: Some("murmur hotkeys install --copy Ctrl+Alt+Shift+C".into()),
+            usual: Some("murmur hotkeys install --copy Ctrl+Alt+Super+C".into()),
             ..good()
         })
     })
@@ -147,5 +147,48 @@ async fn doctor_says_if_murmur_may_press_no_keys() {
     });
     let text = text.await;
     assert!(!text.contains("Accessibility"), "{text}");
-    assert!(text.contains("paste as usual"), "{text}");
+    assert!(text.contains("press Ctrl+V after the key"), "{text}");
+}
+
+#[tokio::test]
+async fn doctor_says_what_to_change_in_moonlight() {
+    let text = doctor(|_| {
+        Some(Hotkeys {
+            keeps_keys: Some(true),
+            ..good()
+        })
+    })
+    .await;
+    assert!(
+        text.contains("set \"Capture system keyboard shortcuts\" to on"),
+        "{text}"
+    );
+    let text = doctor(|_| {
+        Some(Hotkeys {
+            keeps_keys: Some(false),
+            ..good()
+        })
+    })
+    .await;
+    let line = text.lines().find(|line| line.contains("Moonlight"));
+    assert!(line.unwrap().contains("✓ ok"), "{text}");
+    assert!(!doctor(|_| Some(good())).await.contains("Moonlight"));
+}
+
+#[tokio::test]
+async fn doctor_names_programs_that_have_the_same_keys() {
+    let text = doctor(|_| {
+        Some(Hotkeys {
+            taken: Some((
+                "Ctrl+Alt+Super+V".into(),
+                "PowerToys (Advanced Paste)".into(),
+            )),
+            voice_over: true,
+            ..good()
+        })
+    })
+    .await;
+    let uses = "PowerToys (Advanced Paste) uses Ctrl+Alt+Super+V as well";
+    assert!(text.contains(uses), "{text}");
+    assert!(text.contains("has Ctrl+Option for its own keys"), "{text}");
 }

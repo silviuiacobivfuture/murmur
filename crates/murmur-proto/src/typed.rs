@@ -7,8 +7,7 @@
 use murmur_core::{Label, show_command};
 
 use crate::{
-    ArrangeAsk, Change, NamedChange, Needs, NextLead, PageAsk, Request, RouteAsk, Sender,
-    SubagentAsk,
+    ArrangeAsk, Change, NamedChange, Needs, PageAsk, Request, RouteAsk, Sender, SubagentAsk,
 };
 
 /// A yes counts for this long after it was typed.
@@ -95,11 +94,7 @@ impl Request {
                 format!("send {agent} --to-subagent {subagent} {text}{through}")
             }
             Self::RenameMachine { machine, name } => format!("machines rename {machine} {name}"),
-            Self::DismissAgent { agent, next } => match next {
-                None => format!("agents remove {agent}"),
-                Some(NextLead::Agent(next)) => format!("agents remove {agent} --next {next}"),
-                Some(NextLead::Nobody) => format!("agents remove {agent} --next nobody"),
-            },
+            Self::DismissAgent { agent, next: None } => format!("agents remove {agent}"),
             Self::Arrange(ArrangeAsk::RenameAgent { agent, name }) => match name {
                 Some(name) => format!("agents rename {agent} {name}"),
                 // Only a page from before 0.8 asks for this.
@@ -113,7 +108,6 @@ impl Request {
             }
             Self::RevokePhone { phone } => format!("web end {phone}"),
             Self::Page(ask) => return ask.command(),
-            Self::WaitForLead => "lead --wait".into(),
             Self::Update { machines } if machines.is_empty() => "update --everywhere".into(),
             Self::Update { machines } => {
                 let named = machines.iter().map(|name| format!(" --machine {name}"));
@@ -210,9 +204,10 @@ mod tests {
             Request::AllowStart { allowed: true },
             Request::RestartAgent { agent: agent() },
             Request::SetLead { agent: agent() },
+            Request::WaitForLead,
             Request::DismissAgent {
                 agent: agent(),
-                next: Some(NextLead::Agent(agent())),
+                next: Some(crate::NextLead::Agent(agent())),
             },
         ] {
             assert_eq!(request.command(), None, "{request:?}");
@@ -224,7 +219,6 @@ mod tests {
                 next: None,
             },
             Request::Update { machines: vec![] },
-            Request::WaitForLead,
         ] {
             let rule = request.rule();
             assert!(rule.needs == Needs::Login && rule.passage != Passage::Refused);

@@ -283,7 +283,11 @@ impl App {
                 self.loaded.want_templates();
             }
             (Manage::AddClaude(_), _) => self.add_next_claude(),
-            (Manage::Conversation { with, undo }, _) => self.talk_removed(with, undo),
+            (Manage::Conversation { with, undo }, _) => {
+                self.talk_removed(with, undo);
+                // The line that takes it back says it already.
+                return undo;
+            }
             (
                 Manage::Ask { .. }
                 | Manage::Rename { .. }

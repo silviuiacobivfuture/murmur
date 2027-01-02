@@ -13,6 +13,7 @@ mod backup_words;
 mod change;
 mod claude;
 mod claudes;
+mod clip;
 mod clock;
 mod codes;
 mod concepts;
@@ -69,6 +70,7 @@ mod priority;
 mod proof;
 mod proposal;
 mod reach;
+mod record;
 mod refused;
 mod reply;
 mod request;
@@ -87,6 +89,7 @@ mod ssh_problem;
 mod start;
 mod start_here;
 mod storage;
+mod stream;
 mod subagents;
 mod talk;
 mod task;
@@ -134,6 +137,7 @@ pub use claude::{
     login_command, read_server, tools_key,
 };
 pub use claudes::{ElsewhereAgent, FoundClaude};
+pub use clip::ClipAsk;
 pub use clock::{
     CheckRun, FlowTime, Loss, MAX_CHECK_RUNS, MAX_EXPECT_MILLIS, STALE_MILLIS, Spent, SpentOn,
     TaskTime, day_end, day_of, is_commit, length_of, length_typed, long, still_valid,
@@ -196,7 +200,8 @@ pub use inbox::{INBOX_ITEMS, InboxItem, MAX_READ, Waiting};
 pub use invitation::{InvalidInvitation, Invitation};
 pub use item::Item;
 pub use leading::{
-    LeadChange, LeadGone, LeadLack, LeadNotes, LeadStep, MAX_LEAD_NOTES, NextLead, ShownNotes,
+    LEAD_BEGIN, LeadAsk, LeadChange, LeadGone, LeadLack, LeadNotes, LeadStep, MAX_LEAD_NOTES,
+    NextLead, ShownNotes,
 };
 pub use lend::{LendAnswer, Loan, OPEN_WISHES, WISH_MILLIS, WISHES_A_DAY, WishInfo, WishState};
 pub use level::{Check, FlowCheck, FlowRules, Level, Preset, ProjectLevel, ProjectLevels};
@@ -271,6 +276,7 @@ pub use reach::{
     AWAY_FIX, CANNOT_TELL, CANNOT_TELL_FIX, IDLE_FIX, KEEP_ANDROID, KEEP_IOS, NO_PHONE,
     NO_PHONE_FIX, NearPhone, PageReach, PhoneState, PhoneSystem, Reach, ReachLine, ReachTone,
 };
+pub use record::{MONTH_MINUTES, PlaceWhy, Record, Span, Unready, WEEK_MINUTES};
 pub use refused::Refused;
 pub use reply::{Activity, AgentInfo, AgentStatus, FoundRoom, MachineInfo, Reply, Sent, Status};
 pub use request::Request;
@@ -316,6 +322,7 @@ pub use start::{
 };
 pub use start_here::{ADD_CLAUDE, NEW_AGENT, StartLack};
 pub use storage::{FileLimits, Limits, Picture, Storage};
+pub use stream::{KeyAct, Pressed, StreamOf};
 pub use subagents::{
     EndedSubagent, MAX_SUBAGENT_TEXT, NamedSubagent, SUBAGENT_LINE, Subagent, SubagentAsk,
     SubagentEnd,

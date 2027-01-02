@@ -92,7 +92,7 @@ const sheet = (who, to) => {
   return draw('state.overlay.view(state.overlay)');
 };
 has(sheet('web@desk', SHOP), 'Move Website to shop?', 'Project SHOP, role worker', 'They end here', 'They stay in home', 'shop has a web on desk already');
-has(sheet('api@desk', SHOP), 'home has no lead until you choose a new one.');
+assert.equal(run("whyNotTo(agentAt('api@desk'), rooms().find(({ is_shown: isShown }) => !isShown))"), 'It is the lead, and a room always has one');
 has(sheet('texts@laptop', SHOP), 'laptop is offline', 'for up to 7 days');
 has(sheet('lint@bobs', SHOP), 'Only bob can move this agent.');
 assert.equal(draw('state.overlay.view(state.overlay)').all(({ tag, text }) => tag === 'button' && text === 'Move').length, 0);

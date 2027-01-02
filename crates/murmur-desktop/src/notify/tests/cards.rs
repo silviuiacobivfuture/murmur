@@ -91,7 +91,7 @@ fn a_pause_holds_back_the_boxes_as_well() {
     setup.fake.log().dunst_paused = true;
     setup.notifier.notify(&approval()).unwrap();
     setup.notifier.notify(&moved(Moving::File, 5)).unwrap();
-    assert!(!setup.notifier.show_for("murmur", "Copied."));
+    assert!(!setup.notifier.show_for("murmur", "Copied.", false));
     let seen = glass.0.lock().unwrap();
     assert!(seen.boxes.is_empty());
     let moved = |one: &Command| matches!(one, Command::Moved { .. });
@@ -175,7 +175,7 @@ fn files_that_no_program_takes_can_be_saved_in_either_look() {
         setup.notifier.popups = Popups::Buttons;
         let used = setup
             .notifier
-            .offer_files("Ready to paste: 1 file", "Save it.");
+            .offer_files("Now press Save it: 1 file", "Save it.");
         if style == BoxStyle::System {
             assert_eq!(used.unwrap(), Some(Channel::SystemNotification));
             continue;
@@ -185,4 +185,23 @@ fn files_that_no_program_takes_can_be_saved_in_either_look() {
         let words = Some(("Save it".into(), "Save and show".into()));
         assert_eq!(seen.boxes[0].buttons, words);
     }
+}
+
+#[test]
+fn a_box_of_murmur_helps_if_the_system_shows_nothing() {
+    let (mut setup, glass) = with_glass(BoxStyle::System);
+    setup.fake.log().system_fails = true;
+    let used = setup.notifier.tell("Shared: 1 file", "").unwrap();
+    assert_eq!(used, Some(Channel::Card));
+    assert_eq!(glass.0.lock().unwrap().boxes.len(), 1);
+    // The Human has to know that the system shows nothing.
+    let missed = setup.notifier.take_missed().unwrap();
+    assert_eq!(missed.code, "notify.unavailable");
+    // Nothing is left: the next command says it.
+    glass.0.lock().unwrap().is_away = true;
+    let used = setup.notifier.tell("Shared: 1 file", "").unwrap();
+    assert!(matches!(
+        used,
+        Some(Channel::NextCommand | Channel::StatusBar)
+    ));
 }

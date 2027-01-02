@@ -6,8 +6,7 @@ use std::time::{Duration, SystemTime};
 use murmur_client::ClientError;
 use murmur_core::{Address, Label, Policy, Popups, Recipient};
 use murmur_proto::{
-    EntryId, Failure, Guide, NextLead, Refused, Reply, Request, RouteAsk, Scope, Sender, Status,
-    Template,
+    EntryId, Failure, Guide, Refused, Reply, Request, RouteAsk, Scope, Sender, Status, Template,
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
@@ -80,14 +79,6 @@ pub(crate) struct Rename {
 #[serde(deny_unknown_fields)]
 pub(crate) struct Dismiss {
     agent: Address,
-    /// If it leads: who does that next.
-    next: Option<NextLead>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct Lead {
-    agent: Address,
 }
 
 #[derive(Deserialize)]
@@ -145,12 +136,6 @@ impl From<SetSending> for Request {
     }
 }
 
-impl From<Lead> for Request {
-    fn from(Lead { agent }: Lead) -> Self {
-        Self::SetLead { agent }
-    }
-}
-
 impl From<Restart> for Request {
     fn from(Restart { agent }: Restart) -> Self {
         Self::RestartAgent { agent }
@@ -170,8 +155,8 @@ impl From<Rename> for Request {
 }
 
 impl From<Dismiss> for Request {
-    fn from(Dismiss { agent, next }: Dismiss) -> Self {
-        Self::DismissAgent { agent, next }
+    fn from(Dismiss { agent }: Dismiss) -> Self {
+        Self::DismissAgent { agent, next: None }
     }
 }
 

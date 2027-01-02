@@ -85,7 +85,12 @@ pub async fn examine(env: &mut Env) -> Vec<Check> {
     checks.push(daemon(&status));
     checks.push(service(env));
     let keys = (env.hotkeys)(status.is_ok());
-    checks.extend(keys.iter().flat_map(check::hotkeys));
+    let of_keys: Vec<_> = keys.iter().flat_map(check::hotkeys).collect();
+    // That one was really tried, and the other only looked for the service.
+    if of_keys.iter().any(|one| one.name == check::NOTICES) {
+        checks.retain(|one| one.name != check::NOTICES);
+    }
+    checks.extend(of_keys);
     if let Ok(status) = &status {
         checks.push(room(status));
         checks.extend(status.problems.iter().map(reported));

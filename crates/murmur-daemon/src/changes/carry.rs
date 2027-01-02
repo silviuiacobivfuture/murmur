@@ -101,8 +101,10 @@ pub(crate) fn move_away(
 ) -> Result<(), DaemonError> {
     let target = house.find(to)?;
     let (session, info) = hub.with(|active| {
-        let engine = &active.engine;
+        let engine = &mut active.engine;
         let session = engine.session_named(agent).ok_or(EngineError::NotEnabled)?;
+        let address = engine.address(&session)?;
+        engine.require_not_lead(&address)?;
         let mut known = engine.agents().into_iter();
         let info = known.find(|info| info.name == *agent);
         Ok::<_, DaemonError>((session, info.ok_or(EngineError::NotEnabled)?))

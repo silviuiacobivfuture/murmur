@@ -13,7 +13,7 @@ when you are away.
 murmur ui
 ```
 
-This opens the window, on macOS, Windows and Linux. Ctrl+Alt+Shift+M opens it from any program, and
+This opens the window, on macOS, Windows and Linux. Ctrl+Alt+Super+M opens it from any program, and
 hides it again. On a Mac, Alt is the Option key. If the keys do nothing, run
 `murmur hotkeys install`.
 
@@ -142,7 +142,7 @@ Each request in the Inbox has a small picture, so you see what it is before you 
 | A shield | A task needs your yes before it starts |
 | A box with a tick | A task is ready, and you finish it |
 | A cross | Plane did not take a change |
-| A crown or a circle of arrows | The lead is away, or murmur has different versions |
+| A crown or a circle of arrows | murmur needs you to start a lead, or murmur has different versions |
 | A clipboard | A proposal for a text |
 | A person | Somebody asks for one of your agents, or to come into a room |
 
@@ -231,8 +231,10 @@ another, and Enter opens the marked one.
 
 1. Drag the agent. On a phone, hold it for a moment first. Your rooms then come up at the bottom.
 2. Drop it on a room. To leave the agent where it is, drop it anywhere else or press Escape.
-3. Read what changes: its lead role, its task, open messages, roles and project, and who can reach it.
+3. Read what changes: its task, open messages, roles and project, and who can reach it.
 4. Press "Move". Nothing happens before that.
+
+The lead cannot move, as a room always has one. The screen says that, and what you can do.
 
 You can also press `m`, or choose "Move to a room" in the menu of an agent, see above. The list then
 has all your rooms, also those that this machine does not serve yet. If you choose one of these, type
@@ -324,7 +326,7 @@ no.
 In the list of agents, a click opens the settings of an agent. On the page, a right click shows
 more: open its chat, see its work, or move it to a room. An agent has four parts:
 
-- **Work:** what it does now.
+- **Work:** what it did and does now. The chat shows the same steps between the messages.
 - **Subagents:** the parts of its work that it gave away. See below.
 - **With others:** its messages.
 - **Its settings:** what it does now, its roles and project, its text, and its machine and folder. It also

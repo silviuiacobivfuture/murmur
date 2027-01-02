@@ -29,6 +29,8 @@ pub enum Way {
     Text { paste: String },
     /// An agent, after the stop at this time.
     GoOn { agent: Address, stop: u64 },
+    /// One part of what was copied last, by its name, was taken out. Else all of it.
+    Uncopy(Option<String>),
 }
 
 impl From<Way> for Action {
@@ -42,6 +44,7 @@ impl Way {
         match self {
             Self::Text { .. } => "The text was not put on the clipboard".into(),
             Self::GoOn { agent, .. } => format!("{agent} was not asked to go on"),
+            Self::Uncopy(_) => "The shared clipboard is unchanged".into(),
         }
     }
 
@@ -49,6 +52,8 @@ impl Way {
         match self {
             Self::Text { paste } => format!("Shared. {paste}"),
             Self::GoOn { agent, .. } => format!("Asked {agent} to go on"),
+            Self::Uncopy(Some(name)) => format!("Removed {name}"),
+            Self::Uncopy(None) => "The shared clipboard is empty".into(),
         }
     }
 }
@@ -94,6 +99,7 @@ impl App {
             Way::GoOn { agent, stop } => {
                 self.asked_on.0.insert(agent, (stop, Instant::now()));
             }
+            Way::Uncopy(_) => {}
         }
     }
 

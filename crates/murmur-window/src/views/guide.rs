@@ -282,9 +282,6 @@ fn buttons(app: &mut App, ui: &mut Ui, status: &Status, step: &GuideStep) {
         _ => Button::new(word),
     };
     match step.step {
-        Step::Roles if word == "Choose the lead" => {
-            return room_ready::choose_lead(app, ui, word, word, None);
-        }
         Step::Roles if word == "Choose a worker" => {
             return room_ready::choose_worker(app, ui, status);
         }

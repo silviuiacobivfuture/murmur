@@ -10,6 +10,7 @@ const messageSign = (who, { key, item, message, copies }) => [
   who, namesNow(), state.status.lead && at(state.status.lead), isTouch.matches, noPicture.size, item.cut, item.broken, talk.expanded.has(key), copies.map((copy) => `${copy.to} ${deliveryOf(copy)} ${wasRemovedFirst(copy.key)}`), isGone(who), blocked(), isMenuOpen(`more ${key}`),
   message.reply_to && log.items.has(idOf(message.reply_to)), sorted.answered.has(key), isPhone(), hasTask(message) && openTasks().length,
   findNow(), talk.found === key, talk.busy.has(key), message.subagent && wayToSubagent({ message, copies }),
+  state.status.room, Boolean(acrossOf(who, { key, item, message, copies })),
   openApprovals().filter((open) => copies.some((copy) => copy.key === idOf(open.id))).map((open) => [idOf(open.id), isAnswering(open)]),
 ].join('|');
 const hasTask = ({ text }) => /[A-Z]-\d/.test(text);
@@ -20,14 +21,19 @@ function messageView(who, entry) {
   const actor = actorOf(who, item, author);
   const isMine = actor === 'human';
   const look = lookOfItem(item, author);
-  return h('article', { key, class: `spoken ${look.paint} ${isMine ? 'mine' : ''} ${talk.found === key ? 'found-one' : ''}`, 'data-message': '', 'data-item': key, tabindex: -1, 'aria-label': `${isMine ? 'You' : nameOfWriter(item, author)}, ${exact(item.timestamp.millis)}` },
-    messageTitle(who, entry, author, look),
-    h('div', { class: 'bubble who-said' },
-      message.reply_to && quote(message.reply_to),
-      messageBody(entry),
-      message.attachments.map((file, at) => fileView(file, () => openFileOf(who, entry, at)))),
-    messageFoot(who, entry),
-    messageQuestion(entry));
+  const other = partnerOf(who, entry);
+  const said = [
+    message.reply_to && quote(message.reply_to),
+    messageBody(entry),
+    message.attachments.map((file, at) => fileView(file, () => openFileOf(who, entry, at))),
+  ];
+  return h('article', { key, class: `spoken ${look.paint} ${isMine ? 'mine' : ''} ${other ? 'between' : ''} ${talk.found === key ? 'found-one' : ''}`, 'data-message': '', 'data-item': key, tabindex: -1, 'aria-label': `${isMine ? 'You' : nameOfWriter(item, author)}, ${exact(item.timestamp.millis)}` },
+    other ? h('div', { class: 'between-box' }, betweenHead(who, entry, other, author, look), said, messageFoot(who, entry), messageQuestion(entry)) : [
+      messageTitle(who, entry, author, look),
+      h('div', { class: 'bubble who-said' }, said),
+      messageFoot(who, entry),
+      messageQuestion(entry),
+    ]);
 }
 
 const nameOfWriter = (item, author) => (author ? titleOf(author) : otherAuthor(item) || ownAuthor(item));
@@ -88,14 +94,15 @@ function messageBody({ key, item, message }) {
 }
 
 // A picture is shown, and each file opens in the viewer.
-function fileView(file, open) {
-  const name = oneLine(file.name, 80);
+// `more`: another button for it.
+function fileView(file, open, more) {
+  const name = oneLine(titleOf(file), 80);
   const picture = filePicture(file, 'inside');
   return [
     picture && h('button', { key: `see ${hex(file.hash)}`, type: 'button', class: 'see', 'aria-label': `Open the picture ${name}`, onclick: open }, picture),
     h('div', { key: `file ${hex(file.hash)} ${file.name}`, class: 'line file' },
-      h('button', { key: 'open', type: 'button', class: 'line grow file-open', 'aria-label': `Open ${name}`, onclick: open }, icon('FILE', 18),
-        h('span', { class: 'lines grow' }, word(name, 'medium', oneLine(file.name, 400)), faint(size(file.size)))),
+      h('button', { key: 'open', type: 'button', class: 'line grow file-open', 'aria-label': `Open ${name}`, onclick: open }, icon(isTextPart(file) ? 'TEXT_T' : 'FILE', 18),
+        h('span', { class: 'lines grow' }, word(name, 'medium', oneLine(file.name, 400)), faint(size(file.size)))), more,
       iconButton('DOWNLOAD_SIMPLE', `Save ${name}`, () => saveFile(file), { small: true, blocked: blocked() })),
   ];
 }

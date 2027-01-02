@@ -33,6 +33,13 @@ pub(super) fn focus() -> Result<Focus, Unpressed> {
     })
 }
 
+pub(super) fn title(focus: &Focus) -> Option<String> {
+    let (window, id) = front().ok()?;
+    (id == focus.id)
+        .then(|| window.GetWindowText().ok())
+        .flatten()
+}
+
 /// Windows says nothing if it throws the keys away, so this asks before.
 fn is_elevated(window: &HWND) -> bool {
     let refused = |error| error == co::ERROR::ACCESS_DENIED;

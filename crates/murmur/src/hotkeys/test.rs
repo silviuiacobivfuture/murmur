@@ -311,7 +311,6 @@ mod tests {
             installed: true,
             loaded,
             refused: None,
-            missing: Vec::new(),
             settings: Settings::default(),
         };
         let i3 = causes(&health(Place::I3, Some(false)), true, false);

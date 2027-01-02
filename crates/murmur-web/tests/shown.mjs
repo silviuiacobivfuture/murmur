@@ -53,7 +53,7 @@ const answers = {
     result: 'settings', control: 'no', starts: 'no', ssh: 'no', popups: 'simple', fast_sending: false, update_check: true, always_ask: false, rooms: [], phones: [], nets: null, page: null,
     storage: { limits: {}, received: 0, files: { space: 1, automatic: 1 } },
     local: {
-      cursor: 'files', terminal: null, at_login: null, keys: { desktop: 'i3', installed: true, loaded: true, keys: [], problem: null, second: true },
+      cursor: 'files', terminal: null, at_login: null, keys: { desktop: 'i3', installed: true, loaded: true, keys: [], problem: null },
       screen: { settings: { style: 'system', progress: true, boxes: { spot: 'top_right', monitor: 'pointer', edge: 24 }, files: { spot: 'bottom_right', monitor: 'pointer', edge: 24 } } },
     },
   }),
@@ -124,6 +124,10 @@ const aside = (n, state) => {
 const reply = said(2, '# Error codes\n```\nlet a = 1;\n```', null, {});
 reply.event = { answer: { from: 'api', text: reply.event.message.text, to: { author: [1], sequence: 1 }, group: null } };
 context.said = [said(1, 'Done?', 'delivered'), reply, said(3, 'Wait', 'received'), said(4, 'Late', 'expired'), said(5, 'Gone', 'expired', { taken_back: true }), aside(6, 'ready'), aside(7, 'expired')];
+// One that another agent wrote to this one.
+const asks = said(8, 'Which port is it?', 'delivered');
+asks.event.message.from = { agent: 'web' };
+context.said.push(asks);
 context.said[0].event.message.attachments = ['login page.png', 'answers of the server.log'].map((name, index) => ({
   name, size: 21_000, hash: Array(32).fill(index + 1), media_type: index ? 'text/plain' : 'image/png',
 }));
@@ -138,7 +142,7 @@ shown.stopped = talk();
 
 // Those of the page alone.
 for (const [screen, ...texts] of [
-  ['room', 'Overview', 'What it is for', 'Agents: api on desk, web on desk, texts on laptop'], ['home', 'Inbox', 'From murmur', 'It needs a lead.', '2 messages wait for it'], ['agent', 'Project of api@desk: SHOP', 'Set for the room.'],
+  ['room', 'Overview', 'What it is for', 'Agents: api on desk, web on desk, texts on laptop'], ['home', 'Inbox', 'From murmur', 'It needs a lead, which murmur chooses.', '2 messages wait for it'], ['agent', 'Project of api@desk: SHOP', 'Set for the room.'],
 ]) for (const one of texts) assert.ok(shown[screen].includes(one), `${screen} | ${one} in ${shown[screen]}`);
 
 const LIST = process.env.SHOWN || '../murmur-window/tests/shown.txt';

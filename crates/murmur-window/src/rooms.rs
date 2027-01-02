@@ -19,6 +19,7 @@ use crate::{
         clipboard::Clips,
         talk::{Draft, Talk},
     },
+    work::Work,
 };
 
 const CLAUDE: &str = "Claude still writes a text for you. Wait for it, or stop it there.";
@@ -175,6 +176,8 @@ impl App {
                 return self.notices.problem(title, Failure::from(&error));
             }
         }
+        // What an agent did is not kept for a room that is not shown.
+        self.talk.work = Work::default();
         let next = to.as_ref().and_then(|id| self.elsewhere.remove(id));
         let talk = std::mem::replace(&mut self.talk, next.unwrap_or_default());
         if let Some(left) = std::mem::replace(&mut self.room, to) {

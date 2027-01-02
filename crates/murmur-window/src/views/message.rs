@@ -5,7 +5,7 @@ use murmur_core::Recipient;
 use murmur_proto::{Attachment, EntryId, Message};
 
 use super::{
-    file_line, message_foot,
+    file_line, message_between as between, message_foot,
     message_head::{is_own, quote, title},
     painted::{self, Goes},
     waiting::{self, buttons, is_answering},
@@ -36,6 +36,8 @@ pub enum Wish {
     /// To the message that this one answers.
     Jump(EntryId),
     Go(Goes),
+    /// To the same message in the chat of the other agent.
+    Across(Recipient, EntryId),
     /// Whether these copies may be delivered.
     Answer(Vec<EntryId>, bool),
 }
@@ -117,8 +119,7 @@ pub fn draw(app: &App, ui: &mut Ui, with: &Recipient, entry: &Entry, wish: &mut 
     let is_mine = is_own(&who);
     let margin = Margin::symmetric(0, 6);
     let rect = framed(ui, Frame::new().inner_margin(margin), |ui| {
-        title(app, ui, with, entry, (message, &who));
-        let contents = |ui: &mut Ui| {
+        let contents = |ui: &mut Ui, wish: &mut Option<Wish>| {
             ui.spacing_mut().item_spacing.y = 6.0;
             if let Some(answered) = message.reply_to {
                 quote(app, ui, answered, wish);
@@ -130,13 +131,26 @@ pub fn draw(app: &App, ui: &mut Ui, with: &Recipient, entry: &Entry, wish: &mut 
                 match ui.push_id(index, line).inner {
                     Some(file_line::Wish::Open) => *wish = Some(Wish::See(entry.id(), index)),
                     Some(file_line::Wish::Save) => *wish = Some(Wish::Save(file.clone())),
-                    None => {}
+                    Some(file_line::Wish::Remove) | None => {}
                 }
             }
         };
+        let is_here = is_marked(ui, entry.id());
+        if let Some(other) = between::partner(app, with, entry) {
+            between::outlined(ui, who.whose, |ui| {
+                between::head(app, ui, entry, (with, &other, &who), wish);
+                contents(ui, wish);
+                message_foot::show(app, ui, entry, false, is_here, wish);
+                question(app, ui, entry, wish);
+            });
+            return;
+        }
+        title(app, ui, with, entry, (message, &who));
         let words = width_of(ui, message);
-        bubble(ui, words, 48.0, (who.whose, is_mine), contents);
-        message_foot::show(app, ui, entry, is_mine, is_marked(ui, entry.id()), wish);
+        bubble(ui, words, 48.0, (who.whose, is_mine), |ui| {
+            contents(ui, wish)
+        });
+        message_foot::show(app, ui, entry, is_mine, is_here, wish);
         question(app, ui, entry, wish);
     });
     if !ui.is_visible() {

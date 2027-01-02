@@ -70,6 +70,9 @@ fn shown_there(look: &Look, keys: Option<&LocalKeys>) -> String {
         (true, Some(false)) => "The desktop there does not use them yet. Add `install`.",
         (true, _) => "They are set up there. If a key does nothing, add `test`.",
     });
+    if let Some(about) = &keys.stream {
+        text += &look.hint(about);
+    }
     if let Some(problem) = &keys.problem {
         text += &look.hint(&format!("{}: {}.", problem.message, problem.why));
     }
@@ -95,7 +98,7 @@ pub(crate) fn for_afar(settings: Settings) -> LocalPlace {
                 keys,
             })
             .collect(),
-        second: health.has_second(),
+        stream: super::stream::about(),
         problem: health.refused,
     };
     LocalPlace {

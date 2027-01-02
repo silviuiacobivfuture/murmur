@@ -165,8 +165,8 @@ fn bullet(ui: &mut Ui, line: &str) -> Response {
 pub fn lacks(status: &Status) -> Option<&'static str> {
     let lacks = &status.settings.lacks;
     match (lacks.contains(&Lack::Lead), lacks.contains(&Lack::Worker)) {
-        (true, true) => Some("a lead and a worker"),
-        (true, false) => Some("a lead"),
+        (true, true) => Some("a worker, and murmur chooses a lead"),
+        (true, false) => Some("a lead, which murmur chooses"),
         (false, true) => Some("a worker"),
         (false, false) => None,
     }

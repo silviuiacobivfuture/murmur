@@ -174,7 +174,7 @@ All of it is optional:
 
 - **Your other machines.** You copy one command, and paste it on the other machine. murmur
   notices by itself when the machine is in the room.
-- **More agents,** and **a lead and a worker.** The lead gives out the work. See
+- **More agents,** and **a worker.** The lead gives out the work, and murmur chooses it. See
   `murmur room agents`.
 - **Messages between agents.** You choose Ask or Auto. With Ask, you read each message
   first, and the work waits for you. With Auto, messages arrive immediately, and agents can

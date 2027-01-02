@@ -26,7 +26,7 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
             let blocked = blocked.or(busy.then_some("Already changing"));
             let label = if on { "Turn off" } else { "Turn on" };
             if ui.add(Button::new(label).blocked(blocked)).clicked() {
-                app.act(Action::Web(!on), Request::SetWeb { enabled: !on });
+                turn(app, on);
             }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 match on {
@@ -56,6 +56,24 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
     }
     devices(app, ui, status, blocked);
     serving::show(app, ui, status);
+}
+
+/// Turning it off ends it for every device, so that is asked first.
+fn turn(app: &mut App, is_on: bool) {
+    let (action, request) = (Action::Web(!is_on), Request::SetWeb { enabled: !is_on });
+    if !is_on {
+        app.act(action, request);
+        return;
+    }
+    app.overlay = Some(Overlay::Confirm(Confirm::act(
+        "Turn off the web page?".into(),
+        "The page then stops working on every device and on all your machines. You can turn it \
+         on again here. Devices stay signed in."
+            .into(),
+        "Turn off",
+        action,
+        request,
+    )));
 }
 
 fn devices(app: &mut App, ui: &mut Ui, status: &Status, blocked: Option<&str>) {

@@ -12,7 +12,6 @@ mod concepts;
 mod contexts;
 mod create;
 mod defaults;
-mod dismiss;
 mod doctor;
 mod drive;
 mod files;

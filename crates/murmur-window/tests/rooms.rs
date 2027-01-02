@@ -4,7 +4,7 @@
 mod support;
 
 use eframe::egui::{Key, accesskit::Role};
-use egui_kittest::kittest::{By, NodeT as _, Queryable};
+use egui_kittest::kittest::Queryable;
 use murmur_proto::{Request, Sender};
 use support::{
     data,
@@ -128,16 +128,16 @@ fn others_are_named_and_only_their_own_human_controls_their_machines() {
     }
     stage.machine("desk");
     assert!(stage.shows("Receive policy for desk"));
-    // The owner of a room chooses who leads, and nobody else.
-    stage.room("home");
-    assert!(stage.shows("Choose the lead"));
-    to_office(&mut stage);
-    stage.room("office");
-    let change = By::new().predicate(|node| {
-        node.role() != Role::Label && node.label().is_some_and(|label| label == "Change the lead")
-    });
-    let change = stage.window.get(change);
-    assert!(change.accesskit_node().is_disabled());
+    // Nobody chooses who leads, in the own room and in that of another person.
+    for room in ["home", "office"] {
+        if room == "office" {
+            to_office(&mut stage);
+        }
+        stage.room(room);
+        for gone in ["Choose the lead", "Change the lead"] {
+            assert!(!stage.shows(gone), "{room}: {gone}");
+        }
+    }
     assert!(stage.shows("This room belongs to ann"));
     assert!(!stage.shows("Invite somebody"));
 }

@@ -1,4 +1,4 @@
-//! On which machines agents, and so new leads, may start.
+//! On which machines agents may start, by the Human or by murmur.
 
 use eframe::egui::Ui;
 use murmur_core::Label;
@@ -18,7 +18,7 @@ use crate::{
 };
 
 const MEANS: &str = "If the lead is gone for 3 minutes, murmur then starts a new one \
-                     there by itself, at most 3 in an hour. This needs a PIN for the room. A new \
+                     there by itself, at most 6 in a day. This needs a PIN for the room. A new \
                      room also gets its first lead this way. You can start agents there from any \
                      screen, also from your phone. It uses your Claude plan.";
 
@@ -44,7 +44,7 @@ pub fn settings(app: &mut App, ui: &mut Ui, status: &Status) {
         };
         let options = [(false, "No"), (true, "Yes")];
         if let Some(allowed) = segmented(ui, &options, Some(facts.start_allowed))
-            && app.model.is_online()
+            && app.may_now()
         {
             allow(app, &this.name, allowed);
         }

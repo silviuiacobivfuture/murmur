@@ -6,7 +6,8 @@ mod common;
 use common::{LAPTOP, World, daemon, file, item, label, message, status};
 use murmur_core::{Policy, Timestamp};
 use murmur_proto::{
-    Event, FindAsk, Findings, Item, Past, PastBy, PastKind, PastLine, Reply, Request,
+    Attachment, ClipAsk, Event, FindAsk, Findings, Item, Past, PastBy, PastKind, PastLine, Reply,
+    Request,
 };
 
 #[tokio::test]
@@ -231,4 +232,38 @@ async fn a_version_that_is_none_does_nothing_to_the_terminal() {
         !text.lines().any(|line| line.starts_with("Human")),
         "{text}"
     );
+}
+
+#[tokio::test]
+async fn the_parts_of_the_last_copy_have_numbers_and_can_go() {
+    let text = Attachment {
+        media_type: Attachment::TEXT.into(),
+        ..file(0xa1, "cargo test.txt")
+    };
+    let parts = vec![text, file(0xc1, "plan.pdf")];
+    let items = || vec![item(4, Event::ClipFiles(parts.clone()), None)];
+    let mut world = World::new();
+    let shown = world
+        .run(&["clip", "show"], daemon(status(), items()))
+        .await;
+    assert_eq!(shown, 0, "{}", world.err.text());
+    let out = world.out.text();
+    let line = |word: &str| out.lines().find(|line| line.contains(word)).unwrap();
+    assert!(line("cargo test").contains('1') && !line("cargo test").contains(".txt"));
+    assert!(line("plan.pdf").contains('2'));
+
+    let mut world = World::new();
+    let line = ["clip", "remove", "2"];
+    assert_eq!(world.run(&line, daemon(status(), items())).await, 0);
+    let remove = ClipAsk::Remove { hash: [0xc1; 32] };
+    assert_eq!(world.changes(), [Request::Clip(remove)]);
+    let mut world = World::new();
+    let line = ["clip", "remove", "3"];
+    assert_ne!(world.run(&line, daemon(status(), items())).await, 0);
+    assert!(world.changes().is_empty());
+    let mut world = World::new();
+    world
+        .run(&["clip", "clear"], daemon(status(), items()))
+        .await;
+    assert_eq!(world.changes(), [Request::Clip(ClipAsk::Clear)]);
 }

@@ -20,6 +20,12 @@ function addDone(text, open = null) {
   say(text);
 }
 
+// What was not done, and why. Nothing is broken, so it goes away by itself.
+function addNo(text) {
+  addDone(text);
+  notices.done.isNo = true;
+}
+
 function addProblem(title, failure, time) {
   const text = (problem) => [problem.title, problem.code, problem.message, problem.why].join('\n');
   const { code, message, why, fix } = failure;
@@ -30,6 +36,8 @@ function addProblem(title, failure, time) {
   // The same problem again says nothing new.
   notices.problems = [problem, ...notices.problems.filter((other) => other !== known)].slice(0, MAX_PROBLEMS);
   if (!known) say(title);
+  // The line for problems is below an open dialog.
+  if (state.overlay && !time) addNo(`${title}: ${clean(message || '')}`);
 }
 
 function dismissProblem(first = notices.problems[0]) {
@@ -53,7 +61,6 @@ function failedText(action) {
     case 'sending': return 'The way of sending is unchanged';
     case 'popups': return 'The notifications are unchanged';
     case 'restart': return `${action.agent} was not restarted`;
-    case 'lead': return `${action.agent} did not become the lead`;
     case 'policy': return `The policy of ${action.change.whose} was not changed`;
     case 'dismiss': return `${action.change.agent} was not removed`;
     case 'rename': return `${action.from} was not renamed`;
@@ -90,7 +97,6 @@ function doneText(action, reply) {
     case 'sending': return `Faster sending is ${action.body.fast ? 'on' : 'off'}`;
     case 'popups': return `Notifications: ${action.body.popups}`;
     case 'restart': return `Restarting ${action.agent}`;
-    case 'lead': return `${action.agent} is the lead now`;
     case 'policy': {
       const word = change.policy ? look('policy', change.policy).word : 'inherited';
       return `Policy of ${change.whose}: ${word.toLowerCase()}`;

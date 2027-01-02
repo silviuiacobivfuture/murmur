@@ -161,6 +161,9 @@ pub struct ScreenSettings {
     /// Whether the paste key also pastes, where the cursor is. Else it fills the clipboard.
     #[serde(skip_serializing_if = "is_true")]
     pub paste: bool,
+    /// Whether a key of murmur works on the machine that a stream of Moonlight shows.
+    #[serde(skip_serializing_if = "is_true")]
+    pub streams: bool,
     pub boxes: ScreenPlace,
     pub files: ScreenPlace,
 }
@@ -175,6 +178,7 @@ impl Default for ScreenSettings {
             style: BoxStyle::default(),
             progress: true,
             paste: true,
+            streams: true,
             boxes: ScreenPlace::at(Spot::TopRight),
             files: ScreenPlace::at(Spot::BottomRight),
         }
@@ -194,6 +198,7 @@ impl ScreenSettings {
             ScreenChange::Style { style } => self.style = style,
             ScreenChange::Progress { on } => self.progress = on,
             ScreenChange::Paste { on } => self.paste = on,
+            ScreenChange::Streams { on } => self.streams = on,
             ScreenChange::Place { part, place } => {
                 let place = ScreenPlace {
                     edge: place.edge.min(MAX_EDGE),
@@ -223,6 +228,9 @@ pub enum ScreenChange {
         on: bool,
     },
     Paste {
+        on: bool,
+    },
+    Streams {
         on: bool,
     },
     Place {

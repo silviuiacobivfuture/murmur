@@ -5,7 +5,6 @@
 mod common;
 
 use common::{forged::*, office::*, roles::*, *};
-use murmur_engine::EngineError;
 use murmur_proto::{Event, Role, RoleEnd};
 
 const FAR: u64 = 4_000_000_000_000;
@@ -69,7 +68,7 @@ fn an_old_request_is_open_until_it_was_closed() {
 
 #[test]
 fn a_guest_has_no_say_about_the_page_of_others() {
-    let (mut a, mut b, _) = office();
+    let (mut a, b, _) = office();
     claim(&mut a.engine, 3, 1_000, &old_main(1, true));
     let before = view(&a.engine);
     let chosen = a.engine.last_lead().unwrap().chosen;
@@ -86,8 +85,6 @@ fn a_guest_has_no_say_about_the_page_of_others() {
     let a = a.restart();
     assert_eq!(view(&a.engine), before);
 
-    let owner = Err(EngineError::OwnerOnly);
-    assert_eq!(b.engine.wait_for_lead(1_000), owner);
     assert!(!a.engine.is_own_member(id(2)));
     assert_eq!(b.engine.old_page(), None);
 }
@@ -98,33 +95,4 @@ fn an_old_choice_of_a_guests_machine_does_not_count() {
     let (mut a, _, _) = office();
     claim(&mut a.engine, 3, 1_000, &old_main(2, true));
     assert_eq!(a.engine.old_page(), None);
-}
-
-#[test]
-fn waiting_ends_with_the_choice_it_is_about() {
-    let (mut a, mut b) = pair();
-    let mut nobody = machine(1);
-    nobody.engine.found("alpha".parse().unwrap(), 1).unwrap();
-    nobody.engine.wait_for_lead(1_000).unwrap();
-    assert_eq!(nobody.engine.waits_since(), None);
-
-    sync(&mut a.engine, &mut b.engine);
-    b.engine.wait_for_lead(5_000).unwrap();
-    sync_at(&mut a.engine, &mut b.engine, 6_000);
-    let mut a = a.restart();
-    assert_eq!(a.engine.waits_since(), Some(5_000));
-    // It came back and left again, and the Human waits again.
-    a.engine.wait_for_lead(9_000).unwrap();
-    sync_at(&mut a.engine, &mut b.engine, 9_000);
-    assert_eq!(b.engine.waits_since(), Some(9_000));
-    let two = "two@beta".parse().unwrap();
-    b.engine.set_lead(&two, 9_500).unwrap();
-    sync_at(&mut a.engine, &mut b.engine, 9_500);
-    assert_eq!(a.engine.waits_since(), None);
-
-    // A clock that is ahead must not make the wait seem to begin later.
-    let (mut a, _) = pair();
-    let chosen = a.engine.last_lead().unwrap().chosen;
-    claim(&mut a.engine, 2, FAR, &Event::LeadWait { chosen });
-    assert_eq!(a.engine.waits_since(), Some(1_000));
 }

@@ -292,7 +292,7 @@ impl App {
         // Whoever closed it meanwhile did not want it to be sent.
         if !matches!(self.overlay, Some(Overlay::Router(_))) {
             let kept = "Your message was not sent. It is kept in New message";
-            self.notices.done(kept.into(), None);
+            self.notices.refused(kept.into());
             return;
         }
         if sure && let Some(first) = places.first() {

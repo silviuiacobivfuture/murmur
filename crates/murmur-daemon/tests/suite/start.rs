@@ -1,18 +1,19 @@
-//! What happens when the lead is gone, and starting a new one.
+//! How murmur starts a new lead on a machine when the lead is gone.
 
 use std::time::Duration;
 
 use murmur_core::Recipient;
 use murmur_proto::{
-    Ask, Closed, DialogReply, Event, Leading, Permission, Reply, Request, Sender, Status,
+    Ask, Closed, DialogReply, Event, LeadAsk, Leading, NewAgent, NextLead, Permission, Reply,
+    Request, Sender, StartAsk, Status,
 };
 use tokio::{task::JoinHandle, time::timeout};
 
 use crate::common::{
     Machine, PATIENCE,
     claude::{
-        NEW, PIN, SHORT, failed, human, human_code, is_away, is_starting, leaderless, led, offline,
-        quick, report, role_facts, start_on, turn,
+        NEW, PIN, SHORT, failed, follows, human, human_code, is_away, is_starting, leaderless, led,
+        may_follow, offline, quick, report, role_facts, turn,
     },
     items,
 };
@@ -35,17 +36,14 @@ fn say(to: &str, text: &str) -> Request {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_new_one_takes_over_on_another_machine() {
-    let (a, b, claude) = leaderless().await;
+    let (a, b, claude) = may_follow(follows()).await;
     human(&a, say("one@alpha", SECRET)).await.unwrap();
-    human(&a, start_on("beta", None)).await.unwrap();
+    a.ask(offline("sa")).await.unwrap();
     for machine in [&a, &b] {
         machine.until("it starts", |s| is_starting(s, "beta")).await;
     }
     let shown = a.status().await.roles.leading;
     assert!(matches!(shown, Leading::Starting { machine } if machine.as_str() == "beta"));
-    let again = human_code(&a, start_on("beta", None)).await;
-    assert_eq!(again, "start.running");
-
     let key = claude.key().await;
     // Any other Claude that starts now gets nothing.
     assert_eq!(report(&b, "another-session", "").await, "");
@@ -101,75 +99,53 @@ async fn a_new_one_takes_over_on_another_machine() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn nothing_starts_that_the_human_did_not_allow() {
-    let (a, b, claude) = leaderless().await;
-    assert_eq!(a.code(start_on("beta", None)).await, "control.locked");
-    let here = human_code(&a, start_on("alpha", None)).await;
-    assert_eq!(here, "start.unsupported");
+    let (a, b, claude) = may_follow(follows()).await;
     let allow = |allowed| Request::AllowStart { allowed };
     assert_eq!(human_code(&a, allow(true)).await, "start.unsupported");
-    let unknown = human_code(&a, start_on("gamma", None)).await;
-    assert_eq!(unknown, "machine.unknown");
-
-    // Orders are checked where they arrive, whoever sent them.
-    let folder = b.folder.path().join("elsewhere");
-    std::fs::create_dir(&folder).unwrap();
-    human(&a, start_on("beta", Some(&folder))).await.unwrap();
-    a.until("the reason", failed("start.folder")).await;
-    let local = human_code(&b, start_on("beta", Some("/".as_ref()))).await;
-    assert_eq!(local, "start.folder");
-
     human(&b, allow(false)).await.unwrap();
-    let refused = human_code(&b, start_on("beta", None)).await;
-    assert_eq!(refused, "start.not_allowed");
     a.until("no permission", |s| {
         role_facts(s, "beta").is_some_and(|f| !f.start_allowed)
     })
     .await;
-    let refused = human_code(&a, start_on("beta", None)).await;
-    assert_eq!(refused, "start.not_allowed");
-    human(&b, allow(true)).await.unwrap();
-
-    let unset = Request::SetPin {
-        current: Some(murmur_proto::Secret(PIN.into())),
-        new: None,
-        password: crate::common::password(),
-    };
-    b.ask(unset).await.unwrap();
-    assert_eq!(b.code(start_on("beta", None)).await, "start.pin_needed");
+    a.ask(offline("sa")).await.unwrap();
+    for machine in [&a, &b] {
+        let asks = |s: &Status| s.roles.lead_asks == Some(LeadAsk::AllowStart);
+        machine.until("it asks the Human", asks).await;
+    }
     assert!(claude.calls("--bg").is_empty(), "{}", claude.read("log"));
+    // The yes is all that it needs.
+    human(&b, allow(true)).await.unwrap();
+    claude.until_called("--bg", 1).await;
 }
 
+/// It is known before anything starts, or it is why the start failed.
 #[tokio::test(flavor = "multi_thread")]
 async fn each_reason_is_shown_and_nobody_else_leads() {
-    let (a, b, claude) = leaderless().await;
     for (file, code) in [
         ("logged-out", "start.not_logged_in"),
         ("no-plugin", "start.plugin_missing"),
         ("untrusted", "start.untrusted"),
         ("broken", "start.failed"),
     ] {
+        let (a, b, claude) = may_follow(follows()).await;
         claude.set(file, "");
-        human(&b, start_on("beta", None)).await.unwrap();
+        a.ask(offline("sa")).await.unwrap();
         for machine in [&a, &b] {
-            machine.until(code, failed(code)).await;
+            let says = |s: &Status| {
+                let repair = s.roles.lead_asks == Some(LeadAsk::Repair);
+                failed(code)(s) || (is_away(s) && repair)
+            };
+            machine.until(code, says).await;
         }
-        claude.unset(file);
+        let lead = a.status().await.lead;
+        assert!(lead.is_some_and(|one| one.agent.as_str() == "one"));
     }
-    claude.unset("claude");
-    human(&b, start_on("beta", None)).await.unwrap();
-    b.until("no program", failed("start.claude_missing")).await;
-    assert!(
-        a.status()
-            .await
-            .lead
-            .is_some_and(|one| one.agent.as_str() == "one")
-    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn one_that_stays_silent_is_ended() {
-    let (a, b, claude) = leaderless().await;
-    human(&a, start_on("beta", None)).await.unwrap();
+    let (a, b, claude) = may_follow(follows()).await;
+    a.ask(offline("sa")).await.unwrap();
     let key = claude.key().await;
     a.until("no word from it", failed("start.silent")).await;
     claude.until_called(&format!("stop {SHORT}"), 1).await;
@@ -178,55 +154,63 @@ async fn one_that_stays_silent_is_ended() {
     assert!(is_away(&b.status().await));
 }
 
-/// The old one was back before the new one reported in, and the Human chose it.
+/// Programs from before 0.9 still know these. The Human has no more right to them than an
+/// agent, and with a PIN or without one the answer is the same.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_later_choice_wins_over_one_that_starts() {
-    let (a, b, claude) = leaderless().await;
-    a.enable("sb", "two").await;
-    human(&a, start_on("beta", None)).await.unwrap();
-    let key = claude.key().await;
-    let choose = Request::SetLead {
-        agent: "two@alpha".parse().unwrap(),
+async fn nobody_chooses_starts_or_removes_a_lead() {
+    let (a, b, claude) = may_follow(quick()).await;
+    b.enable("sb", "two").await;
+    let two: murmur_core::Address = "two@beta".parse().unwrap();
+    let one: murmur_core::Address = "one@alpha".parse().unwrap();
+    let dismiss = |next| Request::DismissAgent {
+        agent: one.clone(),
+        next,
     };
-    human(&a, choose).await.unwrap();
-    let is_two = |s: &Status| {
-        let leads = s.lead.as_ref();
-        leads.is_some_and(|one| one.agent.as_str() == "two")
+    let lead = NewAgent {
+        lead: true,
+        ..NewAgent::default()
     };
-    b.until("the choice", is_two).await;
-    let request = Request::Handover {
-        claude_session: NEW.into(),
-        key,
+    let machine: murmur_core::Label = "beta".parse().unwrap();
+    for (request, code) in [
+        (Request::SetLead { agent: two.clone() }, "lead.always"),
+        (Request::WaitForLead, "lead.always"),
+        (
+            Request::StartLead {
+                machine: machine.clone(),
+                folder: None,
+            },
+            "lead.always",
+        ),
+        (
+            Request::Start(StartAsk::New {
+                machine,
+                agent: lead,
+            }),
+            "lead.always",
+        ),
+        (dismiss(Some(NextLead::Nobody)), "lead.always"),
+        (dismiss(Some(NextLead::Agent(two))), "lead.always"),
+        (dismiss(None), "lead.stays"),
+    ] {
+        for machine in [&a, &b] {
+            assert_eq!(
+                human_code(machine, request.clone()).await,
+                code,
+                "{request:?}"
+            );
+        }
+    }
+    let leaves = Request::DisableAgent {
+        claude_session: "sa".into(),
     };
-    assert_eq!(b.code(request).await, "start.outdated");
-    claude.until_called(&format!("stop {SHORT}"), 1).await;
-    let status = b.status().await;
-    assert!(is_two(&status) && status.roles.leading == Leading::Here);
-    let own = status.machines.iter().find(|m| m.is_this).unwrap();
-    assert!(own.agents.is_empty(), "it stayed: {:?}", own.agents);
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn waiting_silences_everywhere_until_it_was_back() {
-    let (a, b, _claude) = leaderless().await;
-    assert_eq!(b.code(Request::WaitForLead).await, "control.locked");
-    human(&b, Request::WaitForLead).await.unwrap();
-    let waits = |s: &Status| matches!(s.roles.leading, Leading::Waiting { .. });
+    assert_eq!(a.code(leaves).await, "lead.stays");
     for machine in [&a, &b] {
-        machine.until("the wish to wait", waits).await;
+        let status = machine.status().await;
+        assert_eq!(status.lead.unwrap().to_string(), "one@alpha");
+        assert_eq!(status.roles.leading, Leading::Here);
+        assert!(status.changes.is_empty());
     }
-    a.ask(turn("sa", false)).await.unwrap();
-    for machine in [&a, &b] {
-        machine
-            .until("it is back", |s| s.roles.leading == Leading::Here)
-            .await;
-    }
-    // Both had time to notice.
-    tokio::time::sleep(quick().missing).await;
-    a.ask(offline("sa")).await.unwrap();
-    for machine in [&a, &b] {
-        machine.until("it is gone again", is_away).await;
-    }
+    assert!(claude.calls("--bg").is_empty());
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -351,7 +335,7 @@ async fn other_claudes_are_not_asked_about_in_murmur() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_folder_is_offered_only_if_claude_trusts_it() {
-    let (a, b, claude) = leaderless().await;
+    let (a, b, _claude) = leaderless().await;
     let folder = b.folder.path().join("project");
     std::fs::create_dir(&folder).unwrap();
     for (session, folder) in [("s1", folder.clone()), ("s2", "/usr".into())] {
@@ -371,16 +355,12 @@ async fn a_folder_is_offered_only_if_claude_trusts_it() {
         .await;
     let offered = role_facts(&status, "beta").unwrap();
     assert!(!offered.folders.contains(&"/usr".to_owned()));
-    human(&a, start_on("beta", Some(&folder))).await.unwrap();
-    claude.key().await;
-    let used = std::path::PathBuf::from(claude.read("folder").trim());
-    assert_eq!(used, folder.canonicalize().unwrap());
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_daemon_leaves_no_trace_of_itself_in_the_new_one() {
-    let (a, _b, claude) = leaderless().await;
-    human(&a, start_on("beta", None)).await.unwrap();
+    let (a, _b, claude) = may_follow(follows()).await;
+    a.ask(offline("sa")).await.unwrap();
     claude.key().await;
     let env = claude.read("env");
     assert!(env.contains("MURMUR_SOCKET="));

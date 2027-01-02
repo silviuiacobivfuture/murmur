@@ -2,7 +2,7 @@
 
 use eframe::egui::{
     Align, Align2, Area, Context, CornerRadius, Frame, Id, Key, Label, LayerId, Layout, Margin,
-    Modifiers, Order, Popup, PopupKind, Pos2, Response, Role, Ui, accesskit,
+    Modifiers, Order, Popup, PopupKind, Pos2, Response, Role, ScrollArea, Ui, accesskit,
     containers::menu::menu_style, vec2,
 };
 
@@ -69,18 +69,22 @@ fn list(
     popup.show(|ui| {
         menu(ui);
         title(ui);
-        for (index, entry) in entries.iter().enumerate() {
-            let words = [entry.name, entry.blocked.unwrap_or(entry.about)];
-            let enabled = entry.blocked.is_none();
-            let role = Role::MenuItem;
-            let id = ui.next_auto_id();
-            if super::menu::entry(ui, role, false, enabled, Some(entry.glyph), words) {
-                chosen = Some(index);
+        // In a low window the last entries are reached by scrolling.
+        let tallest = (ui.ctx().content_rect().height() - 80.0).max(120.0);
+        ScrollArea::vertical().max_height(tallest).show(ui, |ui| {
+            for (index, entry) in entries.iter().enumerate() {
+                let words = [entry.name, entry.blocked.unwrap_or(entry.about)];
+                let enabled = entry.blocked.is_none();
+                let role = Role::MenuItem;
+                let id = ui.next_auto_id();
+                if super::menu::entry(ui, role, false, enabled, Some(entry.glyph), words) {
+                    chosen = Some(index);
+                }
+                if enabled && std::mem::take(&mut takes_focus) {
+                    ui.memory_mut(|memory| memory.request_focus(id));
+                }
             }
-            if enabled && std::mem::take(&mut takes_focus) {
-                ui.memory_mut(|memory| memory.request_focus(id));
-            }
-        }
+        });
     });
     chosen
 }

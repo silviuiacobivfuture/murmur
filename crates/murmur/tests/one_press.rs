@@ -14,8 +14,8 @@ use std::{
 
 use sealed::{Home, Running, wait_for};
 
-const COPY: &str = "ctrl+alt+shift+c";
-const PASTE: &str = "ctrl+alt+shift+v";
+const COPY: &str = "ctrl+alt+super+c";
+const PASTE: &str = "ctrl+alt+super+v";
 
 /// i3 with murmur's keys, and a daemon with a room. `None` if something is missing here.
 fn desk(home: &mut Home, number: u32) -> Option<[Running; 3]> {
@@ -55,12 +55,30 @@ fn take(home: &Home, selection: &str, text: &str) {
     assert!(xclip.wait().unwrap().success());
 }
 
+fn copied(home: &Home, format: &str, bytes: &[u8]) {
+    let mut xclip = home.seal("xclip", &["-selection", "clipboard", "-i", "-t", format]);
+    let xclip = xclip.stdin(Stdio::piped()).stdout(Stdio::null());
+    let mut xclip = xclip.stderr(Stdio::null()).spawn().unwrap();
+    xclip.stdin.take().unwrap().write_all(bytes).unwrap();
+    assert!(xclip.wait().unwrap().success());
+    wait_for("xclip copied nothing", || {
+        on_clipboard(home, format) == bytes
+    });
+}
+
+fn on_clipboard(home: &Home, format: &str) -> Vec<u8> {
+    let given = ["-selection", "clipboard", "-o", "-t", format];
+    home.seal("xclip", &given).output().unwrap().stdout
+}
+
 /// A window that writes what it receives into a file.
 fn window(home: &Home, class: &str, file: &str) -> Running {
     let script = format!("cat > {}", home.path(file).display());
     // A window of any other program pastes with Ctrl+V.
     let usual = "*VT100.translations: #override Ctrl <Key>v: insert-selection(CLIPBOARD)";
     let mut xterm = home.seal("xterm", &["-class", class, "-u8"]);
+    // Without a language, xterm itself drops a part of each letter such as "č".
+    xterm.env("LANG", "C.UTF-8");
     if class != "XTerm" {
         xterm.args(["-xrm", usual]);
     }
@@ -94,10 +112,14 @@ fn a_marked_text_arrives_where_the_cursor_is() {
             return;
         };
         let text = format!("žluťoučký 🐎 for {class}");
+        // What the Human has on the clipboard is there after each key, just as before.
+        let (html, old) = ("text/html", b"<b>their own</b>");
+        copied(&home, html, old);
         take(&home, "primary", &text);
         press(&home, COPY);
         let shared = format!("Shared: text, {} characters", text.chars().count());
         notice(&home, &shared);
+        assert_eq!(on_clipboard(&home, html), old);
         // Something else is marked since, which must not be what arrives.
         take(&home, "primary", "wrong");
 
@@ -110,10 +132,38 @@ fn a_marked_text_arrives_where_the_cursor_is() {
         // No key of the hotkey is still pressed, so this is what it looks like.
         press(&home, "x");
         press(&home, "Return");
-        let typed = || fs::read_to_string(home.path(class)).unwrap();
-        wait_for("nothing arrived", || typed().ends_with('\n'));
-        assert_eq!(typed(), format!("{text}x\n"));
+        // What is no text is shown too, since it says what went wrong.
+        let typed = || fs::read(home.path(class)).unwrap();
+        wait_for("nothing arrived", || typed().ends_with(b"\n"));
+        let all = typed();
+        let seen = String::from_utf8_lossy(&all);
+        assert_eq!(seen, format!("{text}x\n"), "{all:x?}");
+        wait_for("the clipboard is another one", || {
+            on_clipboard(&home, html) == old
+        });
     }
+}
+
+#[test]
+fn the_same_copy_again_says_so_and_stays_one_line() {
+    if !apart::is_outside() {
+        return;
+    }
+    let mut home = Home::new();
+    let Some(_desk) = desk(&mut home, 3300) else {
+        return;
+    };
+    take(&home, "primary", "a plan");
+    press(&home, COPY);
+    notice(&home, "Shared: text, 6 characters");
+    // For a moment, another press counts as the same long one.
+    std::thread::sleep(std::time::Duration::from_secs(1));
+    press(&home, COPY);
+    let said = notice(&home, "Shared again: text, 6 characters, copied just now");
+    assert!(said.contains("Nothing new was marked or copied since."));
+    let listed = home.seal(sealed::PROGRAM, &["clip"]).output().unwrap();
+    let listed = String::from_utf8(listed.stdout).unwrap();
+    assert_eq!(listed.matches("a plan").count(), 1, "{listed}");
 }
 
 #[test]
@@ -130,7 +180,7 @@ fn files_wait_at_a_terminal_and_can_be_saved_there() {
     home.ok(&["clip", "copy", "--file", file.to_str().unwrap()]);
     let terminal = window(&home, "XTerm", "typed");
     press(&home, PASTE);
-    let said = notice(&home, "Ready to paste: 1 file from this machine");
+    let said = notice(&home, ": 1 file from this machine");
     assert!(said.contains("murmur paste --here"), "{said}");
     press(&home, "Return");
     let typed = || fs::read_to_string(home.path("typed")).unwrap();
@@ -147,4 +197,48 @@ fn files_wait_at_a_terminal_and_can_be_saved_there() {
         let saved = fs::read_to_string(folder.join(name)).unwrap();
         assert_eq!(saved, "the plan");
     }
+}
+
+#[test]
+fn beside_moonlight_the_notice_names_the_keys_once_and_no_key_goes_astray() {
+    if !apart::is_outside() {
+        return;
+    }
+    let mut home = Home::new();
+    let Some(_desk) = desk(&mut home, 3700) else {
+        return;
+    };
+    let folder = home.path(".config/Moonlight Game Streaming Project");
+    fs::create_dir_all(&folder).unwrap();
+    let settings = folder.join("Moonlight.conf");
+    fs::write(&settings, "[General]\ncapturesyskeys=0\n").unwrap();
+
+    let keys = "In a Moonlight stream, paste with Ctrl+Alt+Super+V.";
+    take(&home, "primary", "one");
+    press(&home, COPY);
+    let said = notice(&home, "Shared: text, 3 characters");
+    assert!(said.contains(keys), "{said}");
+    take(&home, "primary", "four");
+    press(&home, COPY);
+    let said = notice(&home, "Shared: text, 4 characters");
+    assert!(!said.contains("Moonlight"), "{said}");
+    let shown = home.ok(&["hotkeys"]);
+    assert!(
+        shown.contains("work on the computer that you see"),
+        "{shown}"
+    );
+
+    // murmur got the key, so the other computer did not.
+    take(&home, "clipboard", "their own");
+    let _window = window(&home, "Moonlight", "stream");
+    press(&home, PASTE);
+    notice(&home, "the key did not reach the computer in the stream");
+    assert_eq!(on_clipboard(&home, "UTF8_STRING"), b"their own");
+    press(&home, "Return");
+    wait_for("the window got nothing", || {
+        fs::read(home.path("stream")).unwrap() == b"\n"
+    });
+    // murmur only read its settings.
+    let now = fs::read_to_string(&settings).unwrap();
+    assert_eq!(now, "[General]\ncapturesyskeys=0\n");
 }
