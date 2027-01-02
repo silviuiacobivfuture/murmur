@@ -209,7 +209,12 @@ async fn a_task_goes_from_the_log_to_plane_and_back() {
     assert!(is_refused);
     assert_eq!(fake.world.lock().unwrap().items.len(), 1);
     let comments = fake.world.lock().unwrap().comments.clone();
-    assert_eq!(comments.len(), 1, "{comments:#?}");
+    let text = |comment: &serde_json::Value| comment["comment_html"].as_str().unwrap().to_owned();
+    let (told, said): (Vec<_>, Vec<_>) = comments
+        .iter()
+        .map(text)
+        .partition(|text| text.contains("Who did what"));
+    assert_eq!((told.len(), said.len()), (1, 1), "{comments:#?}");
 
     // It ends there, since an agent keeps its project while it works on a task.
     let in_use = on(&log, &a, |engine| {

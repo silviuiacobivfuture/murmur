@@ -99,7 +99,7 @@ fn a_colour_changes_nothing_that_an_older_version_reads() {
     let agent = |hue| AgentInfo {
         name: "api".parse().unwrap(),
         title: "t".into(),
-        status: AgentStatus::Idle,
+        status: crate::AgentStatus::Idle,
         policy: murmur_core::Resolved {
             policy: murmur_core::Policy::Ask,
             source: murmur_core::PolicySource::Default,
