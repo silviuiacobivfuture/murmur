@@ -19,7 +19,7 @@ or leads to it:
 
 - **State.** It says if the room has a lead and a worker, and what to do if not.
   After you create or join a room, the Inbox shows the list "Set up your room" until an agent answered.
-- **Lead, Agents, Machines.** Here you choose the lead and add agents.
+- **Lead, Agents, Machines.** Who leads, and how many agents and machines there are. You add agents here.
 - **PIN.** Here you set, change or remove the PIN. If you forgot it, press "Change", then "Forgot
   the PIN", and type your murmur password. The password itself is in Settings, "Password and
   machines", because it is for all rooms.
@@ -36,7 +36,7 @@ Below it are these parts. The closed ones say how things are. Press one to open 
 - **Machines and phones.** What belongs to the room, and which machine is online.
 - **What it is for.** Purpose, rules and templates. "Open the text" at the rules opens the editor, see
   `murmur docs context`.
-- **The lead.** Who leads, why that changed, and the notes of the leads. Here you also allow murmur
+- **The lead.** Who leads, on which machine, why murmur chose it, and the notes of the leads. Here you also allow murmur
   to start a Claude on this machine.
 - **Networks, Storage.**
 - **Name and leaving.** If you rename the room, everything in it stays. Before you leave,
@@ -61,8 +61,8 @@ murmur room new client-work
 murmur setup --join client-work
 ```
 
-murmur asks which Claude sessions of this machine take part, and which one leads. It offers
-the Claude sessions that are open, and the agents of your other rooms here. The window and
+murmur asks which Claude sessions of this machine take part. murmur chooses the lead.
+It offers the Claude sessions that are open, and the agents of your other rooms here. The window and
 the page ask the same after you create a room. To do it later, use "Add agents" on the page
 of the room, or:
 
@@ -183,7 +183,7 @@ made the code herself. If a code comes from anybody else, say no.
 | Approve messages to your agents, change or restart them | yes | no |
 | Approve messages to Ann's agents, change or restart them | no | yes |
 | Change the purpose, rules, roles and projects of the room | yes | no |
-| Choose the lead | yes | no |
+| Have the lead on a machine | yes | no |
 | Change the net | yes | no |
 | Remove Ann's machines from the room | yes | yes |
 

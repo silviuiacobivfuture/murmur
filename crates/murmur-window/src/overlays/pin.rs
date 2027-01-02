@@ -378,6 +378,7 @@ pub fn forget(ctx: &eframe::egui::Context) {
         .chain(super::own::secrets())
         .chain(super::backup::secrets())
         .chain(super::net_move::secrets())
+        .chain(super::servers::secrets())
         .chain([start])
     {
         if let Some(mut state) = TextEdit::load_state(ctx, id) {

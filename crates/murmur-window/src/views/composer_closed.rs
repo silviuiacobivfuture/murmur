@@ -43,7 +43,7 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient, closed: &Closed) {
                             let machine = all
                                 .find(|one| Some(&one.name) == machine)
                                 .map(|one| one.name.clone());
-                            app.new_agent_on(machine, None);
+                            app.new_agent_on(machine);
                         }
                     }
                     if let Some(text) = text {

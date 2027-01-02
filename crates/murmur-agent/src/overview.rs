@@ -329,7 +329,6 @@ mod tests {
             folder: String::new(),
             activity: String::new(),
             since: 0,
-            joined: 0,
             hue: None,
         };
         let agents = std::iter::once("me".to_owned()).chain((0..others).map(|n| format!("a{n}")));

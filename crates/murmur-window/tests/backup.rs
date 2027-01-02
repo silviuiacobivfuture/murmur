@@ -178,3 +178,29 @@ fn a_lost_machine_says_what_only_it_has_and_then_the_password_is_a_question() {
     stage.settle();
     shows(&stage, &["Change your murmur password"]);
 }
+
+#[test]
+fn a_restore_goes_through_an_address_that_was_typed() {
+    let mut stage = settings("This machine");
+    stage.click("Choose a backup to bring back");
+    fill(&mut stage, "Path of the backup on desk", ALONE);
+    fill(&mut stage, "Password of the backup", SECRET);
+    stage.click("Show what is in it");
+    stage.settle();
+    fill(&mut stage, "Address of one of your machines", "100.64.0.9");
+    fill(&mut stage, "Murmur password of this machine", PASSWORD);
+    assert!(!enabled(&stage, "Bring it back"));
+    fill(
+        &mut stage,
+        "Murmur password of the other machines",
+        "the one of there",
+    );
+    stage.click("Bring it back");
+    stage.settle();
+    let asked = asked(&stage);
+    assert!(
+        matches!(asked.last(), Some(BackupAsk::Restore { how: RestoreHow::Through { through, .. }, .. })
+            if through.to_string() == "100.64.0.9:47800"),
+        "{asked:?}"
+    );
+}

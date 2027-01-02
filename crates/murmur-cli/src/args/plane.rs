@@ -13,7 +13,7 @@ Examples:
   murmur plane connect https://plane.example.com/shop --key-file ~/plane-key
   murmur plane connect https://plane.example.com/team --name team --switch
 
-murmur leads you through it in five steps. The key is typed without being shown, or
+murmur leads you through it in three steps. The key is typed without being shown, or
 read from the first line of a file. It cannot be given on the command line, where
 other programs could read it.
 

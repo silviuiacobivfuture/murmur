@@ -56,6 +56,23 @@ murmur tasks refresh
 - `show` shows all about one task, and what you can do with it now.
 - `refresh` makes murmur look in Plane immediately.
 
+### See which agent did what
+
+```
+murmur history --tasks
+murmur history --tasks api@desk
+murmur history --tasks api@desk -n 50
+```
+
+This list shows who did what to your tasks, by day. It has each step, also those without a text, such as
+a new priority. With an agent, it shows only what that agent did.
+
+On the screens, open "Tasks" and press "Who did what". Under "By", choose one agent or everybody. Press
+a line to open its task.
+
+For one task, `murmur tasks show SHOP-12` and the page of the task list each step under "What happened".
+In Plane, each task has one comment with the same steps, see `murmur docs plane`.
+
 ### See the way of work of a project
 
 ```
@@ -208,6 +225,8 @@ murmur tasks answer 1a2b3c4d refused --why "We have this already"
 
 - `murmur tasks` also shows the proposals that wait.
 - `--all` also shows those that have an answer.
+- On the screens, the answered ones are in "Tasks" above the tasks that are closed.
+- Each answer can have a note, with `--why` or with "Add a note".
 - `added` makes a task of it. If the proposal is about a task, use `changed`.
 - If you refuse it, say why. The agent reads the reason.
 

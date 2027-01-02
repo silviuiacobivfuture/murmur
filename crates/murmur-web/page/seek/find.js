@@ -1,20 +1,21 @@
 // Search over everything: agents, rooms and machines at once, and tasks, messages and
 // files as the daemon finds them. And the history of what was decided.
 
-const seek = { turn: 0, part: 'find', text: '', asked: '', items: [], tasks: [], next: null, busy: false, failure: null, timer: null, kind: '', lines: null, more: null, isLoading: false, problem: null, stop: null };
+const seek = { turn: 0, part: 'find', text: '', asked: '', items: [], tasks: [], next: null, busy: false, failure: null, timer: null, kind: '', agent: '', lines: null, more: null, isLoading: false, problem: null, stop: null };
 const PATIENCE = 250;
 const LONGEST = 25000;
 const MOST_NAMES = 6;
 
 function seekHere() {
-  if (seek.turn !== here.turn) Object.assign(seek, { turn: here.turn, asked: '', items: [], tasks: [], next: null, busy: false, failure: null, lines: null, more: null, isLoading: false, problem: null });
+  if (seek.turn !== here.turn) Object.assign(seek, { turn: here.turn, asked: '', items: [], tasks: [], next: null, busy: false, failure: null, agent: '', lines: null, more: null, isLoading: false, problem: null });
   return seek;
 }
 
-// `part` is `find`, or `past` for what was decided.
+// `part` is `find`, `past` for what was decided, or `did` for who did what to tasks.
 function openSeek(text = null, part = 'find') {
   seekHere();
-  seek.part = part;
+  if (part === 'did') choosePast('task', '');
+  seek.part = part === 'did' ? 'past' : part;
   if (text !== null) seek.text = text;
   openView('Search');
   if (part === 'find') wantFocus('seek');

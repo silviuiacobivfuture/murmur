@@ -113,6 +113,7 @@ impl Warning {
                 format!("{first}{} is too hot{reached}", &part[1..])
             }
             WarningKind::MemoryShort => "Little memory is left".into(),
+            WarningKind::NoNotices => "It cannot show notifications".into(),
             WarningKind::Other => "Something needs a look".into(),
         }
     }
@@ -126,6 +127,7 @@ impl Warning {
             WarningKind::TooHot => {
                 format!("{} of {machine} is too hot{}", self.part(), self.reached())
             }
+            WarningKind::NoNotices => format!("{machine} cannot show notifications"),
             WarningKind::MemoryShort | WarningKind::Other => {
                 format!("{machine} has almost no memory left")
             }
@@ -163,6 +165,8 @@ pub enum WarningKind {
     DiskFull,
     TooHot,
     MemoryShort,
+    /// murmur tried to show a notification there, and nothing could.
+    NoNotices,
     #[serde(other)]
     Other,
 }
@@ -208,6 +212,7 @@ mod tests {
             of(WarningKind::DiskFull, "/home", None),
             of(WarningKind::TooHot, "Processor", Some(900)),
             of(WarningKind::MemoryShort, "", None),
+            of(WarningKind::NoNotices, "", None),
         ];
         for (place, one) in all.iter().enumerate() {
             let problem = problem(one);

@@ -94,7 +94,6 @@ button.chip { min-height: 36px; font-size: 1rem; font-weight: 560; }
 .task-title { gap: 6px; }
 .task-title .title { white-space: normal; overflow-wrap: anywhere; }
 a.button { text-decoration: none; }
-.two-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
 .signs, .do-list, .plain-list { display: flex; flex-direction: column; gap: 6px; list-style: none; }
 .signs li { position: relative; padding-left: 18px; color: var(--soft); }
 .signs li::before { content: attr(data-sign); position: absolute; left: 0; font-weight: 630; color: var(--text); }

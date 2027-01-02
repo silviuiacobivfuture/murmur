@@ -1,10 +1,6 @@
 //! Commands about who leads, and about what waits for a yes.
 
-use std::path::PathBuf;
-
-use clap::{ArgGroup, Args, Subcommand, ValueEnum};
-
-use super::Yes;
+use clap::{Args, Subcommand, ValueEnum};
 
 pub const REQUESTS: &str = "\
 Examples:
@@ -16,12 +12,12 @@ Only you can answer, by hand in a terminal, in the window, or on the page or you
 phone. After a no to a change, agents cannot ask for the same for a day.";
 
 const LEAD: &str = "\
-Examples:
-  murmur lead                   Who leads
-  murmur lead api@desk          This agent leads from now on
-  murmur lead --start laptop    Start a new Claude that leads, on laptop
+Each room always has one lead. murmur chooses it and its machine by itself, by how reliable
+your machines are. If the lead is gone, murmur gives the room another one.
 
-If the lead is gone, murmur starts another one by itself.";
+Examples:
+  murmur lead            Who leads, where, and why
+  murmur lead --notes    What leads wrote down for the next one";
 
 #[derive(Debug, Subcommand)]
 pub enum Requests {
@@ -48,39 +44,11 @@ pub enum Requests {
 }
 
 #[derive(Debug, Args)]
-#[command(
-    after_help = LEAD,
-    group(ArgGroup::new("what").args(["agent", "start", "wait", "on"]))
-)]
+#[command(after_help = LEAD)]
 pub struct Lead {
-    /// This agent leads from now on
-    #[arg(value_name = "AGENT@MACHINE")]
-    pub agent: Option<String>,
-    /// Start a new Claude that leads, on this machine [default: where you
-    /// type it]
-    #[arg(long, value_name = "MACHINE", num_args = 0..=1, default_missing_value = "")]
-    pub start: Option<String>,
-    /// With --start: a folder that `murmur agents folders` lists
-    /// [default: murmur's own]
-    #[arg(long, value_name = "FOLDER", conflicts_with_all = ["agent", "wait", "on"], requires = "start")]
-    pub folder: Option<PathBuf>,
-    /// With --start: open a window for it, whatever `murmur config` says
-    #[arg(long, conflicts_with_all = ["agent", "wait", "on", "no_window"], requires = "start")]
-    pub window: bool,
-    /// With --start: run it in the background, whatever `murmur config` says
-    #[arg(long, conflicts_with_all = ["agent", "wait", "on"], requires = "start")]
-    pub no_window: bool,
-    /// Ask no more about the one that is gone until it was back
-    #[arg(long)]
-    pub wait: bool,
     /// Show what leads wrote down for the next one
-    #[arg(long, conflicts_with_all = ["agent", "start", "wait", "on"])]
+    #[arg(long)]
     pub notes: bool,
-    /// Before 0.9 you chose a machine for new leads. Now this says what to do instead.
-    #[arg(long, value_name = "MACHINE", hide = true)]
-    pub on: Option<String>,
-    #[command(flatten)]
-    pub yes: Yes,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]

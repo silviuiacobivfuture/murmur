@@ -21,14 +21,16 @@ function fitting(all, part) {
     if (low.includes(part)) return 1;
     return about.toLowerCase().includes(part) ? 2 : 3;
   };
-  const isNo = ({ usable }) => (usable.blocked ? 1 : 0);
+  const isNo = (one) => (isNotHere(one) ? 1 : 0);
   return all.map((one) => [rank(one), one]).filter(([place]) => place < 3)
     .sort(([a, one], [b, other]) => a - b || isNo(one) - isNo(other) || (one.name < other.name ? -1 : 1)).map(([, one]) => one);
 }
 
-const whyBlocked = ({ usable: { blocked: no } }) => no && `${no.why} ${no.instead}`;
+// murmur has a screen of its own for some.
+const isNotHere = ({ usable, screen }) => Boolean(usable.blocked) && !ABOUT_SCREEN[screen];
+const whyBlocked = (one) => isNotHere(one) && `${one.usable.blocked.why} ${one.usable.blocked.instead}`;
 const SOURCES = { built_in: '', plugin: 'From a plugin', own: 'Your own', mcp: 'From an MCP server' };
-const aboutCommand = (one) => whyBlocked(one) || [oneLine(one.about, 200), one.usable.with_words && one.usable.with_words.why, SOURCES[one.source]].filter(Boolean).join(' · ');
+const aboutCommand = (one) => ABOUT_SCREEN[one.screen] || whyBlocked(one) || [oneLine(one.about, 200), one.usable.with_words && one.usable.with_words.why, SOURCES[one.source]].filter(Boolean).join(' · ');
 
 function markFor(text) {
   if (marked.text !== text) Object.assign(marked, { text, index: 0, isHidden: false });
@@ -50,17 +52,17 @@ function commandMenu(seat, text, write) {
   if (now.problem) return box(h('div', { class: 'lines', role: 'status' }, failureLines(now.problem), note('To send this as a message, put a space before the slash.')));
   if (typed && part === null) {
     const one = now.commands.find(({ name }) => name === typed.name);
-    return one ? say(one.usable.blocked ? 'PROHIBIT' : 'CARET_RIGHT', `/${one.name}`, aboutCommand(one)) : noSuch(say, typed.name, seat);
+    return one ? say(isNotHere(one) ? 'PROHIBIT' : 'CARET_RIGHT', `/${one.name}`, aboutCommand(one)) : noSuch(say, typed.name, seat);
   }
   const mark = markFor(text);
   if (mark.isHidden) return null;
   const list = fitting(now.commands, part);
   if (!list.length) return noSuch(say, part, seat);
   return box(h('div', { key: 'list', id: 'command-list', class: 'command-list', role: 'listbox', 'aria-label': `Commands of ${seat.name}` }, list.map((one, index) => h('button', {
-    key: one.name, type: 'button', role: 'option', id: `command-${index}`, 'aria-selected': String(index === mark.index), 'aria-disabled': one.usable.blocked ? 'true' : null,
-    class: `row ${index === mark.index ? 'selected' : ''} ${one.usable.blocked ? 'is-blocked' : ''}`,
+    key: one.name, type: 'button', role: 'option', id: `command-${index}`, 'aria-selected': String(index === mark.index), 'aria-disabled': isNotHere(one) ? 'true' : null,
+    class: `row ${index === mark.index ? 'selected' : ''} ${isNotHere(one) ? 'is-blocked' : ''}`,
     onclick: () => take(one, index, write),
-  }, icon(one.usable.blocked ? 'PROHIBIT' : 'CARET_RIGHT', 16), h('span', { class: 'lines grow' }, word(`/${one.name}`, 'medium'), h('span', { class: 'small soft wrapped' }, aboutCommand(one)))))),
+  }, icon(isNotHere(one) ? 'PROHIBIT' : 'CARET_RIGHT', 16), h('span', { class: 'lines grow' }, word(`/${one.name}`, 'medium'), h('span', { class: 'small soft wrapped' }, aboutCommand(one)))))),
   h('p', { key: 'keys', class: 'small soft' }, isTouch.matches ? 'Tap one. Then you can add words, and send it.' : 'Arrows choose, Tab takes it, Enter runs it.'));
 }
 
@@ -69,7 +71,7 @@ const noSuch = (say, name, seat) => say('WARNING', `${seat.name} has no command 
 // Puts the command into the field. It runs with Send, so that words can follow.
 function take(one, index, write) {
   marked.index = index;
-  if (one.usable.blocked) {
+  if (isNotHere(one)) {
     addDone(`/${one.name} does not run from here. ${whyBlocked(one)}`);
     notices.done.isNo = true;
     draw();
@@ -95,7 +97,7 @@ function commandKey(event, seat, text, write) {
   } else if (event.key === 'Escape') mark.isHidden = true;
   else if (event.key === 'Tab' && !event.shiftKey) take(one, mark.index, write);
   // A whole name runs with Enter at once.
-  else if (isSendKey(event) && (one.name.toLowerCase() !== part || one.usable.blocked)) take(one, mark.index, write);
+  else if (isSendKey(event) && (one.name.toLowerCase() !== part || isNotHere(one))) take(one, mark.index, write);
   else return false;
   event.preventDefault();
   event.stopPropagation();
@@ -106,6 +108,7 @@ function commandKey(event, seat, text, write) {
 // Runs what was typed. `done` and `failed` are for the text, which stays until it began.
 async function runTyped(seat, text, { files = 0, done, failed }) {
   const { name, words } = commandIn(text);
+  if (!files && opensScreen(seat, name, words, { done, failed })) return;
   const refuse = (failure) => {
     failed();
     addProblem(`/${name} did not run. Your text is kept`, failure);

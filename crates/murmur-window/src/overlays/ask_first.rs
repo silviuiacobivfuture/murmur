@@ -17,6 +17,8 @@ pub struct AskFirst {
     pub changes: Vec<[String; 3]>,
     /// What it means, with a title.
     pub effects: Option<(String, Vec<String>)>,
+    /// What it brings, in parts with a title.
+    pub parts: Vec<(&'static str, Vec<String>)>,
     /// One thing more that it means, with a title.
     pub also: Option<(&'static str, &'static str)>,
     pub rest: Option<&'static str>,
@@ -38,6 +40,7 @@ impl AskFirst {
             title,
             changes: Vec::new(),
             effects: None,
+            parts: Vec::new(),
             also: None,
             rest: None,
             typed: None,
@@ -56,10 +59,19 @@ impl AskFirst {
         let effects = self.effects.as_ref();
         let also = self.also.map(|(title, line)| (title, [line]));
         let also = also.as_ref().map(|(title, line)| (*title, line.as_slice()));
+        let parts: Vec<(_, Vec<_>)> = self
+            .parts
+            .iter()
+            .map(|(title, lines)| (*title, lines.iter().map(String::as_str).collect()))
+            .collect();
+        let parts = parts
+            .iter()
+            .map(|(title, lines)| (*title, lines.as_slice()));
         let effects: Vec<_> = effects
             .map(|(title, _)| (title.as_str(), lines.as_slice()))
             .into_iter()
             .chain(also)
+            .chain(parts)
             .collect();
         let changes = self.changes.iter();
         let changes: Vec<_> = changes

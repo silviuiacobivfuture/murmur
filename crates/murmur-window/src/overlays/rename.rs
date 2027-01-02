@@ -35,6 +35,8 @@ struct About {
     now: Option<Label>,
     taken: Vec<Label>,
     leads: bool,
+    /// The Human's own template with this name, which the new one replaces.
+    replaces: bool,
     help: String,
 }
 
@@ -77,6 +79,7 @@ impl Rename {
                     now: Some(machine.name.clone()),
                     taken: status.machines.iter().map(|m| m.name.clone()).collect(),
                     leads: false,
+                    replaces: false,
                     help: format!("Its agents become agent@{typed}"),
                 }
             }
@@ -95,6 +98,7 @@ impl Rename {
                     now: Some(agent.clone()),
                     taken: machine.agents.iter().map(|a| a.name.clone()).collect(),
                     leads: app.model.is_lead(&address),
+                    replaces: false,
                     help: format!(
                         "Others then write to {typed}@{on}. Conversation, roles and settings \
                          stay.{late}"
@@ -103,15 +107,24 @@ impl Rename {
             }
             What::Template => {
                 let known = app.loaded.templates().iter();
+                let (fixed, own): (Vec<_>, Vec<_>) = known.partition(|one| one.built_in);
+                let name = self.name.trim();
+                let replaces = own.iter().any(|one| one.template.name.as_str() == name);
                 About {
                     title: "Save as a template".into(),
                     kind: Named::Template,
                     now: None,
-                    taken: known.map(|one| one.template.name.clone()).collect(),
+                    taken: fixed.iter().map(|one| one.template.name.clone()).collect(),
                     leads: false,
-                    help: "It has the texts, roles, limits and settings. No agent, project, PIN, \
-                           password or message is in it."
-                        .into(),
+                    replaces,
+                    help: match replaces {
+                        true => {
+                            format!("Your template {name} is lost. Rooms that began with it stay.")
+                        }
+                        false => "It has the texts, roles, limits and settings. No agent, \
+                                  project, PIN, password or message is in it."
+                            .into(),
+                    },
                 }
             }
         })
@@ -152,6 +165,7 @@ impl Rename {
         focus_once(&mut self.focused, &field);
         let blocked = app.model.blocked();
         let button = match self.what {
+            What::Template if about.replaces => "Replace",
             What::Template => "Save",
             _ => "Rename",
         };
@@ -163,13 +177,13 @@ impl Rename {
             && blocked.is_none()
             && let Ok(name) = checked
         {
-            self.save(app, name);
+            self.save(app, name, about.replaces);
             return Next::Close;
         }
         next
     }
 
-    fn save(&self, app: &mut App, name: Label) {
+    fn save(&self, app: &mut App, name: Label, replace: bool) {
         match &self.what {
             What::Machine(id) => {
                 let Some(from) = app.model.machine(*id).map(|m| m.name.clone()) else {
@@ -192,7 +206,6 @@ impl Rename {
                         about => about.to_owned(),
                     },
                 };
-                let replace = false;
                 let request = Request::Room(RoomAsk::SaveTemplate { from, replace });
                 app.act(Manage::SaveTemplate(name).into(), request);
             }

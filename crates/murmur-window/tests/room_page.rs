@@ -54,7 +54,7 @@ fn top(stage: &Stage, text: &str) -> f32 {
 }
 
 #[test]
-fn a_room_that_is_not_ready_gets_its_lead_and_worker_there() {
+fn a_room_that_is_not_ready_gets_its_worker_there() {
     let mut state = shared();
     state.status.settings.lacks = vec![Lack::Lead, Lack::Worker];
     let mut stage = room(state);
@@ -66,11 +66,8 @@ fn a_room_that_is_not_ready_gets_its_lead_and_worker_there() {
     };
     assert_eq!(patch.roles[0].agent.to_string(), "api-refactor@desk");
     assert_eq!(patch.roles[0].roles, [WorkRole::Worker]);
-    stage.pick("Choose the lead", "Code reviewer");
-    let agent = "reviewer@desk".parse().unwrap();
-    assert_eq!(last(&stage), Some(Request::SetLead { agent }));
-    hides(&stage, &["It needs a lead"]);
-    shows(&stage, &["Change the lead"]);
+    shows(&stage, &["murmur chooses one by itself"]);
+    hides(&stage, &["Choose the lead", "Change the lead"]);
 }
 
 #[test]
@@ -149,7 +146,7 @@ fn tasks_are_shown_by_project_and_lead_to_the_list() {
 fn without_plane_the_room_leads_to_it() {
     let mut stage = room(shared());
     stage.reach("Connect Plane");
-    stage.wait_for("Give murmur an account of its own");
+    stage.wait_for("Where is your Plane?");
 }
 
 #[test]

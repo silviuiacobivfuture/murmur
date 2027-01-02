@@ -2,82 +2,109 @@
 //! something else.
 
 use std::{
-    collections::HashMap,
-    sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError},
+    sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, mpsc},
     thread,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use x11rb::{
     COPY_DEPTH_FROM_PARENT, CURRENT_TIME, NONE,
-    connection::{Connection, RequestConnection},
-    protocol::{
-        Event,
-        xproto::{
-            Atom, AtomEnum, ChangeWindowAttributesAux, ConnectionExt, CreateWindowAux, EventMask,
-            PropMode, Property, SELECTION_NOTIFY_EVENT, SelectionNotifyEvent,
-            SelectionRequestEvent, Window, WindowClass,
-        },
+    connection::Connection,
+    protocol::xproto::{
+        Atom, ConnectionExt, CreateWindowAux, EventMask, PropMode, Window, WindowClass,
     },
     rust_connection::RustConnection,
-    wrapper::ConnectionExt as _,
 };
 
-use super::{Clip, formats};
+use super::{Clip, formats, x11_serve::Server, x11_times};
 use crate::{
     DesktopError,
     x11::{self, XError},
 };
 
-/// Contents above this size are sent in parts of this size.
-const PART: usize = 256 * 1024;
-/// Limits what programs that stop reading halfway can leave behind.
-const MAX_TRANSFERS: usize = 16;
-const ABANDONED: Duration = Duration::from_secs(30);
-
 pub(super) struct Owner {
     shared: Arc<Shared>,
     display: Option<String>,
-    clipboard: Atom,
-    /// Some old terminals paste only what was marked.
-    also_marked: bool,
+    selection: Atom,
 }
 
-struct Shared {
-    connection: RustConnection,
-    window: Window,
+pub(super) struct Shared {
+    pub connection: RustConnection,
+    pub window: Window,
     /// What is on offer. `None` once another program has taken over.
     offer: Mutex<Option<Offer>>,
-    changed: Condvar,
+    pub changed: Condvar,
+    pub reads: Mutex<Option<Reads>>,
 }
 
-struct Offer {
+/// Whoever wants to know when a program reads.
+pub(super) struct Reads {
+    pub tell: mpsc::Sender<()>,
+    /// A window of the only program that counts.
+    pub by: Option<Window>,
+}
+
+pub(super) struct Offer {
     /// When it was copied, by the clock of the server. `CURRENT_TIME` if unknown.
-    time: u32,
-    formats: Vec<(Atom, Arc<Vec<u8>>)>,
+    pub time: u32,
+    pub formats: Vec<Format>,
 }
 
-/// Contents on their way to one program in parts.
-struct Transfer {
-    bytes: Arc<Vec<u8>>,
-    sent: usize,
-    format: Atom,
-    active: Instant,
+/// Contents in one format, as another program gave them.
+#[derive(Clone)]
+pub(super) struct Format {
+    pub name: Atom,
+    /// What kind of values they are, which is mostly the name again.
+    pub kind: Atom,
+    /// How many bits one value has: 8, 16 or 32.
+    pub unit: u8,
+    pub bytes: Arc<Vec<u8>>,
+}
+
+impl Format {
+    pub fn write(
+        &self,
+        connection: &RustConnection,
+        (window, property): (Window, Atom),
+        part: &[u8],
+    ) -> Result<(), XError> {
+        let count = part.len() / usize::from(self.unit / 8).max(1);
+        let count = u32::try_from(count).unwrap_or(u32::MAX);
+        let (mode, kind, unit) = (PropMode::REPLACE, self.kind, self.unit);
+        connection.change_property(mode, window, property, kind, unit, count, part)?;
+        Ok(())
+    }
+}
+
+/// Who may have the selection before, so that murmur takes it from nobody else.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum After {
+    Anyone,
+    Only(Window),
 }
 
 impl Shared {
-    fn offer(&self) -> MutexGuard<'_, Option<Offer>> {
+    pub fn offer(&self) -> MutexGuard<'_, Option<Offer>> {
         self.offer.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
 impl Owner {
     pub fn new(display: Option<&str>) -> Result<Self, DesktopError> {
-        let (connection, root) = x11::connect(display)?;
-        Ok(Self::on(connection, root, display)?)
+        Self::of(display, "CLIPBOARD")
     }
 
-    fn on(connection: RustConnection, root: Window, display: Option<&str>) -> Result<Self, XError> {
+    pub fn of(display: Option<&str>, selection: &str) -> Result<Self, DesktopError> {
+        let (connection, root) = x11::connect(display)?;
+        Ok(Self::on(connection, root, display, selection)?)
+    }
+
+    fn on(
+        connection: RustConnection,
+        root: Window,
+        display: Option<&str>,
+        selection: &str,
+    ) -> Result<Self, XError> {
         let window = connection.generate_id()?;
         connection.create_window(
             COPY_DEPTH_FROM_PARENT,
@@ -92,24 +119,15 @@ impl Owner {
             x11rb::COPY_FROM_PARENT,
             &CreateWindowAux::new().event_mask(EventMask::STRUCTURE_NOTIFY),
         )?;
-        let clipboard = x11::atom(&connection, "CLIPBOARD")?;
-        let targets = x11::atom(&connection, "TARGETS")?;
-        let timestamp = x11::atom(&connection, "TIMESTAMP")?;
-        let incremental = x11::atom(&connection, "INCR")?;
+        let selection = x11::atom(&connection, selection)?;
         let shared = Arc::new(Shared {
             connection,
             window,
             offer: Mutex::new(None),
             changed: Condvar::new(),
+            reads: Mutex::new(None),
         });
-        let server = Server {
-            shared: shared.clone(),
-            clipboard,
-            targets,
-            timestamp,
-            incremental,
-            transfers: HashMap::new(),
-        };
+        let server = Server::new(shared.clone(), selection)?;
         thread::Builder::new()
             .name("clipboard".into())
             .spawn(move || server.run())
@@ -117,43 +135,136 @@ impl Owner {
         Ok(Self {
             shared,
             display: display.map(str::to_owned),
-            clipboard,
-            also_marked: false,
+            selection,
         })
     }
 
-    /// The next contents take the place of what is marked as well.
-    pub fn also_marked(&mut self) {
-        self.also_marked = true;
+    pub fn tell_reads(&self, reads: Reads) {
+        let known = &self.shared.reads;
+        *known.lock().unwrap_or_else(PoisonError::into_inner) = Some(reads);
     }
 
     pub fn write(&mut self, clip: Clip) -> Result<(), DesktopError> {
-        Ok(self.replace(clip)?)
+        let formats = self.formats(clip)?;
+        // Without it, others could not tell that this is newer than what they marked.
+        let time = self.now();
+        self.put(Offer { time, formats }, After::Anyone)?;
+        Ok(())
     }
 
-    fn replace(&self, clip: Clip) -> Result<(), XError> {
-        let connection = &self.shared.connection;
-        let mut formats = Vec::new();
-        for (name, bytes) in formats::of(clip) {
-            formats.push((x11::atom(connection, name)?, bytes));
+    fn now(&self) -> u32 {
+        x11::time(self.display.as_deref()).unwrap_or(CURRENT_TIME)
+    }
+
+    fn formats(&self, clip: Clip) -> Result<Vec<Format>, XError> {
+        let named = formats::of(clip).into_iter().map(|(name, bytes)| {
+            let name = x11::atom(&self.shared.connection, name)?;
+            Ok(Format {
+                name,
+                kind: name,
+                unit: 8,
+                bytes,
+            })
+        });
+        named.collect()
+    }
+
+    /// What tells a clipboard manager that the Human copied nothing.
+    fn unrecorded(&self) -> Result<Vec<Format>, XError> {
+        let named = formats::UNRECORDED.into_iter().map(|(name, value)| {
+            let name = x11::atom(&self.shared.connection, name)?;
+            Ok(Format {
+                name,
+                kind: name,
+                unit: 8,
+                bytes: Arc::new(value.as_bytes().to_vec()),
+            })
+        });
+        named.collect()
+    }
+
+    /// Only for a moment. `time`: when that was copied which is there before and after it, so
+    /// that murmur does not take this for something that the Human copied.
+    pub fn pass(&self, clip: Clip, time: u32) -> Result<(), DesktopError> {
+        let formats = self.formats(clip)?;
+        self.put_as_old(Offer { time, formats }, After::Anyone)?;
+        Ok(())
+    }
+
+    /// Returns whether it is there: another program may have copied something meanwhile.
+    pub fn put_as_old(&self, mut offer: Offer, after: After) -> Result<bool, XError> {
+        let shared = &self.shared;
+        for format in self.unrecorded()? {
+            if offer.formats.iter().all(|known| known.name != format.name) {
+                offer.formats.push(format);
+            }
         }
-        // Without it, others could not tell that this is newer than what they marked.
-        let time = x11::time(self.display.as_deref()).unwrap_or(CURRENT_TIME);
+        x11_times::say(&shared.connection, shared.window, offer.time)?;
+        match self.put(offer, after) {
+            Ok(()) => Ok(true),
+            Err(_) if after != After::Anyone && !self.is_here()? => Ok(false),
+            Err(error) => Err(error),
+        }
+    }
+
+    pub fn window(&self) -> Window {
+        self.shared.window
+    }
+
+    pub fn is_here(&self) -> Result<bool, XError> {
+        let connection = &self.shared.connection;
+        let owner = connection.get_selection_owner(self.selection)?.reply()?;
+        Ok(owner.owner == self.shared.window)
+    }
+
+    fn put(&self, new: Offer, after: After) -> Result<(), XError> {
+        let connection = &self.shared.connection;
+        let time = self.now();
         // Held throughout, so that losing an older claim cannot clear this one.
         let mut offer = self.shared.offer();
-        *offer = Some(Offer { time, formats });
-        connection.set_selection_owner(self.shared.window, self.clipboard, time)?;
-        let owner = connection.get_selection_owner(self.clipboard)?.reply()?;
-        if owner.owner != self.shared.window {
+        // Nobody can copy between the look and the claim.
+        connection.grab_server()?;
+        let taken = self.take(time, after);
+        connection.ungrab_server()?;
+        connection.flush()?;
+        if taken? {
+            *offer = Some(new);
+            return Ok(());
+        }
+        if after == After::Anyone {
             *offer = None;
-            return Err(XError("another program took the clipboard first".into()));
         }
-        if self.also_marked {
-            let marked = AtomEnum::PRIMARY;
-            connection.set_selection_owner(self.shared.window, marked.into(), time)?;
-            connection.flush()?;
+        Err(XError("another program took the clipboard first".into()))
+    }
+
+    fn take(&self, time: u32, after: After) -> Result<bool, XError> {
+        let (connection, window) = (&self.shared.connection, self.shared.window);
+        let owner = || -> Result<Window, XError> {
+            let asked = connection.get_selection_owner(self.selection)?;
+            Ok(asked.reply()?.owner)
+        };
+        if let After::Only(wanted) = after
+            && owner()? != wanted
+        {
+            return Ok(false);
         }
-        Ok(())
+        connection.set_selection_owner(window, self.selection, time)?;
+        Ok(owner()? == window)
+    }
+
+    /// The clipboard is empty then, if it was still murmur's.
+    pub fn release(&self) -> Result<(), XError> {
+        let connection = &self.shared.connection;
+        connection.grab_server()?;
+        let is_here = self.is_here();
+        if matches!(is_here, Ok(true)) {
+            connection.set_selection_owner(NONE, self.selection, CURRENT_TIME)?;
+        }
+        connection.ungrab_server()?;
+        connection.flush()?;
+        *self.shared.offer() = None;
+        self.shared.changed.notify_all();
+        is_here.map(|_| ())
     }
 
     pub fn wait(&self) {
@@ -166,6 +277,13 @@ impl Owner {
                 .unwrap_or_else(PoisonError::into_inner);
         }
     }
+
+    /// As `wait`, but not longer than this.
+    pub fn wait_for(&self, limit: Duration) {
+        let offer = self.shared.offer();
+        let changed = &self.shared.changed;
+        let _ = changed.wait_timeout_while(offer, limit, |offer| offer.is_some());
+    }
 }
 
 impl Drop for Owner {
@@ -174,154 +292,4 @@ impl Drop for Owner {
         let _ = self.shared.connection.destroy_window(self.shared.window);
         let _ = self.shared.connection.flush();
     }
-}
-
-/// Runs on its own thread and sleeps until the X server has something to say.
-struct Server {
-    shared: Arc<Shared>,
-    clipboard: Atom,
-    targets: Atom,
-    timestamp: Atom,
-    incremental: Atom,
-    /// By the receiving window and property.
-    transfers: HashMap<(Window, Atom), Transfer>,
-}
-
-impl Server {
-    fn run(mut self) {
-        while let Ok(event) = self.shared.connection.wait_for_event() {
-            let handled = match event {
-                Event::DestroyNotify(event) if event.window == self.shared.window => break,
-                Event::SelectionRequest(event) => self.answer(&event),
-                Event::PropertyNotify(event) if event.state == Property::DELETE => {
-                    self.send_part((event.window, event.atom))
-                }
-                Event::SelectionClear(_) => self.lost(),
-                // Includes errors about windows that closed before our answer.
-                _ => Ok(()),
-            };
-            // One failed answer must not end the others. If the connection
-            // itself is broken, waiting for the next event ends the loop.
-            let _ = handled;
-        }
-        *self.shared.offer() = None;
-        self.shared.changed.notify_all();
-    }
-
-    /// Another program copied something, unless we have copied again since.
-    fn lost(&mut self) -> Result<(), XError> {
-        let mut offer = self.shared.offer();
-        let request = self.shared.connection.get_selection_owner(self.clipboard)?;
-        if request.reply()?.owner != self.shared.window {
-            *offer = None;
-            self.shared.changed.notify_all();
-        }
-        Ok(())
-    }
-
-    fn answer(&mut self, request: &SelectionRequestEvent) -> Result<(), XError> {
-        // Old programs leave the property empty and expect the format's name.
-        let property = if request.property == NONE {
-            request.target
-        } else {
-            request.property
-        };
-        let ours = [self.clipboard, AtomEnum::PRIMARY.into()].contains(&request.selection);
-        let served = ours && self.serve(request, property)?;
-        let answer = SelectionNotifyEvent {
-            response_type: SELECTION_NOTIFY_EVENT,
-            sequence: 0,
-            time: request.time,
-            requestor: request.requestor,
-            selection: request.selection,
-            target: request.target,
-            property: if served { property } else { NONE },
-        };
-        let connection = &self.shared.connection;
-        connection.send_event(false, request.requestor, EventMask::NO_EVENT, answer)?;
-        Ok(connection.flush()?)
-    }
-
-    fn serve(&mut self, request: &SelectionRequestEvent, property: Atom) -> Result<bool, XError> {
-        let connection = &self.shared.connection;
-        let window = request.requestor;
-        let found = {
-            let offer = self.shared.offer();
-            let Some(offer) = offer.as_ref() else {
-                return Ok(false);
-            };
-            if request.target == self.targets {
-                let names = offer.formats.iter().map(|(name, _)| *name);
-                let first = [self.targets, self.timestamp];
-                let first = first.into_iter().take(1 + usize::from(offer.time != 0));
-                let names: Vec<_> = first.chain(names).collect();
-                let kind = AtomEnum::ATOM;
-                connection.change_property32(PropMode::REPLACE, window, property, kind, &names)?;
-                return Ok(true);
-            }
-            if request.target == self.timestamp && offer.time != 0 {
-                let (kind, time) = (AtomEnum::INTEGER, [offer.time]);
-                connection.change_property32(PropMode::REPLACE, window, property, kind, &time)?;
-                return Ok(true);
-            }
-            let mut formats = offer.formats.iter();
-            formats.find(|(name, _)| *name == request.target).cloned()
-        };
-        let Some((format, bytes)) = found else {
-            return Ok(false);
-        };
-        if bytes.len() <= part_size(connection) {
-            connection.change_property8(PropMode::REPLACE, window, property, format, &bytes)?;
-            return Ok(true);
-        }
-
-        self.transfers
-            .retain(|_, transfer| transfer.active.elapsed() < ABANDONED);
-        if self.transfers.len() >= MAX_TRANSFERS {
-            return Ok(false);
-        }
-        // The receiver deletes the property to ask for each part.
-        let watch = ChangeWindowAttributesAux::new().event_mask(EventMask::PROPERTY_CHANGE);
-        connection.change_window_attributes(window, &watch)?;
-        let size = u32::try_from(bytes.len()).unwrap_or(u32::MAX);
-        let kind = self.incremental;
-        connection.change_property32(PropMode::REPLACE, window, property, kind, &[size])?;
-        let transfer = Transfer {
-            bytes,
-            sent: 0,
-            format,
-            active: Instant::now(),
-        };
-        self.transfers.insert((window, property), transfer);
-        Ok(true)
-    }
-
-    fn send_part(&mut self, to: (Window, Atom)) -> Result<(), XError> {
-        let Some(transfer) = self.transfers.get_mut(&to) else {
-            return Ok(());
-        };
-        let connection = &self.shared.connection;
-        let rest = transfer.bytes.get(transfer.sent..).unwrap_or_default();
-        let part = rest.get(..part_size(connection)).unwrap_or(rest);
-        let (window, property) = to;
-        connection.change_property8(PropMode::REPLACE, window, property, transfer.format, part)?;
-        connection.flush()?;
-        transfer.sent += part.len();
-        transfer.active = Instant::now();
-        if part.is_empty() {
-            // The empty part told the receiver that this was all.
-            self.transfers.remove(&to);
-            if !self.transfers.keys().any(|(other, _)| *other == window) {
-                let ignore = ChangeWindowAttributesAux::new().event_mask(EventMask::NO_EVENT);
-                connection.change_window_attributes(window, &ignore)?;
-                connection.flush()?;
-            }
-        }
-        Ok(())
-    }
-}
-
-/// Some servers accept less than `PART` in one request.
-fn part_size(connection: &RustConnection) -> usize {
-    PART.min(connection.maximum_request_bytes().saturating_sub(1024))
 }

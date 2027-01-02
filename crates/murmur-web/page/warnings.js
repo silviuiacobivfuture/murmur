@@ -2,7 +2,7 @@
 // about a machine that still works, and it ends by itself when the machine is well again.
 
 // The codes that are warnings, with their kind in the facts of a machine. All others are faults.
-const MACHINE_WARNINGS = { 'machine.disk_full': 'disk_full', 'machine.memory_short': 'memory_short', 'machine.too_hot': 'too_hot' };
+const MACHINE_WARNINGS = { 'machine.disk_full': 'disk_full', 'machine.memory_short': 'memory_short', 'machine.too_hot': 'too_hot', 'machine.no_notices': 'no_notices' };
 const isWarning = ({ code }) => Object.hasOwn(MACHINE_WARNINGS, code);
 
 const sentence = (text) => text && text[0].toUpperCase() + text.slice(1);
@@ -30,13 +30,14 @@ const ABOUT = {
   disk_full: (text, name) => text.endsWith(` on ${name} is almost full`),
   too_hot: (text, name) => text.includes(` of ${name} is too hot`),
   memory_short: (text, name) => text.startsWith(`${name} has `),
+  no_notices: (text, name) => text.startsWith(`${name} cannot `),
 };
 const warnedOf = ({ code, message }) => machines().find(({ name }) => ABOUT[MACHINE_WARNINGS[code]](message, name));
 
 function isStillSo({ code, message }, { facts }) {
   const text = message.toLowerCase();
   const isAbout = (about) => ({
-    disk_full: text.startsWith(`the disk ${about} on `), too_hot: text.startsWith(`the ${about} of `) || text.startsWith(`a part (${about})`), memory_short: true,
+    disk_full: text.startsWith(`the disk ${about} on `), too_hot: text.startsWith(`the ${about} of `) || text.startsWith(`a part (${about})`), memory_short: true, no_notices: true,
   }[MACHINE_WARNINGS[code]]);
   return (facts.warnings || []).some(({ kind, about }) => kind === MACHINE_WARNINGS[code] && (!about || isAbout(about.toLowerCase())));
 }

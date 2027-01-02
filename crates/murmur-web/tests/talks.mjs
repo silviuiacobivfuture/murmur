@@ -182,6 +182,8 @@ const lookIs = (...given) => run(`(({ of, icon, person }) => [of, icon, person].
 assert.equal(lookIs('docs@desk'), 'lead CROWN ');
 assert.equal(lookIs('web@desk'), 'own ROBOT ');
 assert.equal(lookIs('shopper@paulpc'), 'guest USER bo');
+// Its owner keeps the work, so the menu does not promise it.
+assert.ok(run("chat.made.talkEntries('shopper@paulpc').some((one) => one && one.name === 'See its messages with others')"));
 // Each agent has the colour that the daemon gave it, and keeps the sign of its kind.
 const paintOf = (who) => run(`lookOf(${JSON.stringify(who)}).paint`);
 assert.doesNotMatch(paintOf('docs@desk'), /hue-/);

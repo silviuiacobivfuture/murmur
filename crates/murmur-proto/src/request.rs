@@ -4,7 +4,6 @@ use std::{collections::BTreeMap, net::SocketAddr, path::PathBuf};
 use murmur_core::{Address, Label, Policy, Popups, Recipient, Timestamp};
 use serde::{Deserialize, Serialize};
 
-// Nearly each of its parts has questions of its own.
 use crate::*;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -111,7 +110,7 @@ pub enum Request {
     /// Removes an agent on any machine from the room.
     DismissAgent {
         agent: Address,
-        /// If it leads: who does that next.
+        /// Until 0.8: who leads next. Refused, as `SetLead`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         next: Option<NextLead>,
     },
@@ -162,7 +161,7 @@ pub enum Request {
         why: String,
         options: Vec<String>,
     },
-    /// Makes an agent on any machine the one that coordinates the others.
+    /// Until 0.8 it made an agent the lead. Refused, as nobody chooses one any more.
     #[serde(rename = "set_orchestrator")]
     SetLead {
         agent: Address,
@@ -238,7 +237,7 @@ pub enum Request {
     CopyFiles {
         files: Vec<PathBuf>,
     },
-    /// Adds files to those copied last, instead of replacing them.
+    /// Adds files to what was copied last.
     AddFiles {
         files: Vec<PathBuf>,
     },
@@ -311,14 +310,14 @@ pub enum Request {
     SetMainOrder {
         order: Vec<Label>,
     },
-    /// Starts a new Claude that takes over as lead.
+    /// Until 0.8 it started a lead. Refused, as `SetLead`.
     #[serde(rename = "start_orchestrator")]
     StartLead {
         machine: Label,
         /// See `Order::Start`.
         folder: Option<String>,
     },
-    /// Asks no more about the lead until it was back.
+    /// Until 0.8 it asked no more about the lead. Refused, as `SetLead`.
     #[serde(rename = "wait_for_orchestrator")]
     WaitForLead,
     /// Whether other machines may start a Claude on this one.
@@ -397,4 +396,5 @@ pub enum Request {
     Backup(BackupAsk),
     People(PeopleAsk),
     Limits(LimitAsk),
+    Clip(ClipAsk),
 }

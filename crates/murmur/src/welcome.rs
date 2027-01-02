@@ -138,17 +138,12 @@ fn choose_hotkeys(env: &mut Env) -> Result<(), CliError> {
         ];
         match env.choose("What would you like?", &offers, "a terminal")? {
             0 => match hotkeys::apply(&chosen) {
-                Ok(()) => {
-                    if let Some(about) = hotkeys::both_sets() {
-                        env.note(about);
-                    }
-                    return Ok(());
-                }
+                Ok(()) => return Ok(()),
                 Err(failure) => env.warn(&failure),
             },
             1 => {
                 let check = |text: &str| hotkeys::with_modifiers(text).map(|_| ());
-                let question = ("Modifiers", "Super+Alt+Shift");
+                let question = ("Modifiers", "Super+Ctrl+Shift");
                 let text = env.ask_checked(question, &check, "the modifiers", "a terminal")?;
                 match hotkeys::with_modifiers(&text) {
                     Ok(other) => chosen = other,

@@ -345,9 +345,8 @@ async fn carry_out(
                 _ = peer.connection.closed() => Err(NetError::Unreachable.into()),
             };
         }
-        PeerAsked::Lead { folder, replaces } => {
-            start::ordered(hub, folder, replaces, shown).await?
-        }
+        // Until 0.8. Each machine starts only its own leads, and from nobody's order.
+        PeerAsked::Lead { .. } => return Err(start::nobody_chooses()),
         PeerAsked::Wake { agent } => wake(hub, &agent, shown).await?,
         PeerAsked::Allow {
             area, pin: None, ..

@@ -1,4 +1,4 @@
-//! Whether new agents get a terminal window, in the settings and on the page of a machine.
+//! Whether new agents get a terminal window.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod support;
@@ -6,8 +6,16 @@ mod support;
 use murmur_proto::{DefaultsAsk, Request, StartWindows};
 use support::{State, data, stage::Stage};
 
+fn unlocked(mut state: State) -> State {
+    state.pin = Some(support::starts::PIN.into());
+    state.status.pin_set = true;
+    state
+}
+
 fn stage(state: State) -> Stage {
-    Stage::new(Some(state), (1280.0, 1_600.0))
+    let mut stage = Stage::new(Some(unlocked(state)), (1280.0, 2_000.0));
+    stage.view("Agents");
+    stage
 }
 
 fn windows(stage: &Stage) -> Vec<(Option<bool>, bool)> {

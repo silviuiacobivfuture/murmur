@@ -34,6 +34,22 @@ pub(super) const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
+        "drive.fresh_gone",
+        "An agent goes to a new conversation only if the Human asked for that in murmur. Each such order counts once.",
+        &[
+            "Run `murmur agents` to see if the agent is still there.",
+            "Run `murmur agents clear AGENT@MACHINE` to begin again.",
+        ],
+    ),
+    entry(
+        "drive.fresh_waits",
+        "You asked for a new conversation already. It begins when the turn of the agent is over.",
+        &[
+            "Wait until the agent is idle.",
+            "To end its turn now, press Escape in the terminal of the agent.",
+        ],
+    ),
+    entry(
         "drive.lost",
         "The connection between murmur and the Claude of the agent ended before the result came. The command ran or did not run. murmur never sends a command two times.",
         &[

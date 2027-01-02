@@ -183,7 +183,7 @@ async fn look(env: &mut Env) -> Outcome {
     text += &look.hint(match has_more {
         true => {
             "It also opens projects that no agent uses. Give one to an agent with `murmur room \
-             project <agent@machine>`, or take murmur's account out of it in Plane."
+             project <agent@machine>`, or take the account of the key out of it in Plane."
         }
         false => "It opens only what your agents use.",
     });

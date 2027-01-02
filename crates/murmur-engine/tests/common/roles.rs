@@ -34,10 +34,9 @@ pub fn old_main(seed: u8, page: bool) -> Event {
 /// not.
 pub fn view(engine: &Engine) -> String {
     format!(
-        "{:?} {:?} {:?} {:?}",
+        "{:?} {:?} {:?}",
         engine.old_page(),
         engine.asked_for_role(0),
-        engine.last_lead(),
-        engine.waits_since().is_some()
+        engine.last_lead()
     )
 }

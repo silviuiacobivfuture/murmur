@@ -13,7 +13,7 @@ const afarEdit = (machine, what, more = {}) => {
 // Each has a title, what it means, its fields as [name, is secret], and `make`, which
 // gives what is sent, or what is still missing as a text.
 // The actions of the hotkeys, with what each does.
-const KEY_NAMES = [['copy', 'Copy'], ['add', 'Add files'], ['paste', 'Paste'], ['window', 'Open murmur']];
+const KEY_NAMES = [['copy', 'Copy'], ['add', 'Add'], ['paste', 'Paste'], ['window', 'Open murmur']];
 const nameOr = (text) => (/^[a-z0-9]+(-[a-z0-9]+)*$/.test(text.trim()) ? null : 'Enter a name of small letters, digits and “-”');
 const AFAR_FORMS = {
   create: ({ name }, { hasDefault }) => ({

@@ -6,7 +6,7 @@ use murmur_proto::{
     ControlAsk, QuietHours, Request, Silence, SoundAsk, SoundChange, SoundMachine, SoundState,
 };
 
-use super::fields::setting;
+use super::{fields::setting, typed};
 use crate::{
     action::Action,
     app::App,
@@ -94,16 +94,21 @@ fn now(app: &mut App, ui: &mut Ui, state: &SoundState) {
             ("For 1 hour", all),
             ("For 4 hours", all),
             ("Until tomorrow", "Until 8:00, on all your machines."),
+            (typed::OTHER, "You write how long."),
         ];
         let choices = choices.map(|(name, about)| (name.to_owned(), about.to_owned()));
         match pause.show(ui, &choices, None) {
             Some(0) => app.pause_for(30),
             Some(1) => app.pause_sounds(),
             Some(2) => app.pause_for(240),
-            Some(_) => app.pause_until_tomorrow(),
+            Some(3) => app.pause_until_tomorrow(),
+            Some(_) => typed::open_pause(ui),
             None => {}
         }
     });
+    if state.silence != Some(Silence::Paused) {
+        typed::pause(app, ui);
+    }
 }
 
 /// The state as an icon and words.
@@ -112,7 +117,7 @@ fn says(state: &SoundState) -> (&'static str, Tone, String) {
     match (state.silence, &state.plays) {
         (Some(Silence::Off), _) => (icons::PROHIBIT, Tone::Plain, "You hear nothing.".into()),
         (Some(Silence::Paused), _) => {
-            let until = text::clock(settings.paused_until);
+            let until = crate::share::words::end(settings.paused_until);
             (icons::CLOCK, Tone::Warn, format!("Paused until {until}."))
         }
         (Some(Silence::QuietHours), _) => {
@@ -206,7 +211,11 @@ fn machines(app: &mut App, ui: &mut Ui, state: &SoundState) {
                 _ => app.model.blocked(),
             };
             let plays = ui.add(button.blocked(blocked)).clicked();
-            let options = VOLUMES.map(|(_, name)| (name.to_owned(), String::new()));
+            let usual = VOLUMES.iter().map(|(_, name)| *name);
+            let options: Vec<_> = usual
+                .chain([typed::OTHER])
+                .map(|name| (name.to_owned(), String::new()))
+                .collect();
             let select = Select {
                 id: &format!("volume {}", one.name),
                 name: &format!("Volume on {}: {word}", one.name),
@@ -223,9 +232,19 @@ fn machines(app: &mut App, ui: &mut Ui, state: &SoundState) {
                 request,
             );
         }
-        if let Some((volume, word)) = chosen.map(|chosen| VOLUMES[chosen]) {
+        let (id, name) = (
+            format!("sound {}", one.name),
+            format!("Volume on {}", one.name),
+        );
+        if chosen == Some(VOLUMES.len()) {
+            kit::edit(ui, &id, &volume.to_string());
+        }
+        let usual = chosen.and_then(|chosen| VOLUMES.get(chosen));
+        let usual = usual.map(|(volume, word)| (*volume, word.to_lowercase()));
+        let other = typed::volume(ui, &id, &name).map(|volume| (volume, format!("{volume} %")));
+        if let Some((volume, word)) = usual.or(other) {
             let request = there(one, SoundAsk::Volume { volume });
-            let done = format!("Volume on {}: {}", one.name, word.to_lowercase());
+            let done = format!("{name}: {word}");
             app.act(Action::Sounds(Sounding::Set(done)), request);
         }
     }
@@ -279,7 +298,7 @@ fn time(minutes: u16) -> String {
     format!("{:02}:{:02}", minutes / 60, minutes % 60)
 }
 
-/// Whole hours to choose from. The command takes any minute, which is shown as it is.
+/// Whole hours to choose from, and a field for any minute.
 fn quiet(app: &mut App, ui: &mut Ui, state: &SoundState) {
     let hours = state.settings.quiet;
     let about = "By the clock of the machine that plays.";
@@ -327,7 +346,9 @@ fn quiet(app: &mut App, ui: &mut Ui, state: &SoundState) {
         new_from = pick(ui, "Quiet from", from, to);
         kit::text(ui, "to", theme::regular(theme::BODY), None);
         new_to = pick(ui, "Quiet to", to, from);
+        typed::quiet_button(app, ui, QuietHours { from, to });
     });
+    typed::quiet(app, ui, state);
     if new_from.is_some() || new_to.is_some() {
         let hours = QuietHours {
             from: new_from.unwrap_or(from),

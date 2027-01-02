@@ -31,7 +31,6 @@ fn machine(id: u8, name: &str, claude: ClaudeThere, agents: &[&str]) -> MachineI
         folder: format!("~/code/{name}"),
         activity: String::new(),
         since: 1,
-        joined: 0,
         hue: None,
     });
     MachineInfo {

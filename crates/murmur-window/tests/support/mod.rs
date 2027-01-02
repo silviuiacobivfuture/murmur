@@ -358,13 +358,6 @@ impl State {
             Request::Defaults(ask) => return self.defaults.answer(ask),
             Request::Log(ask) => return self.logs.answer(ask),
             Request::Route(ask) => return self.routing.answer(ask),
-            Request::SetLead { agent } => {
-                self.status.lead = Some(agent.clone());
-                self.status
-                    .settings
-                    .lacks
-                    .retain(|one| *one != murmur_proto::Lack::Lead);
-            }
             Request::SaveFile { folder, hash, .. } => return files::save(folder, *hash),
             Request::Preview { .. } => {
                 let picture = Some(data::picture());

@@ -109,6 +109,7 @@ fn every_page_file_is_served() {
         crate::nets::SCRIPT,
         crate::persons::SCRIPT,
         crate::work_limits::SCRIPT,
+        crate::parts::SCRIPT,
         crate::early::FIRST,
     ];
     for path in files(&folder).into_iter().filter(is_page) {
@@ -123,6 +124,7 @@ fn every_page_file_is_served() {
                     share::STYLE,
                     log::STYLE,
                     crate::persons::STYLE,
+                    crate::parts::STYLE,
                 ];
                 STYLE.contains(&text) || own.contains(&text.as_str())
             }

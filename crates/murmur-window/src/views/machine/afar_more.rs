@@ -123,12 +123,10 @@ pub(in crate::views) fn hotkeys(
     }
     if let Some(screen) = &now.screen {
         wish = on_screen::paste(ui, screen).or(wish);
+        wish = on_screen::streams(ui, screen).or(wish);
     }
-    if keys.second {
-        kit::note(
-            ui,
-            "Both sets of keys work. The second set is for a Moonlight stream.",
-        );
+    if let Some(about) = &keys.stream {
+        kit::note(ui, about);
     }
     if let Some(problem) = &keys.problem {
         failure_lines(ui, problem);

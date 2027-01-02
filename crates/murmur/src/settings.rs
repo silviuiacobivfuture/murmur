@@ -76,6 +76,7 @@ const CHECK: &str = "update-check";
 const TERMINAL: &str = "terminal";
 const WINDOWS: &str = "agent-windows";
 const PASTE: &str = "paste-at-cursor";
+const STREAMS: &str = "stream-keys";
 const CURSOR: &str = "off, files, clips or all";
 
 fn wrong(name: &str, value: &str, values: &str) -> Failure {
@@ -181,6 +182,11 @@ fn change(name: &str, value: &str) -> Result<(Request, &'static str), Failure> {
             let change = ScreenChange::Paste { on };
             (Request::Local(LocalAsk::Screen { change }), pasting(on))
         }
+        STREAMS => {
+            let on = switch()?;
+            let change = ScreenChange::Streams { on };
+            (Request::Local(LocalAsk::Screen { change }), streaming(on))
+        }
         WINDOWS => windows(value, false)?,
         TERMINAL => {
             let program = Some(value.trim()).filter(|value| !matches!(*value, "" | "auto"));
@@ -223,7 +229,16 @@ fn windows(value: &str, everywhere: bool) -> Result<(Request, &'static str), Fai
 fn pasting(on: bool) -> &'static str {
     match on {
         true => "The key for paste also pastes, where the cursor is.",
-        false => "The key for paste only fills the clipboard. Paste as usual after it.",
+        false => {
+            "The key for paste only fills the clipboard. After it, press Ctrl+V (Cmd+V on a Mac)."
+        }
+    }
+}
+
+fn streaming(on: bool) -> &'static str {
+    match on {
+        true => "In a Moonlight stream, the keys of murmur work on the computer that you see.",
+        false => "This computer passes no keys on in a stream, and takes none.",
     }
 }
 
@@ -271,6 +286,7 @@ pub fn command() -> Command {
                             WINDOWS,
                             TERMINAL,
                             PASTE,
+                            STREAMS,
                         ])
                         .help(
                             "cursor: what the badge beside the pointer shows (off, files, clips, \
@@ -280,7 +296,8 @@ pub fn command() -> Command {
                              whether new agents get a terminal window. It is for all of your \
                              machines, and with --on for one. terminal: the program for the \
                              windows of new agents, such as kitty, or auto. paste-at-cursor: on \
-                             or off, whether the key for paste also pastes",
+                             or off, whether the key for paste also pastes. stream-keys: on or off, \
+                             whether the keys work on the computer that Moonlight shows",
                         ),
                 )
                 .arg(
@@ -301,14 +318,18 @@ pub async fn run(matches: ArgMatches) -> Outcome {
         match word("name") {
             "cursor" => set_cursor(value)?,
             TERMINAL => set_terminal(value)?,
-            PASTE => {
+            name @ (PASTE | STREAMS) => {
                 let on = match value {
                     "on" => true,
                     "off" => false,
-                    _ => return Err(wrong(PASTE, value, "on or off")),
+                    _ => return Err(wrong(name, value, "on or off")),
                 };
-                set_screen(ScreenChange::Paste { on })?;
-                println!("{}", pasting(on));
+                let (change, about) = match name {
+                    PASTE => (ScreenChange::Paste { on }, pasting(on)),
+                    _ => (ScreenChange::Streams { on }, streaming(on)),
+                };
+                set_screen(change)?;
+                println!("{about}");
             }
             name => {
                 // With --on, also for this machine, it is for one only.
@@ -352,9 +373,10 @@ pub async fn run(matches: ArgMatches) -> Outcome {
         let (fast, looks) = (word(fast), word(looks));
         let windows = windows.map_or_else(|| UNKNOWN.into(), |now| murmur_cli::windows_word(&now));
         let paste = word(Some(settings.screen.paste));
+        let streams = word(Some(settings.screen.streams));
         let terminal = settings.terminal.as_deref().unwrap_or("auto");
         println!(
-            "cursor         {cursor}\nnotifications  {shown}\nfast-sending   {fast} (experimental)\nupdate-check   {looks}\nagent-windows  {windows}\nterminal       {terminal}\npaste-at-cursor {paste}\n\nHotkeys: murmur hotkeys\nBoxes, places and progress of files: murmur notifications"
+            "cursor         {cursor}\nnotifications  {shown}\nfast-sending   {fast} (experimental)\nupdate-check   {looks}\nagent-windows  {windows}\nterminal       {terminal}\npaste-at-cursor {paste}\nstream-keys    {streams}\n\nHotkeys: murmur hotkeys\nBoxes, places and progress of files: murmur notifications"
         );
     }
     Ok(exit::OK)

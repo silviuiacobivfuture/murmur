@@ -37,13 +37,6 @@ pub fn ask_plane(status: &mut Status, ask: &PlaneAsk) -> Reply {
         PlaneAsk::Connect { key, .. } if !is_known(&key.0) => refused(),
         PlaneAsk::Check { key, .. } => {
             let is_own = key.0 == OWN_KEY;
-            let wide = failure(
-                "plane.wide",
-                "the key also opens Bookkeeping",
-                "agents reach only the projects of their room, but whoever has the key reaches them all",
-                "take murmur's account out of the projects that agents do not need, or use an account of its own",
-            );
-            let own = failure("plane.own_account", "it is your own", "w", "f");
             Reply::PlaneCheck(PlaneCheck {
                 version: "1.4.1".into(),
                 account: person("u1", if is_own { "Ann Miller" } else { "murmur" }),
@@ -54,8 +47,15 @@ pub fn ask_plane(status: &mut Status, ask: &PlaneAsk) -> Reply {
                     plane_project("p2", "WEB", "Website", true, false),
                     plane_project("p3", "BOOK", "Bookkeeping", is_own, false),
                 ],
-                people: vec![person("u2", "Ann"), person("u3", "Bob")],
-                findings: if is_own { vec![own, wide] } else { vec![] },
+                people: match is_own {
+                    true => vec![person("u1", "Ann Miller"), person("u3", "Bob")],
+                    false => vec![
+                        person("u1", "murmur"),
+                        person("u2", "Ann"),
+                        person("u3", "Bob"),
+                    ],
+                },
+                findings: vec![],
             })
         }
         // One more, or a new key, changes nothing for the room.

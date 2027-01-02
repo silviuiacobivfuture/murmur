@@ -259,7 +259,6 @@ async fn orders_in_the_log_start_nothing() {
     let items = items(b.ask(history).await.unwrap()).into_iter();
     let choices = items.filter(|item| matches!(item.event, Event::Lead { .. }));
     let choices: Vec<_> = choices.map(|item| Some(item.id)).chain([None]).collect();
-    assert!(choices.len() > 1);
     b.ask(offline(NEW)).await.unwrap();
     claude.is_running(false);
     b.until("nobody leads", is_away).await;

@@ -6,9 +6,9 @@ use murmur_core::{Label, Popups};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Area, ArrangeAsk, DefaultsAsk, DriveAsk, Failure, FirstPin, LocalAsk, LocalPlace, NetChange,
-    Nets, Permits, Permitted, PlaneAsk, Reply, Request, RouteAsk, Secret, SoundAsk, StartFolders,
-    StartWindows, Storage, Tune, UpdateAsk, room::is_false,
+    Area, ArrangeAsk, DefaultsAsk, DriveAsk, Failure, FirstPin, KeyAct, LocalAsk, LocalPlace,
+    NetChange, Nets, Permits, Permitted, PlaneAsk, Pressed, Reply, Request, RouteAsk, Secret,
+    SoundAsk, StartFolders, StartWindows, Storage, StreamOf, Tune, UpdateAsk, room::is_false,
 };
 
 /// How long another network is tried before the machine goes back by itself.
@@ -87,6 +87,9 @@ pub enum ControlAsk {
     Waiting,
     /// Forgets one that waits.
     TakeBack { id: String },
+    /// Presses a key of murmur on the machine that Moonlight shows here. Only for the key
+    /// itself. `ControlReply::Pressed`.
+    Press { act: KeyAct, of: StreamOf },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -120,6 +123,14 @@ pub enum ControlReply {
     },
     Permitted {
         parts: Vec<Permitted>,
+    },
+    /// Whether that machine is the one in the stream.
+    Streams {
+        is_it: bool,
+    },
+    Pressed {
+        machine: Label,
+        done: Pressed,
     },
 }
 
@@ -236,7 +247,11 @@ impl Request {
             | Self::EnableAgent { .. }
             | Self::Sounds(SoundAsk::Test { .. })
             // For a conversation as it is now, so it is never done later.
-            | Self::Drive(DriveAsk::Set { .. } | DriveAsk::Run { .. })
+            | Self::Drive(DriveAsk::Set { .. } | DriveAsk::Run { .. } | DriveAsk::Fresh { .. })
+            // They name programs, addresses and texts of the Human, so they are more than a look.
+            | Self::Drive(
+                DriveAsk::Parts { .. } | DriveAsk::Memory { .. } | DriveAsk::Change { .. },
+            )
             | Self::AcceptInvitation { .. }
             // The key goes to that machine, and it asks Plane itself.
             | Self::Plane(PlaneAsk::Check { .. } | PlaneAsk::Connect { .. } | PlaneAsk::Projects { .. })
@@ -288,6 +303,13 @@ pub enum PeerControl {
     },
     Keep {
         id: String,
+    },
+    /// Whether this is the machine in the stream, and somebody sees it now.
+    Streams(StreamOf),
+    /// The same, and then what the key does.
+    Press {
+        act: KeyAct,
+        of: StreamOf,
     },
 }
 
@@ -343,6 +365,11 @@ impl Request {
             Self::Defaults(DefaultsAsk::Pin { new, current }) => {
                 *current = None;
                 (None, new.take())
+            }
+            // The proof stands in for it. A key of a server goes to the machine that gets it.
+            Self::Drive(DriveAsk::Change { password, .. }) => {
+                *password = None;
+                (None, None)
             }
             Self::ChangeNets { password, .. } => {
                 *password = Secret::default();

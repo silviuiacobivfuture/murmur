@@ -74,8 +74,8 @@ async fn led(world: &mut World, reply: impl FnMut(&Request) -> Reply + Send + 's
 #[tokio::test]
 async fn a_person_is_led_from_nothing_to_the_first_answer() {
     let mut world = World::new();
-    // Add open ones, both, who leads, write a message, to whom, its text, and nothing more.
-    world.person(&["2", "1 2", "1", "1", "1", "", "1"]);
+    // Add open ones, both, write a message, to whom, its text, and nothing more.
+    world.person(&["2", "1 2", "1", "1", "", "1"]);
     assert_eq!(led(&mut world, room("machines")).await, 0);
     let shown = world.out.text() + &world.err.text();
     for text in [

@@ -6,10 +6,13 @@
 //! (`listen`). `kept` remembers what was chosen and what came of it. `rooms` has what new
 //! agents start with. Nothing is ever typed into a terminal.
 
+mod fresh;
 mod kept;
 mod listen;
+mod parts;
 mod rooms;
 mod set;
+mod values;
 
 use std::sync::Arc;
 
@@ -17,22 +20,25 @@ use murmur_core::{Address, Label};
 use murmur_engine::EngineError;
 use murmur_net::NetError;
 use murmur_proto::{
-    AgentCommand, AgentState, AgentStatus, CommandSource, ControlAsk, ControlReply, DriveAsk,
-    DriveOrder, DriveReply, DriveWay, MAX_RUN_WORDS, Reply, Request, RunAsk, Usable,
+    AgentAbout, AgentCommand, AgentSpent, AgentState, AgentStatus, CommandSource, ControlAsk,
+    ControlReply, DriveAsk, DriveOrder, DriveReply, DriveWay, LiveParts, MAX_RUN_WORDS, Reply,
+    Request, RunAsk, Usable, main_name, read_server,
 };
 
 pub(crate) use self::{
     kept::{State, flags, tuned},
     listen::listen,
+    parts::{Yes, change},
     rooms::{heard, set as set_start_tune, stored as start_tune, with_defaults},
     set::{of_router, set},
 };
 use crate::{
-    DaemonError, DriveError,
+    ControlError, DaemonError, DriveError,
     clients::By,
     control,
     house::{House, Room},
     hub::Hub,
+    limits,
     requests::After,
     start,
 };
@@ -122,6 +128,41 @@ pub(crate) async fn handle(
             listen::ran(hub, &claude_session, &id, how)?;
             return Ok((Reply::Done, After::Nothing));
         }
+        DriveAsk::Fresh { agent, fresh } => fresh::begin(hub, &agent, fresh)?,
+        DriveAsk::Freshed {
+            claude_session,
+            id,
+            to,
+            why,
+        } => {
+            fresh::done(hub, &claude_session, &id, (to, &why))?;
+            return Ok((Reply::Done, After::Nothing));
+        }
+        DriveAsk::Parts { agent } => {
+            DriveReply::Parts(Box::new(parts::look(house, hub, &agent.agent).await?))
+        }
+        DriveAsk::ReadServer { text } => {
+            let (name, scope, server) = read_server(&text.0)?;
+            DriveReply::Server {
+                name,
+                scope,
+                server: Box::new(server),
+            }
+        }
+        DriveAsk::Change {
+            agent,
+            change,
+            sure,
+            password,
+        } => {
+            let yes = match sure {
+                true => Yes::Here(&by, password),
+                false => Yes::Asked,
+            };
+            parts::change(house, hub, &agent, *change, yes).await?
+        }
+        // The screen for it comes later.
+        DriveAsk::Memory { .. } => return Err(ControlError::NotOffered.into()),
         // `clients` keeps that connection itself.
         DriveAsk::Listen { .. } => return Err(EngineError::Internal.into()),
     };
@@ -133,15 +174,20 @@ async fn there(
     house: &House,
     room: &Arc<Room>,
     machine: Label,
-    ask: DriveAsk,
+    mut ask: DriveAsk,
     by: By,
 ) -> Result<(Reply, After), DaemonError> {
+    // It proves who asks, and does not travel.
+    let password = match &mut ask {
+        DriveAsk::Change { password, .. } => password.take(),
+        _ => None,
+    };
     let ask = ControlAsk::Do {
         machine,
         room: None,
         change: Box::new(Request::Drive(ask)),
         sure: false,
-        password: None,
+        password,
     };
     match control::handle(house, room, ask, by).await? {
         (Reply::Control(ControlReply::Done { answer }), after) => Ok((*answer, after)),
@@ -204,6 +250,10 @@ pub(crate) fn look(hub: &Hub, agent: &Label, who: Who<'_>) -> Result<AgentState,
     let kept = hub.with(|active| kept::of(&active.engine, &here.session))?;
     let known = hub.fleet.drive.known(&here.session);
     let problem = no_way(&here, agent).map(|error| (&DaemonError::from(error)).into());
+    let (used, about) = match who {
+        Who::Human => private(hub, agent, &here.session, known.parts)?,
+        Who::Guest(_) => (None, None),
+    };
     let mut commands = known.commands;
     if who.is_guest() {
         commands.iter_mut().for_each(for_guest);
@@ -215,8 +265,39 @@ pub(crate) fn look(hub: &Hub, agent: &Label, who: Who<'_>) -> Result<AgentState,
         subagents: known.subagents,
         problem,
         commands,
+        used,
+        about,
         runs: kept.seen(hub.fleet.drive.is_listening(&here.session)),
         chosen: kept.tunes,
+    })
+}
+
+type Private = (Option<Box<AgentSpent>>, Option<Box<AgentAbout>>);
+
+/// What only the Human of this machine sees: what it used, and where it runs.
+fn private(
+    hub: &Hub,
+    agent: &Label,
+    session: &str,
+    parts: Option<LiveParts>,
+) -> Result<Private, DaemonError> {
+    let knows_servers = parts.is_some();
+    let parts = parts.unwrap_or_default();
+    let state = |word: String| serde_json::from_value(word.into()).unwrap_or_default();
+    let servers = parts.servers.into_iter();
+    hub.with(|active| {
+        let engine = &active.engine;
+        let mut all = engine.agents().into_iter();
+        let folder = all.find(|one| one.name == *agent).map(|one| one.folder);
+        let about = AgentAbout {
+            folder: folder.unwrap_or_default(),
+            version: parts.version,
+            account: limits::kind_of(engine, session),
+            servers: servers.map(|one| (one.name, state(one.state))).collect(),
+            knows_servers,
+        };
+        let used = limits::spent(engine, session);
+        Ok::<_, DaemonError>((Some(Box::new(used)), Some(Box::new(about))))
     })
 }
 
@@ -230,6 +311,8 @@ fn no_way(here: &Here, agent: &Label) -> Option<DriveError> {
 }
 
 fn for_guest(command: &mut AgentCommand) {
+    // They show what belongs to the owner.
+    command.screen = None;
     let is_own = command.source == CommandSource::BuiltIn
         && !matches!(command.usable, Usable::Blocked { .. } | Usable::Chooser)
         && !FOR_GUESTS.contains(&command.name.as_str());
@@ -260,8 +343,9 @@ pub(crate) async fn run(
     if words.len() > MAX_RUN_WORDS {
         return Err(DriveError::TooLong.into());
     }
-    let mut all = hub.fleet.drive.known(&here.session).commands.into_iter();
-    let found = all.find(|one| one.name == ask.command);
+    let all = hub.fleet.drive.known(&here.session).commands;
+    let named = |name: &str| all.iter().find(|one| one.name == name).cloned();
+    let found = named(&ask.command).or_else(|| named(main_name(&ask.command)));
     let mut command = found.ok_or_else(|| DriveError::Unknown {
         agent: agent.agent.to_string(),
         command: ask.command.clone(),

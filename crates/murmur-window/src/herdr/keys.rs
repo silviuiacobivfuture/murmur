@@ -348,6 +348,7 @@ mod tests {
             preferences: Some(preferences),
             downloads: folder.path().into(),
             hotkeys: Vec::new(),
+            stream: || None,
             copied: || crate::Copied::Nothing,
             key: Default::default(),
         };

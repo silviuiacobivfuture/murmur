@@ -142,6 +142,12 @@ fn extras() -> Vec<Extra> {
         .long("notify")
         .action(ArgAction::SetTrue)
         .help("Report the result as a notification, for use with hotkeys");
+    // Only from `murmur local`.
+    let in_stream = Arg::new(clip::RESULT)
+        .long(clip::RESULT)
+        .hide(true)
+        .requires("notify")
+        .value_parser(clap::value_parser!(std::path::PathBuf));
     let words = Arg::new("arguments").num_args(0..);
     vec![
         extra(
@@ -156,9 +162,12 @@ fn extras() -> Vec<Extra> {
                     .help("Share it even if a password manager marked it as secret"),
             )
             .arg(
-                flag("add").help("Add the files to those copied before, instead of replacing them"),
+                flag("add").help(
+                    "Add it to what was copied before, text or files, instead of replacing that",
+                ),
             )
-            .arg(on_error.clone()),
+            .arg(on_error.clone())
+            .arg(in_stream.clone()),
             clip::copy,
         ),
         extra(
@@ -187,7 +196,8 @@ fn extras() -> Vec<Extra> {
                     .conflicts_with("continue")
                     .help("Give up the paste that was interrupted"),
             )
-            .arg(on_error.clone()),
+            .arg(on_error.clone())
+            .arg(in_stream.clone()),
             clip::paste,
         ),
         extra(
@@ -231,7 +241,7 @@ fn extras() -> Vec<Extra> {
         extra(local::command(), local::run),
         extra(hidden(cards::NAME), cards::run),
         extra(
-            hidden("hold").args([clip::MARKED, clip::AS_PICTURE].map(flag)),
+            hidden("hold").args([clip::AS_PICTURE, clip::PASSING].map(flag)),
             clip::hold,
         ),
         extra(hidden("keys"), hotkeys::listener::run),

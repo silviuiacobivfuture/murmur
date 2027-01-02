@@ -103,6 +103,13 @@ assert.ok(!shown.includes('Play a sound on laptop'));
 // Another machine plays and sets its volume by the request that the protocol has.
 const there = run("soundScript.made.thereAsk({ name: 'laptop' }, { ask: 'volume', volume: 30 })");
 assert.equal(JSON.stringify(there.body), JSON.stringify({ ask: 'do', machine: 'laptop', change: { request: 'sounds', ask: 'volume', volume: 30 } }));
+// What the usual choices do not have is typed below them.
+const typing = (id, text) => run(`edits.set('${id}', ${JSON.stringify(text)}); h('div', null, soundScript.made.soundSettings(), soundScript.made.quietSettings())`);
+for (const [id, text, name] of [['volume-of-page', '101', 'Volume on this page'], ['quiet-hours', '24:00-07:00', 'Quiet hours'], ['pause-for', '8d', 'No sound for']]) {
+  const field = typing(id, text).text;
+  assert.ok(field.includes(name) && field.includes('Write '), field);
+  run(`edits.delete('${id}')`);
+}
 run('soundScript.made.pauseSounds()');
 await settled();
 const { change } = about('set')[0];

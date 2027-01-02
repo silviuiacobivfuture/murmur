@@ -19,6 +19,7 @@ const PATIENCE: Duration = Duration::from_secs(8);
 /// The same if the Human has to agree in a dialog of their desktop.
 const DIALOG: Duration = Duration::from_secs(60);
 
+/// Of this version, so the next update keeps them.
 pub(super) fn save(hotkeys: &Hotkeys, listen: bool) -> Result<(), Failure> {
     let mut settings = Settings::read()?;
     settings.hotkeys = hotkeys.clone();
@@ -28,45 +29,9 @@ pub(super) fn save(hotkeys: &Hotkeys, listen: bool) -> Result<(), Failure> {
     Ok(())
 }
 
-/// The keys with the second set, where they get one. The desktop portal has one
-/// combination for each action, and asks the Human about every change.
-pub(super) fn complete(place: Place, hotkeys: &Hotkeys) -> Hotkeys {
-    let Some(second) = hotkeys.second() else {
-        return hotkeys.own();
-    };
-    match place {
-        Place::I3 => {
-            let conflicts = i3::plan(&second).map(|plan| plan.conflicts);
-            hotkeys.with_second(|action, _| {
-                // Moonlight has its keys only during a stream.
-                let mut blocking = conflicts.iter().flatten().filter(|it| it.is_blocking());
-                conflicts.is_err() || blocking.any(|it| it.action == action)
-            })
-        }
-        Place::Gnome => {
-            let taken = std::cell::OnceCell::new();
-            hotkeys.with_second(|action, _| {
-                let taken = taken.get_or_init(|| gnome::taken(&gnome::gsettings, &second));
-                taken.iter().any(|(other, ..)| *other == action)
-            })
-        }
-        Place::Cosmic => hotkeys.with_second(|_, combo| cosmic::is_taken(&config_folder(), combo)),
-        // Whoever waits for them leaves out those that are taken.
-        Place::System if has_room(hotkeys) => hotkeys.with_second(|_, _| false),
-        Place::System | Place::Portal | Place::Nowhere => hotkeys.own(),
-    }
-}
-
-/// On macOS, Command+Option+Shift+V pastes without the format in most programs, so
-/// murmur takes it only if the Human chose it.
-fn has_room(hotkeys: &Hotkeys) -> bool {
-    !cfg!(target_os = "macos") || hotkeys.own() != Hotkeys::default()
-}
-
 /// Sets them up on this desktop and keeps them as this machine's setting.
 pub fn apply(hotkeys: &Hotkeys) -> Result<(), Failure> {
     let place = place();
-    let hotkeys = &complete(place, hotkeys);
     hotkeys.validate().map_err(|error| failure(&error))?;
     let program = std::env::current_exe().unwrap_or_else(|_| "murmur".into());
     let done = Env::real().look().paint(Tone::Good, "✓");
@@ -140,11 +105,9 @@ pub fn take_out() -> Result<(), Failure> {
         any |= gnome::remove(run).map_err(|error| failure(&error))?;
     }
     let mut settings = Settings::read()?;
-    let own = settings.hotkeys.own();
-    if settings.listen || settings.hotkeys != own {
-        any |= settings.listen;
+    if settings.listen {
+        any = true;
         settings.listen = false;
-        settings.hotkeys = own;
         settings.save()?;
         State::forget();
     }

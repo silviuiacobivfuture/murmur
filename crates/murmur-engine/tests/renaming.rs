@@ -13,7 +13,7 @@ use common::{
 };
 use murmur_core::{Diagnostic, Label};
 use murmur_engine::Engine;
-use murmur_proto::{Delivery, Event};
+use murmur_proto::{Delivery, Event, LEAD_BEGIN, LeadGone, LeadStep, Packed};
 
 fn name(text: &str) -> Label {
     text.parse().unwrap()
@@ -119,8 +119,7 @@ fn the_name_lead_goes_with_the_role() {
     rename(&mut a.engine, "one@alpha", Some("lead")).unwrap();
     meet(&mut a.engine, &mut b.engine);
     // Beta takes the role while alpha is away.
-    let two = "two@beta".parse().unwrap();
-    b.engine.set_lead(&two, 2_000).unwrap();
+    lead_by(&mut b.engine, "sb", 2_000);
     rename(&mut b.engine, "two@beta", Some("lead")).unwrap();
     assert_eq!(agents(&a.engine), ["lead"]);
     assert!(a.engine.take_freed_names().is_empty());
@@ -131,9 +130,7 @@ fn the_name_lead_goes_with_the_role() {
     assert_eq!(a.engine.lead().unwrap().to_string(), "lead@beta");
     // On one machine the name is free at once.
     enable(&mut b.engine, "sy", "other");
-    b.engine
-        .set_lead(&"other@beta".parse().unwrap(), 3_000)
-        .unwrap();
+    lead_by(&mut b.engine, "sy", 3_000);
     assert_eq!(agents(&b.engine), ["other", "two"]);
 }
 
@@ -143,13 +140,9 @@ fn of_two_leads_one_keeps_the_name() {
     let (mut a, mut b) = pair();
     enable(&mut a.engine, "sx", "extra");
     meet(&mut a.engine, &mut b.engine);
-    a.engine
-        .set_lead(&"extra@alpha".parse().unwrap(), 2_000)
-        .unwrap();
+    lead_by(&mut a.engine, "sx", 2_000);
     rename(&mut a.engine, "extra@alpha", Some("lead")).unwrap();
-    b.engine
-        .set_lead(&"two@beta".parse().unwrap(), 2_500)
-        .unwrap();
+    lead_by(&mut b.engine, "sb", 2_500);
     rename(&mut b.engine, "two@beta", Some("lead")).unwrap();
     meet(&mut a.engine, &mut b.engine);
     meet(&mut a.engine, &mut b.engine);
@@ -172,17 +165,18 @@ fn an_agent_called_lead_from_before_gets_another_name_on_opening() {
     };
     start(&mut a.engine, "sa", Some(name("lead")), "/src/api");
     start(&mut a.engine, "sb", Some(name("two")), "/src/web");
-    let id = a.engine.id();
-    // The role is given to another one by a machine that does not know the rule.
-    claim(
-        &mut a.engine,
-        1,
-        2_000,
-        &Event::Lead {
-            machine: id,
-            agent: name("two"),
-        },
-    );
+    let (id, chosen) = (a.engine.id(), a.engine.last_lead().unwrap().chosen);
+    // The role goes to another one by a machine that does not know the rule.
+    let takes = LeadStep::Takes {
+        agent: name("two"),
+        after: LEAD_BEGIN,
+        replaces: chosen,
+        why: LeadGone::Left,
+        started: false,
+    };
+    let step = Event::LeadStep(Packed::new(&takes).unwrap());
+    claim(&mut a.engine, 1, 2_000, &step);
+    assert_eq!(a.engine.last_lead().unwrap().machine, id);
     let mut a = a.restart();
     assert_eq!(agents(&a.engine), ["api", "two"]);
     let freed = a.engine.take_freed_names();
@@ -200,8 +194,11 @@ fn a_guest_is_never_the_lead() {
     liars[0].name = name("lead");
     a.engine.set_remote_agents(b.engine.id(), liars);
     assert_eq!(a.engine.lead().unwrap().to_string(), "one@alpha");
-    let two = "two@beta".parse().unwrap();
-    assert!(b.engine.set_lead(&two, 2_000).is_err());
+    let chosen = b.engine.last_lead().unwrap().chosen;
+    let taken = b
+        .engine
+        .take_lead("sb", chosen, LeadGone::Left, false, 2_000);
+    assert!(taken.is_err());
     let refused = b
         .engine
         .enable_agent("sb", Some(name("lead")), None, Path::new("/b"), 2_000);
@@ -297,4 +294,24 @@ fn a_closed_conversation_waits_for_its_name_once() {
         a.engine.give_title("sa", 2_000).unwrap().unwrap().as_str(),
         "api"
     );
+}
+
+/// A new conversation has another Claude session, and the agent is still the same one.
+#[test]
+fn an_agent_goes_along_to_a_new_conversation() {
+    let (mut a, _b) = pair();
+    let before = a.engine.agents();
+    let session = a.engine.session_named(&name("one")).unwrap();
+    let lead = a.engine.lead();
+    a.engine
+        .carry_agent(&session, "another-one", 1_000)
+        .unwrap();
+    assert_eq!(a.engine.session_named(&name("one")).unwrap(), "another-one");
+    assert!(a.engine.address(&session).is_err());
+    assert_eq!(a.engine.lead(), lead);
+    assert_eq!(agents(&a.engine).len(), before.len());
+    // Nobody takes the place of an agent, and a stranger takes nothing along.
+    for (from, to) in [("another-one", "another-one"), ("nobody", "new-one")] {
+        assert!(a.engine.carry_agent(from, to, 1_000).is_err(), "{from}");
+    }
 }

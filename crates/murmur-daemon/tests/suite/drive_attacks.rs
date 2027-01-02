@@ -5,17 +5,19 @@ use murmur_proto::*;
 
 use super::{
     drive::{PIN, Plugin, begin, drive, failed, look, ran, run, set, state, told, tune, until_run},
+    drive_fresh::fresh,
     humans::{office, send},
 };
 use crate::common::*;
 
 /// All that only the Human may do with an agent.
-fn acts(agent: &str) -> [Request; 4] {
+fn acts(agent: &str) -> [Request; 5] {
     [
         look(agent),
         run(agent, "compact", "", "any"),
         set(agent, TuneOf::Agent, tune("opus", None), true),
         set(agent, TuneOf::Subagents, tune("opus", None), true),
+        fresh(agent, "any", "", true),
     ]
 }
 
@@ -185,6 +187,10 @@ async fn a_guest_needs_full_access() {
         panic!("no state");
     };
     assert_eq!(seen.conversation, conversation);
+    // What the owner used, and where it runs, is not for them.
+    assert!(seen.used.is_none() && seen.about.is_none());
+    assert!(seen.commands.iter().all(|one| one.screen.is_none()));
+    assert_ne!(ask(act("clear")).await, GuestAnswer::Done);
     assert_eq!(ask(act("compact")).await, GuestAnswer::Done);
     let order = plugin.next().await;
     assert!(matches!(order, DriveOrder::Run { .. }), "{order:?}");

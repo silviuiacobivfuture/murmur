@@ -72,17 +72,18 @@ fn told(survey: &Survey, human: Option<&str>, used: &[Id], has_workspace: bool) 
     let account = person(&survey.server.me);
     let (is_own_account, is_admin) = (is_own(survey, human), is_admin(survey));
     let mut findings = Vec::new();
-    if is_own_account || is_admin {
-        findings.push(Failure::from(&Refused::PlaneOwnAccount(
-            account.name.clone(),
-        )));
-    }
     if has_workspace {
-        findings.extend(problems(&survey.projects, used).iter().map(Failure::from));
+        let mut found = problems(&survey.projects, used);
+        // A person is in many projects, and that is no mistake.
+        let is_person = is_own_account || is_admin;
+        found.retain(|one| {
+            !is_person || !matches!(one, PlaneProblem::Wide(_) | PlaneProblem::Open(_))
+        });
+        findings.extend(found.iter().map(Failure::from));
     }
-    let people = survey.people.iter().map(|one| person(&one.user));
-    // The Human may be nobody but the account of the key.
-    let may_be_you = is_own_account || is_admin;
+    // Mostly the key is the Human's own, also if its name does not tell that.
+    let others = survey.people.iter().map(|one| person(&one.user));
+    let others = others.filter(|one| one.id != account.id);
     PlaneCheck {
         version: survey.server.version.clone().unwrap_or_default(),
         is_own_account,
@@ -92,9 +93,7 @@ fn told(survey: &Survey, human: Option<&str>, used: &[Id], has_workspace: bool) 
             .iter()
             .map(|one| project(one, used))
             .collect(),
-        people: people
-            .filter(|one| may_be_you || one.id != account.id)
-            .collect(),
+        people: [account.clone()].into_iter().chain(others).collect(),
         account,
         findings,
     }
@@ -158,7 +157,6 @@ pub(crate) struct Wanted {
     pub(crate) key: Secret,
     /// `None` leaves it as it is.
     pub(crate) you: Option<PlanePerson>,
-    pub(crate) own_account: bool,
     pub(crate) name: Option<Label>,
     pub(crate) account: Option<AccountId>,
     pub(crate) switch: bool,
@@ -174,16 +172,13 @@ pub(crate) async fn connect(
     wanted: Wanted,
 ) -> Result<(), DaemonError> {
     let (address, workspace) = typed(&wanted.address, &wanted.workspace)?;
-    let (human, known) = hub.with(|active| {
+    hub.with(|active| {
         let engine = &active.engine;
         // Tasks of a room are its owner's.
         if !engine.is_owners() {
             return Err(DaemonError::from(Refused::NotRoomOwner));
         }
-        changes::check_typed(engine, by)?;
-        let is_same = port::is_allowed(engine, &address, &workspace);
-        let known = engine.you_in_plane().filter(|_| is_same).cloned();
-        Ok((engine.human_name(None).map(|name| name.to_string()), known))
+        changes::check_typed(engine, by)
     })?;
     let mut key = PlaneKey {
         address: address.clone(),
@@ -195,14 +190,6 @@ pub(crate) async fn connect(
     };
     let survey = survey(&house.timing.plane, &key, true, Vec::new()).await?;
     let account = person(&survey.server.me);
-    let is_you = wanted
-        .you
-        .as_ref()
-        .or(known.as_ref())
-        .is_some_and(|you| you.id == account.id);
-    if !wanted.own_account && (is_you || is_admin(&survey) || is_own(&survey, human.as_deref())) {
-        return Err(Refused::PlaneOwnAccount(account.name).into());
-    }
     key.account = Some(account.clone());
     let id = id_of(&key);
     if wanted.account.as_ref().is_some_and(|one| *one != id) {

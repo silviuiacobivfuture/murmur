@@ -29,11 +29,12 @@ pub(crate) fn handle(hub: &Hub, ask: FindAsk, by: &By) -> Result<Reply, DaemonEr
             }
             FindAsk::Past {
                 kind,
+                agent,
                 before,
                 limit,
             } => {
                 let limit = usize::from(limit.clamp(1, FOUND_AT_ONCE));
-                let (lines, next) = active.engine.past(kind, before, limit)?;
+                let (lines, next) = active.engine.past(kind, agent.as_ref(), before, limit)?;
                 Reply::Past(Past { lines, next })
             }
         })

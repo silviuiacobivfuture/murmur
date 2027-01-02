@@ -14,6 +14,7 @@
 mod ask;
 mod hold;
 mod meter;
+mod plans;
 mod spread;
 mod used;
 mod words;
@@ -31,8 +32,9 @@ pub(crate) use self::{
     ask::handle,
     hold::{may_wake, stops},
     meter::{facts, starts_subagent, word},
+    plans::kind_of,
     spread::run,
-    used::{count, facts as used_facts},
+    used::{count, facts as used_facts, spent},
     words::{Told, confirm, news},
 };
 use crate::hub::{Active, Hub, now};
@@ -113,4 +115,15 @@ fn all_reached(hub: &Hub, engine: &Engine) -> Vec<LimitNotice> {
         }
     }
     found
+}
+
+/// The same agent in a new conversation, see `murmur_engine::Engine::carry_agent`.
+pub(crate) fn carry(
+    engine: &Engine,
+    from: &str,
+    to: &str,
+) -> Result<(), murmur_engine::EngineError> {
+    used::carry(engine, from, to)?;
+    meter::carry(engine, from, to)?;
+    plans::carry(engine, from, to)
 }

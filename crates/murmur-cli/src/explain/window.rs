@@ -30,6 +30,11 @@ pub(super) const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
+        "window.folder",
+        "A folder was dropped on the window. murmur sends single files.",
+        &["Pack the folder into one file, or choose the files in it."],
+    ),
+    entry(
         "window.lock",
         "The window could not check whether another one is open.",
         &["Check that you own the folder of the murmur socket."],

@@ -268,7 +268,7 @@ fn choose<'a>(
     if usable.is_empty() {
         return Err(CliError::Usage {
             message: "the key opens no project where agents can work".into(),
-            fix: "add murmur's account to a project in Plane, with the role Member".into(),
+            fix: "add the account of the key to a project in Plane, with the role Member".into(),
         });
     }
     let names: Vec<_> = usable
@@ -303,7 +303,7 @@ fn named<'a>(projects: &'a [PlaneProject], typed: &str) -> Result<&'a PlaneProje
     let key = clean(&found.key);
     Err(CliError::Usage {
         message: format!("murmur can only read {key}, so agents cannot work there"),
-        fix: format!("add murmur's account to {key} in Plane with the role Member"),
+        fix: format!("add the account of the key to {key} in Plane with the role Member"),
     })
 }
 

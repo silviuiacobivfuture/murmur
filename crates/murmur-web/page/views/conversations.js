@@ -264,6 +264,7 @@ function conversation(who, alone) {
       !isGroup(who) && agentAt(who) && button('Its work', () => openAgent(who), { icon: 'WRENCH', bareIcon: alone, 'aria-label': `See the work of ${title}`, tip: 'What it did (V)' }), talkMenu(who)),
     // A phone has room for the messages only. The page of the agent tells the rest.
     !isPhone() && whereIs(who),
+    latePart(driveScript, 'gauges', who),
     chat.made && chat.made.findBar(who),
     lateView(chat, 'messageList', who),
     chat.made && chat.made.jumpButton(who),

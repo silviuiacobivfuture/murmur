@@ -1,9 +1,8 @@
-//! Starting a lead, dialogs, the inbox, and what agents did. As everywhere, each request
+//! Where a Claude may start, dialogs, the inbox, and what agents did. As everywhere, each request
 //! has its own type, so the page can never pass on anything else.
 
 use std::time::Duration;
 
-use murmur_core::Label;
 use murmur_proto::{BlockAsk, DialogReply, EntryId, MachineAsk, Reply, Request, WorkAsk};
 use serde::Deserialize;
 
@@ -28,17 +27,6 @@ pub(crate) struct AddClaude {
     /// Out of the room that it is in.
     switch: bool,
 }
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct Start {
-    machine: Label,
-    folder: Option<String>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct Wait {}
 
 /// Of the machine that serves the page.
 #[derive(Deserialize)]
@@ -69,18 +57,6 @@ impl From<AddClaude> for Request {
             folder: add.folder,
             switch: add.switch,
         }
-    }
-}
-
-impl From<Start> for Request {
-    fn from(Start { machine, folder }: Start) -> Self {
-        Self::StartLead { machine, folder }
-    }
-}
-
-impl From<Wait> for Request {
-    fn from(Wait {}: Wait) -> Self {
-        Self::WaitForLead
     }
 }
 

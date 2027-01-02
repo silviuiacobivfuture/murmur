@@ -225,7 +225,7 @@ fn murmur_listens_where_the_desktop_does_not() {
     #[cfg(target_os = "linux")]
     {
         let press = Command::new("xdotool")
-            .args(["key", "ctrl+alt+shift+v"])
+            .args(["key", "ctrl+alt+super+v"])
             .envs(desktop.iter().copied())
             .status();
         if press.is_ok_and(|status| status.success()) {

@@ -195,7 +195,12 @@ impl App {
                 };
                 failure = rest;
             }
-            Action::Driving(doing) => failure = self.driving_refused(doing, failure),
+            Action::Driving(doing) => {
+                let Some(rest) = self.driving_refused(doing, failure) else {
+                    return;
+                };
+                failure = rest;
+            }
             Action::Telling(telling) => match self.telling_refused(telling, failure) {
                 Some(rest) => failure = rest,
                 None => return,

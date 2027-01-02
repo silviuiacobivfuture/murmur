@@ -43,8 +43,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends \
-            alacritty caja dbus-x11 gir1.2-gtk-3.0 gir1.2-gtk-4.0 gnome-terminal i3-wm kitty \
-            foot konsole libxkbcommon-x11-0 nautilus nemo pcmanfm python3-gi python3-pyqt5 sway thunar wtype \
+            alacritty caja copyq dbus-x11 gir1.2-gtk-3.0 gir1.2-gtk-4.0 gnome-terminal i3-wm kitty mousepad \
+            foot konsole libxkbcommon-x11-0 nautilus nemo pcmanfm python3-gi python3-pyqt5 sway thunar wl-clipboard wtype \
             xclip xdotool xfce4-terminal xterm xvfb
       - run: python3 scripts/desktops/${{ matrix.script }}.py
         if: runner.os != 'Windows'

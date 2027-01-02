@@ -3,7 +3,7 @@
 use murmur_proto::*;
 
 use super::start_agent::{Desktop, begin, named, new, until};
-use crate::common::{claude::*, *};
+use crate::common::claude::*;
 
 fn windows(shown: Option<bool>, everywhere: bool) -> Request {
     Request::Defaults(DefaultsAsk::Windows { shown, everywhere })

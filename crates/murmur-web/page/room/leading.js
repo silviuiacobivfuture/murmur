@@ -24,21 +24,21 @@ function leadNotesPart() {
   ];
 }
 
+// Why this one, and where it is.
 function leadWords() {
-  const { lead, roles: { leading, lead_change: change } } = state.status;
-  if (leading.missing) return leading.missing;
-  if (leading.removed) return 'You removed the last lead. Nobody gives out work here now.';
-  if (change) return change.words;
-  return lead ? 'You chose it, or it was the first agent here.' : 'The first agent of this room becomes the lead.';
+  const { lead, roles: { leading, lead_change: change, lead_place: place } } = state.status;
+  if (leading.state === 'away') return [leading.missing || 'murmur looks for another lead.'];
+  const all = [change && change.words, place].filter(Boolean);
+  if (all.length) return all;
+  return [lead ? 'It leads since murmur chose it as the first one.' : 'murmur chooses a lead by itself.'];
 }
 const leadSettings = () => [
   // What to do comes first, also right after a yes for starts further below.
   leadCard(rolesNow()),
-  !state.status.lead && rolesNow().leading.state === 'none' && !guest() && block({ key: 'first lead' }, line(button('Start a new lead', () => startLead(), { icon: 'ROBOT', look: 'primary', blocked: blocked() }))),
   block({ key: 'who leads' },
-    h('div', { class: 'line wraps' }, grow(word('Lead', 'medium'), state.status.lead ? agentName(at(state.status.lead), { kind: 'strong', full: true }) : faint('Nobody')), guest() ? null : chooseLead(state.status.lead ? 'Change' : 'Choose the lead', 'Choose the lead')),
-    note(leadWords()),
-    note('If the lead is gone for 3 minutes, another one takes over by itself, on any of your machines. When the old one comes back, it does not lead any more.')),
+    h('div', { class: 'line wraps' }, grow(word('Lead', 'medium'), state.status.lead ? agentName(at(state.status.lead), { kind: 'strong', full: true }) : faint('Nobody'))),
+    leadWords().map((text) => note(text)),
+    note('A room always has one lead. murmur chooses it and its machine by itself, by how reliable your machines are. If the lead is gone for 3 minutes, another one takes over.')),
   block({ key: 'lead notes' }, leadNotesPart()),
   startSettings(),
 ];

@@ -139,7 +139,7 @@ pub fn found() -> PlaneCheck {
         is_own_account: false,
         is_admin: false,
         projects: vec![project("SHOP", true), project("OFFICE", false)],
-        people: vec![person("Ana"), person("Bob")],
+        people: vec![person("murmur"), person("Ana"), person("Bob")],
         findings: vec![],
     }
 }

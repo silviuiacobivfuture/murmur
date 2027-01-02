@@ -20,7 +20,10 @@ const setSounds = (change, done) => act({ kind: 'sounds', path: 'asks/sounds', b
 const clock = (millis) => { const date = new Date(millis); return `${two(date.getHours())}:${two(date.getMinutes())}`; };
 const atTime = (minutes) => `${two(Math.floor(minutes / 60))}:${two(minutes % 60)}`;
 
-const pauseUntil = (until) => setSounds({ set: 'pause', until }, `No sound until ${clock(until)}`);
+// 22:40 today, and with the day if it is another one.
+const endOfPause = (until) => (new Date(until).toDateString() === new Date(now()).toDateString() ? clock(until)
+  : `${new Date(until).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}, ${clock(until)}`);
+const pauseUntil = (until) => setSounds({ set: 'pause', until }, `No sound until ${endOfPause(until)}`);
 const pauseSounds = () => pauseUntil(Math.round(now()) + HOUR);
 
 // As `tomorrow` in murmur-proto: the next 8 in the morning that is more than 4 hours away.
@@ -41,7 +44,7 @@ const WHY_THERE = {
 
 function whatPlays({ settings, silence, plays }) {
   if (silence === 'off') return ['PROHIBIT', 'plain', 'You hear nothing.'];
-  if (silence === 'paused') return ['CLOCK', 'warn', `Paused until ${clock(settings.paused_until)}.`];
+  if (silence === 'paused') return ['CLOCK', 'warn', `Paused until ${endOfPause(settings.paused_until)}.`];
   if (silence === 'quiet_hours') return ['MOON', 'plain', `It is quiet until ${atTime(settings.quiet.to)}.`];
   if (!plays) return ['WARNING', 'warn', 'None of your machines can play a sound now.'];
   const on = plays.page ? `the page on ${oneLine(plays.page, 40)}` : plays.machine;
@@ -70,10 +73,16 @@ function machineSound(one) {
   const canHear = one.online && Number.isFinite(one.volume);
   const choose = (volume) => act({ kind: 'sounds', ...thereAsk(one, { ask: 'volume', volume }), done: `Volume on ${one.name}: ${volumeWord(volume).toLowerCase()}`, after: loadSounds });
   const play = () => act({ kind: 'sound-test', ...thereAsk(one, { ask: 'test' }), on: one.name, after: loadSounds });
-  return setting(one.name, aboutMachine(one), canHear && h('div', { class: 'line' },
-    menuButton(`volume-${one.name}`, `Volume on ${one.name}: ${volumeWord(one.volume)}`, volumeWord(one.volume), VOLUMES.map(([value, name]) => [value, name, '']), one.volume, choose),
-    button('Play', play, { 'aria-label': `Play a sound on ${one.name}`, blocked: one.volume ? null : 'The volume is 0' })));
+  const typed = `volume-of-${one.name}`;
+  const chose = (volume) => (volume === 'other' ? startEdit(typed, `${one.volume}`) : choose(volume));
+  return [setting(one.name, aboutMachine(one), canHear && h('div', { class: 'line' },
+    menuButton(`volume-${one.name}`, `Volume on ${one.name}: ${volumeWord(one.volume)}`, volumeWord(one.volume), volumeChoices(), one.volume, chose),
+    button('Play', play, { 'aria-label': `Play a sound on ${one.name}`, blocked: one.volume ? null : 'The volume is 0' }))),
+  volumeRow(typed, `Volume on ${one.name}`, choose)];
 }
+
+const volumeChoices = () => [...VOLUMES.map(([value, name]) => [value, name, '']), ['other', 'Other', '']];
+const volumeRow = (id, name, choose) => typedRow(id, name, 'Write a number from 0 to 100. With 0, another machine plays.', (text) => wholeNumber(text, 100), choose);
 
 // The page is a place of its own, with its own volume.
 function thisPage() {
@@ -84,9 +93,11 @@ function thisPage() {
     draw();
   };
   const about = !prefs.volume ? 'Passed over: no volume' : canPlay() ? 'Can play while you look at it' : 'A browser wants one touch of the page first';
-  return setting('This page', about, h('div', { class: 'line' },
-    menuButton('volume-page', `Volume on this page: ${volumeWord(prefs.volume)}`, volumeWord(prefs.volume), VOLUMES.map(([value, name]) => [value, name, '']), prefs.volume, choose),
-    button('Play', () => hearSound('call'), { 'aria-label': 'Play a sound on this page', blocked: prefs.volume ? null : 'The volume is 0' })));
+  const chose = (volume) => (volume === 'other' ? startEdit('volume-of-page', `${prefs.volume}`) : choose(volume));
+  return [setting('This page', about, h('div', { class: 'line' },
+    menuButton('volume-page', `Volume on this page: ${volumeWord(prefs.volume)}`, volumeWord(prefs.volume), volumeChoices(), prefs.volume, chose),
+    button('Play', () => hearSound('call'), { 'aria-label': 'Play a sound on this page', blocked: prefs.volume ? null : 'The volume is 0' }))),
+  volumeRow('volume-of-page', 'Volume on this page', choose)];
 }
 
 function machineChoice({ chosen, machines: all }) {
@@ -96,6 +107,22 @@ function machineChoice({ chosen, machines: all }) {
   const word = chosen || options[0][1];
   return setting('Machine that plays', 'Only one machine plays at a time.',
     menuButton('sound-machine', `Machine that plays: ${word}`, word, options, chosen || null, choose));
+}
+
+// As `QuietHours::parse` in murmur-proto.
+function readHours(text) {
+  const [, ...parts] = /^(\d{1,2})(?::(\d{1,2}))?\s*-\s*(\d{1,2})(?::(\d{1,2}))?$/.exec(text) || [];
+  const [fromHour, fromMinute, toHour, toMinute] = parts.map((part) => Number(part || 0));
+  if (!parts.length || fromHour > 23 || toHour > 23 || fromMinute > 59 || toMinute > 59) return null;
+  const hours = { from: fromHour * 60 + fromMinute, to: toHour * 60 + toMinute };
+  return hours.from === hours.to ? null : hours;
+}
+
+// The pause in milliseconds. A forgotten one would hide what the Human wants to know.
+function readPause(text) {
+  const [, number, unit] = /^(\d{1,5})\s*(m|h|d)(?:in|inutes?|ours?|ays?)?$/.exec(text.toLowerCase()) || [];
+  const millis = Number(number) * ({ h: HOUR, d: 24 * HOUR }[unit] || MINUTE);
+  return millis > 0 && millis <= 168 * HOUR ? millis : null;
 }
 
 function quietLines({ settings: { quiet, not_in_front: isQuietInFront } }) {
@@ -115,7 +142,9 @@ function quietLines({ settings: { quiet, not_in_front: isQuietInFront } }) {
     }, blocked())),
     quiet && h('div', { key: 'quiet times', class: 'line' }, word('From'),
       pick('quiet-from', 'Quiet from', quiet.from, quiet.to, (from) => change({ ...quiet, from })), word('to'),
-      pick('quiet-to', 'Quiet to', quiet.to, quiet.from, (to) => change({ ...quiet, to }))),
+      pick('quiet-to', 'Quiet to', quiet.to, quiet.from, (to) => change({ ...quiet, to })),
+      button('Other times', () => startEdit('quiet-hours', `${atTime(quiet.from)}-${atTime(quiet.to)}`), { 'aria-label': 'Other quiet hours', blocked: blocked() })),
+    quiet && typedRow('quiet-hours', 'Quiet hours', 'Write two times, such as 22:15-07:00.', readHours, change),
     h('label', { key: 'look', class: 'line permission' }, h('input', { type: 'checkbox', id: 'sound-look', checked: isQuietInFront, disabled: Boolean(blocked()), onchange: look }),
       word('No sound while I look at murmur', 'medium')),
   ];
@@ -142,8 +171,8 @@ function soundLines(known) {
   const { settings } = known;
   const [glyph, tone, words] = whatPlays(known);
   const pause = menuButton('sound-pause', 'Pause sounds', 'Pause',
-    [['half', 'For 30 minutes', 'On all your machines.'], ['hour', 'For 1 hour', 'On all your machines.'], ['hours', 'For 4 hours', 'On all your machines.'], ['tomorrow', 'Until tomorrow', 'Until 8:00, on all your machines.']], null,
-    (how) => pauseUntil(how === 'tomorrow' ? untilTomorrow() : Math.round(now()) + { half: HOUR / 2, hour: HOUR, hours: 4 * HOUR }[how]));
+    [['half', 'For 30 minutes', 'On all your machines.'], ['hour', 'For 1 hour', 'On all your machines.'], ['hours', 'For 4 hours', 'On all your machines.'], ['tomorrow', 'Until tomorrow', 'Until 8:00, on all your machines.'], ['other', 'Other', 'You write how long.']], null,
+    (how) => (how === 'other' ? startEdit('pause-for', '') : pauseUntil(how === 'tomorrow' ? untilTomorrow() : Math.round(now()) + { half: HOUR / 2, hour: HOUR, hours: 4 * HOUR }[how])));
   return [
     h('div', { class: 'line wraps' }, word('On all your machines', 'medium'), segmented('Sounds', [[true, 'BELL_RINGING', 'On'], [false, 'PROHIBIT', 'Off']], settings.on, (on) => {
       if (on !== settings.on && isOnline()) setSounds({ set: 'on', on }, on ? 'Sounds are on' : 'Sounds are off');
@@ -151,6 +180,7 @@ function soundLines(known) {
     h('p', { class: 'line' }, icon(glyph, 20, tone), h('span', { class: 'grow' }, words)),
     settings.on && [
       line(known.silence === 'paused' ? button('End the pause', () => setSounds({ set: 'pause', until: 0 }, 'Sounds are on again')) : pause),
+      known.silence !== 'paused' && typedRow('pause-for', 'No sound for', 'Write a time such as 90m, 3h or 2d. At most 7d.', readPause, (millis) => pauseUntil(Math.round(now()) + millis)),
       machineChoice(known),
       known.machines.map(machineSound),
       thisPage(),

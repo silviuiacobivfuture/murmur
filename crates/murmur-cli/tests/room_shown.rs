@@ -57,7 +57,10 @@ async fn a_room_says_what_it_lacks_and_for_whom_its_policy_does_not_count() {
     state.settings.approval = Some(murmur_core::Policy::Auto);
     state.settings.agents[1].counts = false;
     let text = shown(state).await;
-    assert!(text.contains("needs a lead and a worker"), "{text}");
+    assert!(
+        text.contains("needs a worker, and murmur chooses a lead"),
+        "{text}"
+    );
     assert!(text.contains("Messages between its agents: auto"), "{text}");
     let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
     let part = "Without a project notes@desk, gets no tasks. It came later";

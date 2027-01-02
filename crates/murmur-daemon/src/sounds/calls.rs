@@ -157,6 +157,7 @@ fn of_warning(kind: WarningKind) -> NewsKind {
     match kind {
         WarningKind::DiskFull => NewsKind::DiskFull,
         WarningKind::TooHot => NewsKind::TooHot,
+        WarningKind::NoNotices => NewsKind::Problem,
         WarningKind::MemoryShort | WarningKind::Other => NewsKind::MemoryShort,
     }
 }

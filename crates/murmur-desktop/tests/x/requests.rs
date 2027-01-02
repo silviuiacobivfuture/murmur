@@ -215,6 +215,8 @@ impl State {
                 super::screen::geometry(self, client, request.drawable);
             }
             Request::CreateColormap(_) | Request::CreateGC(_) | Request::FreeGC(_) => {}
+            // It answers one request after the other anyway.
+            Request::GrabServer(_) | Request::UngrabServer(_) => {}
             other => panic!("the test server does not know {other:?}"),
         }
     }

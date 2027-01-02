@@ -69,7 +69,7 @@ pub(crate) struct Fleet {
     /// for this to change.
     launchers: Mutex<HashMap<String, watch::Sender<Asked>>>,
     /// The launcher of each Claude session.
-    launched: Mutex<HashMap<String, String>>,
+    pub(crate) launched: Mutex<HashMap<String, String>>,
     /// Changes with every room of this machine, so that those who look at
     /// one of them learn what waits in the others.
     pub(crate) changes: watch::Sender<u64>,

@@ -30,6 +30,9 @@ pub enum FindAsk {
         /// `None` for all.
         #[serde(default)]
         kind: Option<PastKind>,
+        /// Only what this agent did. `None` for everybody.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        agent: Option<Address>,
         /// `Past::next` of the answer before.
         #[serde(default)]
         before: Option<Timestamp>,

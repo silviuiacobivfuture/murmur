@@ -159,6 +159,7 @@ fn own(status: &Status) -> Vec<InboxItem> {
         removed,
         ..
     } = &status.roles.leading
+        && status.roles.lead_asks.is_some()
     {
         all.push(Waiting::Leaderless {
             agent: agent.clone(),
@@ -178,7 +179,7 @@ fn own(status: &Status) -> Vec<InboxItem> {
 /// does not have it any more.
 fn is_past(status: &Status, what: &Waiting) -> bool {
     match what {
-        Waiting::Leaderless { .. } => !matches!(status.roles.leading, Leading::Away { .. }),
+        Waiting::Leaderless { .. } => !crate::views::cards::is_leaderless(status),
         Waiting::Dialog { item } => !status.dialogs.iter().any(|open| open.id == item.id),
         Waiting::Change { change } => !status.changes.iter().any(|open| open.id == change.id),
         Waiting::Task { task, .. } => !status.tasks.iter().any(|open| open.key == task.key),

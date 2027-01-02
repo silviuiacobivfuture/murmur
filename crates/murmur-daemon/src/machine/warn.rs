@@ -54,7 +54,10 @@ impl State {
         let _ = self.folder.set(folder.to_owned());
         let kept = Profile::open(folder).and_then(|profile| profile.load(WARNINGS));
         // Damage here only means that it warns once more.
-        *lock(&self.kept) = kept.ok().flatten().unwrap_or_default();
+        let mut kept: Kept = kept.ok().flatten().unwrap_or_default();
+        // The next notice shows whether this is still so.
+        kept.now.retain(|one| one.kind != WarningKind::NoNotices);
+        *lock(&self.kept) = kept;
     }
 
     pub(super) fn now(&self) -> Vec<Warning> {
@@ -72,6 +75,7 @@ impl State {
         kept.now.retain(|warning| match warning.kind {
             WarningKind::DiskFull => limits.disk > 0,
             WarningKind::TooHot => limits.heat,
+            WarningKind::NoNotices => true,
             WarningKind::MemoryShort | WarningKind::Other => limits.memory > 0,
         });
         kept.limits = limits;
@@ -83,6 +87,29 @@ impl State {
             return Ok(());
         };
         block_in_place(|| Profile::open(folder)?.save(WARNINGS, kept))
+    }
+
+    /// Whether notices can be shown now. Returns what is new, and whether this changed.
+    fn notices(&self, can_show: bool, at: u64) -> (Option<Warning>, bool) {
+        let mut kept = lock(&self.kept);
+        let is_known = |one: &Warning| one.kind == WarningKind::NoNotices;
+        let before = kept.now.iter().any(is_known);
+        if can_show {
+            kept.now.retain(|one| !is_known(one));
+            return (None, before);
+        }
+        if before {
+            return (None, false);
+        }
+        let new = Warning {
+            kind: WarningKind::NoNotices,
+            about: String::new(),
+            since: at,
+            heat: None,
+            limit: None,
+        };
+        kept.now.push(new.clone());
+        (Some(new), true)
     }
 
     /// Returns what is new.
@@ -118,7 +145,10 @@ impl State {
         }
         bad.retain(|key, looks| *looks > 0 || seen.contains(key));
         kept.now
-            .retain(|one| seen.contains(&(one.kind, one.about.clone())));
+            // That one is not measured.
+            .retain(|one| {
+                one.kind == WarningKind::NoNotices || seen.contains(&(one.kind, one.about.clone()))
+            });
         let is_new = |(kind, about): &(WarningKind, String)| {
             !before
                 .iter()
@@ -266,6 +296,21 @@ pub(super) fn check(house: &House, reading: &Reading) {
     };
     for warning in new {
         hub.problem(&MachineError::Warns(name.clone(), warning).into());
+    }
+}
+
+/// The part of murmur that notifies says whether it can. The other machines of the Human
+/// learn it too, since here nobody may see it.
+pub(crate) fn notices(house: &House, can_show: bool) {
+    let hub = &house.first().hub;
+    let (new, has_changed) = hub.fleet.gauges.warnings.notices(can_show, now());
+    if has_changed {
+        for room in house.rooms() {
+            room.hub.changed();
+        }
+    }
+    if let (Some(warning), Some(name)) = (new, hub.machine_name(hub.key.id())) {
+        hub.problem(&MachineError::Warns(name, warning).into());
     }
 }
 

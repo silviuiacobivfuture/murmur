@@ -198,6 +198,7 @@ async fn a_copy_says_what_was_offered_and_stays_one_line() {
             keys: "pressed Ctrl+C in thunar".into(),
             offered: offered.iter().map(|name| (*name).to_owned()).collect(),
             failure,
+            ..ClipboardUse::of("copy")
         }))
     };
     let files = ["text/plain", "x-special/gnome-copied-files"];
@@ -212,6 +213,28 @@ async fn a_copy_says_what_was_offered_and_stays_one_line() {
         fix: "copy something, then try again".into(),
     };
     a.ask(used("", &["bad\nname"], Some(why))).await.unwrap();
+    let untold = Failure {
+        code: "notify.unavailable".into(),
+        message: "system notifications are not available".into(),
+        why: "no service".into(),
+        fix: "install dunst".into(),
+    };
+    let silent = ClipboardUse {
+        found: "1 file".into(),
+        told: "in a box of murmur".into(),
+        untold: Some(untold),
+        ..ClipboardUse::of("paste")
+    };
+    let silent = Request::Log(LogAsk::Clipboard(silent));
+    a.ask(silent).await.unwrap();
+    let warned = |status: &Status| {
+        let this = status.machines.iter().find(|one| one.is_this).unwrap();
+        let all = this.facts.iter().flat_map(|facts| &facts.warnings);
+        all.filter(|one| one.kind == WarningKind::NoNotices).count()
+    };
+    assert_eq!(warned(&a.status().await), 1);
+    a.ask(Request::Log(LogAsk::CanShow)).await.unwrap();
+    assert_eq!(warned(&a.status().await), 0);
     a.stop().await;
 
     let all = records(&a);

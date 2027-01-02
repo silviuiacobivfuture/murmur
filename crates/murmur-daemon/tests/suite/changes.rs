@@ -125,28 +125,6 @@ async fn a_no_needs_no_pin_and_counts_for_everybody() {
     assert_eq!(policies(&a.status().await), [Policy::Ask; 2]);
 }
 
-/// Its own machine says so, for whoever still types the old name.
-#[tokio::test(flavor = "multi_thread")]
-async fn the_human_is_told_who_lost_the_name_of_the_lead() {
-    let (a, b) = with_pin().await;
-    let mut human = a.unlocked(PIN).await;
-    let lead = Request::Arrange(ArrangeAsk::RenameAgent {
-        agent: "one@alpha".parse().unwrap(),
-        name: Some("lead".parse().unwrap()),
-    });
-    human.request(&lead).await.unwrap();
-    assert!(a.status().await.problems.is_empty());
-    let agent = "two@beta".parse().unwrap();
-    human.request(&Request::SetLead { agent }).await.unwrap();
-    for _ in 0..2 {
-        let problems = a.status().await.problems;
-        assert_eq!(problems.len(), 1);
-        assert_eq!(problems[0].code, "agent.name_freed");
-        assert_eq!(problems[0].message, "the agent lead is called one now");
-    }
-    assert!(b.status().await.problems.is_empty());
-}
-
 /// Without a PIN nobody can tell who says yes, so nothing gets looser.
 #[tokio::test(flavor = "multi_thread")]
 async fn without_a_pin_nothing_gets_looser_and_everything_stricter() {
@@ -206,13 +184,6 @@ async fn no_program_gets_past_the_guard() {
             scope: Scope::Agent(agent()),
             policy: Some(Policy::Auto),
         },
-        Request::SetLead {
-            agent: "two@beta".parse().unwrap(),
-        },
-        Request::StartLead {
-            machine: "alpha".parse().unwrap(),
-            folder: None,
-        },
         Request::Arrange(ArrangeAsk::RenameRoom {
             name: name("garden"),
         }),
@@ -235,9 +206,6 @@ async fn no_program_gets_past_the_guard() {
     for (count, change) in [
         approval(ApprovalOf::Agent(agent())),
         approval(ApprovalOf::Room),
-        Change::Lead {
-            agent: "two@beta".parse().unwrap(),
-        },
         Change::Work {
             agent: agent(),
             project: Some(shop()),

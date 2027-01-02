@@ -31,7 +31,7 @@ function troubleOf(machine) {
 }
 
 const troubleWords = ({ kind, about }) => (
-  { disk_full: 'Disk almost full', too_hot: about ? `${oneLine(about, 30)} too hot` : 'Too hot', memory_short: 'Little memory left' }[kind] || 'Needs a look');
+  { disk_full: 'Disk almost full', too_hot: about ? `${oneLine(about, 30)} too hot` : 'Too hot', memory_short: 'Little memory left', no_notices: 'Cannot show notifications' }[kind] || 'Needs a look');
 
 // What needs a look comes first, then the machine of this page, and the others by name. The order
 // stays while the list is open: a row that moves under a finger opens the wrong machine.

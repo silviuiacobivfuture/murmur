@@ -55,7 +55,7 @@ const tabsOfSettings = () => {
     ]],
     // Its ID is from before 0.8, and links have it.
     ['advanced', 'DESKTOP', 'This machine', [
-      ['hotkeys', 'Hotkeys', `For ${own}: copy, paste and open murmur from any program.`, () => ownPart('hotkeys'), [['Hotkeys', 'keyboard shortcuts copy paste keys second set Moonlight stream']]],
+      ['hotkeys', 'Hotkeys', `For ${own}: copy, paste and open murmur from any program.`, () => ownPart('hotkeys'), [['Hotkeys', 'keyboard shortcuts copy paste keys Moonlight stream']]],
       ['version', 'Version', `The murmur on ${own}, and when it starts.`, version, [['Start murmur at login', 'autostart boot begin update'], ['Program for new agents', 'terminal kitty window start'], ['History and files', 'storage keep delete old messages days limit disk space']]],
       ['sending', 'Faster sending', `For ${own}, if it has a poor connection.`, () => sendingSettings(status.fast_sending), [['Faster sending on poor connections', 'speed slow network standard']]],
       ['backup', 'Backup', `All that murmur knows on ${own}, in one file with a password.`, () => lateView(backupScript, 'settings'), [

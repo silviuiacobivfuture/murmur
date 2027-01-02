@@ -304,6 +304,10 @@ impl Widget for Button<'_> {
         }
         super::ring_around(ui, &response, radius);
         match self.blocked.or(self.tip) {
+            // The command key of a Mac has another name.
+            Some(text) if cfg!(target_os = "macos") => {
+                super::tip(response, &text.replace("Ctrl+", "Cmd+"))
+            }
             Some(text) => super::tip(response, text),
             None => response,
         }

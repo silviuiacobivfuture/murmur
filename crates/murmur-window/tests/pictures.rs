@@ -4,7 +4,7 @@
 mod support;
 
 use eframe::egui::{Key, Modifiers};
-use murmur_proto::{Event, FileLimits, Request};
+use murmur_proto::{Attachment, ClipAsk, Event, FileLimits, Request};
 use support::{data, stage::Stage};
 
 const SIZE: (f32, f32) = (1120.0, 740.0);
@@ -51,4 +51,36 @@ fn the_limits_for_files_can_be_changed() {
         .iter()
         .find(|r| matches!(r, Request::SetFileLimits { .. }));
     assert_eq!(change, Some(&Request::SetFileLimits { limits }));
+}
+
+#[test]
+fn the_parts_of_the_last_copy_are_shown_and_go_one_by_one_or_all() {
+    let mut state = data::empty();
+    let text = Attachment {
+        media_type: Attachment::TEXT.into(),
+        ..data::file("cargo test.txt", 10)
+    };
+    let hash = text.hash;
+    let old = vec![data::file("old.txt", 10)];
+    for (number, files) in [(980, old), (990, vec![text, data::file("plan.pdf", 9)])] {
+        let clip = data::item(
+            data::LAPTOP,
+            "laptop",
+            number,
+            2000 - number,
+            Event::ClipFiles(files),
+        );
+        state.history.insert(0, clip);
+    }
+    let mut stage = Stage::new(Some(state), SIZE);
+    stage.ctrl(Key::Num7);
+    stage.wait_for("The next paste gives 1 text and 1 file");
+    stage.click("Remove cargo test");
+    stage.wait_for("Removed cargo test");
+    stage.click("Clear");
+    stage.wait_for("The shared clipboard is empty");
+    let asked = stage.seen();
+    for ask in [ClipAsk::Remove { hash }, ClipAsk::Clear] {
+        assert!(asked.contains(&Request::Clip(ask)));
+    }
 }

@@ -179,7 +179,8 @@ pub enum PlaneAsk {
         workspace: String,
         key: Secret,
         you: Option<PlanePerson>,
-        /// The Human saw that this is their own account, and goes on.
+        /// Until 0.8 the Human had to say that they want to use their own account. Now it
+        /// is the usual way, so this changes nothing.
         #[serde(default)]
         own_account: bool,
         /// What to call it. `None` takes the name of the workspace.

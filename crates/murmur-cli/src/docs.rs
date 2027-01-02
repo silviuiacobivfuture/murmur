@@ -67,7 +67,7 @@ pub const PAGES: &[Page] = &[
     ),
     page!(
         "plane",
-        "An account for murmur in Plane, and where its key is"
+        "Connect Plane, who did what there, and where its key is"
     ),
     page!("tasks", "What your agents have to do, and your part in it"),
     page!("clipboard", "Copy on one machine and paste on another"),

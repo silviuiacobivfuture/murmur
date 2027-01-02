@@ -2,6 +2,7 @@
 //! and its commands. The machine of the agent decides and does it.
 
 mod doing;
+mod fresh;
 
 use std::{
     cell::{Cell, RefCell},
@@ -16,7 +17,10 @@ use murmur_proto::{
     ShareAsk, ShareReply, Tune, Tuned,
 };
 
-pub use self::doing::Doing;
+pub use self::{
+    doing::{Doing, Parting},
+    fresh::{Later, panel_of},
+};
 use crate::{
     app::App,
     control,
@@ -64,6 +68,10 @@ pub struct Driving {
     /// Agents whose subagents stand below them in the list of chats.
     pub unfolded: HashSet<Address>,
     pub marked: Marked,
+    /// Waits until the conversation of this agent is known.
+    later: Option<(Seat, Later)>,
+    /// How many sheets asked something.
+    count: u64,
 }
 
 impl Driving {
@@ -75,6 +83,12 @@ impl Driving {
 
     pub fn state(&self, seat: &Seat) -> Option<&AgentState> {
         self.of(seat)?.state.as_ref()
+    }
+
+    /// For what a sheet asks, so that it knows its answer.
+    pub fn number(&mut self) -> u64 {
+        self.count += 1;
+        self.count
     }
 
     pub fn new_agents(&self) -> Option<&Result<Tune, Failure>> {
@@ -142,6 +156,7 @@ impl App {
         if self.driving.room != self.room {
             self.driving = Driving {
                 room: self.room.clone(),
+                count: self.driving.count,
                 ..Driving::default()
             };
             return;
@@ -253,17 +268,28 @@ impl App {
             }),
             Err(failure) => Err(failure),
         };
-        let known = self.driving.known.entry(seat).or_default();
+        let waits = self.driving.later.take_if(|(waits, _)| *waits == seat);
+        let known = self.driving.known.entry(seat.clone()).or_default();
         known.is_asked = false;
         known.at = Some(Instant::now());
         match found {
-            Ok(state) => (known.state, known.failure, known.mark) = (Some(state), None, mark),
+            Ok(state) => {
+                (known.state, known.failure, known.mark) = (Some(state), None, mark);
+                if let Some((_, later)) = waits {
+                    self.do_later(seat, later);
+                }
+            }
             // The PIN opens it, and then it is asked again.
             Err(failure) if failure.code == control::LOCKED => {
                 known.is_old = true;
                 self.model.unlocked = false;
             }
-            Err(failure) => known.failure = Some(failure),
+            Err(failure) => {
+                known.failure = Some(failure.clone());
+                if let Some((seat, later)) = waits {
+                    self.notices.problem(later.failed(&seat), failure);
+                }
+            }
         }
         None
     }

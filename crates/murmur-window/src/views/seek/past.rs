@@ -47,6 +47,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     let more = app.seek.more;
     if lines.is_empty() && more.is_none() {
         let help = match app.seek.kind {
+            _ if app.seek.agent.is_some() => "This agent did nothing of this kind in this room.",
             Some(_) => "Nothing of this kind has happened in this room.",
             None => "What you allow, answer and change in this room is listed here.",
         };
@@ -94,12 +95,43 @@ fn filter(app: &mut App, ui: &mut Ui, blocked: Option<&str>) {
         };
         if let Some(chosen) = select.show(ui, &options, Some(now)) {
             let kind = chosen.checked_sub(1).map(|at| PastKind::ALL[at]);
-            app.seek.choose(kind);
+            app.seek.choose(kind, app.seek.agent.clone());
         }
+        by_agent(app, ui);
         if icon_button_if(ui, icons::ARROWS_CLOCKWISE, "Read it again", blocked).clicked() {
             app.load_past(None);
         }
     });
+}
+
+/// What one agent did.
+fn by_agent(app: &mut App, ui: &mut Ui) {
+    let mut agents: Vec<_> = app.model.agents().collect();
+    // One that left did something too.
+    agents.extend(app.seek.agent.clone());
+    agents.sort();
+    agents.dedup();
+    let mut options = vec![("Everybody".to_owned(), String::new())];
+    options.extend(
+        agents
+            .iter()
+            .map(|agent| (agent.to_string(), String::new())),
+    );
+    let now = agents
+        .iter()
+        .position(|one| Some(one) == app.seek.agent.as_ref());
+    let now = now.map_or(0, |at| at + 1);
+    let word = format!("By: {}", options[now].0);
+    let select = Select {
+        id: "past-agent",
+        name: &word,
+        word: &word,
+        blocked: None,
+    };
+    if let Some(chosen) = select.show(ui, &options, Some(now)) {
+        let agent = chosen.checked_sub(1).map(|at| agents[at].clone());
+        app.seek.choose(app.seek.kind, agent);
+    }
 }
 
 fn line(app: &mut App, ui: &mut Ui, one: &PastLine) {

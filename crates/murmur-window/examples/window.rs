@@ -17,6 +17,7 @@ fn main() {
         preferences: Some(folder.join("window.json")),
         downloads: folder.join("downloads"),
         hotkeys: Vec::new(),
+        stream: || None,
         copied: || murmur_window::Copied::Nothing,
         key: Default::default(),
     };

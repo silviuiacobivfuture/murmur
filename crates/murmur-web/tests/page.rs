@@ -131,6 +131,11 @@ fn the_style_of_a_late_script_comes_first() {
 }
 
 #[test]
+fn the_parts_of_the_last_copy_go_one_by_one_or_all() {
+    run("tests/clips.mjs");
+}
+
+#[test]
 fn an_agent_is_never_named_without_its_machine() {
     run("tests/who.mjs");
 }

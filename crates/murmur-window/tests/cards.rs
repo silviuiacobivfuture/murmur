@@ -215,7 +215,7 @@ fn what_waits_is_above_every_other_view() {
     let mut state = cards::away(false, None);
     cards::add_device(&mut state.status);
     let mut stage = stage(state, Key::Num2);
-    shows(&stage, &["is away. Answer"]);
+    shows(&stage, &["This room has no lead. Answer"]);
     let daemon = stage.daemon.as_ref().unwrap();
     daemon.change(|state| {
         state.status.dialogs = vec![cards::question(), cards::permission(9, "ls", false)];
@@ -228,6 +228,6 @@ fn what_waits_is_above_every_other_view() {
     stage.click_on("run a command. Answer");
     shows(
         &stage,
-        &["asks you a question", "The lead is away", "3 waiting"],
+        &["asks you a question", "This room has no lead", "3 waiting"],
     );
 }

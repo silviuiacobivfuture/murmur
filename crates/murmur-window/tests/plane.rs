@@ -8,7 +8,7 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use murmur_proto::{AccountId, Change, ChangeAsk, Failure, PlaneAsk, Request};
 use support::{
     State, board, data,
-    look::{SIZE, choose, enabled, hides, last, shows},
+    look::{SIZE, hides, last, shows},
     stage::Stage,
 };
 
@@ -39,13 +39,10 @@ fn typed_key(stage: &Stage) -> String {
 
 fn to_the_key(stage: &mut Stage) {
     stage.open_plane();
-    stage.wait_for("An account only for murmur");
-    stage.key(Key::Enter);
+    stage.wait_for("Where is your Plane?");
     stage.write("plane.example.com/shop/projects/");
     stage.key(Key::Enter);
-    shows(stage, &["Invite it to Plane"]);
-    stage.click("Open the members");
-    stage.click("Go on");
+    shows(stage, &["For more separation, make a second account"]);
     shows(stage, &["It is kept encrypted on all your machines"]);
 }
 
@@ -53,16 +50,13 @@ fn to_the_key(stage: &mut Stage) {
 fn plane_is_connected_and_the_key_is_gone_afterwards() {
     let mut stage = stage(&[]);
     to_the_key(&mut stage);
-    let opened = stage.wishes.lock().unwrap().opened.clone();
-    assert_eq!(opened, ["https://plane.example.com/shop/settings/members"]);
     stage.write(board::OWN_KEY);
     hides(&stage, &[board::OWN_KEY]);
     assert!(!stage.holds(board::OWN_KEY), "it is a secret");
     stage.key(Key::Enter);
-    stage.wait_for("This is your own account");
-    assert!(!enabled(&stage, "Connect"));
-    stage.click("I know that, and want to use it");
-    choose(&mut stage, "Who are you there: Choose", "Ann");
+    // One way, without a warning to pass, and murmur sees who they are.
+    stage.wait_for("This account manages the whole workspace");
+    shows(&stage, &["Who are you there: Ann Miller"]);
     stage.click("Connect");
     stage.wait_for("Last answer");
     let Some(Request::Plane(PlaneAsk::Connect { key, you, .. })) = last(&stage) else {
@@ -70,7 +64,7 @@ fn plane_is_connected_and_the_key_is_gone_afterwards() {
     };
     assert_eq!(
         (key.0.as_str(), you.unwrap().name.as_str()),
-        (board::OWN_KEY, "Ann")
+        (board::OWN_KEY, "Ann Miller")
     );
     // Neither shown nor kept for another try.
     stage.wait_for("Your accounts");
@@ -197,7 +191,7 @@ fn an_account_is_renamed_and_gets_a_new_key() {
         panic!("{:?}", last(&stage));
     };
     assert_eq!(account, Some(AccountId("a1".into())));
-    assert!(own_account, "that was asked when it was connected");
+    assert!(own_account);
 }
 
 #[test]

@@ -5,8 +5,11 @@ use std::collections::BTreeMap;
 
 use murmur_engine::Engine;
 use murmur_plane::Id;
-use murmur_proto::{AgentRef, Author, EntryId, ProjectInfo, Task, TaskAct, TaskEntry, TaskId};
+use murmur_proto::{
+    AgentRef, Author, EntryId, ProjectInfo, SharedTasks, Task, TaskAct, TaskEntry, TaskId,
+};
 
+use super::authors::Before;
 use crate::{DaemonError, hub::now};
 
 /// A project that agents of the room work in.
@@ -75,6 +78,22 @@ pub(super) fn texts(
         }
     }
     texts
+}
+
+/// The tasks in the last list with a text that the Human allowed.
+pub(super) fn before(engine: &Engine, list: Option<&SharedTasks>) -> BTreeMap<TaskId, Before> {
+    let allowed = engine.allowed_as_written();
+    let tasks = list.into_iter().flat_map(|list| &list.tasks);
+    let before = tasks.filter_map(|task| {
+        let id = task.id.clone().filter(|id| allowed.contains(id))?;
+        let before = Before {
+            title: task.info.title.clone(),
+            seen: task.info.seen.clone(),
+            since: task.info.since,
+        };
+        Some((id, before))
+    });
+    before.collect()
 }
 
 /// Who works on each task, by the log.

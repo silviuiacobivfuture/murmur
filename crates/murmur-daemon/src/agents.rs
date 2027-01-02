@@ -71,6 +71,13 @@ pub(crate) fn enable(
         folder,
     } = joining;
     let before = room_before(house, room, claude_session);
+    // Before it is anywhere else, or it would be in both rooms.
+    if let Some(before) = &before {
+        before.hub.with(|active| {
+            let address = active.engine.address(claude_session)?;
+            active.engine.require_not_lead(&address)
+        })?;
+    }
     let address = room.hub.update(|engine| {
         engine.enable_agent(claude_session, name, title.as_deref(), folder, now())
     })?;

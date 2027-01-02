@@ -2,7 +2,7 @@
 //! nobody there to answer. The update runs it, and the desktop part does so
 //! when it starts as a new version, since not every update has a desktop.
 
-use std::{fs, path::PathBuf};
+use std::{fs, path::PathBuf, time::Duration};
 
 use clap::ArgMatches;
 use murmur_cli::exit;
@@ -10,9 +10,15 @@ use murmur_desktop::hotkeys::{Hotkeys, Place};
 use murmur_proto::Failure;
 use serde::{Deserialize, Serialize};
 
-use super::{installed_at, place, setup};
+use super::{
+    installed_at,
+    listener::{self, State},
+    place, setup, taken,
+};
 use crate::{Outcome, companion, settings::Settings};
 
+/// How long the desktop part may take to ask the system for the new keys.
+const PATIENCE: Duration = Duration::from_secs(8);
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// What became of the keys at the last update.
@@ -23,6 +29,8 @@ pub(crate) struct Refreshed {
     /// What is new, for people.
     pub(crate) change: Option<String>,
     pub(crate) failure: Option<Failure>,
+    /// The keys were set up by a version that has these usual keys.
+    pub(super) is_settled: bool,
 }
 
 fn file() -> PathBuf {
@@ -41,13 +49,15 @@ impl Refreshed {
         let _ = fs::write(file(), json);
     }
 
-    /// The keys were set up since, so what failed then is over.
+    /// The keys were set up since, so what was told then is over.
     pub(super) fn settle() {
-        let last = Self::read();
-        if last.failure.is_some() {
-            let failure = None;
-            Self { failure, ..last }.write();
+        Self {
+            change: None,
+            failure: None,
+            is_settled: true,
+            ..Self::read()
         }
+        .write();
     }
 }
 
@@ -85,10 +95,11 @@ fn refresh() -> Option<Refreshed> {
         ..Refreshed::default()
     };
     if !installed_at(place) {
+        now.is_settled = last.is_settled;
         now.write();
         return None;
     }
-    match bring_in_order(place) {
+    match bring_in_order(place, last.is_settled) {
         Ok(change) => {
             // The service and the update can both come here for one update.
             let told = last.change.filter(|_| last.version == VERSION);
@@ -104,32 +115,65 @@ fn refresh() -> Option<Refreshed> {
             });
         }
     }
+    now.is_settled = now.failure.is_none() || last.is_settled;
     now.write();
     Some(now)
 }
 
-fn bring_in_order(place: Place) -> Result<Option<String>, Failure> {
+fn bring_in_order(place: Place, was_settled: bool) -> Result<Option<String>, Failure> {
     let before = Settings::read()?.hotkeys;
-    let after = setup::complete(place, &before);
-    if !place.needs_listener() {
-        // Also for a new version of the lines that murmur writes.
-        setup::apply(&before)?;
-    } else if after != before {
-        // Whoever waits for the keys notices the change.
-        setup::save(&after, true)?;
+    // Since then, keys like the old ones are a choice of the Human.
+    if was_settled || !before.are_old() {
+        if !place.needs_listener() {
+            // For a new version of the lines that murmur writes.
+            setup::apply(&before)?;
+        }
+        return Ok(None);
     }
-    Ok(added(&before, &after))
+    let after = Hotkeys::default();
+    if let Some(taken) = taken(place, &after, true)? {
+        return stay(place, &before, &taken).map(Some);
+    }
+    if place == Place::System {
+        State::forget();
+        setup::save(&after, true)?;
+        // Nobody knows who has a key there before murmur asks for it.
+        let failure = listener::wait(PATIENCE).and_then(|state| state.failure);
+        if let Some(failure) = failure {
+            return stay(
+                place,
+                &before,
+                &format!("{}: {}", failure.message, failure.why),
+            )
+            .map(Some);
+        }
+    } else if place == Place::Portal {
+        setup::save(&after, true)?;
+    } else {
+        setup::apply(&after)?;
+    }
+    let mut change = format!(
+        "murmur has new keys: {} copies, {} pastes, {} adds, {} opens murmur. The old ones are \
+         gone.",
+        after.send_clipboard, after.history, after.add_files, after.window
+    );
+    if place == Place::Portal {
+        change += " Your desktop may keep the old ones. Then change them in its settings.";
+    }
+    Ok(Some(change))
 }
 
-fn added(before: &Hotkeys, after: &Hotkeys) -> Option<String> {
-    let new = after.also.iter().filter(|key| !before.also.contains(key));
-    let new: Vec<_> = new.map(|(_, combo)| combo.to_string()).collect();
-    (!new.is_empty()).then(|| {
-        format!(
-            "These keys now work as well: {}. Your own keys stay as they are.",
-            new.join(", ")
-        )
-    })
+/// Never some of both sets, which nobody could remember.
+fn stay(place: Place, before: &Hotkeys, taken: &str) -> Result<String, Failure> {
+    if place.needs_listener() {
+        setup::save(before, true)?;
+    } else {
+        setup::apply(before)?;
+    }
+    Ok(format!(
+        "murmur has new keys, with Ctrl+Alt+Super. But {taken}. So the keys of murmur stay as \
+         they were here. `murmur hotkeys` shows them."
+    ))
 }
 
 /// When the desktop part starts: once for each version that was installed. A

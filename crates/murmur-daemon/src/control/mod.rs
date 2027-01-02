@@ -10,6 +10,7 @@ mod look;
 mod moves;
 mod permit;
 mod program;
+mod stream;
 mod there;
 mod trial;
 
@@ -219,6 +220,7 @@ pub(crate) async fn handle(
             }
             Ok((Reply::Done, After::Nothing))
         }
+        ControlAsk::Press { act, of } => Ok(shown(stream::press(house, act, of, &by).await?)),
         ControlAsk::Waiting => Ok(shown(ControlReply::Waiting {
             changes: waiting(hub),
         })),

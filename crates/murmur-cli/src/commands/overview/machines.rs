@@ -1,11 +1,11 @@
 //! The machines with their agents as a tree, and the projects.
 
 use murmur_core::Address;
-use murmur_proto::{AgentInfo, MachineInfo, Status, Update};
+use murmur_proto::{AgentInfo, ContextUse, Fill, MachineInfo, Status, Update};
 
 use super::{Rows, Target};
 use crate::{
-    commands::{agents, rooms::agents_in},
+    commands::{agents, rooms::agents_in, usage},
     look::{Tone, agent_state, machine_state},
     text::{clean, count, width},
 };
@@ -137,6 +137,12 @@ fn agent_row(
         agent: agent.name.clone(),
         machine: machine.name.clone(),
     };
+    // There is a word for it only once it is nearly full.
+    let percent = status.context_of(&at).and_then(ContextUse::percent);
+    if let Some(percent) = percent.filter(|percent| Fill::of(*percent) != Fill::Free) {
+        let words = format!("context {}  ", usage::short(percent));
+        line = line.put(usage::tone(percent), &words);
+    }
     rows.push(line.put(Tone::Plain, &doing), Some(Target::Agent(at)));
 }
 

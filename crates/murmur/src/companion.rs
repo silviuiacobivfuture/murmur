@@ -3,6 +3,7 @@
 //! may have no display.
 
 mod follow;
+mod heard;
 mod sensing;
 pub(crate) mod show;
 mod ssh_window;
@@ -19,13 +20,15 @@ use std::{
 use clap::ArgMatches;
 use murmur_cli::exit;
 use murmur_client::Client;
-use murmur_core::Popups;
 use murmur_desktop::{
     bar::Bar,
-    notify::{Notifier, OpenWindow, Options, words},
+    notify::{OpenWindow, Options},
     overlay::CardOptions,
 };
-use murmur_proto::{Activity, BoxStyle, Failure, Status};
+use murmur_proto::Failure;
+
+pub(crate) use heard::{Heard, cannot_show};
+pub use heard::{offer_files, show_problem, tell_if_wanted};
 
 use crate::{Outcome, hotkeys, settings::Settings};
 
@@ -121,7 +124,11 @@ pub(crate) fn again(arguments: &[&str]) {
         return;
     }
     let program = std::env::current_exe().unwrap_or_else(|_| "murmur".into());
-    let started = std::process::Command::new(program).args(arguments).spawn();
+    let mut process = std::process::Command::new(program);
+    // `murmur keys` waits at its own input. On Windows, a program that gets this input too does
+    // not even start: the system makes it wait until the other one has read something.
+    process.args(arguments).stdin(std::process::Stdio::null());
+    let started = process.spawn();
     if let Ok(mut process) = started {
         // Waiting for it keeps no finished process behind.
         std::thread::spawn(move || process.wait());
@@ -137,63 +144,6 @@ fn options(cards: Option<CardOptions>) -> Options {
         window: Some(Arc::new(|| again(&["ui", "--notify"])) as OpenWindow),
         cards,
     }
-}
-
-/// Shows it in a box of murmur, if the Human wants those and the desktop part runs. Waits
-/// until it is there.
-fn in_a_box(title: &str, body: &str) -> bool {
-    if Settings::load().screen.style != BoxStyle::Murmur {
-        return false;
-    }
-    let (title, body) = (title.to_owned(), body.to_owned());
-    // Callers may be in a runtime already, where nothing may wait.
-    let asked = std::thread::spawn(move || {
-        let runtime = tokio::runtime::Builder::new_current_thread();
-        let runtime = { runtime }.enable_all().build().ok()?;
-        Some(runtime.block_on(windows::say(&title, &body)))
-    });
-    asked.join().ok().flatten().unwrap_or(false)
-}
-
-/// For errors of commands that no terminal shows.
-pub fn show_problem(problem: Failure) {
-    let (title, body) = words(&problem);
-    if in_a_box(&title, &body) {
-        return;
-    }
-    let mut notifier = Notifier::new(options(None), |_| {});
-    let _ = notifier.notify(&Activity::Problem(problem));
-}
-
-/// Says that something was done. With notifications off, only errors are told.
-pub async fn tell_if_wanted(title: &str, body: impl Fn(Option<&Status>) -> String) {
-    let status = async {
-        let mut client = Client::connect(&murmur_client::default_path()).await?;
-        follow::ask_status(&mut client).await
-    };
-    let status = tokio::time::timeout(PATIENCE, status).await;
-    let status = status.ok().and_then(Result::ok);
-    let is_off = |status: &Status| status.popups == Popups::Off;
-    if !status.as_ref().is_some_and(is_off) {
-        tell(title, &body(status.as_ref()));
-    }
-}
-
-/// Says that the program in front takes no files, with buttons that save them. Only the
-/// companion stays to hear the answer.
-pub async fn offer_files(title: &str, body: &str) {
-    if !windows::offer(title, body).await {
-        tell_if_wanted(title, |_| body.to_owned()).await;
-    }
-}
-
-/// For commands that no terminal shows.
-fn tell(title: &str, body: &str) {
-    if in_a_box(title, body) {
-        return;
-    }
-    let mut notifier = Notifier::new(options(None), |_| {});
-    let _ = notifier.tell(title, body);
 }
 
 pub async fn bar(matches: ArgMatches) -> Outcome {

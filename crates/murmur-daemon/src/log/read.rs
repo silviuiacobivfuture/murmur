@@ -57,10 +57,18 @@ pub(crate) async fn reply(house: &House, ask: LogAsk, by: &By) -> Result<Reply, 
         LogAsk::Open { .. } | LogAsk::Close => return Err(EngineError::Internal.into()),
         LogAsk::NotShown { failure } => {
             events::not_shown(house, "A pop-up was not shown", &failure);
+            crate::machine::notices(house, false);
+            return Ok(Reply::Done);
+        }
+        LogAsk::CanShow => {
+            crate::machine::notices(house, true);
             return Ok(Reply::Done);
         }
         LogAsk::Clipboard(used) => {
             events::clipboard(house, &used);
+            if used.untold.is_some() {
+                crate::machine::notices(house, false);
+            }
             return Ok(Reply::Done);
         }
     };

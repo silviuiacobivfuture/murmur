@@ -7,7 +7,8 @@ use std::path::{Component, Path, PathBuf};
 
 use murmur_engine::EngineError;
 use murmur_proto::{
-    Area, Failure, MAX_FOLDERS, StartFolder, StartFolders, StartList, StartPlace, start_terms,
+    Area, Failure, MAX_FOLDERS, StartFolder, StartFolders, StartList, StartPlace, Unready,
+    start_terms,
 };
 use tokio::task::block_in_place;
 
@@ -291,6 +292,17 @@ pub(super) async fn look(
             .unwrap_or_default(),
         recent,
     })
+}
+
+/// Why no lead could start here, if that is sure.
+pub(super) async fn unready(house: &House) -> Option<Unready> {
+    let starter = house.starter.as_ref()?;
+    match missing(house, starter).await.err()? {
+        DaemonError::Role(RoleError::ClaudeMissing) => Some(Unready::NoClaude),
+        DaemonError::Role(RoleError::PluginMissing) => Some(Unready::NoPlugin),
+        DaemonError::Role(RoleError::NotLoggedIn) => Some(Unready::NoLogin),
+        _ => None,
+    }
 }
 
 async fn missing(house: &House, starter: &Starter) -> Result<(), DaemonError> {

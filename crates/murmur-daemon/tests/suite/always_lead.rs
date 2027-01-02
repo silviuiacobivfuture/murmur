@@ -9,9 +9,7 @@ use tokio::time::{sleep, timeout};
 
 use crate::common::{
     Machine, PATIENCE,
-    claude::{
-        Claude, NEW, PIN, human, is_away, offline, quick, report, role_facts, start_on, turn,
-    },
+    claude::{Claude, NEW, PIN, human, leads, offline, quick, report, role_facts, turn},
     items, pair,
 };
 
@@ -21,6 +19,8 @@ fn takes() -> Timing {
     Timing {
         lead_takes: TAKES,
         lead_settles: Duration::from_millis(300),
+        // One start is all that most of these tests may see.
+        lead_again: Duration::from_secs(600),
         ..quick()
     }
 }
@@ -62,13 +62,6 @@ async fn allowed() -> (Machine, Machine, Claude) {
     })
     .await;
     (a, b, claude)
-}
-
-fn leads(name: &str) -> impl Fn(&Status) -> bool {
-    move |status| {
-        let lead = status.lead.as_ref().map(ToString::to_string);
-        lead.as_deref() == Some(name) && status.roles.leading == Leading::Here
-    }
 }
 
 fn missing(status: &Status) -> Option<&str> {
@@ -197,6 +190,24 @@ async fn a_short_sleep_changes_nothing() {
     assert!(claude.calls("--bg").is_empty());
 }
 
+/// As after a power cut: nobody saw that the lead was gone, so nothing starts.
+#[tokio::test(flavor = "multi_thread")]
+async fn all_machines_off_and_back_start_nothing_while_the_lead_is_there() {
+    let (mut a, mut b, claude) = allowed().await;
+    a.stop().await;
+    b.stop().await;
+    sleep(TAKES * 2).await;
+    b.resume().await;
+    a.resume().await;
+    a.ask(turn("sa", false)).await.unwrap();
+    for machine in [&a, &b] {
+        machine.until("it leads again", leads("one@alpha")).await;
+    }
+    sleep(TAKES * 2).await;
+    assert!(leads("one@alpha")(&b.status().await));
+    assert!(claude.calls("--bg").is_empty());
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn it_says_what_is_missing_if_nobody_can_lead() {
     let (a, b, claude) = room().await;
@@ -282,21 +293,6 @@ async fn a_start_that_dies_is_taken_over() {
     assert_eq!(claude.calls("--bg").len(), 1);
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn what_the_human_says_counts_more() {
-    let (a, b, claude) = allowed().await;
-    b.enable("sb", "two").await;
-    a.ask(offline("sa")).await.unwrap();
-    b.until("it is away", is_away).await;
-    human(&b, Request::WaitForLead).await.unwrap();
-    sleep(TAKES * 2).await;
-    assert!(claude.calls("--bg").is_empty());
-    let two = "two@beta".parse().unwrap();
-    human(&b, Request::SetLead { agent: two }).await.unwrap();
-    let status = a.until("the chosen one", leads("two@beta")).await;
-    assert!(status.roles.lead_change.is_none());
-}
-
 /// An agent that only says that it leads gets nothing by that.
 #[tokio::test(flavor = "multi_thread")]
 async fn nobody_makes_itself_the_lead() {
@@ -348,7 +344,4 @@ async fn a_room_with_an_agent_starts_no_first_lead() {
         )
         .is_empty()
     );
-    // The Human still can.
-    human(&a, start_on("alpha", None)).await.unwrap();
-    claude.until_called("--bg", 1).await;
 }

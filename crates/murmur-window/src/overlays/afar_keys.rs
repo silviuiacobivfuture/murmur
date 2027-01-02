@@ -5,7 +5,7 @@ use murmur_proto::{LocalAsk, LocalKey, Request};
 /// What each does, as the program names it and as the Human reads it.
 pub(super) const NAMES: [(&str, &str); 4] = [
     ("copy", "Copy"),
-    ("add", "Add files"),
+    ("add", "Add"),
     ("paste", "Paste"),
     ("window", "Open murmur"),
 ];

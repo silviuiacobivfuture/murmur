@@ -3,14 +3,16 @@
 // `murmur hook drive` brings the orders, one line of JSON each, and ends by itself if this
 // Claude is no agent of murmur. `murmur hook driven` takes what came of them.
 
+import { account, look, tokensOf, tuneOf, used } from './told.js'
+
 const MURMUR = 'murmur'
 /** How often it looks for news to tell, and how long it waits to connect again. */
 const BEAT = 5_000
 /** The list of commands changes seldom. */
 const LIST_EVERY = 12
+const LOOK_EVERY = 3
 /** A command without a text that starts no turn in this time has nothing to say. */
 const SILENT = 20_000
-const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max']
 
 /** The stream of the running `murmur hook drive`, and its Claude session. */
 let child
@@ -37,49 +39,19 @@ let finished = []
 const MOST_FINISHED = 100
 /** What the last request of this conversation was answered over. */
 let lastRequest
+/** When Claude answered last. The use of the plan is from then. */
+let answered
+/** The MCP servers, plugins and tools as they were looked up last. */
+let parts
+/** A turn of the main conversation runs. */
+let isBusy = false
+/** A new conversation begins, so that another session is no surprise. */
+let isMoving = false
+/** `murmur hook driven` ends like this if murmur does not want it. */
+const REFUSED = 3
+/** How often the start of a new conversation is tried while no turn runs. */
+const TRIES = 5
 
-/** The numbers of Claude's API, under murmur's names. */
-const tokensOf = (usage) => ({
-  input: usage.input_tokens,
-  output: usage.output_tokens,
-  cache_read: usage.cache_read_input_tokens,
-  cache_write: usage.cache_creation_input_tokens,
-})
-
-/** How much of the plan and of the context is used, and what Claude Code estimates that
- * the conversation cost. Nothing is worked out here, and what is not known is left out. */
-async function used($) {
-  let usage
-  try {
-    usage = await $.session.usage()
-  } catch {
-    // A version that does not know it.
-    return {}
-  }
-  const plan = (usage.rateLimits ?? []).map(({ kind, percentUsed, resetsAt }) => {
-    const resets = Date.parse(resetsAt ?? '')
-    return {
-      kind,
-      percent: Math.max(0, Math.floor(percentUsed)),
-      ...(resets > 0 ? { resets } : {}),
-    }
-  })
-  const window = usage.context?.window
-  // After the context was made smaller, nobody knows it until the next answer.
-  const isKnown = usage.context?.tokens !== undefined && lastRequest
-  const context = {
-    ...(isKnown ? lastRequest : {}),
-    ...(window > 0 ? { window: Math.floor(window) } : {}),
-  }
-  const { usd, hasUnknownPrice } = usage.cost ?? {}
-  const cost = { micros: Math.round(usd * 1_000_000), unsure: hasUnknownPrice === true }
-  return { plan, context, ...(usd >= 0 ? { cost } : {}) }
-}
-
-const tuneOf = (model, effort) => ({
-  ...(model ? { model } : {}),
-  ...(EFFORTS.includes(effort) ? { effort } : {}),
-})
 const isSet = (tune) => Boolean(tune && (tune.model || tune.effort))
 
 /** What a request of the main loop or of a subagent is sent with. */
@@ -104,8 +76,10 @@ async function state($) {
       source,
     }))
   }
+  // A server that was turned on or off is to be seen soon.
+  if (beats % LOOK_EVERY === 0) parts = await look($)
   beats += 1
-  return { own, commands, subagents: others, ...(await used($)) }
+  return { own, commands, subagents: others, ...(parts ? { parts } : {}), ...(await used($, lastRequest)), ...(await account($, answered)) }
 }
 
 function drop() {
@@ -136,6 +110,61 @@ async function say($, what) {
 }
 
 const ran = ($, session, id, how) => say($, { session_id: session, ran: { id, ...how } })
+
+/** What came of a new conversation. Returns 'done', 'refused' or 'lost'. */
+async function freshed($, session, what) {
+  const env = await $.process.hookEnv()
+  const stdin = JSON.stringify({ session_id: session, freshed: what })
+  for (let attempt = 0; attempt < TRIES; attempt += 1) {
+    try {
+      const { exitCode } = await $.process.run([MURMUR, 'hook', 'driven'], { stdin, env, timeoutMs: 10_000 })
+      if (exitCode === 0) return 'done'
+      if (exitCode === REFUSED) return 'refused'
+    } catch {
+      // The same as another code.
+    }
+    await $.clock.sleep(BEAT)
+  }
+  return 'lost'
+}
+
+const FIRST_WORDS = `The Human began a new conversation for you with murmur. You are the same agent as before, with the same name, roles, tasks and notes. If you have open work in murmur, look at it and go on. If you have none, answer in one short sentence and wait.`
+
+/** Begins a new conversation, and takes the agent along. murmur is asked just before: an
+ * order that does not count any more would leave the agent behind. */
+async function begin($, session, { id, words }) {
+  let why = ''
+  for (let tries = 0; tries < TRIES; ) {
+    while (isBusy) await $.clock.sleep(1_000)
+    if ((await $.session.id()) !== session) return
+    if (tries === 0 && (await freshed($, session, { id })) !== 'done') return
+    isMoving = true
+    try {
+      const { id: to, skip } = await $.session.load({ messages: [] })
+      if (to && to !== session) {
+        lastRequest = undefined
+        others = {}
+        waiting = []
+        const taken = await freshed($, session, { id, to })
+        // Connects again, now with the new conversation.
+        await child?.return?.()
+        if (taken === 'done') {
+          void keep($)
+          await $.prompt.submit({ text: words || FIRST_WORDS })
+        }
+        return
+      }
+      why = String(skip ?? 'Claude Code stayed in the conversation')
+    } catch (error) {
+      why = String(error?.message ?? error)
+    } finally {
+      isMoving = false
+    }
+    tries += 1
+    await $.clock.sleep(1_000)
+  }
+  await freshed($, session, { id, why: why || 'Claude Code gave no reason' })
+}
 
 async function run($, session, order) {
   const mine = { id: order.id, session, command: order.command, turns, isMoved: false }
@@ -179,6 +208,10 @@ async function obey($, session, line) {
   if (order.order === 'tune') {
     chosen = { agent: order.agent ?? {}, subagents: order.subagents ?? {}, each: order.each ?? {} }
     isDropped = false
+    return
+  }
+  if (order.order === 'fresh') {
+    last = last.then(() => begin($, session, order)).catch(() => undefined)
     return
   }
   if (order.order !== 'run') return
@@ -243,7 +276,7 @@ async function keep($) {
 }
 
 async function beat($) {
-  if (!connected) return
+  if (!connected || isMoving) return
   const session = await $.session.id()
   if (session !== connected) {
     // Another conversation was opened in the terminal. Nothing meant for the old one may
@@ -273,7 +306,10 @@ export function register(on) {
   })
 
   on('turn.start', async ($, e, next) => {
-    if (e.agentId === undefined) turns += 1
+    if (e.agentId === undefined) {
+      turns += 1
+      isBusy = true
+    }
     return next(e)
   })
 
@@ -285,6 +321,7 @@ export function register(on) {
       others = { ...others, [e.agentId]: tuneOf(tune.model ?? e.model, tune.effort ?? e.effort) }
     }
     const step = yield* next(isSet(tune) ? { ...e, ...tune } : e)
+    if (step?.usage) answered = await $.clock.now()
     if (e.agentId === undefined && step?.usage) {
       // What it wrote is not in this request.
       lastRequest = { tokens: { ...tokensOf(step.usage), output: 0 }, model: step.usage.model }
@@ -294,6 +331,7 @@ export function register(on) {
 
   on('turn.complete', async ($, e, next) => {
     const done = await next(e)
+    if (e.agentId === undefined) isBusy = false
     const turn = {
       id: e.agentId === undefined ? e.turnId : `${e.turnId} ${e.agentId}`,
       subagent: e.agentId !== undefined,

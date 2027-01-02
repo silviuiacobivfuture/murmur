@@ -78,6 +78,24 @@ fn proposals_of_agents_are_above_the_tasks_and_can_be_answered() {
     stage.click("Refuse");
     assert!(!enabled(&stage, "Refuse it"), "a refusal needs a reason");
     stage.click("Not now");
-    hides(&stage, &["Why not?"]);
+    hides(&stage, &["Note for the agent"]);
     assert!(acts(&stage).is_empty());
+}
+
+#[test]
+fn an_answer_can_have_a_note() {
+    let mut stage = Stage::new(Some(proposing()), SIZE);
+    stage.view("Tasks");
+    stage.click("Add a note");
+    stage.click("Note for the agent");
+    stage.write("Good idea.");
+    stage.click("Add it as a task");
+    let added = TaskAct::Judge {
+        proposal: "1a2b3c4d".into(),
+        verdict: Judged::Added,
+        task: None,
+        note: "Good idea.".into(),
+    };
+    assert_eq!(acts(&stage), [added]);
+    hides(&stage, &["Note for the agent"]);
 }

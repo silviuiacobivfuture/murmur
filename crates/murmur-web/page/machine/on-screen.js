@@ -23,8 +23,10 @@ const styleLine = ({ settings }, set, choose) => choose('style', 'Who shows the 
   (style) => set(screenChange({ set: 'style', style }), 'Boxes changed'));
 const progressLine = ({ settings }, set, choose) => choose('progress', 'Card with the progress', 'Shows each file on its way, its speed, the time that is left, and Stop.', ON_OFF, settings.progress,
   (on) => set(screenChange({ set: 'progress', on }), 'Progress of files changed'));
-const pasteLine = ({ settings }, set) => chooseWith('paste', 'Paste where the cursor is', 'The key for paste also pastes. If this is off, paste as usual after it.', ON_OFF, settings.paste !== false,
+const pasteLine = ({ settings }, set) => chooseWith('paste', 'Paste where the cursor is', 'The key for paste also pastes. If this is off, press Ctrl+V after it (Cmd+V on a Mac).', ON_OFF, settings.paste !== false,
   (on) => set(screenChange({ set: 'paste', on }), 'Paste changed'));
+const streamsLine = ({ settings }, set) => chooseWith('streams', 'Keys in a stream', 'When Moonlight shows another machine of yours, the keys of murmur work there.', ON_OFF, settings.streams !== false,
+  (on) => set(screenChange({ set: 'streams', on }), 'Keys in a stream changed'));
 const badgeLine = (local, set, choose) => choose('badge', 'Badge beside the pointer', 'Shows what you copied on another machine.', [['off', null, 'Off'], ['files', null, 'Files'], ['clips', null, 'Clips'], ['all', null, 'All']], local.cursor,
   (shows) => set(localAsk('cursor', { shows }), 'Badge changed'));
 
@@ -56,13 +58,17 @@ function placeLines(part, name, { settings }, set) {
   const edges = [[0, null, 'None'], [24, null, 'Small'], [80, null, 'Large']];
   // The command takes each number.
   if (!edges.some(([edge]) => edge === now.edge)) edges.push([now.edge, null, `${now.edge}`]);
+  edges.push(['other', null, 'Other']);
+  const typed = `distance-${part}`;
+  const chose = (edge) => (edge === 'other' ? startEdit(typed, `${now.edge}`) : change({ edge }));
   return h('div', { key: `place ${part}`, class: 'lines' },
     word(name, 'medium'),
     part === 'boxes' && settings.style === 'system' && note("Your desktop places its own notifications. This counts for murmur's own boxes."),
     screenPicture(name, now.spot, (spot) => change({ spot })),
     h('span', { role: 'status' }, SPOTS.find(([spot]) => spot === now.spot)[1]),
     settingLine('Screen', 'Counts if the machine has several screens.', segmented(`${name}: screen`, [['pointer', null, 'Where I work'], ['main', null, 'Main']], now.monitor, (monitor) => change({ monitor }), blocked())),
-    settingLine('Distance', 'How far it is from the edge.', segmented(`${name}: distance`, edges, now.edge, (edge) => change({ edge }), blocked())));
+    settingLine('Distance', 'How far it is from the edge.', segmented(`${name}: distance`, edges, now.edge, chose, blocked())),
+    typedRow(typed, 'Distance in points', 'Write the number of points, such as 40.', (text) => wholeNumber(text, 65535), (edge) => change({ edge })));
 }
 
 const placesLines = (screen, set) => [

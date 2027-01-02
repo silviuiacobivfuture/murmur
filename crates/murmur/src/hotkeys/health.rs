@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use murmur_cli::Hotkeys as Report;
 use murmur_desktop::{
-    hotkeys::{Action, Hotkeys, Place},
+    hotkeys::{Hotkeys, Place, others},
     press::{self, Unpressed},
 };
 use murmur_proto::Failure;
@@ -23,8 +23,6 @@ pub(super) struct Health {
     pub(super) loaded: Option<bool>,
     /// What went wrong when murmur asked the system for the keys.
     pub(super) refused: Option<Failure>,
-    /// Of the second set, those that another program has.
-    pub(super) missing: Vec<Action>,
     pub(super) settings: Settings,
 }
 
@@ -39,7 +37,6 @@ impl Health {
             loaded: (installed && place == Place::I3)
                 .then(i3::are_loaded)
                 .flatten(),
-            missing: state.iter().flat_map(|it| it.missing.clone()).collect(),
             refused: state
                 .and_then(|state| state.failure)
                 .or_else(|| Refreshed::read().failure.filter(|_| installed)),
@@ -48,55 +45,12 @@ impl Health {
     }
 }
 
-impl Health {
-    /// Whether a second set works, which is for a stream of Moonlight.
-    pub(super) fn has_second(&self) -> bool {
-        let hotkeys = &self.settings.hotkeys;
-        let works =
-            |action: &Action| hotkeys.of(*action).count() > 1 && !self.missing.contains(action);
-        self.installed
-            && self.place != Place::Portal
-            && !(cfg!(target_os = "macos") && hotkeys.also.is_empty())
-            && hotkeys.second().is_some()
-            && Action::ALL.iter().any(works)
-    }
-
-    /// What to know about two sets of keys, or why there is only one.
-    pub(super) fn second_set(&self) -> Option<String> {
-        let hotkeys = &self.settings.hotkeys;
-        let second = hotkeys.second().filter(|_| self.installed)?;
-        if self.place == Place::Portal {
-            return Some("Your desktop holds only one set of keys for murmur.".into());
-        }
-        if cfg!(target_os = "macos") && hotkeys.also.is_empty() {
-            return None;
-        }
-        let works =
-            |action: &Action| hotkeys.of(*action).count() > 1 && !self.missing.contains(action);
-        let left_out = Action::ALL.into_iter().filter(|action| !works(action));
-        let left_out: Vec<_> = left_out.map(|it| second.get(it).to_string()).collect();
-        let mut about = String::new();
-        if left_out.len() < Action::ALL.len() {
-            about += "Both sets of keys work. The second set is for a Moonlight stream, which \
-                      takes those with Ctrl+Alt+Shift. They reach the other computer \
-                      if \"Capture system keyboard shortcuts\" is on in Moonlight.";
-        }
-        if !left_out.is_empty() {
-            about += &format!(
-                " Another program uses {}, so murmur does not.",
-                left_out.join(", ")
-            );
-        }
-        Some(about.trim_start().to_owned())
-    }
-}
-
 /// The command that sets the usual keys, if these are others.
 pub(super) fn usual(hotkeys: &Hotkeys) -> Option<String> {
     let usual = Hotkeys::default();
     let options: Vec<_> = KEYS
         .iter()
-        .filter(|(action, ..)| !hotkeys.of(*action).any(|it| it == usual.get(*action)))
+        .filter(|(action, ..)| hotkeys.get(*action) != usual.get(*action))
         .map(|(action, option, ..)| format!("--{option} {}", usual.get(*action)))
         .collect();
     (!options.is_empty()).then(|| format!("murmur hotkeys install {}", options.join(" ")))
@@ -122,7 +76,12 @@ pub fn report(daemon_runs: bool) -> Option<Report> {
         no_desktop_part: daemon_runs && !desktop_part_runs(),
         two_steps: press::problem() == Some(Unpressed::Impossible),
         not_allowed: press::problem() == Some(Unpressed::NotAllowed),
+        taken: others::powertoys(&health.settings.hotkeys)
+            .map(|(combo, by)| (combo, by.to_owned())),
+        voice_over: others::voice_over_runs(),
         refused: health.refused,
+        keeps_keys: super::stream::keeps_keys(),
+        no_notices: crate::companion::cannot_show(),
     })
 }
 
@@ -142,6 +101,8 @@ fn desktop_part_runs() -> bool {
 
 #[cfg(test)]
 mod tests {
+    use murmur_desktop::hotkeys::Action;
+
     use super::*;
     use crate::hotkeys::with_modifiers;
 
@@ -150,14 +111,14 @@ mod tests {
         assert_eq!(usual(&Hotkeys::default()), None);
         assert_eq!(
             usual(&with_modifiers("Super+Alt+Shift").unwrap()).unwrap(),
-            "murmur hotkeys install --copy Ctrl+Alt+Shift+C --add Ctrl+Alt+Shift+Equal \
-             --paste Ctrl+Alt+Shift+V --window Ctrl+Alt+Shift+M"
+            "murmur hotkeys install --copy Ctrl+Alt+Super+C --add Ctrl+Alt+Super+Equal \
+             --paste Ctrl+Alt+Super+V --window Ctrl+Alt+Super+M"
         );
         let mut one = Hotkeys::default();
         one.set(Action::Window, "F9".parse().unwrap());
         assert_eq!(
             usual(&one).unwrap(),
-            "murmur hotkeys install --window Ctrl+Alt+Shift+M"
+            "murmur hotkeys install --window Ctrl+Alt+Super+M"
         );
     }
 }

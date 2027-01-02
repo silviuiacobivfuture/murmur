@@ -6,3 +6,19 @@
 .command-list .is-blocked .medium { color: var(--soft); }
 .run-line { font: .875rem/1.5 "Adwaita Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
 .run-said { max-height: 60dvh; overflow: auto; overflow-wrap: anywhere; }
+
+/* The context and the plan. Each bar has its number, and a sign when it is nearly full. */
+.gauges { flex: none; display: flex; align-items: center; gap: var(--s4); width: 100%; max-width: 560px; min-height: 36px; padding: 2px 0; border-radius: var(--r1); text-align: left; }
+.gauge { flex: 1 1 0; display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: .75rem; font-variant-numeric: tabular-nums; }
+.gauge.wide { flex: 2 1 0; }
+.gauge-about { gap: 4px; min-width: 0; white-space: nowrap; }
+.gauge-age { flex: none; gap: 4px; white-space: nowrap; }
+:is(.gauge, .fill).warn .progress > div { background: var(--warn); }
+:is(.gauge, .fill).bad .progress > div { background: var(--bad); }
+.gauges.is-old .gauge ~ .gauge .progress { opacity: .6; }
+.fill { gap: 6px; color: var(--text); }
+.usage { display: flex; flex-direction: column; gap: var(--s5); }
+.usage .block { display: flex; flex-direction: column; gap: var(--s4); }
+.usage .servers { gap: var(--s1); }
+@media (pointer: coarse) { .gauges { min-height: 44px; } }
+@media (max-width: 480px) { .gauges { gap: 2px var(--s3); flex-wrap: wrap; } .gauge-age { flex-basis: 100%; } }

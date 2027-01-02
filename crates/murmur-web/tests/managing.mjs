@@ -62,7 +62,7 @@ const fetch = async (path, { body }) => {
   return { status: code, ok: code < 300, headers: { get: () => null }, text: async () => (reply ? JSON.stringify(reply) : '') };
 };
 const context = vm.createContext({
-  Node, URL, console, fetch: counted(fetch), AbortSignal: {}, setInterval() {}, setTimeout, clearTimeout,
+  Node, URL, TextEncoder, console, fetch: counted(fetch), AbortSignal: {}, setInterval() {}, setTimeout, clearTimeout,
   document: {
     hidden: false, createElement: () => new Node(), createElementNS: () => new Node(), createTextNode: (data) => new Node(data), getElementById: () => new Node(), addEventListener() {},
     documentElement: { dataset: {}, style: { setProperty() {} } }, body: new Node(), querySelector: () => ({}), activeElement: { nodeName: 'BODY' },
@@ -210,7 +210,7 @@ await run('loadDefaults()');
 hasNot(draw('defaultsSettings()'), 'the default password');
 run("closeOverlay(); openView('Rooms')");
 
-// Which Claudes take part: the one that leads is added first.
+// Which Claudes take part. Nobody asks which one leads.
 answers['asks/arrange'] = () => [200, { claudes: [
   { claude_session: 's1', title: 'Shop', folder: '/work/shop', is_open: true },
   { claude_session: 's2', title: 'x', folder: '/work/web', is_open: false, agent: { name: 'web', room: 'old', leads: true } },
@@ -221,18 +221,17 @@ answers['asks/arrange'] = () => [200, { claudes: [
   run('openOverlay(lazy.made.membersEdit())');
   overlay();
   await settled();
-  has(overlay(), 'Shop', '/work/shop', 'web', 'leaves old, which is then without a lead', 'not open now');
+  has(overlay(), 'Shop', '/work/shop', 'web', 'leaves old, where it leads, so it cannot move', 'not open now');
   assert.equal(buttonIn(overlay(), 'Add').attributes['aria-disabled'], 'true');
   run("state.overlay.taken.add('s1').add('s2')");
   has(overlay(), 'Add 2 agents');
-  assert.equal(buttonIn(overlay(), 'Add 2 agents').attributes['aria-disabled'], 'true');
-  press(overlay(), 'Let web lead');
+  assert.ok(!/Let web lead|which one leads/.test(overlay().text));
   const added = [];
   answers.claude = (body) => { added.push(body); return [204, null]; };
   press(overlay(), 'Add 2 agents');
   await settled();
   await settled();
-  assert.deepEqual(plain(added.map((one) => one && [one.claude_session, one.switch])), [['s2', true], ['s1', false]]);
+  assert.deepEqual(plain(added.map((one) => one && [one.claude_session, one.switch])), [['s1', false], ['s2', true]]);
   show({ lead });
 }
 
@@ -653,6 +652,15 @@ press(draw('currentView()'), 'Save a template as a file');
 run("state.menu.choose('coffee')");
 assert.equal(made[0].download, 'murmur-template-coffee.json');
 assert.deepEqual(Object.keys(JSON.parse(blob.text)), ['murmur_template', 'name', 'about', 'purpose', 'done', 'rules', 'roles', 'wishes']);
+
+// Before one is used, all that it brings is there to read.
+answers.template = ({ bytes }) => [200, { template: JSON.parse(new TextDecoder().decode(new Uint8Array(bytes))), parts: [['Rules', ['Be kind']]] }];
+press(draw('currentView()'), 'Use a template');
+run("state.menu.choose('coffee')");
+await settled();
+has(overlay(), 'Use the template coffee?', 'Rules', 'Be kind');
+assert.equal('by_human' in JSON.parse(new TextDecoder().decode(new Uint8Array(last('template').bytes))), false);
+run('closeOverlay()');
 
 const choose = async (text) => {
   press(draw('currentView()'), 'Add from a file');

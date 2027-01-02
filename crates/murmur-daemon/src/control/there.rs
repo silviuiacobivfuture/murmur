@@ -9,11 +9,12 @@ use murmur_proto::{
     Invitation, LocalAsk, NetChange, PeerControl, READS, Reply, Request, Secret,
 };
 
-use super::{again, look, moves, permit, trial};
+use super::{again, look, moves, permit, stream, trial};
 use crate::{
     ControlError, DaemonError, InvitationError,
     clients::By,
     defaults::{self, Kind},
+    drive::{self, Yes},
     entering,
     house::{House, Room},
     hub::Hub,
@@ -45,6 +46,10 @@ pub(crate) async fn answer(
         PeerControl::Permits => {
             let machines = vec![permit::own(hub)?];
             Ok((ControlReply::Permits { machines }, None))
+        }
+        PeerControl::Streams(of) => Ok((stream::answer(house, hub, None, &of).await?, None)),
+        PeerControl::Press { act, of } => {
+            Ok((stream::answer(house, hub, Some(act), &of).await?, None))
         }
         PeerControl::Keep { id } => {
             trial::keep(house, &id, Some(asker))?;
@@ -177,6 +182,21 @@ async fn carry_out(
         }
         // It is carried out once the answer is there, see `clients::carry_on`.
         Request::Leave => return Ok((done(Reply::Done), Some((room, After::Forget)))),
+        // Only here is known whether the password came with it, or only the PIN.
+        Request::Drive(DriveAsk::Change {
+            agent,
+            change,
+            sure,
+            ..
+        }) => {
+            let yes = match sure {
+                true => Yes::Far {
+                    is_password: shown.is_password(),
+                },
+                false => Yes::Asked,
+            };
+            Reply::Drive(drive::change(house, &room.hub, &agent, *change, yes).await?)
+        }
         change => {
             let by = By {
                 is_page: false,

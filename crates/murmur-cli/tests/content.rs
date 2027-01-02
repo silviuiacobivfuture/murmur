@@ -5,7 +5,10 @@ mod common;
 
 use common::{LAPTOP, World, daemon, file, item, label, message, status};
 use murmur_core::{Policy, Timestamp};
-use murmur_proto::{Event, Findings, Item, Reply, Request};
+use murmur_proto::{
+    Attachment, ClipAsk, Event, FindAsk, Findings, Item, Past, PastBy, PastKind, PastLine, Reply,
+    Request,
+};
 
 #[tokio::test]
 async fn files_are_saved_by_hash_into_an_existing_folder() {
@@ -91,6 +94,75 @@ async fn history_finds_words_and_says_how_to_go_on() {
 }
 
 #[tokio::test]
+async fn history_says_who_did_what_to_tasks_by_day() {
+    const DAY: u64 = 24 * 60 * 60 * 1000;
+    let line = |sequence, at, agent: &str, what: &str| PastLine {
+        id: murmur_proto::EntryId {
+            author: murmur_core::MachineId([1; 32]),
+            sequence,
+        },
+        at: Timestamp {
+            millis: at,
+            counter: 0,
+        },
+        kind: PastKind::Task,
+        by: PastBy::Agent {
+            agent: agent.parse().unwrap(),
+        },
+        machine: label("desk"),
+        what: what.into(),
+        note: String::new(),
+        task: Some("SHOP-12".into()),
+        unproven: false,
+    };
+    let lines = vec![
+        line(3, 9 * DAY, "web@laptop", "finished “Cards\x1b[1m”"),
+        line(2, 7 * DAY, "api@desk", "sent “Cards” to review"),
+        line(1, 7 * DAY, "api@desk", "set the priority of “Cards”: high"),
+    ];
+    let next = Some(Timestamp {
+        millis: 90,
+        counter: 2,
+    });
+    let past = |lines: Vec<PastLine>, next| {
+        move |request: &Request| match request {
+            Request::Find(_) => Reply::Past(Past {
+                lines: lines.clone(),
+                next,
+            }),
+            _ => Reply::Status(status()),
+        }
+    };
+    let mut world = World::new();
+    let shown = past(lines, next);
+    assert_eq!(world.run(&["history", "--tasks"], shown).await, 0);
+    let text = world.out.text();
+    let at = |part: &str| {
+        text.find(part)
+            .unwrap_or_else(|| panic!("{part} in {text}"))
+    };
+    // Newest last, and each day once.
+    assert!(at("api@desk set the priority") < at("api@desk sent"));
+    assert!(at("api@desk sent") < at("web@laptop finished"));
+    assert_eq!(text.matches("1970-01-").count(), 2, "{text}");
+    at("murmur history --tasks --before 90.2");
+    assert!(!text.contains('\x1b'), "{text}");
+
+    // Only one agent, who did nothing.
+    let mut world = World::new();
+    let command = ["history", "--tasks", "api@desk", "-n", "5"];
+    assert_eq!(world.run(&command, past(Vec::new(), None)).await, 0);
+    assert!(world.out.text().contains("api@desk did nothing to tasks"));
+    let asked = Request::Find(FindAsk::Past {
+        kind: Some(PastKind::Task),
+        agent: Some("api@desk".parse().unwrap()),
+        before: None,
+        limit: 5,
+    });
+    assert_eq!(world.changes(), [asked]);
+}
+
+#[tokio::test]
 async fn history_pages_and_describes_changes_by_name() {
     let events = [
         Event::PolicySet {
@@ -160,4 +232,38 @@ async fn a_version_that_is_none_does_nothing_to_the_terminal() {
         !text.lines().any(|line| line.starts_with("Human")),
         "{text}"
     );
+}
+
+#[tokio::test]
+async fn the_parts_of_the_last_copy_have_numbers_and_can_go() {
+    let text = Attachment {
+        media_type: Attachment::TEXT.into(),
+        ..file(0xa1, "cargo test.txt")
+    };
+    let parts = vec![text, file(0xc1, "plan.pdf")];
+    let items = || vec![item(4, Event::ClipFiles(parts.clone()), None)];
+    let mut world = World::new();
+    let shown = world
+        .run(&["clip", "show"], daemon(status(), items()))
+        .await;
+    assert_eq!(shown, 0, "{}", world.err.text());
+    let out = world.out.text();
+    let line = |word: &str| out.lines().find(|line| line.contains(word)).unwrap();
+    assert!(line("cargo test").contains('1') && !line("cargo test").contains(".txt"));
+    assert!(line("plan.pdf").contains('2'));
+
+    let mut world = World::new();
+    let line = ["clip", "remove", "2"];
+    assert_eq!(world.run(&line, daemon(status(), items())).await, 0);
+    let remove = ClipAsk::Remove { hash: [0xc1; 32] };
+    assert_eq!(world.changes(), [Request::Clip(remove)]);
+    let mut world = World::new();
+    let line = ["clip", "remove", "3"];
+    assert_ne!(world.run(&line, daemon(status(), items())).await, 0);
+    assert!(world.changes().is_empty());
+    let mut world = World::new();
+    world
+        .run(&["clip", "clear"], daemon(status(), items()))
+        .await;
+    assert_eq!(world.changes(), [Request::Clip(ClipAsk::Clear)]);
 }

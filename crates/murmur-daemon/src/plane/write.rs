@@ -194,7 +194,8 @@ impl Desk {
     fn is_by_others(&self, item: &WorkItem, texts: &[String]) -> bool {
         let account = self.known.account;
         !texts.contains(&text_mark(&item.title, &item.description.text))
-            && (account.is_none() || item.updated_by != account)
+            // With one account it can be the Human or an agent of another room.
+            && (account.is_none() || self.known.is_one() || item.updated_by != account)
     }
 
     pub(super) fn find_new(&self, entry: EntryId) -> Option<(Id, Id)> {

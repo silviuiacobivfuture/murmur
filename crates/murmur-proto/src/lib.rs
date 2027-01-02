@@ -11,7 +11,9 @@ mod attachment;
 mod backup;
 mod backup_words;
 mod change;
+mod claude;
 mod claudes;
+mod clip;
 mod clock;
 mod codes;
 mod concepts;
@@ -61,6 +63,7 @@ mod people_ask;
 mod permit;
 mod person;
 mod plan;
+mod plan_use;
 mod plane;
 mod plane_rules;
 mod points;
@@ -68,6 +71,7 @@ mod priority;
 mod proof;
 mod proposal;
 mod reach;
+mod record;
 mod refused;
 mod reply;
 mod request;
@@ -87,6 +91,7 @@ mod start;
 mod start_here;
 mod start_windows;
 mod storage;
+mod stream;
 mod subagents;
 mod talk;
 mod task;
@@ -126,7 +131,15 @@ pub use change::{
     ApprovalOf, Change, ChangeInfo, Flow, GuestWish, MAX_OPEN_CHANGES, MAX_PROGRAM,
     MAX_ROOM_CHANGES, MAX_WHY, NamedChange, Outcome, REFUSED_MILLIS,
 };
+pub use claude::{
+    ClaudeChange, ClaudeHook, ClaudeParts, ClaudePlugin, ClaudeRefused, ClaudeRule, ClaudeScope,
+    ClaudeScreen, HOOKS_NOTE, KEY_MASK, LOGIN_NOTE, LivePart, LiveParts, MAX_LISTED, MAX_MEMORY,
+    MAX_SERVER_PARTS, McpDraft, McpKind, McpServer, McpShown, McpState, McpValue, MemoryFile,
+    MemoryInfo, NEXT_START, PluginState, RuleKind, SAVED_KEY, SERVERS_NOTE, hide_keys,
+    login_command, read_server, tools_key,
+};
 pub use claudes::{ElsewhereAgent, FoundClaude};
+pub use clip::ClipAsk;
 pub use clock::{
     CheckRun, FlowTime, Loss, MAX_CHECK_RUNS, MAX_EXPECT_MILLIS, STALE_MILLIS, Spent, SpentOn,
     TaskTime, day_end, day_of, is_commit, length_of, length_typed, long, still_valid,
@@ -153,9 +166,9 @@ pub use disk::{
 };
 pub use drive::{
     AgentCommand, AgentState, CommandRun, CommandSource, DriveAsk, DriveOrder, DriveReply,
-    DriveWay, Effort, FOOTER_NOTE, FoundCommand, KEPT_RUNS, MAX_COMMANDS, MAX_RUN_TEXT,
+    DriveWay, Effort, FOOTER_NOTE, FoundCommand, FreshAsk, KEPT_RUNS, MAX_COMMANDS, MAX_RUN_TEXT,
     MAX_RUN_WORDS, MODEL_NOTE, MODELS, ROUTER_NOTE, RunAsk, RunEnd, RunState, SetAsk, Told, Tune,
-    TuneOf, Tunes, Typed, Usable, typed, usable,
+    TuneOf, Tunes, Typed, Usable, main_name, typed, usable,
 };
 pub use ends::{
     Ends, MAX_RULE_MILLIS, NamedRule, RULE_ENDED_MILLIS, RULE_SOON_MILLIS, RuleNotice, TimedRule,
@@ -185,12 +198,13 @@ pub use help::{
     HELP_SECONDS, HelpAsk, HelpText, HelpTurn, MAX_HELP_TURNS, MAX_HELP_WISH, PeerHelp,
 };
 pub use holds::Hold;
-pub use hue::{HUES, give_hues};
+pub use hue::{HUES, give_hues, pick_hue, usual_hue};
 pub use inbox::{INBOX_ITEMS, InboxItem, MAX_READ, Waiting};
 pub use invitation::{InvalidInvitation, Invitation};
 pub use item::Item;
 pub use leading::{
-    LeadChange, LeadGone, LeadLack, LeadNotes, LeadStep, MAX_LEAD_NOTES, NextLead, ShownNotes,
+    LEAD_BEGIN, LeadAsk, LeadChange, LeadGone, LeadLack, LeadNotes, LeadStep, MAX_LEAD_NOTES,
+    NextLead, ShownNotes,
 };
 pub use lend::{LendAnswer, Loan, OPEN_WISHES, WISH_MILLIS, WISHES_A_DAY, WishInfo, WishState};
 pub use level::{Check, FlowCheck, FlowRules, Level, Preset, ProjectLevel, ProjectLevels};
@@ -245,6 +259,10 @@ pub use plan::{
     LOOSE_TASKS, MAX_AFTER, MAX_GOAL_TASKS, MAX_TASK_QUESTIONS, Planned, Risk, TaskAnswer,
     TaskPlace, TaskPlan, TaskQuestion,
 };
+pub use plan_use::{
+    AccountKind, AccountTold, AgentAbout, Fill, NEARLY, NoPlan, OLD_PLAN, OLD_PLAN_NOTE, PLAN_NOTE,
+    PLAN_WINDOWS, PlanUse, WindowNow, plan_of,
+};
 pub use plane::{
     AccountId, AccountInfo, PlaneAccount, PlaneCheck, PlaneId, PlaneInfo, PlaneKey, PlaneLack,
     PlanePerson, PlaneProject, PlaneSeat, PlaneState, SharedAccounts, SharedTasks,
@@ -261,6 +279,7 @@ pub use reach::{
     AWAY_FIX, CANNOT_TELL, CANNOT_TELL_FIX, IDLE_FIX, KEEP_ANDROID, KEEP_IOS, NO_PHONE,
     NO_PHONE_FIX, NearPhone, PageReach, PhoneState, PhoneSystem, Reach, ReachLine, ReachTone,
 };
+pub use record::{MONTH_MINUTES, PlaceWhy, Record, Span, Unready, WEEK_MINUTES};
 pub use refused::Refused;
 pub use reply::{Activity, AgentInfo, AgentStatus, FoundRoom, MachineInfo, Reply, Sent, Status};
 pub use request::Request;
@@ -307,6 +326,7 @@ pub use start::{
 pub use start_here::{ADD_CLAUDE, NEW_AGENT, StartLack};
 pub use start_windows::{START_WINDOWS, StartWindows};
 pub use storage::{FileLimits, Limits, Picture, Storage};
+pub use stream::{KeyAct, Pressed, StreamOf};
 pub use subagents::{
     EndedSubagent, MAX_SUBAGENT_TEXT, NamedSubagent, SUBAGENT_LINE, Subagent, SubagentAsk,
     SubagentEnd,
@@ -334,8 +354,8 @@ pub use updates::{
     UpdateNotice,
 };
 pub use used::{
-    AgentUsed, ContextUse, CostTold, MONEY_NOTE, NO_MONEY, Spending, Tokens, TurnUsed, USED_SOURCE,
-    Used, UsedFacts, dollars, short,
+    AgentSpent, AgentUsed, ContextUse, CostTold, MONEY_NOTE, NO_MONEY, Spending, Tokens, TurnUsed,
+    USED_SOURCE, Used, UsedFacts, dollars, short,
 };
 pub use verdict::{Altered, AlteredRequest, Settled, Verdict};
 pub use versions::{MachineVersion, Passage, Versions, is_same_version};

@@ -38,7 +38,7 @@ pub async fn create(
         (_, true, _) => " Nobody begins it before you move it to To do.",
         (.., Some(_)) => "",
         (.., None) if status.lead.is_none() => {
-            " This room has no lead, so give it to an agent with `murmur tasks give`."
+            " This room has no lead yet. murmur chooses one, or you give it to an agent with `murmur tasks give`."
         }
         (.., None) => " The lead gives it to an agent.",
     };

@@ -6,9 +6,7 @@ use murmur_proto::{
     Failure, MachineInfo, NewAgent as Wanted, Sender, StartAsk, StartLack, StartPlace, StartReply,
 };
 
-use super::{
-    dismiss, new_agent::NewAgent, new_agent_allow::Allow, new_agent_goes::Begun, task_fields,
-};
+use super::{new_agent::NewAgent, new_agent_allow::Allow, new_agent_goes::Begun, task_fields};
 use crate::{
     app::App,
     control, icons,
@@ -131,11 +129,6 @@ impl NewAgent {
             (Some(Starting::New(machine)), Some(StartReply::Begun { id })) => {
                 self.begun = Some(Begun::new(machine, id, None));
                 self.wish = None;
-                // Only now there is a new one, so the old one may go.
-                let old = self.leads.as_mut().and_then(|leads| leads.removes.take());
-                if let Some(old) = old {
-                    dismiss::remove(app, old, None);
-                }
             }
             (Some(Starting::Wish(_)), reply) => {
                 self.asked = Some(match reply {
@@ -152,8 +145,7 @@ impl NewAgent {
             self.window = place.usual_window.unwrap_or(true);
         }
         self.window = self.window && place.no_window.is_none();
-        // For a lead, murmur's own folder is enough.
-        if self.folder.is_none() && self.leads.is_none() {
+        if self.folder.is_none() {
             let first = place.recent.iter().find(|folder| folder.allowed);
             if let Some(first) = first {
                 self.folder = Some(first.path.clone());
@@ -163,24 +155,18 @@ impl NewAgent {
     }
 
     pub(super) fn start(&mut self, app: &mut App) {
-        let name = match &self.leads {
-            Some(_) => None,
-            None => match self.checked(app) {
-                Ok(name) => Some(name),
-                Err(_) => return,
-            },
-        };
+        let Ok(name) = self.checked(app) else { return };
         let tune = self.model.tune.clone();
         let agent = Wanted {
             folder: self.folder.clone(),
             create: self.create,
-            name,
+            name: Some(name),
             roles: self.roles.clone(),
             project: self.project.clone(),
             model: tune.model,
             effort: tune.effort,
             window: Some(self.window),
-            lead: self.leads.is_some(),
+            lead: false,
         };
         let machine = self.machine.clone();
         let ask = match &self.wish {

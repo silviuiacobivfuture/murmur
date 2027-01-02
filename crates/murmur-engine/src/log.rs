@@ -100,6 +100,7 @@ impl Engine {
         self.versions = self.store.versions()?;
         let mut agents: Agents = self.load(AGENTS)?;
         agents.resume(&self.agents);
+        agents.settle_hues();
         self.agents = agents;
         self.retention = self.load(RETENTION)?;
         self.load_releases()?;

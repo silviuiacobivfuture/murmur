@@ -33,3 +33,14 @@ pub struct Item {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub by_guest: Option<String>,
 }
+
+impl Item {
+    /// Whether this clip is the older one again. The Clipboard lists show such clips, if nothing
+    /// was copied between them, as one line with the time of the newest.
+    pub fn repeats(&self, older: &Item) -> bool {
+        matches!(self.event, Event::ClipText(_) | Event::ClipFiles(_))
+            && self.event == older.event
+            && self.machine == older.machine
+            && self.other_human == older.other_human
+    }
+}

@@ -5,7 +5,8 @@ use std::collections::BTreeSet;
 
 use murmur_core::{MachineId, NameError, Named, command_problem, is_hidden};
 use murmur_proto::{
-    AgentRef, ApprovalOf, Change, Level, MAX_PROGRAM, MAX_PROJECTS, Preset, ProjectRef, Refused,
+    AgentRef, ApprovalOf, Change, Held, Level, MAX_PROGRAM, MAX_PROJECTS, Preset, ProjectRef,
+    Refused,
 };
 
 use crate::{Engine, EngineError};
@@ -74,10 +75,6 @@ pub(crate) fn tidy(mut change: Change) -> Change {
         Change::You {
             person: Some(person),
         } => tidy(&mut person.name),
-        Change::StartLead {
-            folder: Some(folder),
-            ..
-        } => tidy(folder),
         _ => {}
     }
     change
@@ -140,10 +137,16 @@ impl Engine {
             | Change::TimedSeen { .. }
             | Change::Limit { .. }
             | Change::GoOn { .. } => self.check_bound(change),
-            // It speaks for the owner, so it is one of theirs.
-            Change::Lead { agent }
-            | Change::MoveAgent { agent, .. }
-            | Change::Include { agent, .. } => self.require_own(agent),
+            // One that still waits from before 0.9 ends with this too.
+            Change::Lead { .. } | Change::StartLead { .. } => {
+                Err(Refused::Held(Held::LeadAlways).into())
+            }
+            Change::Include { agent, .. } => self.require_own(agent),
+            Change::MoveAgent { agent, .. } => {
+                self.require_own(agent)?;
+                let address = self.address_of(agent);
+                address.map_or(Ok(()), |address| self.require_not_lead(&address))
+            }
             Change::ForGuest { agent, claude, .. } => {
                 self.require_own(agent)?;
                 // Only its machine knows which Claude has the name now.
@@ -151,9 +154,7 @@ impl Engine {
                     || self.session_named(&agent.agent).as_ref() == Some(claude);
                 is_it.then_some(()).ok_or(EngineError::RequestEnded)
             }
-            Change::StartLead { machine, .. } | Change::Leave { machine } => {
-                self.require_own_machine(*machine)
-            }
+            Change::Leave { machine } => self.require_own_machine(*machine),
             // The Human must see all of it, whoever wrote the entry.
             Change::Run {
                 machine,
@@ -292,9 +293,6 @@ impl Engine {
                     state.present() == *policy && !keeps && (policy.is_none() || all_count())
                 }
             },
-            Change::Lead { agent } => {
-                self.lead_ref().as_ref() == Some(agent) && self.lead().is_some()
-            }
             Change::Include { agent, .. } => state.counts(agent),
             Change::Work { agent, project } => state.work.get(agent) == project.as_ref(),
             Change::FirstLevel { level } => {
@@ -337,6 +335,7 @@ impl Engine {
             Change::Timed { .. }
             // The daemon keeps the one of now.
             | Change::StartModel { .. }
+            | Change::Lead { .. }
             | Change::StartLead { .. }
             | Change::MoveAgent { .. }
             | Change::Leave { .. }

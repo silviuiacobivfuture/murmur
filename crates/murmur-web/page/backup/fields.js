@@ -63,9 +63,13 @@ function bringFields(sheet) {
       areLost === false && note('This machine gets the rooms from there, with all that is newer.'),
       areLost && [note('The rooms go on here without them. Each of these machines leaves your rooms.'),
         there.machines.map((name) => backupCheck(`lost-${name}`, `${name} is lost`, named.has(name), (isLost) => (isLost ? named.add(name) : named.delete(name))))]),
+    areLost !== true && backupText(sheet, 'address', 'Address of one of your machines', {
+      hint: '100.64.0.7', help: 'Only to log in through a machine that murmur did not find. You can leave it empty.',
+      wrong: isTyped(sheet) && !throughOf(sheet.address) ? { what: 'This is no address', why: 'It looks like 100.64.0.7' } : null,
+    }),
     backupText(sheet, 'machine', 'Name of this machine', { wrong: sheet.machine.trim() ? wrongName('machine', sheet.machine) : null }),
     preview.has_password && [note('murmur makes a backup of this machine first. It gets the same password.'), backupSecret(sheet, 'password', 'Murmur password of this machine')],
-    there && areLost === false && backupSecret(sheet, 'others', 'Murmur password of the other machines'),
+    ((there && areLost === false) || isTyped(sheet)) && backupSecret(sheet, 'others', 'Murmur password of the other machines'),
   ];
 }
 

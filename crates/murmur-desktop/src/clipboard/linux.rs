@@ -1,6 +1,10 @@
 //! Uses the clipboard of Wayland where that is possible, else the one of X11.
 
-use super::{Clip, Source, wayland, wayland_order, x11_read, x11_times, x11_write};
+use std::{sync::mpsc::Receiver, time::Duration};
+
+use super::{
+    Clip, Source, wayland, wayland_order, wayland_pass, x11_pass, x11_read, x11_times, x11_write,
+};
 use crate::DesktopError;
 
 pub(super) fn read(display: Option<&str>) -> Result<Clip, DesktopError> {
@@ -71,14 +75,6 @@ impl Owner {
         x11_write::Owner::new(display).map(Self::X11)
     }
 
-    /// The next contents take the place of what is marked as well, where that is possible.
-    pub fn also_marked(&mut self) {
-        match self {
-            Self::Wayland(owner) => owner.also_marked = true,
-            Self::X11(owner) => owner.also_marked(),
-        }
-    }
-
     pub fn write(&mut self, clip: Clip) -> Result<(), DesktopError> {
         match self {
             Self::Wayland(owner) => owner.write(clip),
@@ -90,6 +86,77 @@ impl Owner {
         match self {
             Self::Wayland(owner) => owner.wait(),
             Self::X11(owner) => owner.wait(),
+        }
+    }
+}
+
+/// Something on the clipboard for a moment.
+pub(super) enum Passing {
+    /// Of a desktop that murmur cannot ask in its own way, so what was there is not put back.
+    Simple(wayland::Owner),
+    Wayland(wayland_pass::Passing),
+    X11(x11_pass::Passing),
+}
+
+impl Passing {
+    pub fn new(display: Option<&str>, and_marked: bool) -> Result<Self, DesktopError> {
+        if display.is_none() && wayland::is_possible() {
+            if let Some(passing) = wayland_pass::Passing::new(and_marked) {
+                return Ok(Self::Wayland(passing));
+            }
+            let mut owner = wayland::Owner::default();
+            owner.also_marked = and_marked;
+            return Ok(Self::Simple(owner));
+        }
+        x11_pass::Passing::new(display, and_marked).map(Self::X11)
+    }
+
+    pub fn save(&mut self) -> Result<bool, DesktopError> {
+        match self {
+            Self::Simple(_) => Ok(false),
+            Self::Wayland(passing) => passing.save().map(|()| true),
+            Self::X11(passing) => passing.save().map(|()| true),
+        }
+    }
+
+    pub fn reads(&self, by: Option<u64>) -> Option<Receiver<()>> {
+        match self {
+            Self::Simple(_) => None,
+            // Nobody can tell who it was.
+            Self::Wayland(passing) => Some(passing.reads()),
+            Self::X11(passing) => Some(passing.reads(by)),
+        }
+    }
+
+    pub fn offer(&mut self, clip: Clip) -> Result<(), DesktopError> {
+        match self {
+            Self::Simple(owner) => owner.write(clip),
+            Self::Wayland(passing) => passing.offer(clip),
+            Self::X11(passing) => passing.offer(&clip),
+        }
+    }
+
+    pub fn put_back(&mut self, seen: Option<u64>) -> Result<bool, DesktopError> {
+        match self {
+            Self::Simple(_) => Ok(false),
+            Self::Wayland(passing) => passing.put_back(seen),
+            Self::X11(passing) => passing.put_back(seen),
+        }
+    }
+
+    pub fn is_secret(&self) -> bool {
+        match self {
+            Self::Simple(_) => false,
+            Self::Wayland(passing) => passing.is_secret(),
+            Self::X11(passing) => passing.is_secret(),
+        }
+    }
+
+    pub fn wait(&self, limit: Option<Duration>) {
+        match self {
+            Self::Simple(owner) => owner.wait(),
+            Self::Wayland(passing) => passing.wait(limit),
+            Self::X11(passing) => passing.wait(limit),
         }
     }
 }

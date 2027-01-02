@@ -83,10 +83,7 @@ function messageList(who) {
     },
   },
   more && h('p', { key: 'more', class: 'earlier' }, log.failure
-    ? button('Load earlier messages', () => {
-      log.failure = null;
-      loadOlder();
-    }, { small: true, blocked: blocked() })
+    ? againOlder(`They did not load: ${clean(log.failure.message)}`)
     : faint('Loading earlier messages')),
   rows, latePart(driveScript, 'lockedRuns', who), latePart(workScript, 'whyNoSteps', who), nowLine(who));
 }
@@ -99,12 +96,18 @@ function noteFresh(who, all) {
   talk.until = all.at(-1).item.timestamp.millis;
 }
 
+const againOlder = (tip) => button('Load earlier messages', () => {
+  log.failure = null;
+  loadOlder();
+}, { small: true, tip, blocked: blocked() });
+
 function noMessages(who) {
   if (!log.loaded) return waitFor('Loading messages');
   if (hasOlder() && !log.failure) {
     loadOlder();
     return waitFor('Looking for earlier messages');
   }
+  if (hasOlder()) return block({}, failureLines(log.failure), h('div', { class: 'line' }, againOlder()));
   return empty('CHAT_TEXT', `No messages with ${isGroup(who) ? plural(inGroup(who).length, 'agent', 'agents') : nameIn(who)} yet`, whyNobody(who)
     ? 'You can write to it once an agent is in it.'
     : "Write below. Your own messages are delivered without approval, unless the agent's policy is Inbox or Block.");

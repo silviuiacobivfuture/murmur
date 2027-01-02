@@ -9,8 +9,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     AccountId, AgentRef, Author, Ends, EntryId, Failure, Finisher, HumanId, Level, LimitKind,
-    LimitOf, PaceRule, PlaneId, PlanePerson, ProjectRef, Request, Scope, StartAsk, TYPED_MILLIS,
-    Tune, WorkLimits, WorkPhase, room::is_false,
+    LimitOf, PaceRule, PlaneId, PlanePerson, ProjectRef, Request, Scope, TYPED_MILLIS, Tune,
+    WorkLimits, WorkPhase, room::is_false,
 };
 
 /// Open requests of one agent, and in a room.
@@ -44,6 +44,8 @@ pub enum Change<A = AgentRef, M = MachineId> {
         of: ApprovalOf<A, M>,
         policy: Option<Policy>,
     },
+    /// Until 0.8. It is only read, in old entries, as the next one. Nobody chooses a lead
+    /// any more.
     Lead {
         agent: A,
     },
@@ -338,12 +340,6 @@ impl Request {
                     Scope::Agent(agent) => ApprovalOf::Agent(agent),
                 },
                 policy,
-            },
-            Self::SetLead { agent } => Change::Lead { agent },
-            Self::StartLead { machine, folder } => Change::StartLead { machine, folder },
-            Self::Start(StartAsk::New { machine, agent }) if agent.lead => Change::StartLead {
-                machine,
-                folder: agent.folder,
             },
             _ => return None,
         })

@@ -53,7 +53,7 @@ const answers = {
     result: 'settings', control: 'no', starts: 'no', ssh: 'no', popups: 'simple', fast_sending: false, update_check: true, always_ask: false, rooms: [], phones: [], nets: null, page: null,
     storage: { limits: {}, received: 0, files: { space: 1, automatic: 1 } },
     local: {
-      cursor: 'files', terminal: null, at_login: null, keys: { desktop: 'i3', installed: true, loaded: true, keys: [], problem: null, second: true },
+      cursor: 'files', terminal: null, at_login: null, keys: { desktop: 'i3', installed: true, loaded: true, keys: [], problem: null },
       screen: { settings: { style: 'system', progress: true, boxes: { spot: 'top_right', monitor: 'pointer', edge: 24 }, files: { spot: 'bottom_right', monitor: 'pointer', edge: 24 } } },
     },
   }),
@@ -142,7 +142,7 @@ shown.stopped = talk();
 
 // Those of the page alone.
 for (const [screen, ...texts] of [
-  ['room', 'Overview', 'What it is for', 'Agents: api on desk, web on desk, texts on laptop'], ['home', 'Inbox', 'From murmur', 'It needs a lead.', '2 messages wait for it'], ['agent', 'Project of api@desk: SHOP', 'Set for the room.'],
+  ['room', 'Overview', 'What it is for', 'Agents: api on desk, web on desk, texts on laptop'], ['home', 'Inbox', 'From murmur', 'It needs a lead, which murmur chooses.', '2 messages wait for it'], ['agent', 'Project of api@desk: SHOP', 'Set for the room.'],
 ]) for (const one of texts) assert.ok(shown[screen].includes(one), `${screen} | ${one} in ${shown[screen]}`);
 
 const LIST = process.env.SHOWN || '../murmur-window/tests/shown.txt';

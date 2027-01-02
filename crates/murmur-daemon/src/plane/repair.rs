@@ -16,7 +16,19 @@ const REPAIRS: u32 = 3;
 /// Another machine gave the task just now, and its entry is on the way.
 const ON_THE_WAY: Duration = Duration::from_secs(2 * 60);
 
+/// The same with one account. Then it is mostly the Human who set it, and who waits.
+const SOON: Duration = Duration::from_secs(30);
+
 impl Desk {
+    fn on_the_way(&self, orders: &Orders) -> Duration {
+        match self.known.is_one() {
+            false => ON_THE_WAY,
+            // Nobody else writes, so it was the Human.
+            true if orders.others.is_empty() => Duration::ZERO,
+            true => SOON,
+        }
+    }
+
     /// Puts one label right, if one is wrong: whoever works on a task by the log has
     /// theirs there, and nobody else. One that somebody set is a wish, and is only
     /// taken away once that is stored: it is nowhere else.
@@ -53,7 +65,7 @@ impl Desk {
                 let by_us = item.updated_by.is_some() && item.updated_by == self.known.account;
                 if by_us && self.mine.get(&item.id) != Some(&item.updated.micros()) {
                     let since = *self.strange.entry(item.id).or_insert(now);
-                    if now.duration_since(since) < ON_THE_WAY {
+                    if now.duration_since(since) < self.on_the_way(orders) {
                         continue;
                     }
                 }

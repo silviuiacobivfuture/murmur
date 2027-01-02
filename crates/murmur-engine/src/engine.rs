@@ -43,7 +43,7 @@ use crate::{
 pub(crate) const AGENTS: &str = "agents";
 pub(crate) const RETENTION: &str = "retention";
 pub(crate) const MARKS: &str = "read_answers";
-pub(crate) const MAX_TEXT: usize = 512 * 1024;
+pub const MAX_TEXT: usize = 512 * 1024;
 /// Files in one message or clip.
 pub const MAX_FILES: usize = 256;
 
@@ -129,7 +129,8 @@ impl Engine {
         version: Option<&str>,
     ) -> Result<Self, EngineError> {
         let versions = store.versions()?;
-        let agents = load(&store, AGENTS)?;
+        let mut agents: Agents = load(&store, AGENTS)?;
+        agents.settle_hues();
         let retention = load(&store, RETENTION)?;
         // Damage here only shows answers again.
         let marks = load(&store, MARKS).unwrap_or_default();

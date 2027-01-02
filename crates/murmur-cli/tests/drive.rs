@@ -25,6 +25,7 @@ fn command(name: &str, usable: Usable) -> AgentCommand {
         about: format!("About {name}"),
         source: CommandSource::BuiltIn,
         usable,
+        screen: None,
     }
 }
 
@@ -212,4 +213,121 @@ async fn the_room_and_the_router_have_a_model_too() {
     assert_eq!(world.run(&line, router).await, 0, "{}", world.err.text());
     let wanted = Request::Route(RouteAsk::Tune { tune: opus });
     assert_eq!(world.changes(), [wanted]);
+}
+
+/// Asks first, then begins, and it is done at the first look.
+fn fresh_agent(request: &Request) -> Reply {
+    let Request::Drive(ask) = request else {
+        return Reply::Done;
+    };
+    Reply::Drive(match ask {
+        DriveAsk::Fresh { fresh, .. } if !fresh.sure => DriveReply::Asks {
+            lines: vec!["It keeps its name.".into()],
+            password: false,
+        },
+        DriveAsk::Look { .. } => {
+            let done = RunState::Done {
+                text: "The agent is in a new conversation.".into(),
+                is_cut: false,
+                at: 6,
+            };
+            let mut state = state(DriveWay::Live, Some(done));
+            state.used = Some(Box::new(murmur_proto::AgentSpent::default()));
+            state.about = Some(Box::new(murmur_proto::AgentAbout {
+                folder: "/w/shop".into(),
+                version: "2.1.358".into(),
+                ..murmur_proto::AgentAbout::default()
+            }));
+            DriveReply::State(Box::new(state))
+        }
+        _ => DriveReply::Began { id: "r1".into() },
+    })
+}
+
+fn fresh(words: &str, sure: bool) -> Request {
+    Request::Drive(DriveAsk::Fresh {
+        agent: API.parse().unwrap(),
+        fresh: murmur_proto::FreshAsk {
+            conversation: "ab12".into(),
+            words: words.into(),
+            sure,
+        },
+    })
+}
+
+#[tokio::test]
+async fn a_new_conversation_needs_a_yes_however_it_is_asked_for() {
+    for line in [
+        vec!["agents", "clear", API, "go", "on"],
+        vec!["agents", "run", API, "/clear", "go", "on"],
+        vec!["agents", "run", API, "/new go on"],
+    ] {
+        let mut world = World::new();
+        world.person(&["n"]);
+        assert_ne!(world.run(&line, fresh_agent).await, 0, "{line:?}");
+        assert_eq!(world.changes(), [fresh("go on", false)]);
+        assert!(world.err.text().contains("It keeps its name."));
+        let mut world = World::new();
+        world.person(&["y"]);
+        assert_eq!(world.run(&line, fresh_agent).await, 0, "{line:?}");
+        assert_eq!(
+            world.changes(),
+            [fresh("go on", false), fresh("go on", true)]
+        );
+        assert!(world.out.text().contains("in a new conversation"));
+    }
+    let mut world = World::new();
+    let line = ["agents", "clear", API, "--yes"];
+    assert_eq!(world.run(&line, fresh_agent).await, 0);
+    assert_eq!(world.changes(), [fresh("", true)]);
+}
+
+#[tokio::test]
+async fn usage_and_status_are_one_panel() {
+    for (line, first, second) in [
+        (vec!["agents", "usage", API], "Context", "Folder"),
+        (vec!["agents", "status", API], "Folder", "Context"),
+        (vec!["agents", "run", API, "/usage"], "Context", "Folder"),
+        (vec!["agents", "run", API, "/status"], "Folder", "Context"),
+    ] {
+        let mut world = World::new();
+        assert_eq!(world.run(&line, fresh_agent).await, 0, "{line:?}");
+        let shown = world.out.text();
+        let at = |word: &str| {
+            shown
+                .find(word)
+                .unwrap_or_else(|| panic!("{word}: {shown}"))
+        };
+        assert!(at(first) < at(second), "{shown}");
+        assert!(shown.contains("2.1.358") && shown.contains("/w/shop"));
+        // A panel runs nothing in the agent.
+        assert!(world.changes().is_empty());
+    }
+}
+
+#[tokio::test]
+async fn a_smaller_context_is_a_command_with_words() {
+    let mut world = World::new();
+    let line = ["agents", "compact", API, "keep", "the", "API"];
+    assert_eq!(world.run(&line, fresh_agent).await, 0);
+    let run = Request::Drive(DriveAsk::Run {
+        agent: API.parse().unwrap(),
+        run: RunAsk {
+            command: "compact".into(),
+            words: "keep the API".into(),
+            conversation: "ab12".into(),
+        },
+    });
+    assert_eq!(world.changes(), [run]);
+}
+
+#[tokio::test]
+async fn an_agent_cannot_begin_a_conversation() {
+    for act in ["clear", "compact", "usage", "status"] {
+        let mut world = World::new();
+        world.env.inside_claude = true;
+        let line = ["agents", act, API];
+        assert_ne!(world.run(&line, fresh_agent).await, 0, "{act}");
+        assert!(world.changes().is_empty(), "{act}");
+    }
 }

@@ -10,8 +10,8 @@ use std::{
 
 use murmur_core::Label;
 use murmur_proto::{
-    Failure, PlaneAsk, ProjectInfo, Reply, Request, RoomAsk, Sender, ShownNotes, Task, TaskAsk,
-    TaskInfo, TaskState,
+    Failure, PlaneAsk, ProjectInfo, Proposal, Reply, Request, RoomAsk, Sender, ShownNotes, Task,
+    TaskAsk, TaskInfo, TaskState,
 };
 
 pub use self::marks::{Marked, Why, marked, marks, refusal, why_risky};
@@ -124,8 +124,10 @@ pub struct Board {
     pub marked: Option<String>,
     pub listed: Listed,
     pub closed: Option<Closed>,
+    /// The proposals that have an answer. They come with the closed tasks.
+    pub answered: Vec<Proposal>,
     /// The proposal that is being refused, and why.
-    pub refusing: Option<(String, String)>,
+    pub noted: Option<(String, String)>,
     pub lead_notes: Option<Result<Vec<ShownNotes>, Failure>>,
     /// The task that is open.
     pub key: Option<String>,
@@ -308,6 +310,8 @@ impl App {
             (Asked::LeadNotes, Ok(_)) => {}
             (Asked::LeadNotes, Err(failure)) => board.lead_notes = Some(Err(failure)),
             (Asked::Closed, Ok(Reply::Tasks(list))) => {
+                let answered = list.proposals.into_iter();
+                board.answered = answered.filter(|one| one.answer.is_some()).collect();
                 let closed = list.tasks.into_iter().filter(|task| !task.state.is_open());
                 board.closed = Some((closed.collect(), list.problem));
             }

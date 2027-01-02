@@ -155,7 +155,8 @@ fn list(app: &mut App, ui: &mut Ui, status: &Status, project: Option<&str>) {
     }
     let has_overview = project.is_none() && app.board.listed == Listed::Open;
     let proposes = app.board.listed == Listed::Open && task_proposals::any(status, project);
-    if listed.is_empty() && !has_overview && !proposes {
+    let answers = app.board.listed == Listed::Closed && !app.board.answered.is_empty();
+    if listed.is_empty() && !has_overview && !proposes && !answers {
         return no_tasks::none(app, ui, true, status.tasks.len());
     }
     kit::column(ui, "tasks", theme::WIDEST, |ui| {
@@ -165,6 +166,9 @@ fn list(app: &mut App, ui: &mut Ui, status: &Status, project: Option<&str>) {
         }
         if proposes {
             task_proposals::show(app, ui, status, project);
+        }
+        if answers {
+            task_proposals::answered(app, ui, project);
         }
         if listed.is_empty() {
             no_tasks::none(app, ui, true, 0);
@@ -220,6 +224,12 @@ fn filters(app: &mut App, ui: &mut Ui, tasks: &[TaskInfo], is_project: bool) {
             if app.board.listed == Listed::Closed {
                 app.read_closed();
             }
+        }
+        if ui
+            .add(Button::new("Who did what").icon(icons::CLOCK))
+            .clicked()
+        {
+            app.open_who_did_what();
         }
         if !is_project {
             kit::right(ui, |ui| age(app, ui));

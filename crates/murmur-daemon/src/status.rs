@@ -131,6 +131,9 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
             page: Some(served),
             page_url,
             leading: start::leading(house, hub, active),
+            lead_change: engine.lead_change(),
+            lead_place: engine.lead_place(),
+            lead_asks: start::lead_asks(hub, engine),
             tells_starts: hub.fleet.starts.is_untold(engine),
             ..Roles::default()
         };

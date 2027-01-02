@@ -6,6 +6,7 @@
 
 pub(crate) mod check;
 pub(crate) mod comments;
+pub(crate) mod history;
 pub(crate) mod items;
 pub(crate) mod labels;
 pub(crate) mod links;

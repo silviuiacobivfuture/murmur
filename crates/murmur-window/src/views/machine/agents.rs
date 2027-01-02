@@ -103,7 +103,7 @@ fn more(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
         }
         let start = Button::new(NEW_AGENT).icon(icons::PLUS);
         if ui.add(start.blocked(blocked.or(away.as_deref()))).clicked() {
-            app.new_agent_on(Some(machine.name.clone()), None);
+            app.new_agent_on(Some(machine.name.clone()));
         }
         let add = Button::new("Add Claude sessions").icon(icons::ROBOT);
         if ui.add(add.blocked(blocked.or(away.as_deref()))).clicked() {

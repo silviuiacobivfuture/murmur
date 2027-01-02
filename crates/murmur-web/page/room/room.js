@@ -32,7 +32,7 @@ function roomPage() {
 }
 
 const LACKS = {
-  lead: 'It needs a lead, which splits up the work and gives it out.',
+  lead: 'It has no lead yet. murmur chooses one by itself.',
   worker: 'It needs a worker, which does the tasks. The lead does not count as one.',
 };
 const addAgents = () => button('Add agents', () => openRooms('membersEdit'), { icon: 'ROBOT', blocked: blocked() });
@@ -57,7 +57,7 @@ function statePart() {
     lacks.length > 0 && Object.keys(LACKS).filter((what) => lacks.includes(what)).map((what) => note(LACKS[what])),
     lacks.length > 0 && note('Until then the lead gives out no tasks. You still can.'),
     stateLine('Lead', [lead ? agentName(at(lead), { kind: 'strong', full: true }) : faint('Nobody'), seen && badge(seen.icon, seen.word, seen.tone), mark && humanBadge(mark.machine)],
-      lead ? chooseLead('Change', 'Change the lead') : chooseLead('Choose the lead', 'Choose the lead')),
+      leadsTo('leads', 'Show why it leads')),
     stateLine('Agents', word(count ? plural(count, 'agent', 'agents') : 'None yet'), addAgents()),
     stateLine('Machines', word(onlineOf({ machines: machines().length, online: machines().filter(({ online }) => online).length })), leadsTo('machines', 'Show the machines and phones')),
     pinLines(state.status.pin_set),
@@ -103,7 +103,6 @@ function chooseAgent(id, text, name, except, choose, why) {
   const options = roomNow().agents.map(({ agent }) => at(agent)).filter((who) => who !== except).map((who) => [who, titleOf(who), who]);
   return options.length > 0 && menuButton(id, name, text, options, null, choose, why);
 }
-const chooseLead = (text, name) => chooseAgent('room-lead', text, name, state.status.lead && at(state.status.lead), (who) => act({ kind: 'lead', path: 'lead', agent: who, body: { agent: address(who) } }), guest());
 const chooseWorker = () => chooseAgent('room-worker', 'Choose a worker', 'Choose a worker', state.status.lead && at(state.status.lead), (who) => setRoles(who, [...workOf(who).roles, 'worker']));
 
 function agentsPart() {

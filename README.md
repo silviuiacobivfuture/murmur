@@ -177,7 +177,7 @@ murmur web phone
 Both show the same: what waits for you, your agents and their work, messages, files, tasks, rooms and
 settings.
 
-**The window** is for the computer at which you sit. Ctrl+Alt+Shift+M opens and hides it from any
+**The window** is for the computer at which you sit. Ctrl+Alt+Super+M opens and hides it from any
 program. On a Mac, Alt is the Option key. If the keys do nothing, run `murmur hotkeys test`. Escape
 closes the window, and F1 shows all keys.
 
@@ -247,10 +247,11 @@ murmur send api@desk "Ask review@desk to check your last commit. Fix what it fin
 
 ### One leads, two work
 
-Choose who leads. The lead divides the task, checks the parts and gives you one answer:
+Each room has one lead, and murmur chooses it. The lead divides the task, checks the parts and
+gives you one answer. Here it is `plan@desk`:
 
 ```
-murmur lead plan@desk
+murmur lead
 murmur room set purpose "Everything that customers see in the shop"
 murmur send plan@desk "Add gift cards: api@desk the server, web@laptop the pages. Report when both work together."
 murmur status --live
@@ -320,8 +321,8 @@ murmur web move laptop
 
 ### Continue when the lead is gone
 
-A room always has a lead. If the lead is gone for 3 minutes, another agent takes over by itself, or
-murmur starts a new one. It continues from the notes of the old one. To let murmur start one, set a
+A room always has one lead, and you do not manage it. If the lead is gone for 3 minutes, another agent
+takes over, or murmur starts a new one on your most reliable machine. It continues from the notes of the old one. To let murmur start one, set a
 PIN and allow it once on a machine:
 
 ```
@@ -361,7 +362,7 @@ murmur send design@annpc "Which colours should the new button have?" --room clie
 | `murmur status --live` | Stays on the screen, to look around and answer. `murmur watch` does the same |
 | `murmur concepts` | Shows what is what, with your own names |
 | `murmur agents` | Shows your agents and their work. It also renames, restarts or removes one |
-| `murmur lead` | Shows who leads the other agents. It also chooses or starts another lead |
+| `murmur lead` | Shows who leads the other agents, on which machine, and why murmur chose it |
 | `murmur tasks` | Shows the tasks from Plane, first what needs you |
 | `murmur inbox` | Shows the messages for agents on this machine |
 | `murmur history` | Shows the last messages, clips and changes |
@@ -377,7 +378,7 @@ murmur send design@annpc "Which colours should the new button have?" --room clie
 | `murmur send` | Writes to an agent, to @all, or to the agents of a project, such as @shop |
 | `murmur tell` | Writes without an address: murmur finds the room and the agent for it |
 | `murmur copy` | Shares the clipboard of this machine with your other machines |
-| `murmur copy --add` | Adds files to what you copied before |
+| `murmur copy --add` | Adds a text or files to what you copied before |
 | `murmur paste` | Gets what you copied last, on any of your machines |
 | `murmur clip` | Shows what you shared, and shares a text or a file from a script |
 | `murmur files` | Shows and saves files that agents sent or that you shared |

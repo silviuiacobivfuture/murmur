@@ -306,7 +306,7 @@ impl Daemon {
     pub async fn search(
         &mut self,
         limit: usize,
-        keep: impl Fn(&Item) -> bool,
+        mut keep: impl FnMut(&Item) -> bool,
     ) -> Result<Found, CliError> {
         let mut items = Vec::new();
         let mut before = None;

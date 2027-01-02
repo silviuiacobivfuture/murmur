@@ -1,10 +1,13 @@
 //! The machines of the room at a glance: whether each is there, how busy it is and what
 //! needs a look. Each opens its page, where all that can be done with it is.
 
+mod leaving;
+
 use eframe::egui::{Align, CornerRadius, Id, Layout, Sense, Ui, vec2};
 use murmur_core::{Label as Name, MachineId};
 use murmur_proto::{Area, MachineInfo, Request, Status, Update, Warning, WarningKind};
 
+use self::leaving::{joins_again, remove_machine};
 use super::{fleet, home, offer, overview::ALONE, told, updates};
 use crate::{
     action::Action,
@@ -149,6 +152,7 @@ fn warning(warning: &Warning) -> String {
         WarningKind::TooHot if warning.about.is_empty() => "Too hot".into(),
         WarningKind::TooHot => format!("{} too hot", text::one_line(&warning.about, 30)),
         WarningKind::MemoryShort => "Little memory left".into(),
+        WarningKind::NoNotices => "Cannot show notifications".into(),
         WarningKind::Other => "Needs a look".into(),
     }
 }
@@ -373,28 +377,6 @@ pub fn dismiss(machine: &MachineInfo, agent: &Name) -> Confirm {
         Request::DismissAgent {
             agent: address,
             next: None,
-        },
-    )
-}
-
-fn joins_again(machine: &MachineInfo) -> &'static str {
-    match machine.is_foreign {
-        true => "It can join again with an invitation.",
-        false => "It can join again with your murmur password.",
-    }
-}
-
-fn remove_machine(machine: &MachineInfo) -> Confirm {
-    Confirm::act(
-        format!("Remove {} from the room?", machine.name),
-        format!(
-            "This cannot be undone. {} It keeps what it already received, but gets nothing new.",
-            joins_again(machine)
-        ),
-        "Remove machine",
-        Action::RemoveMachine(machine.name.clone()),
-        Request::RemoveMachine {
-            machine: machine.name.clone(),
         },
     )
 }

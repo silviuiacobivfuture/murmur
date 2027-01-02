@@ -1,5 +1,6 @@
 //! Claude instances on this machine that joined the room.
 
+mod hues;
 mod naming;
 
 use std::{
@@ -11,7 +12,7 @@ use murmur_core::{Label, Policy};
 use murmur_proto::{AgentInfo, AgentStatus, EndedSubagent, EntryId, Subagent};
 use serde::{Deserialize, Serialize};
 
-use self::naming::usable;
+use self::{hues::Hues, naming::usable};
 use crate::EngineError;
 
 const RATE_WINDOW_MILLIS: u64 = 60_000;
@@ -59,6 +60,9 @@ pub(crate) struct Agent {
     /// When it joined the room. 0 if an older version did not note it.
     #[serde(default)]
     joined: u64,
+    /// The number of its colour, which it keeps as long as it is here.
+    #[serde(default)]
+    pub(crate) hue: Option<u8>,
     #[serde(skip, default = "offline")]
     pub(crate) status: AgentStatus,
     #[serde(skip)]
@@ -149,6 +153,8 @@ pub(crate) struct Agents {
     /// coming back must not be a way round a setting.
     #[serde(default)]
     strict: BTreeMap<String, Policy>,
+    #[serde(default)]
+    hues: Hues,
     /// This is the group of the Human's machines, so who leads is the router.
     #[serde(default)]
     pub(crate) routes: bool,
@@ -186,6 +192,7 @@ impl Agents {
                 folder: String::new(),
                 enabled: now,
                 joined: now,
+                hue: None,
                 status: AgentStatus::Offline,
                 activity: String::new(),
                 since: now,
@@ -210,14 +217,17 @@ impl Agents {
             agent.named_at_start = true;
         }
         self.take_name(session);
+        self.settle_hues();
         Ok(())
     }
 
     /// Takes over what is not stored from `before`.
     pub(crate) fn resume(&mut self, before: &Self) {
         self.routes |= before.routes;
+        self.hues.clone_from(&before.hues);
         for (session, agent) in &mut self.by_session {
             if let Some(before) = before.by_session.get(session) {
+                agent.hue = agent.hue.or(before.hue);
                 agent.status = before.status;
                 agent.activity.clone_from(&before.activity);
                 agent.since = before.since;
@@ -247,13 +257,44 @@ impl Agents {
 
     /// `strictest`: what counted for messages to it.
     pub(crate) fn disable(&mut self, session: &str, strictest: Option<Policy>) {
-        self.by_session.remove(session);
+        if let Some(hue) = self.by_session.remove(session).and_then(|agent| agent.hue) {
+            self.hues.let_go(hue);
+        }
         if let Some(policy) = strictest {
             if self.strict.len() >= MAX_AGENTS {
                 self.strict.pop_first();
             }
             self.strict.insert(session.to_owned(), policy);
         }
+    }
+
+    /// The same agent in another Claude session. What belonged to the conversation before
+    /// does not come along.
+    pub(crate) fn carry(&mut self, from: &str, to: &str, now: u64) -> Result<(), EngineError> {
+        if from == to || self.by_session.contains_key(to) {
+            return Err(EngineError::Internal);
+        }
+        let mut agent = self
+            .by_session
+            .remove(from)
+            .ok_or(EngineError::NotEnabled)?;
+        agent.set_status(AgentStatus::Idle, now);
+        agent.set_activity("");
+        agent.hops = 0;
+        agent.answering = None;
+        agent.answered = false;
+        agent.subagents.clear();
+        agent.ended.clear();
+        self.by_session.insert(to.to_owned(), agent);
+        if let Some(policy) = self.strict.remove(from) {
+            self.strict.insert(to.to_owned(), policy);
+        }
+        if let Some((_, session)) = &mut self.reserved
+            && session == from
+        {
+            to.clone_into(session);
+        }
+        Ok(())
     }
 
     /// The setting that an agent had when it left, if it is stricter than what
@@ -319,8 +360,7 @@ impl Agents {
                 folder: agent.folder.clone(),
                 activity: agent.activity.clone(),
                 since: agent.since,
-                joined: agent.joined,
-                hue: None,
+                hue: agent.hue,
             })
             .collect();
         list.sort_by(|a, b| a.name.cmp(&b.name));
@@ -329,38 +369,4 @@ impl Agents {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn names_come_from_folders_and_never_clash() {
-        let mut agents = Agents::default();
-        let mut enable = |session: &str, folder: &str| {
-            let folder = Path::new(folder);
-            agents
-                .enable(session, None, None, folder, false, 0)
-                .unwrap();
-            agents.session(session).unwrap().name.to_string()
-        };
-        assert_eq!(enable("1", "/src/My App"), "my-app");
-        assert_eq!(enable("2", "/other/my_app"), "my-app-2");
-        assert_eq!(enable("3", "/"), "agent");
-        assert_eq!(enable("4", "/日本"), "agent-2");
-        assert_eq!(enable("1", "/src/My App"), "my-app");
-        assert_eq!(enable("5", "/src/lead"), "agent-3");
-        assert_eq!(enable("6", "/Orchestrator"), "agent-4");
-        assert_eq!(enable("7", "/leader"), "leader");
-    }
-
-    #[test]
-    fn activity_is_one_short_printable_line() {
-        let mut agents = Agents::default();
-        agents
-            .enable("1", None, None, Path::new("/x"), false, 0)
-            .unwrap();
-        let agent = agents.session("1").unwrap();
-        agent.set_activity(&format!("\n  \u{1b}[31mFixing {}\nmore", "é".repeat(500)));
-        assert!(agent.activity.starts_with("[31mFixing"));
-        assert_eq!(agent.activity.chars().count(), ACTIVITY_CHARS);
-    }
-}
+mod tests;

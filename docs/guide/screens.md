@@ -13,7 +13,7 @@ when you are away.
 murmur ui
 ```
 
-This opens the window, on macOS, Windows and Linux. Ctrl+Alt+Shift+M opens it from any program, and
+This opens the window, on macOS, Windows and Linux. Ctrl+Alt+Super+M opens it from any program, and
 hides it again. On a Mac, Alt is the Option key. If the keys do nothing, run
 `murmur hotkeys install`.
 
@@ -142,7 +142,7 @@ Each request in the Inbox has a small picture, so you see what it is before you 
 | A shield | A task needs your yes before it starts |
 | A box with a tick | A task is ready, and you finish it |
 | A cross | Plane did not take a change |
-| A crown or a circle of arrows | The lead is away, or murmur has different versions |
+| A crown or a circle of arrows | murmur needs you to start a lead, or murmur has different versions |
 | A clipboard | A proposal for a text |
 | A person | Somebody asks for one of your agents, or to come into a room |
 
@@ -152,7 +152,7 @@ Red pictures need the most care. The words beside the picture say the same.
 
 The sign beside a name tells you whose an agent is. The colour tells you which agent it is. Each
 agent has one of 8 colours on its name, its sign and the edge of its messages. Its colour is the
-same on all machines and on your phone. With more than 8 agents in a room, some have the same colour.
+same on all machines and on your phone. It keeps it as long as it is in the room. With more than 8 agents in a room, some have the same colour.
 
 The signs are the same everywhere: in Chats, in messages, in the Inbox and in the work of an agent.
 The help (F1) shows them too.
@@ -236,8 +236,10 @@ another, and Enter opens the marked one.
 
 1. Drag the agent. On a phone, hold it for a moment first. Your rooms then come up at the bottom.
 2. Drop it on a room. To leave the agent where it is, drop it anywhere else or press Escape.
-3. Read what changes: its lead role, its task, open messages, roles and project, and who can reach it.
+3. Read what changes: its task, open messages, roles and project, and who can reach it.
 4. Press "Move". Nothing happens before that.
+
+The lead cannot move, as a room always has one. The screen says that, and what you can do.
 
 You can also press `m`, or choose "Move to a room" in the menu of an agent, see above. The list then
 has all your rooms, also those that this machine does not serve yet. If you choose one of these, type
@@ -458,19 +460,15 @@ In a browser, Ctrl+L, Ctrl+R and Ctrl+D belong to the browser. The page does not
 
 Tasks are off until you connect Plane, a program for projects that you or your company runs. Open
 "Tasks" and press "Connect Plane". You find the same in Settings, "Tasks and Plane".
-Five steps lead you through it, with buttons that open the correct page of your Plane:
+Three steps lead you through it:
 
-1. Choose between an account for murmur and your own account. An account for murmur is better. You
-   see in Plane what your agents did, and its key opens only the projects that you choose.
-2. Paste the address of any page of your projects.
-3. Make the account, and add it only to the projects for your agents. If you sign in to Plane with
-   Gitea, GitHub, Google or a company login, murmur needs a user there first.
-4. Make a key with that account, and paste it. murmur never shows it again. All your machines
-   get it from there.
-5. Look at what murmur found, and connect. murmur warns you if the key is from your own account. It
-   also warns you if the key opens projects that agents do not need.
+1. Paste the address of any page of your projects.
+2. Make a key with your own account, and paste it. A button opens the correct page of your Plane.
+   murmur never shows the key again. All your machines get it from there.
+3. Look at what murmur found, and connect. If the account is yours, murmur knows who you are in
+   Plane. If not, it asks you.
 
-murmur sends nothing before the fourth step. After you connect:
+murmur sends nothing before the second step. After you connect:
 
 1. Open the room and turn on "Work on tasks".
 2. Open each agent, and choose its project under "Its settings".

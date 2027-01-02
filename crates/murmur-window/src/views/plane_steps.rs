@@ -1,21 +1,20 @@
 //! What each step of connecting Plane shows and asks for.
 
 use eframe::egui::{
-    Align, Key, Label, Layout, OpenUrl, RichText, TextEdit, Ui, Vec2, text::LayoutJob, vec2,
+    Align, Key, Label, Layout, OpenUrl, RichText, TextEdit, Ui, Vec2, text::LayoutJob,
 };
 use murmur_proto::PlaneCheck;
 
 use super::{
-    plane::{ask, is_own, sentence},
+    plane::{ask, sentence},
     plane_accounts, plane_now,
-    task::outside,
 };
 use crate::{
     app::App,
     herdr::look,
     icons,
     kit::{self, Button, Checked, Select},
-    setup::{self, Wish},
+    setup::{self, KEY_STEP, Wish},
     text::{one_line, plural},
     theme::{self, Palette, Tone},
 };
@@ -26,71 +25,6 @@ const SENT: &str = "A task’s title, text and state, the names of your agents w
                     machines, and what they say about the result.";
 const NOT_SENT: &str = "Messages, questions and what agents do, files, and the names of your \
                         machines, folders and rooms.";
-
-/// Words that wrap beside a sign.
-fn sign(ui: &mut Ui, mark: &str, words: &str) {
-    ui.horizontal_top(|ui| {
-        ui.spacing_mut().item_spacing.x = 0.0;
-        ui.allocate_ui_with_layout(Vec2::new(18.0, 20.0), Layout::top_down(Align::Min), |ui| {
-            ui.set_width(18.0);
-            kit::text(ui, mark, theme::bold(theme::BODY), None);
-        });
-        kit::note(ui, words);
-    });
-}
-
-pub fn why(ui: &mut Ui) {
-    let all = ui.available_width();
-    let beside = all >= 540.0;
-    let own = |ui: &mut Ui| {
-        ui.horizontal_wrapped(|ui| {
-            kit::text(
-                ui,
-                "An account only for murmur",
-                theme::bold(theme::BODY),
-                None,
-            );
-            kit::badge(ui, icons::CHECK, "Better", Tone::Good);
-        });
-        sign(
-            ui,
-            "+",
-            "In Plane you see what your agents did, and what you did.",
-        );
-        sign(ui, "+", "Its key opens only the projects that you choose.");
-        sign(
-            ui,
-            "–",
-            "You make it once. It counts as one more user of your Plane.",
-        );
-    };
-    let yours = |ui: &mut Ui| {
-        kit::line(ui, 22.0, |ui| {
-            kit::text(ui, "Your own account", theme::bold(theme::BODY), None);
-        });
-        sign(ui, "+", "Nothing to set up.");
-        sign(ui, "–", "What agents do looks as if you did it.");
-        let words = "Whoever has the key can do all that you can, in every project.";
-        sign(ui, "–", words);
-    };
-    if !beside {
-        kit::block(ui, own);
-        kit::block(ui, yours);
-        return;
-    }
-    ui.horizontal_top(|ui| {
-        ui.spacing_mut().item_spacing.x = 32.0;
-        let width = (all - 32.0) / 2.0;
-        for one in [&own as &dyn Fn(&mut Ui), &yours] {
-            let down = Layout::top_down(Align::Min);
-            ui.allocate_ui_with_layout(vec2(width, 0.0), down, |ui| {
-                ui.set_width(width);
-                ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
-                one(ui);
-            });
-        }
-    });
-}
 
 pub fn place_field(app: &mut App, ui: &mut Ui) {
     let setup = &mut app.board.setup;
@@ -108,7 +42,7 @@ pub fn place_field(app: &mut App, ui: &mut Ui) {
     }
     let entered = field.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter));
     if entered && setup::read(&setup.typed).is_ok() {
-        setup.go(2);
+        setup.go(KEY_STEP);
     }
 }
 
@@ -132,36 +66,6 @@ fn to_do(ui: &mut Ui, number: usize, title: &str, words: &str, below: impl FnOnc
     });
 }
 
-pub fn account(app: &App, ui: &mut Ui) {
-    let Ok((address, workspace)) = setup::read(&app.board.setup.typed) else {
-        return;
-    };
-    let page = |name: &str| setup::page(&address, &format!("{workspace}/settings/{name}"));
-    to_do(
-        ui,
-        1,
-        "Invite it to Plane",
-        "Press “Add member”. Give an e-mail address that is not your own, and the role Member.",
-        |ui| outside(ui, "Open the members", &page("members")),
-    );
-    to_do(
-        ui,
-        2,
-        "Do you sign in with Gitea, GitHub, Google or a company login?",
-        "Then murmur needs a user there first, with that e-mail address. Sign in to Plane with \
-         it once, best in a private window.",
-        |_| {},
-    );
-    to_do(
-        ui,
-        3,
-        "Add it to the projects for your agents",
-        "Open the project and choose “Members”. Add the account as Member. Leave it out of all \
-         other projects.",
-        |ui| outside(ui, "Open the projects", &page("projects")),
-    );
-}
-
 pub fn key(app: &mut App, ui: &mut Ui) {
     let Ok((address, _)) = setup::read(&app.board.setup.typed) else {
         return;
@@ -171,9 +75,8 @@ pub fn key(app: &mut App, ui: &mut Ui) {
     to_do(
         ui,
         1,
-        "Sign in to Plane as murmur’s account",
-        "Use a private window, because you are signed in as yourself here. Then open this page \
-         there.",
+        "Open the page of your keys in Plane",
+        "Sign in there if it asks you to.",
         |ui| {
             // Beside each other they are wider than a phone.
             ui.horizontal_wrapped(|ui| {
@@ -198,6 +101,8 @@ pub fn key(app: &mut App, ui: &mut Ui) {
         "Call it murmur, without an end date. Plane shows the key only once: copy it.",
         |_| {},
     );
+    kit::note(ui, PlaneCheck::KEY);
+    kit::note(ui, PlaneCheck::SECOND);
     let help = "It is kept encrypted on all your machines, and goes to each one that you add later. It \
                 never goes to a machine of somebody else. murmur never shows it again, and no agent \
                 gets it.";
@@ -234,13 +139,10 @@ pub fn found(app: &mut App, ui: &mut Ui) {
         }
     });
     let is_new = app.board.setup.of.is_none();
-    if is_own(&found) && is_new {
-        own_account(app, ui, found.is_own_account);
+    if found.is_admin && is_new {
+        kit::note(ui, PlaneCheck::MANAGES);
     }
     for failure in &found.findings {
-        if failure.code == "plane.own_account" {
-            continue;
-        }
         warning(ui, |ui| {
             let title = RichText::new(sentence(&failure.message));
             ui.add(Label::new(look::lined(title.font(theme::medium(theme::BODY)))).wrap());
@@ -275,32 +177,6 @@ fn warning(ui: &mut Ui, contents: impl FnOnce(&mut Ui)) {
             ui.spacing_mut().item_spacing.y = 2.0;
             contents(ui);
         });
-    });
-}
-
-fn own_account(app: &mut App, ui: &mut Ui, is_yours: bool) {
-    let (title, words) = match is_yours {
-        true => (
-            "This is your own account",
-            "What your agents do in Plane will look as if you did it, and the key opens all that \
-             you can.",
-        ),
-        false => (
-            "This account manages the whole workspace",
-            "Whoever has the key can change everything there. An account with the role Member \
-             is enough.",
-        ),
-    };
-    kit::block(ui, |ui| {
-        warning(ui, |ui| {
-            kit::text(ui, title, theme::bold(theme::BODY), None);
-            kit::note(ui, words);
-        });
-        ui.add_space(4.0);
-        let words = RichText::new("I know that, and want to use it");
-        let words = words.font(theme::regular(theme::BODY));
-        ui.spacing_mut().interact_size.y = theme::control(ui);
-        ui.checkbox(&mut app.board.setup.is_sure, words);
     });
 }
 

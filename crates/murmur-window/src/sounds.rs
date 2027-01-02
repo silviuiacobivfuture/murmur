@@ -88,7 +88,7 @@ impl App {
     }
 
     fn pause_until(&mut self, until: u64) {
-        let done = format!("No sound until {}", text::clock(until));
+        let done = format!("No sound until {}", crate::share::words::end(until));
         self.set_sounds(SoundChange::Pause { until }, done);
     }
 }

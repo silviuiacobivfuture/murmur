@@ -96,6 +96,6 @@ function hotWords({ about, heat, limit }) {
 }
 function warningWords(warning) {
   const { kind, about, since } = warning;
-  const text = { disk_full: `The disk ${oneLine(about, 60)} is almost full`, too_hot: hotWords(warning), memory_short: 'Little memory is left' }[kind] || 'Something needs a look';
+  const text = { disk_full: `The disk ${oneLine(about, 60)} is almost full`, too_hot: hotWords(warning), memory_short: 'Little memory is left', no_notices: 'It cannot show notifications' }[kind] || 'Something needs a look';
   return `${text}, for ${span(since)}`;
 }

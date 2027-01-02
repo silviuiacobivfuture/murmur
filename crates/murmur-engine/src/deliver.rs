@@ -161,6 +161,7 @@ impl Engine {
     pub fn set_remote_agents(&mut self, machine: MachineId, mut agents: Vec<AgentInfo>) {
         if !self.members.is_removed(machine) {
             agents.truncate(MAX_REMOTE_AGENTS);
+            self.agents.hold_hues(machine, &mut agents);
             self.remote_agents.insert(machine, agents);
         }
     }

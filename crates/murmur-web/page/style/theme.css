@@ -19,7 +19,7 @@
   --page: #f7f7f9; --side: #f0f1f4; --card: #ffffff; --raised: #eceef2;
   --chosen: #e3e6ec; --edge: #dfe1e7; --border: #7b818d; --text: #16181d; --soft: #474d59; --tool: #474d59; --faint: #5b626f;
   --accent: #2a5cc9; --on-accent: #ffffff; --good: #1d6f42; --warn: #8a4b00; --bad: #b3263a;
-  --human: #2a5cc9; --agent: #0b6b68; --guest: #a32a6d; --lead: #504600; --shared: #6b2fc0; --hue-0: #440e04; --hue-1: #443704; --hue-2: #454700; --hue-3: #04443b; --hue-4: #306d7e; --hue-5: #1c00d1; --hue-6: #3b0444; --hue-7: #c00073; --ink: #1b1e25; --on-ink: #ffffff;
+  --human: #2a5cc9; --agent: #0b6b68; --guest: #a32a6d; --lead: #504600; --shared: #6b2fc0; --hue-0: #331400; --hue-1: #5d5228; --hue-2: #003333; --hue-3: #176d82; --hue-4: #0000ad; --hue-5: #1f0033; --hue-6: #ab00d6; --hue-7: #99005c; --ink: #1b1e25; --on-ink: #ffffff;
   --dim: rgb(20 23 30 / 32%); --shadow: 0 1px 2px rgb(20 23 30 / 10%), 0 12px 32px rgb(20 23 30 / 16%);
   color-scheme: light;
 }

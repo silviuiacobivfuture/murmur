@@ -19,7 +19,7 @@ fn a_test_says_which_keys_arrive_and_does_nothing_else() {
     assert!(!worked && said.contains("murmur hotkeys install"), "{said}");
     home.ok(&["hotkeys", "install", "--copy", "Super+Alt+Shift+C"]);
     let shown = home.ok(&["hotkeys"]);
-    let usual = "\n  murmur hotkeys install --copy Ctrl+Alt+Shift+C\n";
+    let usual = "\n  murmur hotkeys install --copy Ctrl+Alt+Super+C\n";
     assert!(shown.contains(usual), "{shown}");
     assert!(shown.contains("`murmur hotkeys test`"), "{shown}");
 
@@ -76,7 +76,7 @@ fn each_press_says_what_it_did() {
     home.ok(&["paste", "--notify"]);
     let notice = home.notices();
     assert!(
-        notice.contains("Ready to paste: text, 24 characters"),
+        notice.contains("Now press Ctrl+V: text, 24 characters"),
         "{notice}"
     );
     assert!(!notice.contains("secret"), "{notice}");
@@ -138,14 +138,11 @@ fn i3_says_if_it_uses_the_keys() {
     let shown = home.ok(&["hotkeys"]);
     assert!(!shown.contains("not loaded"), "{shown}");
     let (_, said) = home.murmur(&["doctor"]);
-    assert!(
-        said.contains("Ctrl+Alt+Shift+C or Alt+Shift+Super+C copies"),
-        "{said}"
-    );
+    assert!(said.contains("Ctrl+Alt+Super+C copies"), "{said}");
 
     // A real key goes the whole way.
     let test = home.test("10");
-    let press = home.seal("xdotool", &["key", "ctrl+alt+shift+v"]).status();
+    let press = home.seal("xdotool", &["key", "ctrl+alt+super+v"]).status();
     if !press.is_ok_and(|status| status.success()) {
         eprintln!("xdotool is missing, so no key was pressed");
         drop(Running(test));
@@ -153,5 +150,5 @@ fn i3_says_if_it_uses_the_keys() {
     }
     let output = test.wait_with_output().unwrap();
     let said = String::from_utf8(output.stdout).unwrap();
-    assert!(said.contains("received Ctrl+Alt+Shift+V"), "{said}");
+    assert!(said.contains("received Ctrl+Alt+Super+V"), "{said}");
 }

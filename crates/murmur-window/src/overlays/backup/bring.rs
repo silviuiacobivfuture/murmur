@@ -10,10 +10,13 @@ use crate::{
     app::App,
     backup::Backing,
     kit::{self, Checked, Refused},
-    overlays::focus_once,
+    overlays::{address, focus_once},
     text,
     views::backup::told,
 };
+
+const NO_ADDRESS: &str = "This is no address";
+const NO_PASSWORD: &str = "Enter the password of the other machines first";
 
 /// Through which machine this one comes back, if it does.
 fn way(preview: &RestorePreview, are_lost: Option<bool>) -> Option<&StillThere> {
@@ -54,7 +57,22 @@ impl BackupSheet {
         Ok((Backing::Restore, ask))
     }
 
+    /// What was typed counts more than what murmur found.
+    fn is_typed(&self) -> bool {
+        self.are_lost != Some(true) && !self.address.trim().is_empty()
+    }
+
     fn how(&self, preview: &RestorePreview) -> Result<RestoreHow, String> {
+        if self.is_typed() {
+            let through = address::through(&self.address).ok_or(NO_ADDRESS)?;
+            if self.others.is_empty() {
+                return Err(NO_PASSWORD.into());
+            }
+            return Ok(RestoreHow::Through {
+                through,
+                password: Secret(self.others.clone()),
+            });
+        }
         let Some(there) = &preview.there else {
             return Ok(RestoreHow::Alone { lost: Vec::new() });
         };
@@ -69,9 +87,7 @@ impl BackupSheet {
                     }),
                 }
             }
-            Some(false) if self.others.is_empty() => {
-                Err("Enter the password of the other machines first".into())
-            }
+            Some(false) if self.others.is_empty() => Err(NO_PASSWORD.into()),
             Some(false) => Ok(RestoreHow::Through {
                 through: there.address,
                 password: Secret(self.others.clone()),
@@ -98,11 +114,27 @@ impl BackupSheet {
         let Some(preview) = self.preview.clone() else {
             return;
         };
-        let through = way(&preview, self.are_lost).is_some();
+        let through = self.is_typed() || way(&preview, self.are_lost).is_some();
         self.is_alone = !through;
         told(ui, preview.words(text::FORMS, through));
         if let Some(there) = &preview.there {
             self.still_there(ui, &there.machines);
+        }
+        if self.are_lost != Some(true) {
+            let is_wrong = self.is_typed() && address::through(&self.address).is_none();
+            let refused = is_wrong.then(|| Refused {
+                what: NO_ADDRESS.into(),
+                why: "It looks like 100.64.0.7".into(),
+                instead: None,
+            });
+            Checked::new(("backup", "address"), "Address of one of your machines")
+                .hint("100.64.0.7")
+                .help(Some(
+                    "Only to log in through a machine that murmur did not find. You can leave it \
+                     empty.",
+                ))
+                .refused(refused.as_ref())
+                .show(ui, &mut self.address);
         }
         let refused = NameCheck::new(Named::Machine).check(&self.machine).err();
         let refused = refused.filter(|error| error.problem != NameProblem::Empty);
@@ -117,7 +149,7 @@ impl BackupSheet {
             );
             self.secret(ui, ("password", "Murmur password of this machine"), None);
         }
-        if self.are_lost == Some(false) {
+        if self.are_lost == Some(false) || self.is_typed() {
             let label = "Murmur password of the other machines";
             self.secret(ui, ("others", label), None);
         }

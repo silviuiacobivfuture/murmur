@@ -4,6 +4,7 @@ use murmur_proto::{AgentRef, Task, TaskPart, TaskState, TriedPoint};
 
 use super::{
     state::{Fold, Step},
+    story::Kind,
     text::{Did, text_mark},
 };
 
@@ -14,6 +15,7 @@ impl Fold {
         let is_back = from == TaskState::Done;
         *self = Self {
             reopened: is_back.then_some(at).or(self.reopened),
+            began: Some(at),
             state: self.state,
             last: self.last,
             title: std::mem::take(&mut self.title),
@@ -49,6 +51,8 @@ impl Fold {
             state: to,
             note: "In Plane".into(),
             did: Did::Moved,
+            // Plane tells that itself.
+            kind: Kind::Nothing,
         });
     }
 

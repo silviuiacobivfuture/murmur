@@ -63,11 +63,11 @@ mod why;
 
 pub use board::{
     AgentSeen, BACK_MILLIS, Due, FlowRoom, Judging, LEAD_AWAY, Look, OrderInPlane, SILENT_MILLIS,
-    Seats, Seen, Telling, Unmet, due, flow, may_review, next_phase, pace_now, set_usual, task_text,
-    text_mark,
+    Seats, Seen, Story, Telling, Unmet, due, flow, may_review, next_phase, pace_now, set_usual,
+    task_text, text_mark,
 };
 pub use clean::Storage;
-pub use engine::{Engine, MAX_FILES, RoomId};
+pub use engine::{Engine, MAX_FILES, MAX_TEXT, RoomId};
 pub use error::{DialogError, EngineError};
 pub use find::Words;
 pub use handover::Lead;

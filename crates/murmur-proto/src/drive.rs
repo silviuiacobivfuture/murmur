@@ -5,21 +5,25 @@
 //! itself, so it can never reach a shell below a Claude that ended. Only the Human may ask
 //! for it: text from an agent stays text, also if it begins with a slash.
 
+mod known;
+mod state;
 mod table;
 mod told;
 mod typed;
 
-use std::collections::BTreeMap;
-
-use murmur_core::{Address, Label};
+use murmur_core::Address;
 use serde::{Deserialize, Serialize};
 
 pub use self::{
+    known::main_name,
+    state::{AgentState, CommandRun, DriveWay, RunState, Tunes},
     table::{AgentCommand, CommandSource, Usable, usable},
     told::Told,
     typed::{Typed, typed},
 };
-use crate::{Failure, facts, room::is_false};
+use crate::{
+    ClaudeChange, ClaudeParts, ClaudeScope, McpDraft, MemoryFile, Secret, facts, room::is_false,
+};
 
 /// Models by the short names of Claude Code, for lists. Any other name can be typed.
 pub const MODELS: [(&str, &str); 4] = [
@@ -168,6 +172,37 @@ pub enum DriveAsk {
         #[serde(flatten)]
         run: RunAsk,
     },
+    /// `DriveReply::Parts`: its MCP servers, plugins and so on.
+    Parts {
+        agent: Address,
+    },
+    /// `DriveReply::Memory`.
+    Memory {
+        agent: Address,
+        file: MemoryFile,
+    },
+    /// What the Human pasted, as a form. It changes nothing. `DriveReply::Server`.
+    ReadServer {
+        text: Secret,
+    },
+    /// `DriveReply::Asks` without `sure`. Then `DriveReply::Changed`, or
+    /// `DriveReply::Began` if the Claude itself does it.
+    Change {
+        agent: Address,
+        change: Box<ClaudeChange>,
+        #[serde(default, skip_serializing_if = "is_false")]
+        sure: bool,
+        /// Of murmur, see `ClaudeChange::needs_password`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        password: Option<Secret>,
+    },
+    /// A new conversation for the same agent. `DriveReply::Asks` without `sure`, then
+    /// `DriveReply::Began`.
+    Fresh {
+        agent: Address,
+        #[serde(flatten)]
+        fresh: FreshAsk,
+    },
     /// With which model and effort new agents of the room start. `DriveReply::Room`.
     Room,
     SetRoom {
@@ -186,6 +221,16 @@ pub enum DriveAsk {
         #[serde(flatten)]
         told: Told,
     },
+    /// By the same: the new conversation that an order wanted is there.
+    Freshed {
+        claude_session: String,
+        id: String,
+        /// The Claude session of now, or nothing if it did not work.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        to: Option<String>,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        why: String,
+    },
     /// By the same: how far a command is.
     Ran {
         claude_session: String,
@@ -201,10 +246,16 @@ impl DriveAsk {
         match self {
             Self::Listen { claude_session, .. }
             | Self::Tell { claude_session, .. }
+            | Self::Freshed { claude_session, .. }
             | Self::Ran { claude_session, .. } => Some(claude_session),
             Self::Look { .. }
             | Self::Set { .. }
             | Self::Run { .. }
+            | Self::Parts { .. }
+            | Self::Memory { .. }
+            | Self::ReadServer { .. }
+            | Self::Change { .. }
+            | Self::Fresh { .. }
             | Self::Room
             | Self::SetRoom { .. } => None,
         }
@@ -213,10 +264,27 @@ impl DriveAsk {
     /// The agent that the Human means.
     pub fn agent(&self) -> Option<&Address> {
         match self {
-            Self::Look { agent } | Self::Set { agent, .. } | Self::Run { agent, .. } => Some(agent),
+            Self::Look { agent }
+            | Self::Set { agent, .. }
+            | Self::Run { agent, .. }
+            | Self::Parts { agent }
+            | Self::Memory { agent, .. }
+            | Self::Change { agent, .. }
+            | Self::Fresh { agent, .. } => Some(agent),
             _ => None,
         }
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FreshAsk {
+    /// As in `RunAsk`.
+    pub conversation: String,
+    /// What the agent reads first in the new one. It can be empty.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub words: String,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub sure: bool,
 }
 
 /// A command as Claude Code lists it.
@@ -259,6 +327,33 @@ pub enum DriveReply {
     Began {
         id: String,
     },
+    Parts(Box<ClaudeParts>),
+    Memory {
+        /// Empty if there is no such file.
+        text: String,
+        /// Of this text. Nothing if there is no such file.
+        #[serde(default)]
+        mark: Option<String>,
+        path: String,
+    },
+    Server {
+        name: String,
+        #[serde(default)]
+        scope: Option<ClaudeScope>,
+        server: Box<McpDraft>,
+    },
+    /// Nothing happened yet. The same with `sure` does it.
+    Asks {
+        lines: Vec<String>,
+        /// With the password of murmur.
+        password: bool,
+    },
+    Changed {
+        /// In a sentence.
+        text: String,
+        /// It counts only once the agent starts again.
+        restart: bool,
+    },
     Room {
         tune: Tune,
     },
@@ -276,94 +371,10 @@ pub enum DriveOrder {
         command: String,
         words: String,
     },
+    /// Begin a new conversation, and say which one with `DriveAsk::Freshed`.
+    Fresh { id: String, words: String },
     /// All that was chosen, from the next step on.
     Tune(Tunes),
-}
-
-/// All that the Human chose for one agent.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Tunes {
-    pub agent: Tune,
-    pub subagents: Tune,
-    /// By ID.
-    pub each: BTreeMap<String, Tune>,
-}
-
-/// How a change of the model or the effort gets to the agent.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum DriveWay {
-    /// From its next step on.
-    Live,
-    /// It starts again and keeps its conversation.
-    Restart,
-    /// Only in its own terminal.
-    #[default]
-    Terminal,
-}
-
-/// All about one agent that the Human can set or run.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct AgentState {
-    /// A mark of the conversation it is in. It says nothing else.
-    pub conversation: String,
-    pub way: DriveWay,
-    /// What it uses, as far as murmur knows.
-    pub now: Tune,
-    /// What the Human chose in murmur.
-    pub chosen: Tunes,
-    /// What its running subagents use, by ID.
-    pub subagents: BTreeMap<String, Tune>,
-    /// Why no command can run now. The list is then empty, or from before.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub problem: Option<Failure>,
-    pub commands: Vec<AgentCommand>,
-    /// Oldest first, at most `KEPT_RUNS`.
-    pub runs: Vec<CommandRun>,
-}
-
-/// A command that the Human ran.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CommandRun {
-    pub id: String,
-    pub command: String,
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub words: String,
-    /// In Unix milliseconds.
-    pub at: u64,
-    /// The person who ran it, if it was not the Human of that machine.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub by: Option<Label>,
-    pub state: RunState,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum RunState {
-    /// The agent gets to it once its turn is over.
-    Waits,
-    /// The agent works on it.
-    Works,
-    Done {
-        /// Empty if it had nothing to say.
-        text: String,
-        /// Only the beginning is here.
-        #[serde(default, skip_serializing_if = "is_false")]
-        is_cut: bool,
-        at: u64,
-    },
-    Failed {
-        failure: Failure,
-        at: u64,
-    },
-}
-
-impl RunState {
-    pub fn is_open(&self) -> bool {
-        matches!(self, Self::Waits | Self::Works)
-    }
 }
 
 #[cfg(test)]

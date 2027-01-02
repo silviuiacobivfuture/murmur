@@ -73,5 +73,5 @@ const isOpenRun = ({ state: how }) => how === 'waits' || how === 'works';
 const tuneWords = (tune) => [tune && tune.model, tune && tune.effort].filter(Boolean).map((text) => oneLine(text, 60)).join(' · ');
 
 Object.assign(CARD_TEXTS, {
-  drive: [({ failed }) => failed, ({ done = '' }, reply) => (reply && reply.drive === 'restarts' ? '' : done)],
+  drive: [({ failed }) => failed, ({ done = '' }, reply) => (reply && ['restarts', 'asks'].includes(reply.drive) ? '' : done)],
 });

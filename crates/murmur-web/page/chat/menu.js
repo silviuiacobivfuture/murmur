@@ -7,9 +7,12 @@ function talkEntries(who) {
   const withMachines = (name) => () => withScript(machinesScript, (made) => openOverlay(made[name](found.machine, found.agent.name)));
   return [
     { name: 'Open the chat', about: isGroup(who) ? 'The messages to all of them.' : 'Its messages.', icon: 'CHAT_TEXT', run: () => openConversation(who) },
-    found && { name: 'See its work', about: 'What it did, and what it does now.', icon: 'WRENCH', run: () => openAgent(who) },
+    // What an agent does stays with its owner, so the same view has less.
+    found && { ...(found.machine.is_foreign ? { name: 'See its messages with others', about: 'Only its owner sees its work.', icon: 'ARROWS_LEFT_RIGHT' }
+      : { name: 'See its work', about: 'What it did, and what it does now.', icon: 'WRENCH' }), run: () => openAgent(who) },
     found && { name: 'Open its settings', about: 'Role, project, text, and who can write to it.', icon: 'GEAR', run: () => openAbout(who) },
     found && !found.machine.is_foreign && { name: 'Model and effort', about: 'Which model it uses, and how hard it thinks.', icon: 'LIGHTNING', blocked: blocked(), run: () => withScript(driveScript, ({ openTune, seatOf }) => openTune(seatOf(who))) },
+    ...driveEntries(found && !found.machine.is_foreign && who),
     { name: 'Copy its address', about: isGroup(who) ? 'As you write it to an agent.' : 'As name@machine.', icon: 'COPY', run: () => copyText(who, `Copied ${who}`) },
     found && {
       name: 'Rename', about: 'Its chat, roles and settings stay.', icon: 'PENCIL_SIMPLE',
@@ -17,7 +20,7 @@ function talkEntries(who) {
     },
     found && {
       name: 'Move to a room', about: 'You see first what changes.', icon: 'STACK', run: () => withScript(mapScript, ({ openMove }) => openMove(who)),
-      blocked: blocked() || theirs(found.machine),
+      blocked: blocked() || theirs(found.machine) || (isLead(who) ? LEAD_STAYS : null),
     },
     // For agents that were started with `murmur claude`.
     facts && facts.restartable.includes(found.agent.name) && {
@@ -29,10 +32,19 @@ function talkEntries(who) {
     },
     found && {
       name: 'Remove from the room', about: 'Its Claude keeps running and can join again.', icon: 'TRASH', run: withMachines('dismissAgent'),
-      blocked: blocked() || theirs(found.machine) || (isLeaving(hex(found.machine.id), found.agent.name) ? 'murmur removes it when its machine is back' : null),
+      blocked: blocked() || theirs(found.machine) || (isLead(who) ? LEAD_STAYS : null) || (isLeaving(hex(found.machine.id), found.agent.name) ? 'murmur removes it when its machine is back' : null),
     },
   ].filter(Boolean);
 }
+
+// The same as the commands of these names in Claude Code.
+const driveEntries = (who) => (who ? [
+  ['Compact', 'A summary takes the place of its conversation (/compact).', 'ARROWS_DOWN_UP', 'compact'],
+  ['New conversation', 'It forgets this one and keeps its name, tasks and notes (/clear).', 'PLUS', 'askFresh'],
+  ['Usage', 'Its context, your plan and the cost (/usage).', 'COINS', 'openUsage'],
+  ['Status', 'Its model, folder, account and MCP servers (/status).', 'CLIPBOARD_TEXT', 'openUsage', 'status'],
+  ['MCP servers', 'What gives it more tools (/mcp).', 'WRENCH', 'openServers'],
+].map(([name, about, icon, does, ...more]) => ({ name, about, icon, blocked: blocked(), run: () => withScript(driveScript, (made) => made[does](made.seatOf(who), ...more)) })) : []);
 
 // For agents that ended, and for those that murmur started.
 function startEntries(found) {

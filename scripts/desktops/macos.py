@@ -20,7 +20,7 @@ def script(words):
 
 def hotkey(code):
     script(f'tell application "System Events" to key code {code} '
-           "using {control down, option down, shift down}")
+           "using {control down, option down, command down}")
 
 
 def copy_text():
@@ -54,7 +54,8 @@ def paste():
 
 
 field = common.Field(common.chrome())
-common.text_and_files(murmur, field, lambda: press(8), paste, finder)
+common.text_and_files(murmur, field, lambda: press(8), paste, finder,
+                      board=common.Board(["sh", "-c", "printf 'their own' | pbcopy"], ["pbpaste"]))
 
 murmur.run("clip", "copy", "for the terminal")
 out = os.path.join(WORK, "typed")

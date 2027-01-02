@@ -270,7 +270,10 @@ impl World {
                     | Request::Defaults(DefaultsAsk::Show)
                     | Request::Plane(murmur_proto::PlaneAsk::Accounts)
                     | Request::Drive(
-                        murmur_proto::DriveAsk::Look { .. } | murmur_proto::DriveAsk::Room
+                        murmur_proto::DriveAsk::Look { .. }
+                            | murmur_proto::DriveAsk::Room
+                            | murmur_proto::DriveAsk::Parts { .. }
+                            | murmur_proto::DriveAsk::ReadServer { .. }
                     )
                     | Request::Route(RouteAsk::Find { .. } | RouteAsk::Show)
                     | Request::Share(

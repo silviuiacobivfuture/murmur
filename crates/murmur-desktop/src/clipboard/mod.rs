@@ -11,10 +11,12 @@ use std::path::PathBuf;
 
 use crate::DesktopError;
 
+mod everything;
 #[cfg(target_os = "linux")]
 mod formats;
 #[cfg(target_os = "linux")]
 mod linux;
+mod passing;
 #[cfg(target_os = "linux")]
 mod uri;
 #[cfg(target_os = "linux")]
@@ -22,7 +24,15 @@ mod wayland;
 #[cfg(target_os = "linux")]
 mod wayland_order;
 #[cfg(target_os = "linux")]
+mod wayland_pass;
+#[cfg(target_os = "linux")]
+mod x11_client;
+#[cfg(target_os = "linux")]
+mod x11_pass;
+#[cfg(target_os = "linux")]
 mod x11_read;
+#[cfg(target_os = "linux")]
+mod x11_serve;
 #[cfg(target_os = "linux")]
 mod x11_times;
 #[cfg(target_os = "linux")]
@@ -38,8 +48,17 @@ pub use linux::watch;
 #[cfg(any(not(target_os = "linux"), test))]
 #[cfg_attr(target_os = "linux", allow(dead_code))]
 mod portable;
+/// All formats on the clipboard, each system in its way.
+#[cfg(target_os = "macos")]
+#[path = "raw_macos.rs"]
+mod raw;
+#[cfg(windows)]
+#[path = "raw_windows.rs"]
+mod raw;
 #[cfg(not(target_os = "linux"))]
 use portable as platform;
+
+pub use passing::Passing;
 
 /// Largest contents that are read.
 pub const MAX_BYTES: usize = 64 * 1024 * 1024;
@@ -51,6 +70,11 @@ pub enum Content {
     Image(Vec<u8>),
     /// Copied files, as absolute paths. They may no longer exist.
     Files(Vec<PathBuf>),
+    /// Only to write. Each program takes what it can use.
+    Both {
+        text: String,
+        files: Vec<PathBuf>,
+    },
 }
 
 /// Contents are private, so only their kind and size are shown.
@@ -60,6 +84,9 @@ impl std::fmt::Debug for Content {
             Self::Text(text) => write!(f, "Text({} bytes)", text.len()),
             Self::Image(png) => write!(f, "Image({} bytes)", png.len()),
             Self::Files(files) => write!(f, "Files({})", files.len()),
+            Self::Both { text, files } => {
+                write!(f, "Both({} bytes, {})", text.len(), files.len())
+            }
         }
     }
 }
@@ -123,6 +150,19 @@ pub fn stamp(display: Option<&str>) -> Option<u64> {
     }
 }
 
+fn check(clip: &Clip) -> Result<(), DesktopError> {
+    match &clip.content {
+        Content::Files(files) | Content::Both { files, .. }
+            if files.is_empty() || files.iter().any(|file| !file.is_absolute()) =>
+        {
+            Err(DesktopError::Clipboard(
+                "copied files need absolute paths".into(),
+            ))
+        }
+        _ => Ok(()),
+    }
+}
+
 /// Writes the clipboard and keeps the contents available.
 pub struct Clipboard {
     inner: platform::Owner,
@@ -136,20 +176,8 @@ impl Clipboard {
     /// Replaces the clipboard. Sensitive contents are marked so that clipboard
     /// managers do not record them.
     pub fn write(&mut self, clip: Clip) -> Result<(), DesktopError> {
-        if let Content::Files(files) = &clip.content
-            && (files.is_empty() || files.iter().any(|file| !file.is_absolute()))
-        {
-            return Err(DesktopError::Clipboard(
-                "copied files need absolute paths".into(),
-            ));
-        }
+        check(&clip)?;
         self.inner.write(clip)
-    }
-
-    /// The next contents take the place of what is marked as well. Old terminals paste that.
-    pub fn also_marked(&mut self) {
-        #[cfg(target_os = "linux")]
-        self.inner.also_marked();
     }
 
     /// Waits until something else has been copied.

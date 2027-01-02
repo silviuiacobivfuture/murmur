@@ -40,15 +40,25 @@ pub fn find<'a>(status: &Status, items: impl Iterator<Item = &'a Item>, ask: &Fi
                 next: None,
             })
         }
-        FindAsk::Past { kind, before, .. } => {
+        FindAsk::Past {
+            kind,
+            agent: whose,
+            before,
+            ..
+        } => {
             let mut lines = past(status);
             lines.retain(|line| kind.is_none_or(|kind| line.kind == kind));
+            lines.retain(|line| {
+                whose.as_ref().is_none_or(
+                    |whose| matches!(&line.by, PastBy::Agent { agent } if agent == whose),
+                )
+            });
             // In two parts, as a long one comes.
             let half = lines.len().div_ceil(2);
             let (lines, next) = match before {
                 None => (
                     lines[..half].to_vec(),
-                    lines.get(half - 1).map(|line| line.at),
+                    half.checked_sub(1).map(|last| lines[last].at),
                 ),
                 Some(_) => (lines[half..].to_vec(), None),
             };

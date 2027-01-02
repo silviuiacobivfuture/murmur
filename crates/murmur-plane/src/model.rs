@@ -220,6 +220,35 @@ pub struct Comment {
     pub updated: Moment,
 }
 
+/// One step in the history that Plane keeps of a work item.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Activity {
+    /// If somebody changes the description several times with nothing between, Plane
+    /// keeps the first value, and moves this to the last change.
+    pub at: Moment,
+    /// Such as [`Activity::TITLE`]. Empty for its creation.
+    pub field: String,
+    pub value: String,
+    pub by: Option<Id>,
+}
+
+impl Activity {
+    pub const TITLE: &str = "name";
+    pub const TEXT: &str = "description";
+
+    pub fn is_text(&self) -> bool {
+        matches!(self.field.as_str(), Self::TITLE | Self::TEXT)
+    }
+}
+
+/// The newest steps first. Plane writes them a moment after the change itself.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct History {
+    pub acts: Vec<Activity>,
+    /// There are no older ones.
+    pub is_whole: bool,
+}
+
 /// How a work item stands to another one, read from the first to the second.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
