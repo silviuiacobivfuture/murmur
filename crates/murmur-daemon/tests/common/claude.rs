@@ -251,7 +251,7 @@ pub fn follows() -> Timing {
 /// a PIN.
 pub async fn may_follow(timing: Timing) -> (Machine, Machine, Claude) {
     let (mut a, mut b) = pair().await;
-    let claude = Claude::install(&mut b, timing.clone()).await;
+    let claude = Claude::install(&mut b, timing).await;
     a.stop().await;
     a.timing = timing;
     a.resume().await;

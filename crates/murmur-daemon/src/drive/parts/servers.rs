@@ -139,7 +139,7 @@ pub(super) fn json(draft: &McpDraft, was: Option<&Found>) -> Result<Value, Claud
         let env = values::read_all(&draft.env, Some(&was["env"]))?;
         server.insert("env".into(), env.into());
     } else {
-        let url = restored(&[draft.url.clone()], &[text(&was["url"])])?;
+        let url = restored(std::slice::from_ref(&draft.url), &[text(&was["url"])])?;
         server.insert("type".into(), draft.kind.word().into());
         server.insert("url".into(), url.concat().into());
         let headers = values::read_all(&draft.headers, Some(&was["headers"]))?;

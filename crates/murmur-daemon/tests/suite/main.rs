@@ -48,9 +48,13 @@ mod dialogs;
 mod drive;
 mod drive_attacks;
 mod drive_fresh;
+#[cfg(unix)]
 mod drive_memory;
+#[cfg(unix)]
 mod drive_servers;
+#[cfg(unix)]
 mod drive_servers_afar;
+#[cfg(unix)]
 mod drive_servers_inside;
 mod files;
 mod files_shared;
@@ -112,6 +116,7 @@ mod setup;
 // Its stand-in for Claude Code is a shell script.
 mod groups;
 mod guide;
+#[cfg(unix)]
 mod lead_removed;
 #[cfg(unix)]
 mod share;

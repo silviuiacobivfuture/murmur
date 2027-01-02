@@ -240,7 +240,7 @@ mod tests {
         assert_eq!(take(&piece(&all, 70, 80)), 60);
         assert_eq!(take(&piece(&all, 60, 100)), 100);
         let name = shelf::automatic(&desk, NOW);
-        assert_eq!(names(folder.path()), [name.clone()]);
+        assert_eq!(names(folder.path()), std::slice::from_ref(&name));
         assert_eq!(fs::read(folder.path().join(name)).unwrap(), all);
         assert_eq!(take(&piece(&all, 0, 0)), 100);
     }

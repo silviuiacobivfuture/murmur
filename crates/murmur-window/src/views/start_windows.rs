@@ -24,7 +24,7 @@ pub fn show(app: &mut App, ui: &mut Ui, now: &StartWindows) {
         let words = format!("{own} has a choice of its own. You change it on its page.");
         kit::note(ui, &words);
     }
-    kit::note(ui, &now.about(&own));
+    kit::note(ui, now.about(&own));
 }
 
 /// For the page of one machine. Returns what was chosen.

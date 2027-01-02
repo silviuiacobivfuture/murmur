@@ -138,6 +138,7 @@ pub enum Seen {
 }
 
 /// What to do to see a file.
+#[allow(clippy::large_enum_variant)] // One for each open viewer.
 pub enum First {
     Done(Seen),
     Ask(Request),

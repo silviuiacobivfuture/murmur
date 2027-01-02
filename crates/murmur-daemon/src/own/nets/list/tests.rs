@@ -77,9 +77,12 @@ fn a_new_net_is_offered_once_for_all_machines() {
     let all = [
         (
             name("desk"),
-            said(&[home.clone()], &[home.into(), unknown("club")]),
+            said(
+                std::slice::from_ref(&home),
+                &[home.clone().into(), unknown("club")],
+            ),
         ),
-        (name("laptop"), said(&[club.clone()], &[])),
+        (name("laptop"), said(std::slice::from_ref(&club), &[])),
     ];
     let new = new_nets(&all, &nets);
     assert_eq!(new.len(), 1, "{new:?}");

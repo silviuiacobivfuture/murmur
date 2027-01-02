@@ -147,6 +147,7 @@ impl Plan {
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
+#[allow(clippy::single_range_in_vec_init)]
 mod tests {
     use super::*;
 
