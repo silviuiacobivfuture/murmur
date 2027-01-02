@@ -179,6 +179,14 @@ pub async fn tell_if_wanted(title: &str, body: impl Fn(Option<&Status>) -> Strin
     }
 }
 
+/// Says that the program in front takes no files, with buttons that save them. Only the
+/// companion stays to hear the answer.
+pub async fn offer_files(title: &str, body: &str) {
+    if !windows::offer(title, body).await {
+        tell_if_wanted(title, |_| body.to_owned()).await;
+    }
+}
+
 /// For commands that no terminal shows.
 fn tell(title: &str, body: &str) {
     if in_a_box(title, body) {

@@ -252,6 +252,21 @@ impl Notifier {
         })
     }
 
+    /// As [`Self::tell`], with buttons that save the pasted files.
+    pub fn offer_files(
+        &mut self,
+        title: &str,
+        body: &str,
+    ) -> Result<Option<Channel>, DesktopError> {
+        self.fall_back(&Notice {
+            news: None,
+            title: one_line(title, 200),
+            body: one_line(body, 600),
+            approval: Some(Subject::Files),
+            asks: true,
+        })
+    }
+
     /// Withdraws a question that was answered, here or elsewhere.
     pub fn answered(&mut self, subject: Subject) {
         self.system.close(subject);

@@ -173,7 +173,7 @@ async fn paste_now(matches: &ArgMatches, used: &mut ClipboardUse) -> Outcome {
     }
     let notify = matches.get_flag("notify");
     // Before the files are fetched, which can take long. The Human may go on meanwhile.
-    let aim = notify.then(|| block_in_place(one_press::aim));
+    let aim = (notify && !matches.get_flag("save")).then(|| block_in_place(one_press::aim));
     let resume = matches.get_flag("continue");
     let Reply::Pasted { content, from, at } = ask(&mut client, &Request::Paste { resume }).await?
     else {
@@ -184,7 +184,21 @@ async fn paste_now(matches: &ArgMatches, used: &mut ClipboardUse) -> Outcome {
         Pasted::Files(files) => counted(files),
     };
     if matches.get_flag("here") {
-        return block_in_place(|| here::run(&content));
+        block_in_place(|| here::run(&content, &here::current()?))?;
+        return Ok(exit::OK);
+    }
+    if matches.get_flag("save") {
+        let folder = here::downloads()?;
+        block_in_place(|| here::run(&content, &folder))?;
+        if matches.get_flag("show") {
+            // The files are saved, whether or not the folder can be shown.
+            let _ = block_in_place(|| murmur_client::browser::open(folder.as_os_str()));
+        }
+        if notify {
+            let title = format!("Saved: {}", used.found);
+            companion::tell_if_wanted(&title, |_| format!("In {}.", folder.display())).await;
+        }
+        return Ok(exit::OK);
     }
     let what = aim.as_ref().map(|aim| one_press::what(aim, &content));
     let mut how = Vec::new();
@@ -201,7 +215,10 @@ async fn paste_now(matches: &ArgMatches, used: &mut ClipboardUse) -> Outcome {
         let about = format!("{} {}", used.found, one_press::origin(from.as_ref(), at));
         let told = block_in_place(|| one_press::paste(aim, what, &about));
         used.keys = told.keys;
-        companion::tell_if_wanted(&told.title, |_| told.body.clone()).await;
+        match told.offers {
+            true => companion::offer_files(&told.title, &told.body).await,
+            false => companion::tell_if_wanted(&told.title, |_| told.body.clone()).await,
+        }
     }
     Ok(exit::OK)
 }

@@ -110,12 +110,14 @@ In murmur, open the page of the machine, or "This machine" in Settings. Press "C
 - **Nothing is marked.** murmur shares what you copied before.
 - **A terminal.** murmur never presses Ctrl+C there, because that stops programs. It uses the other
   keys of the terminal.
-- **Files in a terminal.** murmur presses nothing, because a terminal pastes only names. Use
-  `murmur paste --here`.
+- **Files in a program that takes only text,** such as a terminal or a text editor. murmur presses
+  nothing, because you would get only a name. The notification says so. Press "Save it" to put the
+  files in Downloads, or "Save and show" to see them there too. In a terminal, `murmur paste --here`
+  saves them in its folder, and `murmur paste --save` in Downloads.
 - **A terminal inside another program, such as VS Code.** murmur sees only VS Code and presses
   Ctrl+V. On Linux, that terminal does not paste then. Press Ctrl+Shift+V there. In the editor of VS
   Code, one press is enough.
-- **A field that takes only text.** Files are not text. Some programs then paste the address of the
+- **A program that murmur does not know.** murmur presses the keys. Some programs then paste the address of the
   file, such as `file:///…/plan.txt`, and others paste nothing. Paste the files in a file manager,
   or where the program takes attachments.
 - **Another window.** If you go to another window before the files are here, murmur presses nothing.

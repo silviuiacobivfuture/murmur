@@ -40,6 +40,8 @@ const RETRY: Duration = Duration::from_secs(5);
 const KNOWN: [&str; 6] = ["ui", "--toggle", "--notify", "--at", "middle", "edge"];
 /// Shows a text in a box of murmur. It has no buttons, whoever asks.
 const SAY: &str = "say";
+/// The same with buttons that save the pasted files. They do nothing else, whoever asks.
+const OFFER: &str = "offer";
 /// Shows for a moment where the boxes and the files are.
 const SAMPLE: &str = "sample";
 /// The longest text that is taken.
@@ -129,6 +131,11 @@ pub(super) async fn say(title: &str, body: &str) -> bool {
     ask_for(&[SAY, title, body], BOX_PATIENCE).await
 }
 
+/// Offers to save the pasted files. `false`: nobody can hear the answer.
+pub(super) async fn offer(title: &str, body: &str) -> bool {
+    ask_for(&[OFFER, title, body], BOX_PATIENCE).await
+}
+
 /// Shows where the boxes and the files are. `false` if nothing can.
 pub async fn sample() -> bool {
     ask_for(&[SAMPLE], BOX_PATIENCE).await
@@ -165,9 +172,10 @@ fn shown(arguments: &[&str]) -> Option<(News, oneshot::Receiver<bool>)> {
     let (answer, told) = oneshot::channel();
     let news = match *arguments {
         [SAMPLE] => News::Sample(answer),
-        [SAY, title, body] if title.len() + body.len() <= MAX_TEXT => News::Say {
+        [what @ (SAY | OFFER), title, body] if title.len() + body.len() <= MAX_TEXT => News::Say {
             title: title.into(),
             body: body.into(),
+            offers_files: what == OFFER,
             answer,
         },
         _ => return None,
@@ -234,6 +242,7 @@ mod tests {
     #[test]
     fn others_can_show_a_text_but_no_question() {
         let is_said = |arguments: &[&str]| shown(arguments).is_some();
+        assert!(is_said(&[OFFER, "Ready to paste: 1 file", "Save it."]));
         assert!(is_said(&[SAMPLE]) && is_said(&[SAY, "murmur", "Copied."]));
         for wrong in [
             &[SAY][..],

@@ -1072,6 +1072,7 @@ murmur hotkeys test
 murmur copy
 murmur paste
 murmur paste --here
+murmur paste --save
 murmur config set paste-at-cursor off
 ```
 

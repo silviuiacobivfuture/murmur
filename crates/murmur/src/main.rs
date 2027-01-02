@@ -171,6 +171,16 @@ fn extras() -> Vec<Extra> {
                     .conflicts_with_all(["forget", "notify"])
                     .help("Save the files in this folder instead. No file is replaced"),
             )
+            .arg(
+                flag("save")
+                    .conflicts_with_all(["forget", "here"])
+                    .help("Save the files in Downloads instead. No file is replaced"),
+            )
+            .arg(
+                flag("show")
+                    .requires("save")
+                    .help("Show the folder after that"),
+            )
             .arg(flag("continue").help("Continue the paste that was interrupted"))
             .arg(
                 flag("forget")

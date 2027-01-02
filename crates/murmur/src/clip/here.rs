@@ -1,19 +1,31 @@
-//! `murmur paste --here`: saves the files in the folder of the terminal.
+//! `murmur paste --here` and `--save`: saves the files in the folder of the terminal, or in
+//! Downloads.
 
 use std::{
     fs, io,
     path::{Path, PathBuf},
 };
 
-use murmur_cli::exit;
 use murmur_proto::{Failure, Pasted};
-
-use crate::Outcome;
 
 /// More copies of one name than anybody has.
 const MOST: u32 = 10_000;
 
-pub(super) fn run(content: &Pasted) -> Outcome {
+/// Where browsers put files too.
+pub(super) fn downloads() -> Result<PathBuf, Failure> {
+    let home = std::env::home_dir().filter(|home| home.is_absolute());
+    let nowhere = io::Error::from(io::ErrorKind::NotFound);
+    let folder = home.ok_or_else(|| failed(Path::new("Downloads"), &nowhere))?;
+    let folder = folder.join("Downloads");
+    fs::create_dir_all(&folder).map_err(|error| failed(&folder, &error))?;
+    Ok(folder)
+}
+
+pub(super) fn current() -> Result<PathBuf, Failure> {
+    std::env::current_dir().map_err(|error| failed(Path::new("."), &error))
+}
+
+pub(super) fn run(content: &Pasted, folder: &Path) -> Result<(), Failure> {
     let Pasted::Files(files) = content else {
         return Err(Failure {
             code: "clipboard.no_files".into(),
@@ -22,15 +34,14 @@ pub(super) fn run(content: &Pasted) -> Outcome {
             fix: "run `murmur paste`, then paste the text as usual".into(),
         });
     };
-    let folder = std::env::current_dir().map_err(|error| failed(Path::new("."), &error))?;
     for file in files {
-        let saved = save(file, &folder).map_err(|error| failed(&folder, &error))?;
+        let saved = save(file, folder).map_err(|error| failed(folder, &error))?;
         let name = saved.file_name().unwrap_or_default().to_string_lossy();
         // Names come from other machines.
         let name: String = name.chars().filter(|c| !c.is_control()).collect();
         println!("Saved: {name}");
     }
-    Ok(exit::OK)
+    Ok(())
 }
 
 fn failed(folder: &Path, error: &io::Error) -> Failure {

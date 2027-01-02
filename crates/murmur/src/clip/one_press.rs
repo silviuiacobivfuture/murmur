@@ -212,6 +212,8 @@ pub(super) struct Told {
     pub(super) body: String,
     /// For the log.
     pub(super) keys: String,
+    /// The program takes no files, so the notice has buttons that save them.
+    pub(super) offers: bool,
 }
 
 /// Pastes what is on the clipboard now. `about` is such as "1 file from laptop".
@@ -223,14 +225,16 @@ pub(super) fn paste(aim: Aim, what: What, about: &str) -> Told {
                 title: ready(about),
                 body: format!("{why} Paste it as usual."),
                 keys: why.code().into(),
+                offers: false,
             };
         }
     };
-    if focus.kind.is_terminal() && what != What::Text {
+    if focus.kind.takes_only_text() && what != What::Text {
         return Told {
             title: ready(about),
-            body: in_terminal(what).into(),
-            keys: format!("none in {}, a terminal", focus.program),
+            body: only_text(&focus, what),
+            keys: format!("none in {}, which takes only text", focus.program),
+            offers: true,
         };
     }
     let pressed = press::press(None, &focus, Act::Paste);
@@ -241,16 +245,18 @@ fn ready(about: &str) -> String {
     format!("Ready to paste: {about}")
 }
 
-fn in_terminal(what: What) -> &'static str {
+fn only_text(focus: &Focus, what: What) -> String {
+    let program = &focus.program;
     match what {
-        What::Picture => {
-            "A terminal takes no pictures. If the program in it does, press its own keys for that. \
-             To save the picture in a folder, run `murmur paste --here` there."
-        }
-        _ => {
-            "A terminal takes no files. In the folder where you want them, run `murmur paste \
-             --here`."
-        }
+        What::Picture if focus.kind.is_terminal() => format!(
+            "{program} takes only text. If the program in it takes pictures, press its own keys \
+             for that, or save the picture."
+        ),
+        What::Picture => format!("{program} takes only text, so save the picture."),
+        _ => format!(
+            "{program} takes only text, so save the files, or run `murmur paste --here` in a \
+             folder."
+        ),
     }
 }
 
@@ -269,6 +275,7 @@ fn told(focus: &Focus, pressed: &Result<(), Unpressed>, about: &str) -> Told {
         title,
         body,
         keys: logged(focus, Act::Paste, pressed),
+        offers: false,
     }
 }
 
@@ -347,5 +354,29 @@ mod tests {
         let two = files(&["/p/clipboard-image.png", "/p/a"]);
         assert_eq!(what(&nowhere, &two), What::Files);
         assert_eq!(what(&nowhere, &Pasted::Text("x".into())), What::Text);
+    }
+
+    #[test]
+    fn what_takes_only_text_gets_no_files_but_an_offer() {
+        let focus = |kind| Focus::for_tests("notes", kind);
+        for kind in [
+            Kind::Terminal,
+            Kind::OldTerminal,
+            Kind::Editor,
+            Kind::TextOnly,
+        ] {
+            for what in [What::Files, What::Picture] {
+                // No key is pressed for it, so this touches no desktop.
+                let told = paste(Ok(focus(kind)), what, "1 file from laptop");
+                assert!(told.offers, "{kind:?}");
+                assert_eq!(told.title, "Ready to paste: 1 file from laptop");
+                assert!(
+                    told.body.starts_with("notes takes only text"),
+                    "{}",
+                    told.body
+                );
+            }
+        }
+        assert!(!Kind::Other.takes_only_text() && !Kind::Files.takes_only_text());
     }
 }

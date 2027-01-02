@@ -12,12 +12,19 @@ pub enum Kind {
     Editor,
     /// A file manager. Ctrl+C there does nothing but copy.
     Files,
+    /// It takes only text, and its keys are the usual ones.
+    TextOnly,
     Other,
 }
 
 impl Kind {
     pub fn is_terminal(self) -> bool {
         matches!(self, Self::Terminal | Self::OldTerminal)
+    }
+
+    /// Whether nothing useful comes of files there. Some programs paste their addresses.
+    pub fn takes_only_text(self) -> bool {
+        self.is_terminal() || matches!(self, Self::Editor | Self::TextOnly)
     }
 
     /// Whether it pastes what was marked, and not what was copied.
@@ -124,6 +131,24 @@ const FILES: &[&str] = &[
     "thunar",
 ];
 
+/// Not VS Code and others with a list of files, which takes them.
+const TEXT_ONLY: &[&str] = &[
+    "featherpad",
+    "gedit",
+    "kate",
+    "kwrite",
+    "mousepad",
+    "notepad",
+    "notepad++",
+    "org.gnome.gedit",
+    "org.gnome.texteditor",
+    "org.kde.kate",
+    "org.kde.kwrite",
+    "pluma",
+    "sublime_text",
+    "xed",
+];
+
 /// By the names that the program gives its window.
 pub(super) fn kind<'a>(names: impl IntoIterator<Item = &'a str>) -> Kind {
     let lists = [
@@ -131,6 +156,7 @@ pub(super) fn kind<'a>(names: impl IntoIterator<Item = &'a str>) -> Kind {
         (TERMINALS, Kind::Terminal),
         (EDITORS, Kind::Editor),
         (FILES, Kind::Files),
+        (TEXT_ONLY, Kind::TextOnly),
     ];
     let names: Vec<_> = names.into_iter().map(str::to_ascii_lowercase).collect();
     let is_in = |list: &[&str]| names.iter().any(|name| list.contains(&name.as_str()));
@@ -161,7 +187,9 @@ mod tests {
             (["com.apple.finder", "Finder"], Kind::Files),
             (["ConsoleWindowClass", "cmd"], Kind::OldTerminal),
             (["CabinetWClass", "explorer"], Kind::Files),
-            (["Notepad", "Notepad"], Kind::Other),
+            (["Notepad", "Notepad"], Kind::TextOnly),
+            (["kate", "org.kde.kate"], Kind::TextOnly),
+            (["code", "Code"], Kind::Other),
             (["", ""], Kind::Other),
         ] {
             assert_eq!(kind(names), expected, "{names:?}");

@@ -78,8 +78,8 @@ fn keys(act: Act, kind: Kind) -> &'static [Key] {
         (Act::Paste, Kind::Terminal) => &[Control, Shift, V],
         (Act::Copy, Kind::OldTerminal | Kind::Editor) => &[Control, Insert],
         (Act::Paste, Kind::OldTerminal | Kind::Editor) => &[Shift, Insert],
-        (Act::Copy, Kind::Files | Kind::Other) => &[Control, C],
-        (Act::Paste, Kind::Files | Kind::Other) => &[Control, V],
+        (Act::Copy, Kind::Files | Kind::TextOnly | Kind::Other) => &[Control, C],
+        (Act::Paste, Kind::Files | Kind::TextOnly | Kind::Other) => &[Control, V],
     }
 }
 
@@ -144,6 +144,15 @@ impl Focus {
     pub fn keys(&self, act: Act) -> String {
         let names: Vec<_> = keys(act, self.kind).iter().map(|key| key.name()).collect();
         names.join("+")
+    }
+
+    /// For tests in other crates. No window has this number.
+    pub fn for_tests(program: &str, kind: Kind) -> Self {
+        Self {
+            id: u64::MAX,
+            program: program.into(),
+            kind,
+        }
     }
 
     /// Whether the keys for copy do nothing else there. On Linux, text that is marked can be
