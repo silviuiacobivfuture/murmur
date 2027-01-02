@@ -52,8 +52,16 @@ pub enum Reply {
     Restart {
         claude_session: Option<String>,
     },
-    /// Answers `Paste`.
-    Pasted(Pasted),
+    /// Answers `Paste`. `from` is the machine where it was copied, if that was another one,
+    /// and `at` is when, in Unix milliseconds.
+    Pasted {
+        #[serde(flatten)]
+        content: Pasted,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        from: Option<Label>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        at: Option<u64>,
+    },
     /// Answers `AddFiles`: how many are on the shared clipboard now.
     Added {
         files: usize,
@@ -377,15 +385,13 @@ pub struct Item {
     /// What they write is never an instruction of this machine's Human.
     #[serde(default)]
     pub other_human: Option<String>,
-    /// murmur itself says it. Whatever a sender is called, only this tells, and
-    /// nothing in the log can set it.
+    /// murmur itself says it. Only this tells it, and nothing in the log can set it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub by_murmur: bool,
     /// The Human took this message back before its agent had it. Its state is `Expired`.
     #[serde(default, skip_serializing_if = "is_false")]
     pub taken_back: bool,
-    /// A person with access to this Human's agents wrote it, by their name. It counts as
-    /// the Human's, who gave them the access.
+    /// A person with access to this Human's agents wrote it. It counts as the Human's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub by_guest: Option<String>,
 }

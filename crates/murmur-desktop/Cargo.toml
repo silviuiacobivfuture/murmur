@@ -20,7 +20,7 @@ tempfile = "3"
 percent-encoding = "2.3"
 tiny-skia = "0.12"
 # The version global-hotkey and arboard use, so that only one is built.
-x11rb = { version = "0.14", features = ["randr", "screensaver", "shape"] }
+x11rb = { version = "0.14", features = ["randr", "screensaver", "shape", "xfixes", "xtest"] }
 wl-clipboard-rs = "0.9.5"
 zbus = "6.10"
 

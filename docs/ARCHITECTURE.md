@@ -1369,6 +1369,12 @@ them.
 - A paste of files is written to `paste.json` until it ends. If it was cut off, the status
   says how much is here and whether the machine that has the rest is online. The desktop
   part asks the Human as soon as it can continue.
+- `--notify` means that a hotkey ran the command (`clip/one_press.rs`). On X11, copy then takes
+  PRIMARY if it is newer than CLIPBOARD. An owner that does not say when counts as old, so the
+  desktop part watches both (`clipboard/x11_times.rs`). Ctrl+C is pressed only in file managers,
+  since it stops programs in a terminal. Paste presses the keys of the window with the focus
+  (`murmur_desktop::press`), once all keys are released and only if the focus did not move.
+- A held key starts its command again and again. A lock lets only the first one work.
 - What is pasted is the copy that was made when it was copied, so later changes to the
   original do not matter.
 

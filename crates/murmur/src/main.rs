@@ -160,6 +160,11 @@ fn extras() -> Vec<Extra> {
                 "paste",
                 "Put what you copied last, on any machine, on this one's clipboard",
             )
+            .arg(
+                flag("here")
+                    .conflicts_with_all(["forget", "notify"])
+                    .help("Save the files in this folder instead. No file is replaced"),
+            )
             .arg(flag("continue").help("Continue the paste that was interrupted"))
             .arg(
                 flag("forget")
@@ -208,7 +213,7 @@ fn extras() -> Vec<Extra> {
             started::run,
         ),
         extra(local::command(), local::run),
-        extra(hidden("hold"), clip::hold),
+        extra(hidden("hold").arg(flag(clip::MARKED)), clip::hold),
         extra(hidden("keys"), hotkeys::listener::run),
         extra(
             command("mcp", "Serve Claude Code over standard input and output"),

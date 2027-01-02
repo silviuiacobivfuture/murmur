@@ -1,0 +1,150 @@
+//! One press copies and one press pastes, on a real X server with i3: from the keys to the
+//! text where the cursor is.
+#![cfg(target_os = "linux")]
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+mod apart;
+mod sealed;
+
+use std::{
+    fs,
+    io::Write,
+    process::{Command, Stdio},
+};
+
+use sealed::{Home, Running, wait_for};
+
+const COPY: &str = "ctrl+alt+shift+c";
+const PASTE: &str = "ctrl+alt+shift+v";
+
+/// i3 with murmur's keys, and a daemon with a room. `None` if something is missing here.
+fn desk(home: &mut Home, number: u32) -> Option<[Running; 3]> {
+    for (tool, argument) in [
+        ("xclip", "-version"),
+        ("xdotool", "version"),
+        ("xterm", "-version"),
+    ] {
+        let found = Command::new(tool).arg(argument).output();
+        if found.is_err() {
+            eprintln!("{tool} is missing, so this was not tested");
+            return None;
+        }
+    }
+    let screen = home.screen(number)?;
+    fs::write(home.path(".config/i3/config"), "font pango:monospace 8\n").unwrap();
+    let i3 = home.i3()?;
+    let daemon = home.daemon();
+    home.ok(&["hotkeys", "install"]);
+    assert!(home.i3_msg(&["reload"]).0);
+    Some([daemon, i3, screen])
+}
+
+fn press(home: &Home, keys: &str) {
+    let pressed = home.seal("xdotool", &["key", keys]).status().unwrap();
+    assert!(pressed.success(), "{keys}");
+}
+
+/// Marks or copies a text in another program. It ends when something else is marked.
+fn take(home: &Home, selection: &str, text: &str) {
+    let mut xclip = home.seal("xclip", &["-selection", selection, "-i"]);
+    let xclip = xclip.stdin(Stdio::piped()).stdout(Stdio::null());
+    let mut xclip = xclip.stderr(Stdio::null()).spawn().unwrap();
+    let mut input = xclip.stdin.take().unwrap();
+    input.write_all(text.as_bytes()).unwrap();
+    drop(input);
+    assert!(xclip.wait().unwrap().success());
+}
+
+/// A window that writes what it receives into a file.
+fn window(home: &Home, class: &str, file: &str) -> Running {
+    let script = format!("cat > {}", home.path(file).display());
+    // A window of any other program pastes with Ctrl+V.
+    let usual = "*VT100.translations: #override Ctrl <Key>v: insert-selection(CLIPBOARD)";
+    let mut xterm = home.seal("xterm", &["-class", class, "-u8"]);
+    if class != "XTerm" {
+        xterm.args(["-xrm", usual]);
+    }
+    let xterm = xterm.args(["-e", "sh", "-c", &script]).spawn().unwrap();
+    wait_for("no window opened", || {
+        let active = home.seal("xdotool", &["getactivewindow"]).output().unwrap();
+        active.status.success() && home.path(file).exists()
+    });
+    Running(xterm)
+}
+
+fn notice(home: &Home, wanted: &str) -> String {
+    let mut all = String::new();
+    wait_for(&format!("no notice said {wanted:?}"), || {
+        all += &home.notices();
+        all.contains(wanted)
+    });
+    all
+}
+
+#[test]
+fn a_marked_text_arrives_where_the_cursor_is() {
+    if !apart::is_outside() {
+        return;
+    }
+    for (class, keys, number) in [("XTerm", "Shift+Insert", 2100), ("Field", "Ctrl+V", 2500)] {
+        // Each with a new screen: nothing watches here, and xclip does not say when it took
+        // something.
+        let mut home = Home::new();
+        let Some(_desk) = desk(&mut home, number) else {
+            return;
+        };
+        let text = format!("žluťoučký 🐎 for {class}");
+        take(&home, "primary", &text);
+        press(&home, COPY);
+        let shared = format!("Shared: text, {} characters", text.chars().count());
+        notice(&home, &shared);
+        // Something else is marked since, which must not be what arrives.
+        take(&home, "primary", "wrong");
+
+        let _window = window(&home, class, class);
+        press(&home, PASTE);
+        let said = notice(&home, "Pasted: text, ");
+        assert!(said.contains("from this machine, just now"), "{said}");
+        let pressed = format!("murmur pressed {keys} in {class}.");
+        assert!(said.contains(&pressed), "{said}");
+        // No key of the hotkey is still pressed, so this is what it looks like.
+        press(&home, "x");
+        press(&home, "Return");
+        let typed = || fs::read_to_string(home.path(class)).unwrap();
+        wait_for("nothing arrived", || typed().ends_with('\n'));
+        assert_eq!(typed(), format!("{text}x\n"));
+    }
+}
+
+#[test]
+fn files_wait_at_a_terminal_and_can_be_saved_there() {
+    if !apart::is_outside() {
+        return;
+    }
+    let mut home = Home::new();
+    let Some(_desk) = desk(&mut home, 2900) else {
+        return;
+    };
+    let file = home.path("a plan.txt");
+    fs::write(&file, "the plan").unwrap();
+    home.ok(&["clip", "copy", "--file", file.to_str().unwrap()]);
+    let terminal = window(&home, "XTerm", "typed");
+    press(&home, PASTE);
+    let said = notice(&home, "Ready to paste: 1 file from this machine");
+    assert!(said.contains("murmur paste --here"), "{said}");
+    press(&home, "Return");
+    let typed = || fs::read_to_string(home.path("typed")).unwrap();
+    wait_for("the terminal took no key", || typed().ends_with('\n'));
+    assert_eq!(typed(), "\n", "a name was pasted as text");
+    drop(terminal);
+
+    let folder = home.path("there");
+    fs::create_dir(&folder).unwrap();
+    for name in ["a plan.txt", "a plan (1).txt"] {
+        let mut here = home.seal(sealed::PROGRAM, &["paste", "--here"]);
+        let output = here.current_dir(&folder).output().unwrap();
+        assert!(output.status.success(), "{output:?}");
+        let saved = fs::read_to_string(folder.join(name)).unwrap();
+        assert_eq!(saved, "the plan");
+    }
+}

@@ -37,6 +37,17 @@ murmur copy --add
 
 You can do this many times, also on different machines. One `murmur paste` gets all the files.
 
+## Save files in a folder from a terminal
+
+A terminal takes no files from the clipboard. Go to the folder where you want them, then run:
+
+```
+murmur paste --here
+```
+
+murmur saves the files there. It never replaces a file. If a name is taken, the new file gets a
+number, such as `plan (1).txt`.
+
 ## When a paste stops before its end
 
 Large files need some time. If the connection breaks, or if a computer goes to sleep or loses
@@ -60,9 +71,9 @@ machine does not have its copy any more, murmur tells you. Then copy it again.
 
 | Keys | What they do |
 |---|---|
-| Ctrl+Alt+Shift+C | Share what you copied |
+| Ctrl+Alt+Shift+C | Share what you marked or copied |
 | Ctrl+Alt+Shift+Plus | Add the files you copied to those before |
-| Ctrl+Alt+Shift+V | Get what you copied last |
+| Ctrl+Alt+Shift+V | Get what you copied last, and paste it on X11 |
 | Ctrl+Alt+Shift+M | Open murmur, or hide it again |
 
 These are the usual keys. **Your machine can have other keys: run `murmur hotkeys`.** Each machine
@@ -80,6 +91,23 @@ murmur hotkeys
 murmur hotkeys test
 murmur hotkeys remove
 ```
+
+### One press is enough on X11
+
+This works on Linux with X11, such as i3 and Pop!_OS 22.04.
+
+- **Copy.** Mark a text and press the keys for copy. murmur takes the text that you marked or
+  copied last. In a file manager, it copies the files that you selected.
+- **Paste.** Click where you want it and press the keys for paste. murmur presses the keys that
+  paste in that window.
+- **Files in a terminal.** murmur presses nothing there. Use `murmur paste --here`.
+- **Another window.** If you go to another window before the files are here, murmur presses nothing.
+  Paste them as usual.
+
+murmur waits until you release the keys. If you hold them for more than 3 seconds, it presses
+nothing. On other systems, copy as usual first, and paste as usual after the key.
+
+### Options and places
 
 - `--dry-run` shows what would change, and changes nothing.
 - `murmur hotkeys` shows your keys.
@@ -125,7 +153,8 @@ To use the keys on the computer that you stream:
   Command+Option+Shift+V. Choose other keys there if you stream that Mac.
 
 After each key, a notification says what happened. It shows how much you shared, such as "Shared:
-text, 24 characters", and never the content. If a key fails, the notification says why and what to
+text, 24 characters", and never the content. A paste also says from which machine it is and how old,
+such as "1 file from laptop, 5 minutes ago". If a key fails, the notification says why and what to
 do. `murmur config set notifications off` hides the notifications, but not the errors.
 
 ## Copy and paste do nothing
