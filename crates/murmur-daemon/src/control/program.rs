@@ -7,6 +7,7 @@ use murmur_client::ClientError;
 use murmur_proto::{Failure, LocalAsk, LocalReply, MAX_KEY_TEST, Reply};
 use tokio::{sync::Semaphore, time::timeout};
 
+use super::stream::Keys;
 use crate::{ControlError, DaemonError, house::House};
 
 /// Longer than any test of the keys, and than a dialog of the desktop.
@@ -21,6 +22,8 @@ pub type Program = Arc<dyn Fn(LocalAsk) -> Answer + Send + Sync>;
 pub(crate) struct Runner {
     program: Option<Program>,
     place: Semaphore,
+    /// Keys of murmur from a machine that shows this one in a stream.
+    pub(super) keys: Keys,
 }
 
 impl Runner {
@@ -28,6 +31,7 @@ impl Runner {
         Self {
             program,
             place: Semaphore::new(1),
+            keys: Keys::default(),
         }
     }
 }

@@ -12,7 +12,7 @@ from common import WORK, check
 murmur = common.Murmur()
 murmur.keys()
 user = ctypes.windll.user32
-CONTROL, ALT, SHIFT, RETURN, UP = 0x11, 0x12, 0x10, 0x0D, 2
+CONTROL, ALT, SUPER, RETURN, UP = 0x11, 0x12, 0x5B, 0x0D, 2
 
 
 def keys(*codes):
@@ -25,7 +25,7 @@ def keys(*codes):
 
 
 def hotkey(letter):
-    keys(CONTROL, ALT, SHIFT, ord(letter))
+    keys(CONTROL, ALT, SUPER, ord(letter))
 
 
 def copy_text():

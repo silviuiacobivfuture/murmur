@@ -7,8 +7,8 @@ use murmur_desktop::press::{self, Act, Focus, Unpressed};
 use murmur_proto::{ClipboardUse, Status};
 
 use super::{
+    after::After,
     one_press::{self, What},
-    passing::After,
 };
 use crate::{
     Outcome,

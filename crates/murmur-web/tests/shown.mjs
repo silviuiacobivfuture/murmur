@@ -53,7 +53,7 @@ const answers = {
     result: 'settings', control: 'no', starts: 'no', ssh: 'no', popups: 'simple', fast_sending: false, update_check: true, always_ask: false, rooms: [], phones: [], nets: null, page: null,
     storage: { limits: {}, received: 0, files: { space: 1, automatic: 1 } },
     local: {
-      cursor: 'files', terminal: null, at_login: null, keys: { desktop: 'i3', installed: true, loaded: true, keys: [], problem: null, second: true },
+      cursor: 'files', terminal: null, at_login: null, keys: { desktop: 'i3', installed: true, loaded: true, keys: [], problem: null },
       screen: { settings: { style: 'system', progress: true, boxes: { spot: 'top_right', monitor: 'pointer', edge: 24 }, files: { spot: 'bottom_right', monitor: 'pointer', edge: 24 } } },
     },
   }),

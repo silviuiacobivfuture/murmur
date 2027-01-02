@@ -73,8 +73,8 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "press.stream",
         "Moonlight shows another computer. It kept the key of murmur on this one.",
         &[
-            "Set \"Capture system keyboard shortcuts\" to on in the settings of Moonlight.",
-            "In the stream, press the keys with Super+Alt+Shift.",
+            "Run `murmur hotkeys`. It says what to change.",
+            "Or set \"Capture system keyboard shortcuts\" to \"always\" in Moonlight, and press the key again.",
             "To copy on this computer, go to another window first.",
         ],
     ),

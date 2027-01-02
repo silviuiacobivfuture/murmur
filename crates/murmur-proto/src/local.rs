@@ -114,9 +114,6 @@ pub struct LocalKeys {
     pub keys: Vec<LocalKey>,
     /// Why they do not work, if murmur knows.
     pub problem: Option<Failure>,
-    /// A second set works as well, and is for a stream of Moonlight.
-    #[serde(default, skip_serializing_if = "crate::room::is_false")]
-    pub second: bool,
     /// What to know about the keys, if Moonlight or Sunshine is used there.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stream: Option<String>,

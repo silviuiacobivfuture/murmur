@@ -75,7 +75,7 @@ def in_terminal():
     opened = window("xterm")
     # Without bracketed paste, `cat` gets what was pasted as it is.
     process = opened(start(["xterm", "-e", "sh", "-c", f"cat > '{out}'"], env=murmur.env))
-    press("ctrl+alt+shift+v")
+    press("ctrl+alt+super+v")
     time.sleep(3)
     press("Return")
     time.sleep(1)
@@ -87,8 +87,8 @@ def in_terminal():
 collect.go(murmur, press, in_terminal)
 murmur.log()
 field = common.Field(common.chrome())
-common.text_and_files(murmur, field, lambda: press("ctrl+alt+shift+c"),
-                      lambda: press("ctrl+alt+shift+v"), files_in("thunar"),
+common.text_and_files(murmur, field, lambda: press("ctrl+alt+super+c"),
+                      lambda: press("ctrl+alt+super+v"), files_in("thunar"),
                       lambda: press("ctrl+a"))
 murmur.log()
 
@@ -99,7 +99,7 @@ def newest():
     return "".join(murmur.clips().splitlines()[1:2])
 
 
-copy = lambda: press("ctrl+alt+shift+c")
+copy = lambda: press("ctrl+alt+super+c")
 for name in ["google-chrome", "firefox"]:
     page = common.Field(shutil.which(name))
     end = files_in("thunar")(os.path.join(WORK, "here"), True)
@@ -115,7 +115,7 @@ for name in ["google-chrome", "firefox"]:
     murmur.new_clip(copy)
     check(f"{name}: a text marked after a file is shared", "  text  " in newest(), newest())
     target = page.open("target")
-    press("ctrl+alt+shift+v")
+    press("ctrl+alt+super+v")
     until("the text", lambda: page.get("target", "typed"), 15)
     got = page.get("target", "typed")
     check(f"{name}: and it arrives", got == common.TEXT, repr(got))
@@ -126,7 +126,7 @@ for name in ["google-chrome", "firefox"]:
     check(f"{name}: a file copied after a text is shared", "  1 file  " in newest(), newest())
     end()
     target = page.open("target")
-    press("ctrl+alt+shift+v")
+    press("ctrl+alt+super+v")
     until("the file", lambda: page.get("target", "pasted"), 15)
     got = page.get("target", "pasted") or {}
     check(f"{name}: and it arrives", [one[0] for one in got.get("files", [])] == [common.NAME], str(got))

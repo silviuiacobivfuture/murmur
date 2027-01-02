@@ -6,8 +6,9 @@ use std::sync::{Arc, Mutex};
 use murmur_proto::*;
 
 use super::{
-    control::{beta, code, control, program},
+    control::{beta, code, control},
     humans::office,
+    login::at,
     ssh::with_pin,
 };
 use crate::common::{thief::Thief, *};
@@ -162,12 +163,18 @@ async fn a_machine_of_another_human_presses_nothing() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn no_client_asks_for_the_part_of_the_program() {
-    let (a, _b) = with_pin().await;
-    let (_, asked) = program();
-    let mut human = a.client().await;
+async fn no_client_asks_for_the_part_of_the_program_and_no_agent_presses() {
+    let (a, mut b) = with_pin().await;
+    let (stand_in, asked) = streamed(&Arc::new(Mutex::new(true)));
+    b.stop().await;
+    b.program = Some(stand_in);
+    b.resume().await;
+    a.until("beta is back", all_online(2)).await;
+    let mut human = b.client().await;
     let act = Some(KeyAct::Paste);
     let request = Request::Local(LocalAsk::InStream { act });
     human.request(&request).await.unwrap_err();
+    let mut agent = at(&a, murmur_client::place::Place::Agent).await;
+    agent.request(&key(of("beta"))).await.unwrap_err();
     assert_eq!(pressed(&asked), 0);
 }

@@ -182,7 +182,6 @@ function hotkeyLines({ keys, screen }, set, press, edit) {
       press('keys', 'Hotkeys', keys.installed ? 'Repair' : 'Set up', () => set(localAsk('install_keys'), 'Hotkeys set up')))),
     keys && screen && pasteLine(screen, set),
     keys && screen && streamsLine(screen, set),
-    keys && keys.second && note('Both sets of keys work. The second set is for a Moonlight stream.'),
     keys && keys.stream && note(keys.stream),
     keys && keys.problem && failureLines(keys.problem),
   ];

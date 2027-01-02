@@ -14,8 +14,8 @@ use std::{
 
 use sealed::{Home, Running, wait_for};
 
-const COPY: &str = "ctrl+alt+shift+c";
-const PASTE: &str = "ctrl+alt+shift+v";
+const COPY: &str = "ctrl+alt+super+c";
+const PASTE: &str = "ctrl+alt+super+v";
 
 /// i3 with murmur's keys, and a daemon with a room. `None` if something is missing here.
 fn desk(home: &mut Home, number: u32) -> Option<[Running; 3]> {
@@ -213,18 +213,20 @@ fn beside_moonlight_the_notice_names_the_keys_once_and_no_key_goes_astray() {
     let settings = folder.join("Moonlight.conf");
     fs::write(&settings, "[General]\ncapturesyskeys=0\n").unwrap();
 
-    let keys = "In a Moonlight stream, paste with Super+Alt+Shift+V.";
-    let change = "set \"Capture system keyboard shortcuts\" to on";
+    let keys = "In a Moonlight stream, paste with Ctrl+Alt+Super+V.";
     take(&home, "primary", "one");
     press(&home, COPY);
     let said = notice(&home, "Shared: text, 3 characters");
-    assert!(said.contains(keys) && said.contains(change), "{said}");
+    assert!(said.contains(keys), "{said}");
     take(&home, "primary", "four");
     press(&home, COPY);
     let said = notice(&home, "Shared: text, 4 characters");
     assert!(!said.contains("Moonlight"), "{said}");
     let shown = home.ok(&["hotkeys"]);
-    assert!(shown.contains("they stay on this computer"), "{shown}");
+    assert!(
+        shown.contains("work on the computer that you see"),
+        "{shown}"
+    );
 
     // murmur got the key, so the other computer did not.
     take(&home, "clipboard", "their own");

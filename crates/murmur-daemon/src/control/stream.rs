@@ -30,9 +30,9 @@ const PATIENCE: Duration = Duration::from_secs(5);
 const MOST: usize = 30;
 const WINDOW: Duration = Duration::from_secs(60);
 
-/// In `House`: when others pressed keys here.
+/// In `Runner`: when others pressed keys here.
 #[derive(Default)]
-pub(crate) struct Keys(Mutex<VecDeque<Instant>>);
+pub(super) struct Keys(Mutex<VecDeque<Instant>>);
 
 impl Keys {
     fn count(&self, now: Instant) -> Result<(), ControlError> {
@@ -109,6 +109,7 @@ async fn find(house: &House, of: &StreamOf) -> Result<(Arc<Hub>, Target), Daemon
         }
     }
     // The same machine can be in several rooms.
+    found.sort_by(|(_, one), (_, other)| one.name.as_str().cmp(other.name.as_str()));
     found.dedup_by(|(_, one), (_, other)| one.name == other.name);
     match (found.pop(), found.is_empty()) {
         (Some(one), true) => Ok(one),
@@ -140,7 +141,7 @@ pub(super) async fn answer(
     if !is_it {
         return Err(ControlError::NoStream.into());
     }
-    house.keys.count(Instant::now())?;
+    house.program.keys.count(Instant::now())?;
     let reply = program::ask(house, LocalAsk::InStream { act: Some(act) }).await?;
     Ok(ControlReply::Pressed {
         machine: human::own_name(hub)

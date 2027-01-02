@@ -42,8 +42,7 @@ fn copied() -> Copied {
     Copied::Files(COPIED.lock().unwrap().clone())
 }
 
-/// The same thing on two keys, as on a computer that is also used from afar.
-const ADD_KEYS: &str = "Alt+Shift+Super+Equal or Ctrl+Alt+Shift+Equal";
+const ADD_KEYS: &str = "Ctrl+Alt+Super+Equal";
 pub const ADDS: &str = "Add a text or files to what you copied before (the key with + and =)";
 
 pub struct Stage {
@@ -94,7 +93,7 @@ impl Stage {
             preferences: Some(folder.path().join("window.json")),
             downloads: "/home/dev/Downloads".into(),
             hotkeys: vec![
-                ("Super+Alt+Shift+C".into(), "Share what you copied"),
+                ("Ctrl+Alt+Super+C".into(), "Share what you copied"),
                 (ADD_KEYS.into(), ADDS),
             ],
             stream: || None,

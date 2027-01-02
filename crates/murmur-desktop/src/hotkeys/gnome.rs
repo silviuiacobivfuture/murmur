@@ -36,7 +36,7 @@ fn path(action: Action) -> String {
     format!("{FOLDER}{}/", action.id())
 }
 
-/// Each has one combination, so the second set has entries of its own.
+/// Older versions had a second set of keys, which goes with the next change.
 fn second(action: Action) -> String {
     format!("{FOLDER}{}-2/", action.id())
 }
@@ -130,10 +130,7 @@ pub fn install(run: Run<'_>, hotkeys: &Hotkeys, program: &Path) -> Result<(), De
     let mut paths = listed(run)?;
     let mut set = Vec::new();
     for (action, combo) in hotkeys.all() {
-        let path = match set.contains(&path(action)) {
-            true => second(action),
-            false => path(action),
-        };
+        let path = path(action);
         let schema = schema(&path);
         // GNOME splits it into words as a shell does.
         let command = format!(
@@ -154,7 +151,6 @@ pub fn install(run: Run<'_>, hotkeys: &Hotkeys, program: &Path) -> Result<(), De
         }
         set.push(path);
     }
-    // A second set that is not wanted any more.
     let old: Vec<_> = ours()
         .filter(|path| paths.contains(path) && !set.contains(path))
         .collect();
@@ -252,7 +248,7 @@ mod tests {
             r"'\'/home/an o\'\\\'\'neil/murmur\' copy --add --notify'".to_owned() + "\n"
         );
         let binding = run(&["get", &schema(&path(Action::Window)), "binding"]).unwrap();
-        assert_eq!(binding, "'<Control><Alt><Shift>m'\n");
+        assert_eq!(binding, "'<Control><Alt><Super>m'\n");
         assert!(remove(&run).unwrap());
         assert_eq!(*fake.0.borrow(), {
             let mut expected = before;
@@ -263,29 +259,18 @@ mod tests {
     }
 
     #[test]
-    fn a_second_set_comes_and_goes() {
+    fn the_second_set_of_older_versions_goes() {
         let fake = Fake::default();
         let run = |arguments: &[&str]| fake.run(arguments);
-        let program = Path::new("/bin/murmur");
-        let own = Hotkeys::beside_moonlight();
-        let both = own.with_second(|_, _| false);
-        for _ in 0..2 {
-            install(&run, &both, program).unwrap();
+        let old: Vec<_> = ours().collect();
+        set_list(&run, &old).unwrap();
+        for path in &old {
+            run(&["set", &schema(path), "binding", "'<Control><Alt><Shift>v'"]).unwrap();
         }
-        assert_eq!(listed(&run).unwrap().len(), 8);
-        let binding = |path: String| run(&["get", &schema(&path), "binding"]).unwrap();
-        assert_eq!(binding(path(Action::History)), "'<Alt><Shift><Super>v'\n");
-        assert_eq!(
-            binding(second(Action::History)),
-            "'<Control><Alt><Shift>v'\n"
-        );
-        // Its own second set is no conflict.
-        assert!(taken(&run, &Hotkeys::default()).is_empty());
-        install(&run, &own, program).unwrap();
+        install(&run, &Hotkeys::default(), Path::new("/bin/murmur")).unwrap();
         assert_eq!(listed(&run).unwrap().len(), 4);
-        install(&run, &both, program).unwrap();
-        assert!(remove(&run).unwrap());
-        assert_eq!(fake.0.borrow().len(), 1);
+        let rest = fake.0.borrow();
+        assert!(!rest.values().any(|value| value.contains("<Shift>")));
     }
 
     #[test]
@@ -297,7 +282,7 @@ mod tests {
             "set",
             wm,
             "minimize",
-            "['<Super>h', '<Shift><Primary><Alt>v']",
+            "['<Super>h', '<Super><Primary><Alt>v']",
         ])
         .unwrap();
         let error = install(&run, &Hotkeys::default(), Path::new("/bin/murmur")).unwrap_err();
@@ -306,7 +291,7 @@ mod tests {
         };
         assert_eq!(
             (combo.as_str(), by.as_str()),
-            ("Ctrl+Alt+Shift+V", "GNOME (minimize)")
+            ("Ctrl+Alt+Super+V", "GNOME (minimize)")
         );
         assert!(!are_installed(&run));
     }

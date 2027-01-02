@@ -98,7 +98,6 @@ pub(crate) fn for_afar(settings: Settings) -> LocalPlace {
                 keys,
             })
             .collect(),
-        second: health.has_second(),
         stream: super::stream::about(),
         problem: health.refused,
     };

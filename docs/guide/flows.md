@@ -1057,8 +1057,8 @@ Details: `murmur docs clipboard`.
 
 I want to copy on one machine and paste on another, so that I do not send files to myself.
 
-1. Mark something, and press Ctrl+Alt+Shift+C.
-2. On the other machine, click where you want it, and press Ctrl+Alt+Shift+V.
+1. Mark something, and press Ctrl+Alt+Super+C.
+2. On the other machine, click where you want it, and press Ctrl+Alt+Super+V.
 
 This is enough on X11, sway, macOS and Windows. On GNOME, KDE and COSMIC with Wayland, press Ctrl+C
 before the first key, and Ctrl+V after the second one. If a step is left for you, the notification
@@ -1075,6 +1075,7 @@ murmur paste
 murmur paste --here
 murmur paste --save
 murmur config set paste-at-cursor off
+murmur config set stream-keys off
 ```
 
 `murmur paste --here` saves the files in the folder of the terminal. This works with text, pictures, files and folders. Agents cannot read it. `murmur hotkeys` shows
@@ -1129,7 +1130,7 @@ Details: `murmur docs screens`.
 
 I want one key for murmur, so that it is there when I need it.
 
-- Press Ctrl+Alt+Shift+M. Press it again to hide the window.
+- Press Ctrl+Alt+Super+M. Press it again to hide the window.
 
 ```
 murmur ui

@@ -46,7 +46,7 @@ for key, act in [("c", "copy"), ("v", "paste")]:
                    f"os.execve({common.PROGRAM!r}, ['murmur', {act!r}, '--notify'], "
                    f"{murmur.env!r})\n")
     os.chmod(script, 0o755)
-    sway("bindsym", f"Ctrl+Alt+Shift+{key}", "exec", script)
+    sway("bindsym", f"Ctrl+Alt+Mod4+{key}", "exec", script)
 
 
 def hotkey(key):

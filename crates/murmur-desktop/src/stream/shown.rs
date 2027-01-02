@@ -48,6 +48,7 @@ fn capture(command: &[String]) -> Option<&str> {
     }
 }
 
+#[cfg(any(not(windows), test))]
 fn is_moonlight(command: &[String]) -> bool {
     let program = command.first().map(String::as_str).unwrap_or_default();
     let name = program.rsplit(['/', '\\']).next().unwrap_or_default();

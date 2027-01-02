@@ -11,10 +11,7 @@ use murmur_desktop::{
     press::{self, Act, Unpressed},
 };
 
-use super::{
-    one_press::logged,
-    passing::{After, Passing},
-};
+use super::{after::After, one_press::logged, passing::Passing};
 
 /// How long a program may take to copy after its key was pressed.
 const COPYING: Duration = Duration::from_secs(1);

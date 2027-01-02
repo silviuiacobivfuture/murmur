@@ -76,7 +76,7 @@ def go(murmur, press, window, files_in):
     here, there = os.path.join(WORK, "here"), os.path.join(WORK, "kept")
     os.makedirs(there)
     fields = {name: common.Field(shutil.which(name)) for name in ["google-chrome", "firefox"]}
-    copy, paste = lambda: press("ctrl+alt+shift+c"), lambda: press("ctrl+alt+shift+v")
+    copy, paste = lambda: press("ctrl+alt+super+c"), lambda: press("ctrl+alt+super+v")
 
     say("\nThe clipboard is as before: copy")
     for name, field in fields.items():
@@ -173,14 +173,19 @@ def go(murmur, press, window, files_in):
 def beside_moonlight(murmur, press, paste, window):
     """With its settings, and a window that has its name."""
     say("\nBeside Moonlight")
-    folder = os.path.join(os.path.expanduser("~/.config"), "Moonlight Game Streaming Project")
+    folder = os.path.join(murmur.env["HOME"], ".config", "Moonlight Game Streaming Project")
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, "Moonlight.conf"), "w", encoding="utf-8") as file:
         file.write("[General]\ncapturesyskeys=0\n")
-    for command in ["hotkeys", "doctor"]:
-        shown = " ".join(murmur.run(command).stdout.split())
-        check(f"{command} says what to change in Moonlight",
-              '"Capture system keyboard shortcuts" to on' in shown, shown[-700:])
+    for turned, hotkeys, doctor in [
+            ("on", "work on the computer that you see", "the keys of murmur work in a stream"),
+            ("off", "murmur config set stream-keys on", "see `murmur hotkeys`")]:
+        murmur.run("config", "set", "stream-keys", turned)
+        for command, words in [("hotkeys", hotkeys), ("doctor", doctor)]:
+            shown = " ".join(murmur.run(command).stdout.split())
+            check(f"{command} tells of Moonlight, stream-keys {turned}", words in shown,
+                  shown[-700:])
+    murmur.run("config", "set", "stream-keys", "on")
     owner, before = own("text")
     got = os.path.join(WORK, "stream")
     process = window("xterm")(start(["xterm", "-class", "Moonlight", "-e", "sh", "-c",

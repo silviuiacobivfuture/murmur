@@ -74,17 +74,10 @@ fn nine_places_for_each_part_have_a_name() {
 }
 
 #[test]
-fn the_hotkeys_say_what_the_second_set_is_for() {
-    let mut stage = stage();
-    stage.setting("This machine");
-    stage.wait_for("The second set is for a Moonlight stream.");
-}
-
-#[test]
 fn hotkeys_are_changed_in_the_settings() {
     let mut stage = stage();
     stage.setting("This machine");
-    stage.wait_for("The second set is for a Moonlight stream.");
+    stage.wait_for("Change the hotkeys");
     stage.reach("Change the hotkeys");
     stage.wait_for("An empty field keeps its key.");
     stage.ctrl(Key::A);

@@ -17,6 +17,7 @@ use murmur_proto::{Failure, Pasted};
 use serde::{Deserialize, Serialize};
 
 use super::{
+    after::After,
     hold::{self, PASSING},
     io, unexpected,
 };
@@ -75,44 +76,6 @@ enum Say {
         done: bool,
     },
     Failed(Failure),
-}
-
-/// What became of the clipboard.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum After {
-    /// It has the same as before, or something newer that murmur did not put there.
-    Same,
-    /// It has the new contents, and this says why.
-    New(String),
-    /// The same, since the program in front did not read it after its keys were pressed.
-    Unread { program: String, keys: String },
-    /// It has the new contents, as on every system where murmur cannot do better yet.
-    Usual,
-}
-
-impl After {
-    /// For the notice: one more sentence if there is something to say.
-    pub(super) fn add_to(&self, body: &mut String) {
-        match self {
-            Self::New(why) => {
-                body.push(' ');
-                body.push_str(why);
-            }
-            Self::Unread { program, .. } => {
-                let why = format!(" {program} did not ask for it, so it stays on your clipboard.");
-                body.push_str(&why);
-            }
-            Self::Same | Self::Usual => {}
-        }
-    }
-
-    pub(super) fn log(&self, keys: &mut String) {
-        keys.push_str(match self {
-            Self::Same => ", then the clipboard was as before",
-            Self::New(_) | Self::Unread { .. } => ", and the clipboard has it now",
-            Self::Usual => "",
-        });
-    }
 }
 
 pub(super) struct Passing {

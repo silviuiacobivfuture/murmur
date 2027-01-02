@@ -28,7 +28,6 @@ pub(crate) use self::{
     later::{State, run as run_later, waiting},
     permit::is_due as offers_permits,
     program::{Runner, handle as local},
-    stream::Keys,
     there::{Next, answer},
     trial::{begin as begin_trial, keep as keep_trial, run as run_trial, switch as try_net},
 };

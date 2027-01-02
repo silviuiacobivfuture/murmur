@@ -9,6 +9,10 @@ use crate::explain;
 /// What the program found out about the hotkeys of this machine.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Hotkeys {
+    /// One of the keys that a program has which the system does not tell, and that program.
+    pub taken: Option<(String, String)>,
+    /// VoiceOver of macOS reads the screen now.
+    pub voice_over: bool,
     /// Where they are set up, such as "i3".
     pub place: String,
     pub installed: bool,
@@ -67,17 +71,34 @@ pub fn hotkeys(hotkeys: &Hotkeys) -> Vec<Check> {
             "switch murmur on in System Settings, Privacy & Security, Accessibility",
         ));
     }
+    if let Some((combo, by)) = hotkeys.taken.as_ref().filter(|_| hotkeys.installed) {
+        checks.push(Check::warning(
+            "Keys of other programs",
+            "hotkey.taken",
+            format!("{by} uses {combo} as well"),
+            format!("{combo} can do something else than you want"),
+            "change or clear this key in that program, or run `murmur hotkeys install --help`",
+        ));
+    }
+    if hotkeys.installed && hotkeys.voice_over {
+        checks.push(Check::warning(
+            "VoiceOver",
+            "hotkey.taken",
+            "it is on, and has Ctrl+Option for its own keys",
+            "a key of murmur, if VoiceOver has the same one",
+            "test them with `murmur hotkeys test`; `murmur hotkeys install` can set others",
+        ));
+    }
     if let Some(keeps) = hotkeys.keeps_keys {
         const NAME: &str = "Moonlight";
-        let sends = "it sends the keys with Super+Alt+Shift to the other computer";
         checks.push(match keeps {
-            false => Check::ok(NAME, false, sends),
+            false => Check::ok(NAME, false, "the keys of murmur work in a stream"),
             true => Check::warning(
                 NAME,
                 "press.stream",
-                "\"Capture system keyboard shortcuts\" is off in its settings",
+                "it keeps the keys of murmur, or they stay on this computer",
                 "the keys of murmur in a stream: they do not reach the other computer",
-                "set \"Capture system keyboard shortcuts\" to on in Moonlight",
+                "see `murmur hotkeys`, which says what to change",
             ),
         });
     }

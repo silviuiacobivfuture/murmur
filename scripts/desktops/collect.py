@@ -31,7 +31,7 @@ def uris(names):
 
 def add(murmur, press, kind, data, expected):
     offer(kind, data)
-    press("ctrl+alt+shift+equal")
+    press("ctrl+alt+super+equal")
     # The newest one is below the head of the table.
     newest = lambda: "".join(murmur.clips().splitlines()[1:2])
     until(expected, lambda: expected in newest(), 15)
@@ -41,7 +41,7 @@ def add(murmur, press, kind, data, expected):
 
 def paste(field, press, count):
     process = field.open("rich")
-    press("ctrl+alt+shift+v")
+    press("ctrl+alt+super+v")
     until(f"{count} pastes", lambda: len((field.get("rich", "rich") or {}).get("pastes", [])) >= count, 12)
     time.sleep(1)
     got = field.get("rich", "rich") or {"pastes": [], "field": ""}
@@ -65,7 +65,7 @@ def go(murmur, press, in_terminal):
 
     say("\nOne file alone")
     offer("text/uri-list", uris(names[:1]))
-    murmur.new_clip(lambda: press("ctrl+alt+shift+c"))
+    murmur.new_clip(lambda: press("ctrl+alt+super+c"))
     for name, field in fields.items():
         got = paste(field, press, 1)
         arrived = files_of(*got["pastes"])
@@ -73,7 +73,7 @@ def go(murmur, press, in_terminal):
 
     say("\nTwo texts and two files")
     offer("UTF8_STRING", TEXTS[0].encode())
-    murmur.new_clip(lambda: press("ctrl+alt+shift+c"))
+    murmur.new_clip(lambda: press("ctrl+alt+super+c"))
     add(murmur, press, "text/uri-list", uris(names[:1]), "1 text and 1 file")
     add(murmur, press, "UTF8_STRING", TEXTS[1].encode(), "2 texts and 1 file")
     add(murmur, press, "text/uri-list", uris(names[1:]), "2 texts and 2 files")
@@ -92,7 +92,7 @@ def go(murmur, press, in_terminal):
 
     say("\nTwo files alone")
     offer("text/uri-list", uris(names))
-    murmur.new_clip(lambda: press("ctrl+alt+shift+c"))
+    murmur.new_clip(lambda: press("ctrl+alt+super+c"))
     for name, field in fields.items():
         got = paste(field, press, 2 if name == "firefox" else 1)
         check(f"{name}: both files arrive", files_of(*got["pastes"]) == list(FILES.items()), str(got))
@@ -102,7 +102,7 @@ def go(murmur, press, in_terminal):
     murmur.run("config", "set", "paste-at-cursor", "off")
     for name, field in fields.items():
         process = field.open("rich")
-        press("ctrl+alt+shift+v")
+        press("ctrl+alt+super+v")
         time.sleep(3)
         press("ctrl+v")
         time.sleep(2)

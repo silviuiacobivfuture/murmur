@@ -177,7 +177,7 @@ murmur web phone
 Both show the same: what waits for you, your agents and their work, messages, files, tasks, rooms and
 settings.
 
-**The window** is for the computer at which you sit. Ctrl+Alt+Shift+M opens and hides it from any
+**The window** is for the computer at which you sit. Ctrl+Alt+Super+M opens and hides it from any
 program. On a Mac, Alt is the Option key. If the keys do nothing, run `murmur hotkeys test`. Escape
 closes the window, and F1 shows all keys.
 
