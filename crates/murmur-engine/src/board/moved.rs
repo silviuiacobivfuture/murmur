@@ -60,6 +60,11 @@ impl Fold {
                 self.since = plane.info.since;
             }
         }
+        self.meet_text(plane);
+    }
+
+    /// All but the state.
+    pub(super) fn meet_text(&mut self, plane: &Task) {
         self.plan.is_goal |= plane.info.place.goal;
         self.title.clone_from(&plane.info.title);
         self.text.clone_from(&plane.text);

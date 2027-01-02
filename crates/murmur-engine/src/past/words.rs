@@ -331,7 +331,15 @@ impl Engine {
                 Some(command) => format!("check command of {key}: {}", show_command(command)),
                 None => format!("no check command for {key}"),
             },
+            Change::Plane { address, .. } if address.is_empty() => "the room has no Plane".into(),
             Change::Plane { address, .. } => format!("Plane is at {address}"),
+            Change::Projects { projects } => {
+                let keys: Vec<_> = projects.iter().map(|one| one.key.as_str()).collect();
+                match keys.is_empty() {
+                    true => "the room has no projects of its own".into(),
+                    false => format!("the projects are {}", keys.join(", ")),
+                }
+            }
             Change::You { .. } => "who you are in Plane".into(),
             Change::MoveAgent { agent, .. } => {
                 format!("{} goes to another room", self.past_agent(agent))

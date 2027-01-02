@@ -5,9 +5,7 @@ use std::collections::BTreeMap;
 
 use murmur_engine::Engine;
 use murmur_plane::Id;
-use murmur_proto::{
-    AgentRef, Author, EntryId, PlaneKey, ProjectInfo, Task, TaskAct, TaskEntry, TaskId,
-};
+use murmur_proto::{AgentRef, Author, EntryId, ProjectInfo, Task, TaskAct, TaskEntry, TaskId};
 
 use crate::{DaemonError, hub::now};
 
@@ -21,20 +19,12 @@ pub(super) struct Given {
     pub(super) review: Option<String>,
 }
 
-/// The key as it may be used now: only for the Plane that the Human allowed for this
-/// room, wherever the key came from, and with whom they say they are there.
-pub(super) fn usable(engine: &Engine, key: &PlaneKey) -> Option<PlaneKey> {
-    is_allowed(engine, &key.address, &key.workspace).then(|| PlaneKey {
-        you: engine.you_in_plane().cloned(),
-        ..key.clone()
-    })
-}
-
+/// Whether the room is connected to this Plane.
 pub(super) fn is_allowed(engine: &Engine, address: &str, workspace: &str) -> bool {
     engine.allowed_plane() == Some((address, workspace))
 }
 
-/// The projects that agents have, if the room works with tasks. Nothing else is ever asked for.
+/// The projects of the room, if it works with tasks. Nothing else is ever asked for.
 pub(super) fn given(engine: &Engine) -> Vec<Given> {
     #[cfg(test)]
     if let Some(given) = super::tests::log::given(engine) {
@@ -61,6 +51,30 @@ pub(super) fn unsent(engine: &Engine) -> Vec<(EntryId, TaskEntry)> {
         return acts;
     }
     engine.unsent()
+}
+
+/// The texts that the tasks of these acts have here, as `text_mark` tells them: by the
+/// log, and in the last list. Murmur's own new text is in the list only later.
+pub(super) fn texts(
+    engine: &Engine,
+    acts: &[(EntryId, TaskEntry)],
+    list: &[Task],
+) -> BTreeMap<TaskId, Vec<String>> {
+    let mut texts: BTreeMap<TaskId, Vec<String>> = BTreeMap::new();
+    if acts.is_empty() {
+        return texts;
+    }
+    let all = engine.tasks();
+    for task in all.iter().chain(list) {
+        let Some(id) = &task.id else { continue };
+        if acts.iter().any(|(_, entry)| entry.act.task() == Some(id)) {
+            texts
+                .entry(id.clone())
+                .or_default()
+                .push(task.info.seen.clone());
+        }
+    }
+    texts
 }
 
 /// Who works on each task, by the log.

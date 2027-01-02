@@ -1,4 +1,4 @@
-//! The work of the machine that asks Plane, one step at a time. It blocks, so it
+//! What one machine does in Plane, one step at a time. It blocks, so it
 //! runs on a thread of its own, and knows nothing of the log or of other machines:
 //! it gets orders, and says what came of them.
 //!
@@ -15,29 +15,16 @@ use murmur_engine::text_mark;
 use murmur_plane::{
     Address, ApiKey, Board, BoardError, Id, InWorkspace, Limits, Plane, PlaneBoard, PlaneError,
 };
-use murmur_proto::{AgentRef, EntryId, Failure, PlaneKey, Task, TaskEntry, TaskId};
+use murmur_proto::{EntryId, Failure, PlaneKey, Task, TaskId};
 
 use super::{
     news::News,
+    orders::Orders,
     port::Given,
     problem::PlaneProblem,
     shelf::{self, Known, Shelf, task_id},
 };
 use crate::{PlaneTiming, hub::now};
-
-/// What the log wants at the moment.
-#[derive(Debug, Clone, Default)]
-pub(super) struct Orders {
-    pub(super) given: Vec<Given>,
-    pub(super) acts: Vec<(EntryId, TaskEntry)>,
-    pub(super) workers: Option<BTreeMap<TaskId, AgentRef>>,
-    /// The last entry of each machine that is here now.
-    pub(super) seen: Vec<EntryId>,
-    /// Between two looks at a project.
-    pub(super) pause: Duration,
-    /// Somebody pressed "Refresh".
-    pub(super) at_once: bool,
-}
 
 /// What became of an act.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -60,6 +47,7 @@ pub(super) struct Step {
 
 pub(super) struct Desk {
     pub(super) timing: PlaneTiming,
+    plane: Plane,
     pub(super) workspace: InWorkspace,
     pub(super) board: PlaneBoard,
     pub(super) given: Vec<Given>,
@@ -77,6 +65,10 @@ pub(super) struct Desk {
     /// How often the label of a task was put right within the hour. Another program
     /// may insist on its own.
     pub(super) repairs: BTreeMap<TaskId, (Instant, u32)>,
+    /// When this machine wrote each task last, by the clock of Plane.
+    pub(super) mine: BTreeMap<Id, i64>,
+    /// Since when murmur's account has set a label that the log does not explain.
+    pub(super) strange: BTreeMap<Id, Instant>,
     /// What murmur itself said last about a task. It can take one from an agent in two
     /// steps, for the same reason.
     pub(super) said: BTreeMap<Id, String>,
@@ -97,13 +89,15 @@ pub(super) fn plane(key: &PlaneKey, timing: &PlaneTiming) -> Result<Plane, Plane
 
 impl Desk {
     pub(super) fn new(key: &PlaneKey, timing: PlaneTiming) -> Result<Self, PlaneError> {
-        let workspace = plane(key, &timing)?.workspace(&key.workspace)?;
+        let plane = plane(key, &timing)?;
+        let workspace = plane.workspace(&key.workspace)?;
         let person = |person: &Option<murmur_proto::PlanePerson>| {
             person.as_ref().and_then(|one| one.id.0.parse().ok())
         };
         let address = key.address.trim_end_matches('/');
         Ok(Self {
             timing,
+            plane,
             board: PlaneBoard::new(workspace.clone(), []),
             workspace,
             given: Vec::new(),
@@ -118,6 +112,8 @@ impl Desk {
             wishes: Vec::new(),
             kept: BTreeMap::new(),
             repairs: BTreeMap::new(),
+            mine: BTreeMap::new(),
+            strange: BTreeMap::new(),
             said: BTreeMap::new(),
         })
     }
@@ -141,6 +137,12 @@ impl Desk {
     /// wrong with one project or one act does not hold up the others.
     pub(super) fn step(&mut self, orders: &Orders) -> Result<Step, PlaneError> {
         self.follow(&orders.given);
+        if orders.share > 0 {
+            self.plane.share(orders.share);
+        }
+        if !orders.reads {
+            return self.only_write(orders);
+        }
         if orders.at_once {
             for (id, shelf) in &mut self.shelves {
                 shelf.looked = None;
@@ -316,6 +318,8 @@ impl Desk {
             return;
         };
         let id = item.id;
+        self.mine.insert(id, item.updated.micros());
+        self.strange.remove(&id);
         shelf.items.insert(id, item);
         if let (Some(lists), Some(item)) = (&shelf.lists, shelf.items.get(&id)) {
             let task = shelf.task(given, lists, item, self.known, &self.root);

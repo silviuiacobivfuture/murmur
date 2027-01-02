@@ -10,8 +10,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use murmur_core::{Label, MachineId, Policy, Verdict, resolve};
 use murmur_proto::{
-    AgentRef, ApprovalOf, Change, EntryId, Finisher, FlowRules, Language, Level, PlaneId,
-    PlanePerson, ProjectRef, RoomPatch, WorkRole,
+    AccountId, AgentRef, ApprovalOf, Change, EntryId, Finisher, FlowRules, Language, Level,
+    PlaneId, PlanePerson, ProjectRef, RoomPatch, WorkRole,
 };
 
 pub(crate) use crate::contexts::text::{By, Stamp, Text};
@@ -51,6 +51,12 @@ pub(crate) struct State {
     pub(crate) known: BTreeSet<PlaneId>,
     pub(crate) renamed: BTreeMap<AgentRef, Label>,
     pub(crate) plane: Option<(String, String)>,
+    /// Which account of the Human there. `None` for what was typed until 0.8.
+    pub(crate) account: Option<AccountId>,
+    /// The Plane that the projects here are of, also while the room has none.
+    pub(crate) plane_of_projects: Option<(String, String)>,
+    /// Those that the Human chose for the room, whoever works in them.
+    pub(crate) projects: Vec<ProjectRef>,
     pub(crate) you: Option<PlanePerson>,
     /// What the Human of an agent wrote for it alone. It stays with the name while the
     /// agent is away or turned off.
@@ -86,6 +92,9 @@ impl State {
             programs: std::mem::take(&mut self.programs),
             renamed: std::mem::take(&mut self.renamed),
             plane: self.plane.take(),
+            account: self.account.take(),
+            plane_of_projects: self.plane_of_projects.take(),
+            projects: std::mem::take(&mut self.projects),
             you: self.you.take(),
             texts: std::mem::take(&mut self.texts),
             shown: std::mem::take(&mut self.shown),
@@ -297,17 +306,39 @@ impl State {
             Change::RoomTasks { on } => self.tasks = *on,
             Change::RoomFinisher { finisher } => self.finisher = *finisher,
             Change::RoomLeadBegins { allowed } => self.lead_begins = *allowed,
-            Change::Plane { address, workspace } => {
-                let plane = Some((address.clone(), workspace.clone()));
-                if self.plane != plane {
-                    // Somebody from the old one is nobody there.
-                    self.you = None;
-                }
-                self.plane = plane;
-            }
+            Change::Plane {
+                address,
+                workspace,
+                account,
+            } => self.take_plane((address, workspace), account.as_ref()),
+            Change::Projects { projects } => self.projects.clone_from(projects),
             Change::You { person } => self.you.clone_from(person),
             _ => {}
         }
+    }
+
+    fn take_plane(
+        &mut self,
+        (address, workspace): (&String, &String),
+        account: Option<&AccountId>,
+    ) {
+        let plane = Some((address.clone(), workspace.clone())).filter(|(to, _)| !to.is_empty());
+        if self.plane != plane {
+            // Somebody from the old one is nobody there.
+            self.you = None;
+        }
+        // Another Plane does not have these projects. Until 0.8 they stayed, and what
+        // old entries mean must not change.
+        let is_other = plane.is_some() && self.plane_of_projects.is_some();
+        if account.is_some() && is_other && self.plane_of_projects != plane {
+            self.work.clear();
+            self.projects.clear();
+        }
+        if plane.is_some() {
+            self.plane_of_projects.clone_from(&plane);
+        }
+        self.account = account.filter(|_| plane.is_some()).cloned();
+        self.plane = plane;
     }
 
     /// The one rule for approvals. `shares`: both agents are of the same Human. The

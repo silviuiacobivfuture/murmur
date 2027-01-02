@@ -6,14 +6,14 @@ use murmur_core::{Address, Label, MachineId, Popups, Resolved, Timestamp, Verdic
 use serde::{Deserialize, Deserializer, Serialize, de::IgnoredAny};
 
 use crate::{
-    BlockText, ChangeInfo, ContextReply, ControlReply, Delivery, Device, DialogReply, EntryId,
-    Event, Facts, Failure, Findings, FoundClaude, GuideFacts, HumanInfo, InboxItem, InvitationInfo,
-    LocalReply, LoginInfo, LoginReply, MachineReply, Nets, NewsKind, Outcome, Pass, Past,
-    PasteInfo, Pasted, Picture, PlaneCheck, PlaneInfo, PlaneProject, ProjectLevels, Ran, Reach,
-    Reason, Release, RemovedTalk, RoleRequest, Roles, RoomInfo, RoomSettings, Routed, Secret,
-    ShareReply, SoundReply, SshAccess, SshInfo, StartReply, Storage, Task, TaskFlows, TaskInfo,
-    TaskList, TemplateInfo, TerminalReply, Transfer, UpdateNotice, Versions, Visit, WaitingChange,
-    WorkPage, room::is_false,
+    AccountInfo, BlockText, ChangeInfo, ContextReply, ControlReply, Delivery, Device, DialogReply,
+    EntryId, Event, Facts, Failure, Findings, FoundClaude, GuideFacts, HumanInfo, InboxItem,
+    InvitationInfo, LocalReply, LoginInfo, LoginReply, MachineReply, Nets, NewsKind, Outcome, Pass,
+    Past, PasteInfo, Pasted, Picture, PlaneCheck, PlaneInfo, PlaneProject, ProjectLevels, Ran,
+    Reach, Reason, Release, RemovedTalk, RoleRequest, Roles, RoomInfo, RoomSettings, Routed,
+    Secret, ShareReply, SoundReply, SshAccess, SshInfo, StartReply, Storage, Task, TaskFlows,
+    TaskInfo, TaskList, TemplateInfo, TerminalReply, Transfer, UpdateNotice, Versions, Visit,
+    WaitingChange, WorkPage, room::is_false,
 };
 
 mod activity;
@@ -133,6 +133,10 @@ pub enum Reply {
     /// Answers `PlaneProjects`.
     PlaneProjects {
         projects: Vec<PlaneProject>,
+    },
+    /// Answers `PlaneAsk::Accounts`.
+    PlaneAccounts {
+        accounts: Vec<AccountInfo>,
     },
     /// Answers `Templates`.
     Templates {

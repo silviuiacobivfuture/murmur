@@ -34,7 +34,7 @@ pub(crate) struct Http {
     agent: Agent,
     pub address: Address,
     key: ApiKey,
-    meter: Arc<Meter>,
+    pub(crate) meter: Arc<Meter>,
     pub limits: Limits,
 }
 

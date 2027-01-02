@@ -5,13 +5,16 @@ use std::time::{Duration, Instant};
 use murmur_plane::PlaneError;
 
 use super::{
-    desk::{Desk, Orders},
+    desk::Desk,
     labels,
     news::{Happened, News},
+    orders::Orders,
     shelf::{self, task_id},
 };
 
 const REPAIRS: u32 = 3;
+/// Another machine gave the task just now, and its entry is on the way.
+const ON_THE_WAY: Duration = Duration::from_secs(2 * 60);
 
 impl Desk {
     /// Puts one label right, if one is wrong: whoever works on a task by the log has
@@ -46,6 +49,13 @@ impl Desk {
                 let tried = self.repairs.get(&id).map_or(0, |(_, count)| *count);
                 if is_right || !is_open || tried >= REPAIRS {
                     continue;
+                }
+                let by_us = item.updated_by.is_some() && item.updated_by == self.known.account;
+                if by_us && self.mine.get(&item.id) != Some(&item.updated.micros()) {
+                    let since = *self.strange.entry(item.id).or_insert(now);
+                    if now.duration_since(since) < ON_THE_WAY {
+                        continue;
+                    }
                 }
                 let asked = has.iter().filter(|one| Some(&one.name) != wanted);
                 let asked: Vec<_> = asked.filter_map(|one| labels::wish(one)).collect();

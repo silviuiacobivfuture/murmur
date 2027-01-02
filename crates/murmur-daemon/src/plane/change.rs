@@ -8,8 +8,9 @@ use murmur_plane::{
 use murmur_proto::{AgentRef, EntryId, Refused, TaskAct, TaskEntry, TaskId, TaskState};
 
 use super::{
-    desk::{Desk, Orders},
+    desk::Desk,
     labels,
+    orders::Orders,
     shelf::{state_for, state_of},
     write::{Stop, changed},
 };

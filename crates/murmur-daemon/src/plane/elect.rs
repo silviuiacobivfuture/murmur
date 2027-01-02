@@ -1,46 +1,77 @@
-//! Which machine asks Plane, see `asker`.
+//! Which machine reads the tasks for all others in a room. There is no main one: who
+//! begins says so, and goes on until it is gone. Then the next one begins.
+//!
+//! Two that do not see each other both read. That costs requests, and nothing else:
+//! reading changes nothing in Plane. Every machine writes, see `asker`.
+
+use std::time::Duration;
 
 use murmur_core::MachineId;
 use murmur_proto::is_same_version;
 
 use crate::{hub::Hub, main_role::reach};
 
-/// Who asks Plane, as seen from here.
+/// Who reads, as seen from here.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) enum Elected {
     Own,
     Other(MachineId),
-    /// One is away, but not for long enough.
+    /// Somebody is about to begin.
     #[default]
     Waiting,
-    /// None of those that should have the key is there with it.
+    /// No machine that is there has the key.
     Nobody,
 }
 
-/// The first that is there. `None` for a machine that is away for less than it
-/// takes to count as gone.
+/// One machine that is there, this one among them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Seat {
+    pub(super) id: MachineId,
+    pub(super) has_key: bool,
+    /// Since when it reads.
+    pub(super) reads: Option<u64>,
+    pub(super) fails: bool,
+}
+
+/// `settled`: every other machine is there, or was away for a whole lease. `quiet`: for
+/// how long nobody has been reading.
 pub(super) fn elect(
-    keepers: &[MachineId],
+    seats: &[Seat],
     own: MachineId,
-    has_key: bool,
-    mut is_gone: impl FnMut(MachineId) -> Option<bool>,
+    settled: bool,
+    (quiet, lease): (Duration, Duration),
 ) -> Elected {
-    for id in keepers {
-        match is_gone(*id) {
-            _ if *id == own && has_key => return Elected::Own,
-            // It gets the key from another one.
-            _ if *id == own => {}
-            Some(false) => return Elected::Other(*id),
-            None => return Elected::Waiting,
-            Some(true) => {}
-        }
+    let mut able: Vec<_> = seats.iter().filter(|seat| seat.has_key).collect();
+    if able.is_empty() {
+        return match settled {
+            true => Elected::Nobody,
+            false => Elected::Waiting,
+        };
     }
-    Elected::Nobody
+    // One that gets no answer makes place, if another may have more luck.
+    if able.iter().any(|seat| !seat.fails) {
+        able.retain(|seat| !seat.fails);
+    }
+    let reading = able.iter().filter_map(|seat| Some((seat.reads?, seat.id)));
+    if let Some((_, id)) = reading.min() {
+        return match id == own {
+            true => Elected::Own,
+            false => Elected::Other(id),
+        };
+    }
+    able.sort_by_key(|seat| seat.id);
+    let place = able.iter().position(|seat| seat.id == own);
+    let place = place.and_then(|place| u32::try_from(place).ok());
+    match place {
+        // The ones before it may see somebody reading that this one does not.
+        Some(place) if settled && quiet >= lease * place => Elected::Own,
+        _ => Elected::Waiting,
+    }
 }
 
 pub(super) fn is_there(hub: &Hub, machine: MachineId) -> bool {
     let facts = hub.fleet.of(machine);
-    // One with another version gets neither the key nor the tasks.
+    // One with another version gets no tasks.
     let is_same = facts.is_none_or(|facts| is_same_version(&facts.version, hub.fleet.version()));
     is_same && reach(hub, machine).is_there()
 }
@@ -49,29 +80,71 @@ pub(super) fn is_there(hub: &Hub, machine: MachineId) -> bool {
 mod tests {
     use super::*;
 
+    const LEASE: Duration = Duration::from_secs(15);
+
+    fn id(number: u8) -> MachineId {
+        MachineId([number; 32])
+    }
+
+    fn seat(number: u8, reads: Option<u64>) -> Seat {
+        Seat {
+            id: id(number),
+            has_key: true,
+            reads,
+            fails: false,
+        }
+    }
+
+    fn by(own: u8, seats: &[Seat], quiet: u64) -> Elected {
+        elect(seats, id(own), true, (Duration::from_secs(quiet), LEASE))
+    }
+
     #[test]
-    fn the_first_that_is_there_asks() {
-        let id = |n: u8| MachineId([n; 32]);
-        let keepers = [id(1), id(2), id(3)];
-        let gone = |list: &'static [(u8, Option<bool>)]| {
-            move |machine: MachineId| {
-                let mut all = list.iter();
-                all.find(|(n, _)| id(*n) == machine).and_then(|(_, is)| *is)
-            }
+    fn whoever_reads_goes_on_also_if_another_comes() {
+        let seats = [seat(1, None), seat(2, Some(50)), seat(3, None)];
+        assert_eq!(by(1, &seats, 0), Elected::Other(id(2)));
+        assert_eq!(by(2, &seats, 0), Elected::Own);
+        // Two sides met again: all see the same one, which began first.
+        let seats = [seat(1, Some(70)), seat(2, Some(50))];
+        assert_eq!(by(1, &seats, 0), Elected::Other(id(2)));
+        assert_eq!(by(2, &seats, 0), Elected::Own);
+    }
+
+    #[test]
+    fn the_next_one_begins_and_never_all_at_once() {
+        let seats = [seat(1, None), seat(2, None), seat(3, None)];
+        assert_eq!(by(1, &seats, 0), Elected::Own);
+        assert_eq!(by(2, &seats, 14), Elected::Waiting);
+        // The first one does not begin, whatever its reason.
+        assert_eq!(by(2, &seats, 15), Elected::Own);
+        assert_eq!(by(3, &seats, 15), Elected::Waiting);
+        // One is away, but not for a whole lease yet.
+        let soon = elect(&seats, id(1), false, (LEASE * 9, LEASE));
+        assert_eq!(soon, Elected::Waiting);
+    }
+
+    #[test]
+    fn without_the_key_or_an_answer_another_one_reads() {
+        let without = Seat {
+            has_key: false,
+            ..seat(1, Some(1))
         };
-        let own = |list, has_key| elect(&keepers, id(2), has_key, gone(list));
-        assert_eq!(own(&[(1, Some(false))], true), Elected::Other(id(1)));
-        // It is away, but perhaps only restarts.
-        assert_eq!(own(&[(1, None)], true), Elected::Waiting);
-        assert_eq!(own(&[(1, Some(true))], true), Elected::Own);
-        // Without the key the next one asks, if it is there.
-        let others: &[_] = &[(1, Some(true)), (3, Some(false))];
-        assert_eq!(own(others, false), Elected::Other(id(3)));
-        let nobody: &[_] = &[(1, Some(true)), (3, Some(true))];
-        assert_eq!(own(nobody, false), Elected::Nobody);
-        // One that nobody named never asks, whatever it has.
-        let stranger = elect(&keepers, id(9), true, gone(nobody));
-        assert_eq!(stranger, Elected::Waiting);
-        assert_eq!(elect(&[], id(1), true, |_| None), Elected::Nobody);
+        assert_eq!(by(1, &[without], 99), Elected::Nobody);
+        assert_eq!(by(2, &[without, seat(2, None)], 0), Elected::Own);
+        let failing = Seat {
+            fails: true,
+            ..seat(1, Some(1))
+        };
+        assert_eq!(by(2, &[failing, seat(2, None)], 0), Elected::Own);
+        assert_eq!(by(1, &[failing, seat(2, None)], 0), Elected::Waiting);
+        // If nobody gets an answer, it stays as it is.
+        let both = [
+            failing,
+            Seat {
+                fails: true,
+                ..seat(2, None)
+            },
+        ];
+        assert_eq!(by(1, &both, 0), Elected::Own);
     }
 }

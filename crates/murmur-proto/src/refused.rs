@@ -85,6 +85,17 @@ pub enum Refused {
     PlaneNoKey,
     /// The key belongs to the Human.
     PlaneOwnAccount(String),
+    /// The key is of somebody else than the account that it should be for.
+    PlaneOtherAccount(String),
+    /// The Human has no account with this name.
+    PlaneAccountUnknown(String),
+    /// It has the name of another account.
+    PlaneNameTaken(String),
+    /// Agents work in the project that should leave the room.
+    ProjectUsed {
+        project: String,
+        agent: String,
+    },
     /// A project there has no place for this state.
     PlaneState {
         project: String,
@@ -175,6 +186,10 @@ impl Diagnostic for Refused {
             Self::PlaneProject(_) => "plane.project",
             Self::PlaneNoKey => "plane.no_key",
             Self::PlaneOwnAccount(_) => "plane.own_account",
+            Self::PlaneOtherAccount(_) => "plane.other_account",
+            Self::PlaneAccountUnknown(_) => "plane.account_unknown",
+            Self::PlaneNameTaken(_) => "plane.name_taken",
+            Self::ProjectUsed { .. } => "room.project_used",
             Self::PlaneState { .. } => "plane.state",
             Self::Template(_) => "template.invalid",
             Self::TemplateUnknown(_) => "template.unknown",
@@ -229,7 +244,11 @@ impl Diagnostic for Refused {
             Self::TaskPrivate(_) => "everybody in the project can read it in Plane",
             Self::PlaneNotConnected => "tasks are kept in Plane, and murmur has no key for one",
             Self::PlaneProject(_) => "agents only reach projects that the Human gave to one of them",
-            Self::PlaneNoKey => "only the main machine and those that stand in for it ask Plane; another machine gives them the key only after the Human allows it there",
+            Self::PlaneNoKey => "a key that was typed until version 0.8 is on one machine only; it goes to all others by itself once that one is on",
+            Self::PlaneOtherAccount(_) => "a new key replaces the old one of the same account only, so that tasks stay with who wrote them",
+            Self::PlaneAccountUnknown(_) => "it was disconnected, or has another name",
+            Self::PlaneNameTaken(_) => "you could not tell the two apart",
+            Self::ProjectUsed { .. } => "the projects of its agents belong to a room",
             Self::PlaneState { .. } => {
                 "a task has the same state in Plane as here, so nothing was changed"
             }
@@ -300,7 +319,11 @@ impl Diagnostic for Refused {
                 "connect one in the settings, or with `murmur plane connect`"
             }
             Self::PlaneProject(_) => "give the project to an agent, in the settings of the room",
-            Self::PlaneNoKey => "say yes on a machine that has the key, turn that one on, or type the key on this one",
+            Self::PlaneNoKey => "turn on the machine on which you connected Plane, or type the key once on this one",
+            Self::PlaneOtherAccount(_) => "make the key in Plane as that account, or connect this one as a further account",
+            Self::PlaneAccountUnknown(_) => "`murmur plane accounts` shows them",
+            Self::PlaneNameTaken(_) => "choose another name",
+            Self::ProjectUsed { .. } => "give the agent another project first, or none",
             Self::PlaneState { .. } => {
                 "the Human adds such a state to the project in Plane and refreshes the tasks here; \
                  then try again"

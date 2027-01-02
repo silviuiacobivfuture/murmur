@@ -20,9 +20,9 @@ pub enum PlaneProblem {
     Wide(Vec<String>),
     /// Projects that everybody in the workspace sees.
     Open(Vec<String>),
-    /// The key is for this Plane, and the Human allowed another one, or none.
-    Other(String),
-    /// Machines that had the key and were removed from the room.
+    /// The room is connected, and its key did not get here yet. These had it.
+    Away(Vec<String>),
+    /// Machines that had the key and were removed since.
     Lost(Vec<String>),
 }
 
@@ -46,10 +46,7 @@ impl fmt::Display for PlaneProblem {
             Self::NoProjects => f.write_str("this key opens no project where murmur could work"),
             Self::Wide(names) => write!(f, "the key also opens {}", some(names)),
             Self::Open(names) => write!(f, "everybody in the workspace sees {}", some(names)),
-            Self::Other(address) => write!(
-                f,
-                "the key is for {address}, and this room has another Plane"
-            ),
+            Self::Away(_) => f.write_str("the key of Plane is not on this machine yet"),
             Self::Lost(names) => write!(f, "{} had the key of Plane", some(names)),
         }
     }
@@ -67,7 +64,7 @@ impl Diagnostic for PlaneProblem {
             Self::NoProjects => "plane.no_projects",
             Self::Wide(_) => "plane.wide",
             Self::Open(_) => "plane.open_projects",
-            Self::Other(_) => "plane.other",
+            Self::Away(_) => "plane.key_away",
             Self::Lost(_) => "plane.key_lost",
         }
     }
@@ -85,10 +82,20 @@ impl Diagnostic for PlaneProblem {
             Self::Open(_) => {
                 "these projects are public there; murmur's account can see that they exist, and can join them in Plane's own pages"
             }
-            Self::Other(_) => {
-                "you allowed another Plane for this room after you typed the key; murmur never sends a key to another address"
+            Self::Away(names) if names.is_empty() => {
+                "the room is connected, and no machine that has the key was on yet"
             }
-            Self::Lost(_) => "it was removed from the room, and may still have it",
+            Self::Away(names) => {
+                return format!(
+                    "until version 0.8 it was only on {}, and no such machine was on since the \
+                     update",
+                    some(names)
+                );
+            }
+            Self::Lost(_) => {
+                "a machine that is not yours any more may still have a copy, which murmur cannot \
+                 take back: with it somebody can read and change your tasks"
+            }
         }
         .into()
     }
@@ -110,7 +117,9 @@ impl Diagnostic for PlaneProblem {
             Self::Open(_) => {
                 "if agents do not need a project, make it private in its settings in Plane"
             }
-            Self::Other(_) => "connect the room again, with a key for its Plane",
+            Self::Away(_) => {
+                "turn that machine on, and the key comes by itself; or type the key once here"
+            }
             Self::Lost(_) => {
                 "make a new key in Plane, delete the old one there, and connect again with the new \
                  one"

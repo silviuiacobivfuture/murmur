@@ -114,10 +114,13 @@ open_dialog: nothing passes
 pair_phone: login passes
 paste: nothing refused
 phone_passes: proof passes
+plane accounts: nothing passes
 plane check: login passes
 plane connect: login passes
 plane disconnect: login passes
 plane projects: login passes
+plane rename: login passes
+plane use: login passes
 preview: nothing passes
 receive: nothing passes
 received: nothing passes

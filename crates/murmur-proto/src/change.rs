@@ -2,12 +2,14 @@
 //! nothing changes before the yes. A change that the Human makes is asked for and
 //! answered at once, so there is one way for all.
 
+mod map;
+
 use murmur_core::{Address, Label, MachineId, Policy};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AgentRef, Author, EntryId, Failure, Finisher, HumanId, Level, PlaneId, PlanePerson, ProjectRef,
-    Request, Scope, StartAsk, TYPED_MILLIS, room::is_false,
+    AccountId, AgentRef, Author, EntryId, Failure, Finisher, HumanId, Level, PlaneId, PlanePerson,
+    ProjectRef, Request, Scope, StartAsk, TYPED_MILLIS, room::is_false,
 };
 
 /// Open requests of one agent, and in a room.
@@ -93,10 +95,19 @@ pub enum Change<A = AgentRef, M = MachineId> {
         #[serde(default)]
         command: Option<String>,
     },
-    /// Which Plane. The key never is in an entry.
+    /// Which Plane, and which account of the Human there. The key never is in an entry.
+    /// An empty address: the room has none any more.
     Plane {
         address: String,
         workspace: String,
+        /// `None` in entries until 0.8, when each room had a key of its own.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        account: Option<AccountId>,
+    },
+    /// The projects of the room, all of its account. Those that agents work in belong to
+    /// it too.
+    Projects {
+        projects: Vec<ProjectRef>,
     },
     /// Who counts as the Human in Plane.
     You {
@@ -268,127 +279,6 @@ impl Request {
                 folder: agent.folder,
             },
             _ => return None,
-        })
-    }
-}
-
-impl<A, M> ApprovalOf<A, M> {
-    fn map<B, N, E>(
-        self,
-        agent: &mut impl FnMut(A) -> Result<B, E>,
-        machine: &mut impl FnMut(M) -> Result<N, E>,
-    ) -> Result<ApprovalOf<B, N>, E> {
-        Ok(match self {
-            Self::Machine(one) => ApprovalOf::Machine(machine(one)?),
-            Self::Agent(one) => ApprovalOf::Agent(agent(one)?),
-            Self::Room => ApprovalOf::Room,
-        })
-    }
-}
-
-impl<A, M> Change<A, M> {
-    /// The same change with agents and machines named in another way.
-    pub fn map<B, N, E>(
-        self,
-        mut agent: impl FnMut(A) -> Result<B, E>,
-        mut machine: impl FnMut(M) -> Result<N, E>,
-    ) -> Result<Change<B, N>, E> {
-        Ok(match self {
-            Self::Approval { of, policy } => Change::Approval {
-                of: of.map(&mut agent, &mut machine)?,
-                policy,
-            },
-            Self::Lead { agent: one } => Change::Lead { agent: agent(one)? },
-            Self::StartLead {
-                machine: one,
-                folder,
-            } => Change::StartLead {
-                machine: machine(one)?,
-                folder,
-            },
-            Self::Include {
-                agent: one,
-                settings,
-            } => Change::Include {
-                agent: agent(one)?,
-                settings,
-            },
-            Self::Work {
-                agent: one,
-                project,
-            } => Change::Work {
-                agent: agent(one)?,
-                project,
-            },
-            Self::RoomTasks { on } => Change::RoomTasks { on },
-            Self::RoomFinisher { finisher } => Change::RoomFinisher { finisher },
-            Self::RoomLeadBegins { allowed } => Change::RoomLeadBegins { allowed },
-            Self::Level {
-                project,
-                key,
-                level,
-                first,
-            } => Change::Level {
-                project,
-                key,
-                level,
-                first,
-            },
-            Self::Program {
-                project,
-                key,
-                command,
-            } => Change::Program {
-                project,
-                key,
-                command,
-            },
-            Self::Plane { address, workspace } => Change::Plane { address, workspace },
-            Self::You { person } => Change::You { person },
-            Self::MoveAgent { agent: one, room } => Change::MoveAgent {
-                agent: agent(one)?,
-                room,
-            },
-            Self::RenameRoom { name } => Change::RenameRoom { name },
-            Self::Leave { machine: one } => Change::Leave {
-                machine: machine(one)?,
-            },
-            Self::PlaneKey { machine: one } => Change::PlaneKey {
-                machine: machine(one)?,
-            },
-            Self::Run {
-                machine: one,
-                command,
-                folder,
-                user,
-            } => Change::Run {
-                machine: machine(one)?,
-                command,
-                folder,
-                user,
-            },
-            Self::ForGuest {
-                agent: one,
-                who,
-                name,
-                wish,
-                claude,
-            } => Change::ForGuest {
-                agent: agent(one)?,
-                who,
-                name,
-                wish,
-                claude,
-            },
-            Self::Typed {
-                machine: one,
-                command,
-                request,
-            } => Change::Typed {
-                machine: machine(one)?,
-                command,
-                request,
-            },
         })
     }
 }

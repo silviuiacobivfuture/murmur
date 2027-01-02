@@ -300,6 +300,7 @@ impl Engine {
             Change::You { person } => person.is_some(),
             Change::RoomTasks { on } => *on,
             Change::Work { project, .. } => project.is_some(),
+            Change::Projects { projects } => !projects.is_empty(),
             Change::RoomLeadBegins { allowed } => *allowed,
             Change::Level { project, level, .. } => {
                 level.is_looser_than(&before.room.level_of(project))

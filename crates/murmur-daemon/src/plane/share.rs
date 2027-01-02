@@ -1,25 +1,22 @@
-//! What the Human's machines tell each other about Plane: the key to those that
-//! keep it, and the list of tasks to all. Only between machines of one Human with
-//! the same version, see `murmur_proto::Passage`.
+//! What the Human's machines tell each other about Plane: the accounts in the group of
+//! own machines, and in a room who reads, and the list of tasks. Only between machines
+//! of one Human with the same version, see `murmur_proto::Passage`.
 
 use std::sync::Arc;
 
 use murmur_core::MachineId;
 use murmur_engine::Engine;
-use murmur_proto::{EntryId, Packed, PeerMessage, SharedSecret, SharedTasks, Task, TaskId};
+use murmur_proto::{
+    EntryId, Packed, PeerMessage, PlaneSeat, SharedAccounts, SharedTasks, Task, TaskId,
+};
 use quinn::SendStream;
 
-use super::{
-    Live,
-    elect::Elected,
-    keep::{self, Taken, What},
-    news,
-};
+use super::{Live, budget, elect::Elected, kept::Link, news};
 use crate::{
     DaemonError,
     host::say,
     hub::{Hub, lock, now},
-    shared, versions,
+    own, shared, versions,
 };
 
 /// The last list, so that tasks can be seen while Plane is away.
@@ -34,15 +31,17 @@ pub(crate) struct Shared {
 /// What another machine should know.
 #[derive(Default)]
 pub(crate) struct ForPeer {
-    secret: Option<SharedSecret>,
+    seat: Option<PlaneSeat>,
     list: Option<Arc<Shared>>,
+    accounts: Option<SharedAccounts>,
 }
 
 /// What it was told already.
 #[derive(Default)]
 pub(crate) struct Told {
-    secret: Option<SharedSecret>,
+    seat: Option<PlaneSeat>,
     list: Option<Arc<Shared>>,
+    accounts: Option<SharedAccounts>,
 }
 
 /// Whether a machine may get anything of this, or of tasks at all. It belongs to the same Human, and
@@ -60,44 +59,49 @@ pub(crate) fn for_peer(
     if !may_share(hub, engine, peer) {
         return Ok(ForPeer::default());
     }
-    let live = lock(&hub.plane.live);
-    let mut secret = keep::share(engine, &live.keepers, peer)?;
-    if live.elected == Elected::Other(peer) && live.refresh.is_some() {
-        let said = secret.get_or_insert(SharedSecret {
-            changed: 0,
-            plane: None,
-            off: false,
-            refresh: None,
-            granted: Vec::new(),
+    // The keys leave this machine here and nowhere else: never in a room.
+    if own::is_place(hub) {
+        let state = &hub.fleet.accounts;
+        let now = state.now();
+        return Ok(ForPeer {
+            accounts: Some(SharedAccounts {
+                accounts: now.kept.accounts.clone(),
+                off: now.kept.off.clone(),
+                reads: lock(&state.reads).values().cloned().collect(),
+                lends: budget::lends(&state.budget),
+            }),
+            ..ForPeer::default()
         });
-        said.refresh = live.refresh;
     }
-    let is_asker = live.elected == Elected::Own;
+    let live = lock(&hub.plane.live);
     Ok(ForPeer {
-        secret,
-        list: live.list.clone().filter(|_| is_asker),
+        seat: Some(live.seat(hub, engine)),
+        list: live.list.clone().filter(|_| live.elected == Elected::Own),
+        accounts: None,
     })
 }
 
 /// Sends what the other machine does not know yet.
 pub(crate) async fn tell(
-    hub: &Hub,
-    peer: MachineId,
     send: &mut SendStream,
     now: ForPeer,
     told: &mut Told,
 ) -> Result<(), DaemonError> {
-    // First the key: whoever learns that Plane was disconnected drops the list.
-    if let Some(secret) = now.secret
-        && told.secret.as_ref() != Some(&secret)
+    if let Some(accounts) = now.accounts
+        && told.accounts.as_ref() != Some(&accounts)
     {
-        if let Ok(packed) = Packed::new(&secret) {
+        if let Ok(packed) = Packed::new(&accounts) {
+            say(send, &PeerMessage::Accounts(packed)).await?;
+        }
+        told.accounts = Some(accounts);
+    }
+    if let Some(seat) = now.seat
+        && told.seat.as_ref() != Some(&seat)
+    {
+        if let Ok(packed) = Packed::new(&seat) {
             say(send, &PeerMessage::Secret(packed)).await?;
         }
-        if secret.plane.is_some() {
-            hub.with(|active| keep::gave(&active.engine, secret.changed, peer))?;
-        }
-        told.secret = Some(secret);
+        told.seat = Some(seat);
     }
     if let Some(list) = now.list
         && !told
@@ -112,64 +116,47 @@ pub(crate) async fn tell(
     Ok(())
 }
 
-/// What another machine says about the key.
-pub(crate) fn take_secret(
+/// What another own machine says about the accounts. Only the group hears this: one
+/// that says so in a room is not believed.
+pub(crate) fn take_accounts(
     hub: &Hub,
     peer: MachineId,
-    said: &Packed<SharedSecret>,
+    said: &Packed<SharedAccounts>,
 ) -> Result<(), DaemonError> {
-    let Ok(mut said) = said.read() else {
+    let Ok(said) = said.read() else {
         return Ok(());
     };
-    let refresh = said.refresh.take();
-    let is_new = hub.with(|active| {
-        let engine = &mut active.engine;
-        if !may_share(hub, engine, peer) {
-            return Ok(false);
-        }
-        let mut live = lock(&hub.plane.live);
-        if let Some(at) = refresh
-            && live.refreshed.insert(peer, at) != Some(at)
-            && live.elected == Elected::Own
-        {
-            hub.plane.look_now();
-        }
-        match said.changed {
-            // It only asks to look at Plane.
-            0 => Ok(false),
-            _ => settle(engine, &mut live, peer, said),
-        }
-    })?;
-    if is_new {
+    let may = hub.with(|active| Ok::<_, DaemonError>(may_share(hub, &active.engine, peer)))?;
+    if may && own::is_place(hub) {
+        lock(&hub.fleet.accounts.heard).insert(peer, said);
+        // `own` looks at it then.
         hub.changed();
     }
     Ok(())
 }
 
-/// Whether anything is different now.
-pub(super) fn settle(
-    engine: &mut Engine,
-    live: &mut Live,
+/// What another machine says about its part in this room.
+pub(crate) fn take_seat(
+    hub: &Hub,
     peer: MachineId,
-    said: SharedSecret,
-) -> Result<bool, DaemonError> {
-    match keep::take(engine, peer, &said)? {
-        Taken::New => {
-            if said.off {
-                forget(engine, live)?;
-            }
-            Ok(true)
-        }
-        Taken::Confirmed(stamp) => {
-            live.confirmed = live.confirmed.max(stamp);
-            keep::release(engine, &live.keepers, live.confirmed)
-        }
-        Taken::Known => Ok(false),
-        Taken::Ahead => {
-            live.early = Some((peer, said));
-            Ok(false)
-        }
+    said: &Packed<PlaneSeat>,
+) -> Result<(), DaemonError> {
+    let Ok(said) = said.read() else {
+        return Ok(());
+    };
+    let may = hub.with(|active| Ok::<_, DaemonError>(may_share(hub, &active.engine, peer)))?;
+    if !may {
+        return Ok(());
     }
+    let mut live = lock(&hub.plane.live);
+    let old = live.seats.insert(peer, said.clone()).unwrap_or_default();
+    let asks = said.refresh.is_some() && said.refresh != old.refresh;
+    if asks && live.elected == Elected::Own {
+        hub.plane.look_now();
+    }
+    drop(live);
+    hub.changed();
+    Ok(())
 }
 
 /// Forgets the tasks once Plane is disconnected. They stay there.
@@ -182,7 +169,7 @@ pub(super) fn forget(engine: &mut Engine, live: &mut Live) -> Result<(), DaemonE
     store(engine, "")
 }
 
-/// The list of the machine that asks Plane.
+/// The list of the machine that reads.
 pub(crate) fn take_list(
     hub: &Hub,
     peer: MachineId,
@@ -195,7 +182,9 @@ pub(crate) fn take_list(
         return Ok(());
     }
     let is_new = hub.update_from(peer, |engine| {
-        if !may_share(hub, engine, peer) || keep::read(engine)?.1.what == What::Off {
+        if !may_share(hub, engine, peer)
+            || hub.fleet.accounts.now().kept.of(engine) == Link::Nothing
+        {
             return Ok(false);
         }
         let mut live = lock(&hub.plane.live);

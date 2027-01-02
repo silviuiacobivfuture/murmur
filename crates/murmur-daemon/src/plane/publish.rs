@@ -4,7 +4,7 @@ use murmur_proto::{
     EntryId, Failure, PlaneInfo, PlaneKey, PlaneLack, PlanePerson, SharedTasks, Task, TaskId,
 };
 
-use super::{desk::Desk, keep, news, port, share, shelf};
+use super::{desk::Desk, kept::Link, news, port, share, shelf};
 use crate::{
     DaemonError,
     hub::{Hub, lock, now},
@@ -27,6 +27,7 @@ pub(super) fn described(key: &PlaneKey, list: Option<&PlaneInfo>) -> PlaneInfo {
         at: list.and_then(|list| list.at),
         unsent: 0,
         problem: list.and_then(|list| list.problem.clone()),
+        connection: None,
     }
 }
 
@@ -43,12 +44,12 @@ pub(super) fn publish(
     }
     let is_new = hub.with(|active| {
         let engine = &mut active.engine;
-        let (_, kept) = keep::read(engine)?;
+        let now = hub.fleet.accounts.now();
         // Disconnected, or something was changed while Plane was asked.
-        let usable = kept.what.key().and_then(|kept| port::usable(engine, kept));
-        if usable.as_ref() != Some(key) {
-            return Ok(false);
-        }
+        let id = match now.kept.of(engine) {
+            Link::Here(one, usable) if usable == *key => one.id,
+            _ => return Ok(false),
+        };
         let given = port::given(engine);
         let mut live = lock(&hub.plane.live);
         let old = live.list.clone();
@@ -59,7 +60,7 @@ pub(super) fn publish(
         let mut own_name = own_name.filter(|(id, _)| *id == engine.id());
         let mut plane = described(key, None);
         plane.asker = own_name.next().map(|(_, name)| name.to_string());
-        plane.keepers = keep::holders(engine, &kept, &live.keepers);
+        plane.keepers = now.holders.get(&id).cloned().unwrap_or_default();
         plane.at = live.at;
         plane.problem = problem;
         // Empty would mean that everything is in the list.

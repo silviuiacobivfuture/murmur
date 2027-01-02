@@ -5,7 +5,7 @@ use std::{fmt, net::SocketAddr};
 use murmur_core::{Entry, Label, MachineId, Timestamp, VersionVector};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
-use crate::{AgentInfo, HumanId, Opening, Packed, SharedSecret, SharedTasks};
+use crate::{AgentInfo, HumanId, Opening, Packed, PlaneSeat, SharedAccounts, SharedTasks};
 
 /// Raised only for changes that older versions cannot read.
 pub const PROTOCOL: u16 = 5;
@@ -129,12 +129,15 @@ pub enum PeerMessage {
     /// `Facts` as JSON, so that later versions can add to them. Only for
     /// machines that speak `FACTS_PROTOCOL`. Replaces the previous ones.
     Facts(String),
-    /// Something that only some of the Human's machines keep, and never the log.
-    /// Only for those, from `TASKS_PROTOCOL` on, with the same version.
-    Secret(Packed<SharedSecret>),
+    /// The sender's part in asking Plane, for the Human's machines in the room. Until
+    /// 0.8 the key was here. From `TASKS_PROTOCOL` on, with the same version.
+    Secret(Packed<PlaneSeat>),
     /// All open tasks, from the machine that asks Plane to the Human's others.
     /// Replaces the previous ones. Under the same conditions.
     Tasks(Packed<SharedTasks>),
+    /// The accounts of Plane with their keys. Only between the Human's own machines,
+    /// outside all rooms, with the same version.
+    Accounts(Packed<SharedAccounts>),
 }
 
 /// First message on a stream that asks for something, from `WORK_PROTOCOL` on.

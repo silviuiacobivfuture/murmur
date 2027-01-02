@@ -287,3 +287,10 @@
 {"request":"share","ask":"guest","machine":"desk","guest":{"act":{"write":{"agent":"api","text":"t"}}}}
 {"request":"share","ask":"done","by":"ann"}
 {"request":"title","claude_session":"claude-1"}
+{"request":"plane","ask":"connect","address":"https://plane.example.com","workspace":"w","key":"k","you":null,"own_account":false,"name":"work","account":"a1","switch":true}
+{"request":"plane","ask":"disconnect","account":"a1"}
+{"request":"plane","ask":"projects","account":"a1"}
+{"request":"plane","ask":"accounts"}
+{"request":"plane","ask":"rename","account":"a1","name":"work"}
+{"request":"plane","ask":"use","account":"a1"}
+{"request":"change","ask":"ask","from":{"agent":"api"},"change":{"change":"projects","projects":[{"id":"p1","key":"SHOP","review":null}]},"why":"w"}

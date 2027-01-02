@@ -49,7 +49,15 @@ impl fmt::Display for Refused {
             Self::TaskPrivate(what) => write!(f, "the text has {what} in it"),
             Self::PlaneNotConnected => f.write_str("this room is not connected to Plane"),
             Self::PlaneProject(name) => write!(f, "no agent here works in the project {name}"),
-            Self::PlaneNoKey => f.write_str("no machine that may ask Plane now has its key"),
+            Self::PlaneNoKey => f.write_str("the key of Plane is not on this machine yet"),
+            Self::PlaneOtherAccount(name) => {
+                write!(f, "this is the key of {name}, another account")
+            }
+            Self::PlaneAccountUnknown(name) => write!(f, "there is no Plane account {name}"),
+            Self::PlaneNameTaken(name) => write!(f, "another Plane account is called {name}"),
+            Self::ProjectUsed { project, agent } => {
+                write!(f, "{agent} works in the project {project}")
+            }
             Self::PlaneOwnAccount(name) => write!(f, "this is the key of {name}, your own account"),
             Self::PlaneState { project, state } => {
                 let word = state.word();

@@ -229,6 +229,12 @@ impl Board for FalseBoard {
         Ok(written(now))
     }
 
+    fn has_comment(&self, project: Id, item: Id, external: &External) -> Result<bool, BoardError> {
+        let world = self.at(project)?;
+        let mut all = world.comments.iter().filter(|(_, one)| one.item == item);
+        Ok(all.any(|(_, one)| one.external.as_ref() == Some(external)))
+    }
+
     fn comment(
         &self,
         project: Id,

@@ -40,6 +40,7 @@ pub(crate) use self::adopt::move_during;
 pub(crate) use self::{
     adopt::carry_over,
     enter::found_here,
+    rooms::by_room_key,
     told::{State, facts, info},
 };
 use crate::{
@@ -48,6 +49,7 @@ use crate::{
     hub::{Hub, lock, now},
     human::Proven,
     login::Compared,
+    plane,
     profile::Profile,
     shared,
 };
@@ -142,6 +144,12 @@ pub(crate) fn is_replaced(hub: &Hub, used: &Hub) -> bool {
     keeper(hub).is_some_and(|now| !std::ptr::eq(Arc::as_ptr(&now), used))
 }
 
+/// The same for whoever holds the lock of the hub.
+pub(crate) fn is_place(hub: &Hub) -> bool {
+    let place = hub.fleet.house().and_then(|house| house.own.hub());
+    place.is_some_and(|place| std::ptr::eq(Arc::as_ptr(&place), hub))
+}
+
 /// Whether this hub is the group of the Human's machines.
 pub(crate) fn is_group(hub: &Hub) -> bool {
     let house = hub.fleet.house();
@@ -162,7 +170,8 @@ pub(crate) async fn open(house: &Arc<House>) -> Result<(), DaemonError> {
     };
     lock(&house.own.places).push(place);
     adopt::begin(house).await?;
-    told::refresh(house)
+    told::refresh(house)?;
+    plane::settle(house)
 }
 
 fn new_folder(house: &House) -> PathBuf {
@@ -234,6 +243,7 @@ async fn step(house: &Arc<House>) -> Result<(), DaemonError> {
             rooms::note(house)?;
         }
         told::refresh(house)?;
+        plane::settle(house)?;
     }
     rooms::use_tickets(house).await;
     Ok(())

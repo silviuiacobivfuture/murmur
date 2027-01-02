@@ -30,6 +30,18 @@ const ROOMS: &str = "own_rooms";
 /// Rooms that this machine gets into once one of their machines is on.
 const TICKETS: &str = "own_tickets";
 
+/// Which machine of the group has which key in a room.
+pub(crate) fn by_room_key(engine: &Engine) -> Result<BTreeMap<MachineId, MachineId>, DaemonError> {
+    let known = known(engine)?.into_iter();
+    let all = known.flat_map(|one| {
+        let machine = one.machine;
+        one.rooms
+            .into_iter()
+            .map(move |room| (room.machine, machine))
+    });
+    Ok(all.collect())
+}
+
 pub(super) fn known(engine: &Engine) -> Result<Vec<OwnRooms>, DaemonError> {
     load(engine, ROOMS)
 }

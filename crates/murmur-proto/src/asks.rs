@@ -6,8 +6,8 @@ use murmur_core::{Address, Label, Recipient};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    EntryId, Level, NamedAct, NamedChange, PlanePerson, Planned, RoomPatch, Secret, Sender, Step,
-    TaskPlan, TemplateFrom, UpdateAnswer,
+    AccountId, EntryId, Level, NamedAct, NamedChange, PlanePerson, Planned, RoomPatch, Secret,
+    Sender, Step, TaskPlan, TemplateFrom, UpdateAnswer, room::is_false,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -131,8 +131,9 @@ pub enum PlaneAsk {
         /// Plane does not tell which there are. `None` checks only the rest.
         workspace: Option<String>,
     },
-    /// Only over a connection that showed the PIN, or by the page. Also gives a
-    /// new key for the same Plane.
+    /// Only over a connection that showed the PIN, or by the page. Keeps an account with
+    /// its key on all machines of the Human, or a new key for the same account. The room
+    /// uses it if it has none yet.
     Connect {
         address: String,
         workspace: String,
@@ -141,11 +142,37 @@ pub enum PlaneAsk {
         /// The Human saw that this is their own account, and goes on.
         #[serde(default)]
         own_account: bool,
+        /// What to call it. `None` takes the name of the workspace.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        name: Option<Label>,
+        /// The key has to be for this one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        account: Option<AccountId>,
+        /// The room uses it also if it has another one now.
+        #[serde(default, skip_serializing_if = "is_false")]
+        switch: bool,
     },
-    /// Deletes the key everywhere. Tasks stay in Plane.
-    Disconnect,
-    /// What the kept key opens. `Reply::PlaneProjects`.
-    Projects,
+    /// Deletes a key everywhere. Tasks stay in Plane.
+    Disconnect {
+        /// `None`: the one of this room.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        account: Option<AccountId>,
+    },
+    /// What a kept key opens. `Reply::PlaneProjects`.
+    Projects {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        account: Option<AccountId>,
+    },
+    /// All accounts of the Human. `Reply::PlaneAccounts`.
+    Accounts,
+    Rename {
+        account: AccountId,
+        name: Label,
+    },
+    /// Which account this room uses. `None`: it has no tasks.
+    Use {
+        account: Option<AccountId>,
+    },
 }
 
 /// Names, and order in the lists.

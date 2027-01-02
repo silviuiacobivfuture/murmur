@@ -3,7 +3,7 @@
 
 use murmur_core::{Address, Label};
 use murmur_proto::{
-    AgentRef, ApprovalOf, Author, Change, ChangeInfo, EntryId, Event, MAX_OPEN_CHANGES,
+    AccountId, AgentRef, ApprovalOf, Author, Change, ChangeInfo, EntryId, Event, MAX_OPEN_CHANGES,
     MAX_ROOM_CHANGES, MAX_WHY, NamedChange, Outcome, Packed, PlanePerson, REFUSED_MILLIS, Refused,
 };
 
@@ -337,6 +337,12 @@ impl Engine {
     pub fn allowed_plane(&self) -> Option<(&str, &str)> {
         let plane = self.room_state().plane.as_ref();
         plane.map(|(address, workspace)| (address.as_str(), workspace.as_str()))
+    }
+
+    /// Which account of the Human the room uses there. `None` if its log does not say,
+    /// see [`murmur_proto::PlaneAccount::rooms`].
+    pub fn plane_account(&self) -> Option<&AccountId> {
+        self.room_state().account.as_ref()
     }
 
     /// Who the Human is in that Plane.

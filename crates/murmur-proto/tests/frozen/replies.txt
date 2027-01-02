@@ -121,3 +121,4 @@
 {"reply":"share","done":[{"at":{"millis":5,"counter":1},"machine":"desk","act":{"write":{"agent":"api","text":"t"}}},{"at":{"millis":5,"counter":1},"machine":"desk","act":null}]}
 {"reply":"title","title":"api"}
 {"reply":"title","title":null}
+{"reply":"plane_accounts","accounts":[{"id":"a1","name":"work","address":"https://plane.example.com","workspace":"w","account":{"id":"p1","name":"Bob"},"rooms":["studio"],"here":true,"machines":["desk"],"problem":null}]}
