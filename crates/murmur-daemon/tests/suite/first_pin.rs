@@ -4,7 +4,7 @@
 use murmur_proto::*;
 
 use crate::common::{
-    claude::{PIN, human, human_code, leaderless, start_on},
+    claude::{PIN, human, human_code, leaderless},
     *,
 };
 
@@ -24,6 +24,13 @@ fn change(current: Option<&str>, password: &str) -> Request {
     }
 }
 
+fn new_on_beta() -> Request {
+    Request::Start(StartAsk::New {
+        machine: "beta".parse().unwrap(),
+        agent: NewAgent::default(),
+    })
+}
+
 const NEW: &str = "completely new words";
 
 #[tokio::test(flavor = "multi_thread")]
@@ -32,7 +39,7 @@ async fn it_needs_the_password() {
     let (a, b, _claude) = leaderless().await;
     a.ask(set(Some(PIN), None, None)).await.unwrap();
     b.until("no PIN", |s| !s.pin_set).await;
-    assert_eq!(a.code(start_on("beta", None)).await, "start.pin_needed");
+    assert_eq!(a.code(new_on_beta()).await, "start.pin_needed");
 
     let choose = |password| set(None, Some("9999"), password);
     assert_eq!(a.code(choose(None)).await, "pin.password_needed");

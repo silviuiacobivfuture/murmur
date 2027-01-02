@@ -108,18 +108,9 @@ pub fn facts(look: Option<&Look>, change: &NamedChange, status: Option<&Status>)
         Change::GoOn { agent, limit, .. } => {
             Facts::new(agent.to_string(), None, "goes on once").means(limit.title())
         }
-        Change::Lead { agent } => {
-            let before = status.and_then(|status| status.lead.as_ref());
-            let before = before.map(ToString::to_string);
-            Facts::new("The lead", before.as_deref(), agent.to_string()).means(format!(
-                "{agent} then splits up work and gathers the results. It can allow nothing for \
-                 you."
-            ))
-        }
-        Change::StartLead { machine, .. } => {
-            Facts::new("A new lead", None, format!("starts on {machine}")).means(format!(
-                "A new Claude starts on {machine}, leads from then on and uses your Claude plan."
-            ))
+        // Only in old entries. No such request waits any more.
+        Change::Lead { .. } | Change::StartLead { .. } => {
+            Facts::new("The lead", None, "stays as it is").means("murmur chooses it by itself.")
         }
         Change::Include { agent, .. } => {
             let what = format!("The policy of the room for {agent}");

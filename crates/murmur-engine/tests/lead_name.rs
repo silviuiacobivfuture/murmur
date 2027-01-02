@@ -59,9 +59,7 @@ fn the_lead_may_take_it_and_gives_it_free_with_the_role() {
     // Once more, as after a restart of its Claude.
     enable(&mut a.engine, "sa", Some("lead"), None, "/a").unwrap();
 
-    a.engine
-        .set_lead(&"two@beta".parse().unwrap(), 2_000)
-        .unwrap();
+    lead_by(&mut b.engine, "sb", 2_000);
     sync(&mut a.engine, &mut b.engine);
     assert_eq!(
         enable(&mut b.engine, "sb", Some("lead"), None, "/b").unwrap(),

@@ -171,12 +171,11 @@ pub enum Agents {
         room: String,
     },
     /// Remove an agent on any machine from the room
+    ///
+    /// The lead stays, as a room always has one.
     Remove {
         #[arg(value_name = "AGENT@MACHINE")]
         agent: String,
-        /// Who leads next if it is the lead: an agent, `new` or `nobody`
-        #[arg(long, value_name = "AGENT@MACHINE")]
-        next: Option<String>,
         #[command(flatten)]
         yes: Yes,
     },

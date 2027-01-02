@@ -103,11 +103,6 @@ async fn only_the_human_may_do_what_matters() {
             never: true,
         }),
         Request::Page(PageAsk::EndAll { keep: None }),
-        Request::StartLead {
-            machine: to,
-            folder: None,
-        },
-        Request::WaitForLead,
         Request::AllowStart { allowed: true },
         answer(true),
         Request::Work(work()),

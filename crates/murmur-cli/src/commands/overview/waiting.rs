@@ -155,7 +155,9 @@ impl<'a> Waits<'a> {
 
 pub fn show(rows: &mut Rows, status: &Status) {
     let all = Waits::all(status);
-    let is_leaderless = matches!(status.roles.leading, Leading::Away { .. });
+    // murmur looks after the lead. The Human has to do something only if it says so.
+    let is_leaderless =
+        matches!(status.roles.leading, Leading::Away { .. }) && status.roles.lead_asks.is_some();
     let elsewhere = status.rooms.iter().filter(|room| !room.is_shown);
     let elsewhere: Vec<_> = elsewhere.filter(|room| room.waiting > 0).collect();
     let updates = versions::blocks(rows.look, status);
@@ -227,10 +229,11 @@ pub fn show(rows: &mut Rows, status: &Status) {
         missing,
         removed,
     } = &status.roles.leading
+        && is_leaderless
     {
         let since = rows.look.since(*since);
         let gone = match removed {
-            true => format!("This room has no lead. You removed {agent} {since} ago"),
+            true => "This room has no lead".into(),
             false => format!("The lead {agent} is gone for {since}"),
         };
         let line = rows.line().put(Tone::Warn, "? ").put(Tone::Strong, &gone);
@@ -245,25 +248,14 @@ pub fn show(rows: &mut Rows, status: &Status) {
             rows.text(Tone::Bad, 2, &text);
         }
         if let Some(missing) = missing {
-            let text = format!("murmur found nobody to lead. {}", clean(missing));
+            let text = format!("murmur can start none. {}", clean(missing));
             rows.text(Tone::Warn, 2, &text);
         }
         if *restartable {
             let restart = format!("`murmur agents restart {agent}` starts the same one again.");
             rows.text(Tone::Quiet, 2, &restart);
         }
-        let answer = match removed {
-            true => {
-                "`murmur lead --start` starts a new lead here, or on another machine with its \
-                 name after it. `murmur lead <agent@machine>` chooses an agent. With `--wait`, \
-                 nobody leads for now and murmur stops asking."
-            }
-            false => {
-                "`murmur lead --start` starts a new lead here, or on another machine with its \
-                 name after it. `murmur lead <agent@machine>` chooses an agent, and with \
-                 `--wait` murmur stops asking."
-            }
-        };
+        let answer = "As soon as that is done, murmur gives the room a lead by itself.";
         rows.text(Tone::Quiet, 2, answer);
     }
     for room in elsewhere {

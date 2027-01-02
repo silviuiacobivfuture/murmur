@@ -18,6 +18,7 @@ use crate::{
     hub::{Hub, lock, now},
     log, nets,
     relay::Known,
+    start,
 };
 
 /// Two machines that dial each other at once must agree on which connection to
@@ -122,6 +123,12 @@ fn finish(hub: &Hub, peer: &Peer, error: Option<DaemonError>) {
     };
     if let Some(link) = &ended {
         hub.fleet.left(peer.id);
+        if matches!(
+            why,
+            Some(DaemonError::Net(NetError::Lost(_) | NetError::Unreachable))
+        ) {
+            start::cut(hub);
+        }
         if link.protocol.is_some() {
             hub.log_end(peer.id, link.since.elapsed(), why.as_ref());
         }

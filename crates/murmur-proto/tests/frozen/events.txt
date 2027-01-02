@@ -208,3 +208,6 @@
 {"change_asked":{"by":"human","why":"","change":"{\"change\":\"go_on\",\"agent\":{\"machine\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"agent\":\"api\"},\"limit\":\"minutes\",\"since\":5}"}}
 {"change_asked":{"by":"human","why":"","change":"{\"change\":\"first_level\",\"level\":{\"preset\":\"strict\"}}"}}
 {"change_asked":{"by":"human","why":"","change":"{\"change\":\"start_model\",\"tune\":{\"model\":\"opus\",\"effort\":\"high\"}}"}}
+{"lead_step":"{\"placed\":{\"replaces\":{\"author\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"sequence\":3},\"why\":\"best\",\"record\":{\"week\":{\"known\":5,\"online\":4,\"lost\":1,\"restarts\":1,\"longest\":3},\"month\":{\"known\":5,\"online\":4,\"lost\":1,\"restarts\":1,\"longest\":3},\"run\":3,\"memory\":500,\"cpu\":100,\"battery\":true,\"loss\":1,\"relayed\":true,\"unready\":\"no_login\"}}}"}
+{"lead_step":"{\"kept\":{\"choice\":{\"author\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"sequence\":3}}}"}
+{"lead_step":"{\"kept\":{\"choice\":null}}"}

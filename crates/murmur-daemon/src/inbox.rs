@@ -56,7 +56,11 @@ pub(crate) fn open(house: &House, hub: &Hub, active: &Active) -> Vec<Since> {
         .chain(contexts::waiting(engine))
         .chain(wishes(engine))
         .chain(around::answers(house, &active.enrolment.room))
-        .chain(leaderless(start::leading(house, hub, active)))
+        // murmur looks after the lead. The Human hears of it only if it cannot.
+        .chain(
+            start::lead_asks(hub, engine)
+                .and_then(|_| leaderless(start::leading(house, hub, active))),
+        )
         .chain(updates(hub, engine))
         .collect();
     // One room with damage must not hide the others.
@@ -339,7 +343,7 @@ mod tests {
     }
 
     #[test]
-    fn the_human_is_asked_only_while_nobody_leads_and_nothing_was_decided() {
+    fn the_human_is_asked_only_while_nobody_leads() {
         let agent: murmur_core::Address = "one@alpha".parse().unwrap();
         let away = Leading::Away {
             agent: agent.clone(),

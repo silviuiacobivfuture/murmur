@@ -209,8 +209,8 @@ impl NewsKind {
             Self::Leaderless => (
                 "leaderless",
                 Trouble,
-                "The lead is away",
-                "Nobody leads the agents of a room.",
+                "A room has no lead",
+                "murmur can start none, and needs you.",
             ),
             Self::NotSent => (
                 "not_sent",

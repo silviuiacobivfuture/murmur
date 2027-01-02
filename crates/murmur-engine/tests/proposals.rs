@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{forge, machine, shop::*, sync};
+use common::{forge, lead_by, machine, shop::*, sync};
 use murmur_engine::{Engine, EngineError, Judging};
 use murmur_proto::{
     Author, EntryId, Event, Held, Judged, MAX_PROPOSALS, Packed, Refused, TaskAct, TaskId,
@@ -153,8 +153,7 @@ fn it_waits_for_the_next_lead_and_outlasts_a_restart() {
     let (mut a, mut b) = shop();
     let asked = act(&mut b.engine, by("two"), propose(TITLE, None));
     sync(&mut a.engine, &mut b.engine);
-    let next = "eye@beta".parse().unwrap();
-    a.engine.set_lead(&next, 2_000).unwrap();
+    lead_by(&mut b.engine, "sc", 2_000);
     sync(&mut a.engine, &mut b.engine);
     let mut b = b.restart().engine;
     assert_eq!(b.proposals(false).len(), 1);
@@ -228,8 +227,7 @@ fn a_worker_takes_what_nobody_has() {
 fn two_that_take_it_at_once_end_with_one_worker() {
     let (mut a, mut b) = shop();
     let (a, b) = (&mut a.engine, &mut b.engine);
-    let next = "eye@beta".parse().unwrap();
-    a.set_lead(&next, 1_500).unwrap();
+    lead_by(b, "sc", 1_500);
     sync(a, b);
     let task = TaskId::New(act(b, by("eye"), new(TITLE)));
     sync(a, b);
@@ -254,7 +252,7 @@ fn the_lead_holds_no_task() {
     act(a, by("one"), give(&task, agent(2, "two")));
     sync(a, b);
     // Nobody is told apart from before, so what it had must not stay with it.
-    a.set_lead(&"two@beta".parse().unwrap(), 2_000).unwrap();
+    lead_by(b, "sb", 2_000);
     sync(a, b);
     let refusal = refused(b, by("two"), give(&task, agent(2, "two")));
     assert!(matches!(refusal, Refused::Held(_)), "{refusal:?}");

@@ -99,6 +99,13 @@ impl Default for State {
     }
 }
 
+impl State {
+    /// What this machine tells the others about itself now.
+    pub(crate) fn told(&self) -> SignsTold {
+        lock(&self.own).clone()
+    }
+}
+
 /// Follows the machines, and the agents on them.
 pub(crate) async fn run(house: Arc<House>) {
     tokio::join!(follow(house.clone()), no_answer::run(house));

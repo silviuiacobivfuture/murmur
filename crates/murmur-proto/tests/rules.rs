@@ -84,9 +84,6 @@ fn depends(request: &Request) -> bool {
 fn nothing_that_loosens_is_open() {
     for line in [
         r#"{"request":"set_policy","scope":{"machine":"desk"},"policy":"auto"}"#,
-        r#"{"request":"set_orchestrator","agent":{"agent":"api","machine":"desk"}}"#,
-        r#"{"request":"dismiss_agent","agent":{"agent":"api","machine":"desk"},"next":{"agent":{"agent":"web","machine":"desk"}}}"#,
-        r#"{"request":"start_orchestrator","machine":"desk","folder":null}"#,
         r#"{"request":"enable_agent","claude_session":"c","name":null,"title":null,"folder":"/a","switch":true}"#,
     ] {
         let request: Request = serde_json::from_str(line).unwrap();
@@ -223,5 +220,21 @@ fn only_these_moves_of_a_task_are_possible() {
                 assert_eq!(who, [TaskPart::Human, TaskPart::Lead, TaskPart::Worker]);
             }
         }
+    }
+}
+
+/// Nobody chooses a lead, so no machine passes that on, also not to an older one that would
+/// still do it.
+#[test]
+fn a_choice_of_the_lead_goes_nowhere() {
+    for line in [
+        r#"{"request":"set_orchestrator","agent":{"agent":"api","machine":"desk"}}"#,
+        r#"{"request":"start_orchestrator","machine":"desk","folder":null}"#,
+        r#"{"request":"wait_for_orchestrator"}"#,
+        r#"{"request":"dismiss_agent","agent":{"agent":"api","machine":"desk"},"next":"nobody"}"#,
+    ] {
+        let request: Request = serde_json::from_str(line).unwrap();
+        assert_eq!(request.rule().passage, Passage::Refused, "{line}");
+        assert!(request.change().is_none(), "{line}");
     }
 }

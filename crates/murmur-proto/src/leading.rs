@@ -1,13 +1,20 @@
 //! Who leads next when the lead is gone. murmur does that by itself, so the log says why.
 //!
-//! The Human's own choice is `Event::Lead`. Whatever murmur does about it names that choice
-//! in `after`, and counts only as long as it is the Human's latest one. So machines that
-//! were apart agree afterwards, and the Human always wins.
+//! Until 0.8 the Human chose with `Event::Lead`. The first `LeadStep::Kept` ends that, and
+//! from then on only the steps of murmur count. Each names in `after` what it follows, so
+//! machines that were apart agree afterwards.
 
-use murmur_core::{Address, Label};
+use murmur_core::{Address, Label, MachineId};
 use serde::{Deserialize, Serialize};
 
-use crate::EntryId;
+use crate::{EntryId, PlaceWhy, Record, Unready};
+
+/// Stands for the choice of a lead as long as nobody ever led the room. No machine has this
+/// key, so no entry is ever this one.
+pub const LEAD_BEGIN: EntryId = EntryId {
+    author: MachineId([0; 32]),
+    sequence: 0,
+};
 
 /// Of the notes of a lead, in bytes.
 pub const MAX_LEAD_NOTES: usize = 4 * 1024;
@@ -84,10 +91,22 @@ pub enum LeadStep {
     Starts { replaces: EntryId, why: LeadGone },
     /// The Human removed the lead of this choice from the room, so it does not lead again
     /// by itself. Versions before 0.9 do not know this, and then it is only gone.
+    /// Since a room always has a lead, nobody writes this any more.
     Removed { replaces: EntryId },
+    /// Why this machine starts one in place of the lead of `replaces`. It says something only
+    /// about itself. Older versions do not know this, nor the next one.
+    Placed {
+        replaces: EntryId,
+        why: PlaceWhy,
+        record: Record,
+    },
+    /// From now on murmur alone chooses, and begins with this choice, or with none. Of all
+    /// that `Event::Lead` ever said, only the one that the first of these names counts.
+    Kept { choice: Option<EntryId> },
 }
 
-/// Who leads after the lead that the Human removes.
+/// Who leads after the lead that the Human removes. Only older programs send it. Nobody
+/// chooses a lead any more, so it is refused.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum NextLead {
@@ -144,6 +163,16 @@ impl LeadChange {
     }
 }
 
+/// What only the Human can do, so that murmur can start a lead.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LeadAsk {
+    /// Say that murmur may start a Claude on a machine.
+    AllowStart,
+    /// Read what is wrong and repair it.
+    Repair,
+}
+
 /// Why nobody could take over. Each one has what the Human can do.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LeadLack {
@@ -151,11 +180,15 @@ pub enum LeadLack {
     NoPin,
     /// No machine that is on allows that Claudes start there.
     NotAllowed,
-    /// One started, or should have, and it did not become the lead. Another one would cost
+    /// One started, or should have, and it did not become the router. Another one would cost
     /// again, so the Human decides.
     StartFailed(Label),
-    /// So many were started within an hour.
+    /// So many were started within a day, and for the router within an hour.
     TooMany(usize),
+    /// One started a short time ago. The next one waits, and longer each time.
+    Soon,
+    /// The Human allowed it there, but Claude Code cannot start.
+    Unready(Label, Unready),
     /// Other agents run, and all of them are in the middle of something.
     Busy,
     /// No other agent runs, or all of them are stopped by an error.
@@ -174,18 +207,28 @@ impl LeadLack {
                     .into()
             }
             Self::StartFailed(machine) => format!(
-                "A new lead did not start on {machine}. Look there, and then start one yourself."
+                "murmur started a Claude on {machine}, and it did not join. Look at {machine} why \
+                 that is."
             ),
             Self::TooMany(count) => format!(
-                "murmur started {count} leads within one hour, so it waits. Look why they stop, \
-                 or start one yourself."
+                "murmur started {count} leads within one day, and they all stopped. Look why they \
+                 stop. murmur starts the next one within a day, or as soon as an agent is free."
             ),
+            Self::Soon => "murmur started a lead a short time ago. It waits a little, and then \
+                           starts the next one by itself."
+                .into(),
+            Self::Unready(machine, what) => what.words(machine),
             Self::Busy => "All other agents are busy. The first one that is free leads.".into(),
-            Self::NoAgent => {
-                "No other agent of yours can lead now. Start a new lead here, or with \
-                 `murmur lead --start`."
-                    .into()
-            }
+            Self::NoAgent => "No agent of yours can lead now. murmur tries again by itself.".into(),
+        }
+    }
+
+    /// What the Human has to do. `None`: murmur goes on by itself.
+    pub fn asks(&self) -> Option<LeadAsk> {
+        match self {
+            Self::NoPin | Self::NotAllowed => Some(LeadAsk::AllowStart),
+            Self::StartFailed(_) | Self::TooMany(_) | Self::Unready(..) => Some(LeadAsk::Repair),
+            Self::Soon | Self::Busy | Self::NoAgent => None,
         }
     }
 
@@ -199,7 +242,8 @@ impl LeadLack {
             Self::TooMany(count) => {
                 format!("murmur started {count} within one hour, so it waits. Look why they stop.")
             }
-            Self::Busy => "The others are busy.".into(),
+            Self::Busy | Self::Soon => "It starts in a moment.".into(),
+            Self::Unready(machine, what) => what.words(machine),
             // There is never another one that could do it.
             Self::NoAgent => String::new(),
         }

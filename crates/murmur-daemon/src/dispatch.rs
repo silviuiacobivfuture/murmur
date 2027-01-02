@@ -36,7 +36,10 @@ pub(crate) async fn handle(
         }
         Request::SetWeb { enabled } => page::set_page(house, hub, enabled).await?,
         Request::Page(ask) => page::handle(house, hub, ask, by).await?,
-        Request::WaitForLead => start::wait(hub)?,
+        // Older programs let somebody choose who leads. That is for murmur alone.
+        Request::SetLead { .. } | Request::StartLead { .. } | Request::WaitForLead => {
+            return Err(start::nobody_chooses());
+        }
         Request::AllowStart { allowed: true } => {
             start::allow(house, hub, Shown::Here(by), None, None).await?;
         }

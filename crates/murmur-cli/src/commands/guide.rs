@@ -289,13 +289,6 @@ async fn act(
             done(env, "The other machine is in the room.");
             Ok(())
         }
-        Step::Roles if step.action == Some("Choose the lead") => {
-            let agent = choose(env, status, "Which one leads?")?;
-            let text = format!("{agent} is the lead of this room now.");
-            daemon.perform(env, &Request::SetLead { agent }).await?;
-            done(env, &text);
-            Ok(())
-        }
         Step::Roles if step.action == Some("Choose a worker") => {
             let agent = choose(env, status, "Which one is a worker?")?;
             let known = status.settings.agents.iter();

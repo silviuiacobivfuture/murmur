@@ -116,7 +116,10 @@ impl Engine {
                 }
                 LeadStep::Starts { .. } => said(Agent, "began to start a new lead"),
                 // The removal itself is the next entry.
-                LeadStep::Renamed { .. } | LeadStep::Removed { .. } => None,
+                LeadStep::Renamed { .. }
+                | LeadStep::Removed { .. }
+                | LeadStep::Placed { .. }
+                | LeadStep::Kept { .. } => None,
             },
             Event::RouterSet(set) => match set.read().ok()?.on {
                 true => said(Room, "turned the router on"),

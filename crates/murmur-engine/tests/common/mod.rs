@@ -127,6 +127,16 @@ pub fn send_at(engine: &mut Engine, from: Option<&str>, to: &str, now: u64) -> E
     engine.send(from, &to, draft("hi".into()), now).unwrap()[0].id
 }
 
+/// What murmur does on the machine of this Claude: it leads now.
+pub fn lead_by(engine: &mut Engine, session: &str, now: u64) {
+    let lead = engine.last_lead();
+    let replaces = lead.map_or(murmur_proto::LEAD_BEGIN, |lead| lead.chosen);
+    let why = murmur_proto::LeadGone::Left;
+    engine
+        .take_lead(session, replaces, why, false, now)
+        .unwrap();
+}
+
 pub fn draft(text: String) -> Draft {
     Draft {
         text,

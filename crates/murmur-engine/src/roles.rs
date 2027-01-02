@@ -1,12 +1,12 @@
-//! Whether the Human waits for the lead. And what versions before 0.9 wrote about the
-//! machine that serves the page: it is read once after the update, and nobody writes it
-//! any more.
+//! What versions before 0.9 wrote about the machine that serves the page: it is read once
+//! after the update, and nobody writes it any more. That the Human waits for a lead has no
+//! effect now.
 //!
 //! Entries are noted in whatever order they arrive.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use murmur_core::{Label, MachineId, Timestamp};
+use murmur_core::{Label, MachineId};
 use murmur_proto::{EntryId, Event};
 
 use crate::{Engine, EngineError, members::Moment};
@@ -19,9 +19,6 @@ pub(crate) struct Roles {
     /// Before 0.9: when each request to move a role arrived here.
     asked: BTreeMap<EntryId, u64>,
     closed: BTreeSet<EntryId>,
-    /// By the choice of lead that the Human waits for: when they last
-    /// said so, and when that arrived here.
-    waits: BTreeMap<EntryId, (Moment, u64)>,
 }
 
 impl Roles {
@@ -45,13 +42,6 @@ impl Roles {
             Event::RoleClosed { request, .. } => {
                 self.closed.insert(*request);
             }
-            Event::LeadWait { chosen } => {
-                let wait = (at, received);
-                let held = self.waits.entry(*chosen).or_insert(wait);
-                if held.0 < at {
-                    *held = wait;
-                }
-            }
             _ => {}
         }
     }
@@ -72,12 +62,6 @@ impl Engine {
         let Roles { asked, closed, .. } = &self.roles;
         let mut asked = asked.iter();
         asked.any(|(id, at)| *at >= since && !closed.contains(id))
-    }
-
-    /// When the Human wanted to wait for the lead of `chosen`.
-    pub(crate) fn wait_for(&self, chosen: EntryId) -> Option<(Timestamp, u64)> {
-        let ((at, ..), received) = self.roles.waits.get(&chosen)?;
-        Some((*at, *received))
     }
 
     /// Whether a machine is in the room and belongs to this Human.
