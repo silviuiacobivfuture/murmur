@@ -11,6 +11,7 @@ mod contexts;
 mod create;
 mod defaults;
 mod doctor;
+mod drive;
 mod files;
 mod fix;
 mod gauges;
@@ -123,9 +124,9 @@ pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
         Command::Lead(args) => apart(move || leading::run(env, args)).await,
         Command::Send(args) => apart(move || send::run(env, args)).await,
         Command::Tell(args) => apart(move || router::tell(env, args)).await,
-        Command::Router { when, on } => {
-            there::set(env, on.on).await?;
-            apart(move || router::run(env, when)).await
+        Command::Router(args) => {
+            there::set(env, args.on.on.clone()).await?;
+            apart(move || router::run(env, args)).await
         }
         Command::Inbox(args) => apart(move || history::inbox(env, args)).await,
         Command::History(args) => apart(move || history::run(env, args)).await,

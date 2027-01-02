@@ -232,6 +232,17 @@ pub fn done(act: Option<&GuestAct>) -> (&'static str, String, Option<&Label>) {
             let words = format!("Set the policy of {agent} to {word}");
             (icons::HAND_PALM, words, Some(agent))
         }
+        GuestAct::Run { agent, run } => {
+            let words = format!("Ran /{} in {agent}", said(&run.command));
+            (icons::LIGHTNING, words, Some(agent))
+        }
+        GuestAct::Set { agent, set } => {
+            let words = match set.tune.is_empty() {
+                true => format!("Gave {agent} its usual model back"),
+                false => format!("Set the model of {agent}: {}", said(&set.tune.words())),
+            };
+            (icons::GEAR, words, Some(agent))
+        }
         GuestAct::Remove { agent } => (icons::TRASH, format!("Removed {agent}"), Some(agent)),
     }
 }

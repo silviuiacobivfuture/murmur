@@ -1,0 +1,8 @@
+/* The commands of an agent while one writes, and what came of them in the chat. */
+
+.commands { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.command-list { display: flex; flex-direction: column; max-height: min(320px, 38dvh); overflow-y: auto; overscroll-behavior: contain; }
+.command-list .row { min-height: 44px; flex: none; }
+.command-list .is-blocked .medium { color: var(--soft); }
+.run-line { font: .875rem/1.5 "Adwaita Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+.run-said { max-height: 60dvh; overflow: auto; overflow-wrap: anywhere; }

@@ -1,6 +1,7 @@
-//! Starting agents on machines as a daemon answers about them. Also used
-//! by the tests of the window, so that both show the same.
+//! Starting agents as a daemon answers about it. The tests of the window use it too.
 
+#[path = "drive.rs"]
+pub mod drive;
 #[path = "sounds.rs"]
 pub mod sounds;
 #[path = "subagents.rs"]
@@ -9,7 +10,6 @@ pub mod subagents;
 pub mod texts;
 #[path = "wishes.rs"]
 mod wishes;
-pub use wishes::{asked, wish};
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -20,6 +20,7 @@ use murmur_proto::{
     StartReply, StartStep, StartedAgent, Status, SubagentAsk, start_terms,
 };
 
+pub use self::wishes::{asked, wish};
 use super::permits;
 
 pub const PIN: &str = "1234";
@@ -52,6 +53,7 @@ pub struct Starting {
     /// The first yes from another machine needs the password.
     pub password: bool,
     pub sounds: sounds::Sounds,
+    pub drive: drive::Driving,
     begun: u32,
     /// What the Human allowed, and what the machines say about themselves.
     pub open: permits::Open,
@@ -182,6 +184,7 @@ pub fn answer(starting: &mut Starting, status: &mut Status, request: &Request) -
         }
         Request::Control(ask) => return control(starting, status, ask),
         Request::Sounds(ask) => return starting.sounds.answer(status, ask),
+        Request::Drive(ask) => return drive::answer(&mut starting.drive, ask),
         Request::Ssh(ask) => return permits::ssh(&mut starting.open, ask),
         Request::Start(ask) => ask,
         _ => return Reply::Done,
@@ -336,8 +339,7 @@ pub fn play(command: &str, starting: &mut Starting, status: &mut Status) -> bool
             let starts = facts(status, &this).starts.get_or_insert_default();
             // The one that a page began goes on.
             if let Some(last) = starts.now.iter_mut().rfind(|one| one.wish.is_none()) {
-                shown.id = last.id.clone();
-                shown.name = last.name.clone();
+                (shown.id, shown.name) = (last.id.clone(), last.name.clone());
                 *last = shown;
             } else {
                 starts.now.push(shown);

@@ -114,6 +114,9 @@ fn as_guest(shares: &mut Shares, ask: &GuestAsk) -> GuestAnswer {
                 ..view.clone()
             }));
         }
+        GuestAsk::Drive { .. } => {
+            return GuestAnswer::Drive(Box::new(super::starts::drive::state()));
+        }
         GuestAsk::Act(act) => act,
     };
     if view.level < act.needs() {
@@ -128,6 +131,7 @@ fn as_guest(shares: &mut Shares, ask: &GuestAsk) -> GuestAnswer {
             item.by_guest = Some("dan".into());
             view.history.insert(0, item);
         }
+        GuestAct::Run { .. } | GuestAct::Set { .. } => {}
         GuestAct::Start { .. } => return GuestAnswer::AsksOwner(Danger::StartUnasked),
         GuestAct::Policy { .. } => return GuestAnswer::AsksOwner(Danger::LooserPolicy),
         GuestAct::Remove { .. } => return GuestAnswer::AsksOwner(Danger::RemoveAgent),

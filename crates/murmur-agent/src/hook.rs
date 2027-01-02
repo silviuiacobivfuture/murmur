@@ -15,7 +15,7 @@ pub(crate) use input::Input;
 use crate::{
     AgentError, Context, Output,
     context::{Answer, within},
-    frame, handover, how,
+    drive, frame, handover, how,
     identity::{Identity, identify},
     instances::{self, Note},
     overview, permission, question, seen, subagent, task_hook, text, title, told, transcript,
@@ -98,10 +98,11 @@ pub async fn run_hook(event: &str, context: &Context) -> Answer {
         });
     }
     let mut input = Vec::new();
-    match (
-        event.parse(),
-        stdin.lock().take(MAX_INPUT).read_to_end(&mut input),
-    ) {
+    let read = stdin.lock().take(MAX_INPUT).read_to_end(&mut input);
+    if let Some(done) = drive::hook(event, &input, context, &mut std::io::stdout()).await {
+        return done.into();
+    }
+    match (event.parse(), read) {
         (Ok(event), Ok(_)) => answer_hook(event, &input, context).await,
         _ => Answer::default(),
     }

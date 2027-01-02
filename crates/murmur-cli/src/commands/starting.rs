@@ -11,7 +11,7 @@ use murmur_proto::{
 use super::{Outcome, finish, rooms, success, yes};
 use crate::{
     CliError, Env,
-    args::{AllowStart, Places, Resume, Start, Stop, Switch},
+    args::{AllowStart, EffortWord, Places, Resume, Start, Stop, Switch},
     daemon::{Daemon, this_machine},
     error::exit,
     look::Tone,
@@ -95,6 +95,7 @@ pub async fn start(env: &mut Env, daemon: &mut Daemon, status: &Status, args: St
         roles: args.role.iter().filter_map(|role| role.role()).collect(),
         project,
         model: args.model,
+        effort: args.effort.map(EffortWord::effort),
         window: !args.no_window,
         lead: false,
     };

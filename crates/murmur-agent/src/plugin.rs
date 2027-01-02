@@ -5,7 +5,7 @@ use std::{fs, path::Path, process::Command};
 
 use crate::{AgentError, locate};
 
-const FILES: [(&str, &str); 7] = [
+const FILES: [(&str, &str); 8] = [
     (
         ".claude-plugin/marketplace.json",
         include_str!("../../../plugin/.claude-plugin/marketplace.json"),
@@ -21,6 +21,10 @@ const FILES: [(&str, &str); 7] = [
     (
         "murmur/hooks/hooks.json",
         include_str!("../../../plugin/murmur/hooks/hooks.json"),
+    ),
+    (
+        "murmur/hooks/drive.js",
+        include_str!("../../../plugin/murmur/hooks/drive.js"),
     ),
     (
         "murmur/skills/murmur/SKILL.md",
@@ -90,8 +94,12 @@ pub fn write_plugin(folder: &Path, program: &Path) -> Result<(), AgentError> {
     let is_plain = |c: char| c.is_ascii_alphanumeric() || "/._-".contains(c);
     let is_plain = program.chars().all(is_plain);
     for (name, content) in FILES {
-        let mut content =
-            content.replace(r#""command": "murmur""#, &format!(r#""command": {quoted}"#));
+        let mut content = content
+            .replace(r#""command": "murmur""#, &format!(r#""command": {quoted}"#))
+            .replace(
+                "const MURMUR = 'murmur'",
+                &format!("const MURMUR = {quoted}"),
+            );
         if is_plain {
             content = content
                 .replace("Bash(murmur skill)", &format!("Bash({program} skill)"))

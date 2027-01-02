@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 use murmur_core::{Label, MachineId, Timestamp};
 use serde::{Deserialize, Serialize};
 
-use crate::{AgentStatus, Ask, DialogReply, EntryId, Event, Item};
+use crate::{AgentState, AgentStatus, Ask, DialogReply, EntryId, Event, Item, RunAsk, SetAsk};
 
 /// The preset: eight hours.
 pub const SHARE_MILLIS: u64 = 8 * 60 * 60 * 1000;
@@ -107,6 +107,18 @@ pub enum GuestAct {
     Remove {
         agent: Label,
     },
+    /// Runs a command that begins with a slash.
+    Run {
+        agent: Label,
+        #[serde(flatten)]
+        run: RunAsk,
+    },
+    /// Another model or effort, which never starts the agent again.
+    Set {
+        agent: Label,
+        #[serde(flatten)]
+        set: SetAsk,
+    },
 }
 
 impl GuestAct {
@@ -119,7 +131,9 @@ impl GuestAct {
             | Self::Stop { .. }
             | Self::Rename { .. }
             | Self::Policy { .. }
-            | Self::Remove { .. } => ShareLevel::Full,
+            | Self::Remove { .. }
+            | Self::Run { .. }
+            | Self::Set { .. } => ShareLevel::Full,
         }
     }
 }
@@ -210,6 +224,10 @@ pub enum GuestAsk {
         before: Option<Timestamp>,
     },
     Act(GuestAct),
+    /// The commands, model and effort of one agent. Only for who may use them.
+    Drive {
+        agent: Label,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -220,6 +238,7 @@ pub enum GuestAnswer {
     /// Nothing was done. It asks the owner first.
     AsksOwner(Danger),
     Refused(ShareRefusal),
+    Drive(Box<AgentState>),
 }
 
 /// All that a guest sees of a machine. It is built field by field from what they may
@@ -318,6 +337,15 @@ impl Share {
         Ok(())
     }
 
+    /// Whether it lets its person see what can be run in the agents there.
+    pub fn may_drive(&self, machine: MachineId, now: u64) -> Result<(), ShareRefusal> {
+        self.may_look(machine, now)?;
+        match self.level {
+            ShareLevel::Full => Ok(()),
+            _ => Err(ShareRefusal::Level(ShareLevel::Full)),
+        }
+    }
+
     /// Whether it lets its person do `act` there. `is_looser` says whether a policy
     /// asks less than the present one.
     pub fn may_act(
@@ -342,7 +370,9 @@ impl Share {
             | GuestAct::Dialog { .. }
             | GuestAct::Write { .. }
             | GuestAct::Stop { .. }
-            | GuestAct::Rename { .. } => None,
+            | GuestAct::Rename { .. }
+            | GuestAct::Run { .. }
+            | GuestAct::Set { .. } => None,
         };
         Ok(match danger {
             Some(danger) if !self.trusted.contains(&danger) => ShareVerdict::AsksOwner(danger),

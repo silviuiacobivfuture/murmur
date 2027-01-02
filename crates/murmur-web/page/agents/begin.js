@@ -11,7 +11,7 @@ const newAgent = (more = {}) => ({
   kind: 'new-agent', machine: null,
   // What there is on the machine, why that is not known, and whether it is asked for now.
   place: null, failure: null, isBusy: false,
-  folder: null, create: false, name: '', isNamed: false, roles: [], project: null, model: '', window: true, isMore: false,
+  folder: null, create: false, name: '', isNamed: false, roles: [], project: null, tune: {}, window: true, isMore: false,
   // The wish that this answers, the list of folders, what is to be allowed, and what began.
   wish: null, list: null, made: '', allow: null, begun: null, why: '', isAsked: false,
   view: newAgentView, ...more,
@@ -96,8 +96,8 @@ function chooseFolder(sheet, path, create = false) {
 }
 
 async function startIt(sheet) {
-  const { machine, folder, create, name, roles, project, model, window: hasWindow, wish } = sheet;
-  const agent = { folder, create, name: name.trim(), roles, project, model: model.trim() || null, window: hasWindow };
+  const { machine, folder, create, name, roles, project, tune, window: hasWindow, wish } = sheet;
+  const agent = { folder, create, name: name.trim(), roles, project, model: tune.model || null, effort: tune.effort || null, window: hasWindow };
   const body = wish ? { ask: 'answer', machine, id: wish.id, agent } : { ask: 'new', machine, agent };
   const reply = await askFor(sheet, body, () => startIt(sheet));
   if (!reply) return;
@@ -233,8 +233,8 @@ function windowPart(sheet, machine) {
 }
 
 function moreFold(sheet) {
-  const { roles, project, model, isMore } = sheet;
-  const chosen = [roles.join(', '), project && project.key, oneLine(model, 40)].filter(Boolean).join(' · ');
+  const { roles, project, tune, isMore } = sheet;
+  const chosen = [roles.join(', '), project && project.key, oneLine(tune.model || '', 40), tune.effort].filter(Boolean).join(' · ');
   // Those that Plane has, and until they came those of the room.
   const projects = (sheet.projects || roomNow().projects).map(({ id, key, name, review = null }) => [key, key, oneLine(name, 80), { id, key, review }]);
   return h('div', { key: 'more', class: 'lines' },
@@ -243,7 +243,7 @@ function moreFold(sheet) {
       if (sheet.isMore && !sheet.projects && plane()) projectsFor(sheet);
       draw();
       if (sheet.isMore) setTimeout(() => document.getElementById('start-more')?.scrollIntoView({ block: 'start' }), 60);
-    }, icon('CARET_RIGHT', 16), h('span', { class: 'lines grow' }, word('Roles, project and model', 'medium'), h('span', { class: 'small soft cut' }, chosen || 'You can also choose them later'))),
+    }, icon('CARET_RIGHT', 16), h('span', { class: 'lines grow' }, word('Roles, project, model and effort', 'medium'), h('span', { class: 'small soft cut' }, chosen || 'You can also choose them later'))),
     isMore && h('div', { key: 'more-body', class: 'start-more' },
       setting('Roles', 'What it does with tasks.', roleChoice('start-role', 'the new agent', ['worker', 'reviewer'], roles, (role, isOn) => {
         sheet.roles = isOn ? [...roles, role] : roles.filter((one) => one !== role);
@@ -253,7 +253,10 @@ function moreFold(sheet) {
         sheet.project = key && projects.find(([one]) => one === key)[3];
         draw();
       })),
-      checkedField('start-model', 'Model', model, (value) => { sheet.model = value; }, { help: 'Such as opus or sonnet. Empty is the usual one.', maxlength: 100 })));
+      latePart(driveScript, 'tuneFields', 'start', tune, (next) => {
+        sheet.tune = next;
+        draw();
+      }, 'What this room has set for new agents.')));
 }
 
 async function projectsFor(sheet) {

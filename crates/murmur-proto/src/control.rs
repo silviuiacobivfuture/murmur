@@ -6,9 +6,9 @@ use murmur_core::{Label, Popups};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Area, ArrangeAsk, DefaultsAsk, Failure, FirstPin, LocalAsk, LocalPlace, NetChange, Nets,
-    Permits, Permitted, PlaneAsk, Reply, Request, RouteAsk, Secret, SoundAsk, StartFolders,
-    Storage, UpdateAsk, room::is_false,
+    Area, ArrangeAsk, DefaultsAsk, DriveAsk, Failure, FirstPin, LocalAsk, LocalPlace, NetChange,
+    Nets, Permits, Permitted, PlaneAsk, Reply, Request, RouteAsk, Secret, SoundAsk, StartFolders,
+    Storage, Tune, UpdateAsk, room::is_false,
 };
 
 /// How long another network is tried before the machine goes back by itself.
@@ -163,6 +163,9 @@ pub struct MachineSettings {
     pub update_check: bool,
     /// Whether the router asks before every message.
     pub always_ask: bool,
+    /// The model and the effort of the router there. Empty is its own.
+    #[serde(default, skip_serializing_if = "Tune::is_empty")]
+    pub router: Tune,
     pub storage: Storage,
     pub default_password: bool,
     pub default_pin: bool,
@@ -209,6 +212,8 @@ impl Request {
             | Self::Defaults(DefaultsAsk::Show)
             | Self::Route(RouteAsk::Show)
             | Self::Sounds(SoundAsk::Show)
+            // The handler wants a PIN in the room, as for what an agent did.
+            | Self::Drive(DriveAsk::Look { .. })
             | Self::Local(LocalAsk::Look | LocalAsk::Check) => ControlKind::Reads,
             Self::SetLimits { .. }
             | Self::SetFileLimits { .. }
@@ -216,7 +221,7 @@ impl Request {
             | Self::Sounds(SoundAsk::Volume { .. })
             | Self::SetFastSending { .. }
             | Self::Updates(UpdateAsk::Look { .. })
-            | Self::Route(RouteAsk::Set { .. })
+            | Self::Route(RouteAsk::Set { .. } | RouteAsk::Tune { .. })
             | Self::Arrange(ArrangeAsk::MoveAgent { .. })
             | Self::Local(LocalAsk::Cursor { .. }) => ControlKind::CanWait,
             Self::CreateRoom { .. }
@@ -226,6 +231,8 @@ impl Request {
             | Self::Arrange(ArrangeAsk::FindClaudes)
             | Self::EnableAgent { .. }
             | Self::Sounds(SoundAsk::Test { .. })
+            // For a conversation as it is now, so it is never done later.
+            | Self::Drive(DriveAsk::Set { .. } | DriveAsk::Run { .. })
             | Self::AcceptInvitation { .. }
             // The key goes to that machine, and it asks Plane itself.
             | Self::Plane(PlaneAsk::Check { .. } | PlaneAsk::Connect { .. } | PlaneAsk::Projects)

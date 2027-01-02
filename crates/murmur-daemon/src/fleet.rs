@@ -19,7 +19,7 @@ use crate::{
     DaemonError, FindClaude, StartError,
     clients::By,
     contexts::help,
-    control,
+    control, drive,
     house::House,
     hub::{Hub, lock, now},
     human,
@@ -88,6 +88,7 @@ pub(crate) struct Fleet {
     pub(crate) human: human::State,
     pub(crate) control: control::State,
     pub(crate) own: own::State,
+    pub(crate) drive: drive::State,
 }
 
 impl Fleet {
@@ -192,6 +193,8 @@ impl Fleet {
             starts: Some(self.starts.starts(engine)),
             sounds: sounds::facts(engine, own.as_ref().map(|own| own.group)),
             own,
+            tunes: drive::tuned(&self.drive, engine),
+            start_tune: drive::start_tune(engine).ok().filter(|(at, _)| *at > 0),
         }
     }
 
@@ -345,8 +348,15 @@ fn wanted_of(hub: &Hub, launcher: &str, is_end: bool) -> Reply {
     }
     let launched = lock(&hub.fleet.launched);
     let session = launched.iter().find(|(_, by)| *by == launcher);
+    let claude_session = session.map(|(session, _)| session.clone());
+    drop(launched);
+    let of = |session: &String| {
+        let tune = hub.with(|active| Ok::<_, DaemonError>(drive::flags(&active.engine, session)));
+        tune.unwrap_or_default()
+    };
     Reply::Restart {
-        claude_session: session.map(|(session, _)| session.clone()),
+        tune: claude_session.as_ref().map(of).unwrap_or_default(),
+        claude_session,
     }
 }
 
@@ -376,25 +386,4 @@ pub(crate) async fn wait(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn facts_that_cannot_be_read_end_the_waiting_and_what_was_known_before() {
-        let fleet = Fleet::default();
-        let other = MachineId([2; 32]);
-        let version = || fleet.of(other).map(|facts| facts.version);
-        let said = r#"{"version":"1","subagents":{},"restartable":[]}"#;
-        let first = Instant::now();
-        assert!(!fleet.heard_since(other, first));
-        fleet.heard(other, said, first);
-        assert_eq!(version().as_deref(), Some("1"));
-        fleet.heard(other, "?", first);
-        assert_eq!(version().as_deref(), Some("1"), "on the same connection");
-        let second = Instant::now() + Duration::from_nanos(1);
-        std::thread::sleep(Duration::from_millis(20));
-        fleet.heard(other, "?", second);
-        assert!(fleet.heard_since(other, second));
-        assert_eq!(version(), None);
-    }
-}
+mod tests;

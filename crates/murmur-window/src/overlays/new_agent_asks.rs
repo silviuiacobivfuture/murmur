@@ -133,6 +133,7 @@ impl NewAgent {
             roles: self.roles.clone(),
             project: self.project.clone(),
             model: (!model.is_empty()).then(|| model.to_owned()),
+            effort: None,
             window: self.window,
             lead: false,
         };

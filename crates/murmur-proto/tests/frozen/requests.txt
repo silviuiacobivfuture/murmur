@@ -287,3 +287,13 @@
 {"request":"share","ask":"guest","machine":"desk","guest":{"act":{"write":{"agent":"api","text":"t"}}}}
 {"request":"share","ask":"done","by":"ann"}
 {"request":"title","claude_session":"claude-1"}
+{"request":"drive","ask":"look","agent":{"agent":"api","machine":"desk"}}
+{"request":"drive","ask":"set","agent":{"agent":"api","machine":"desk"},"tune":{"model":"opus","effort":"high"},"sure":true}
+{"request":"drive","ask":"set","agent":{"agent":"api","machine":"desk"},"of":{"subagent":"s1"},"tune":{"model":"haiku"}}
+{"request":"drive","ask":"run","agent":{"agent":"api","machine":"desk"},"command":"compact","words":"w","conversation":"ab12"}
+{"request":"drive","ask":"room"}
+{"request":"drive","ask":"set_room","tune":{"model":"opus","effort":"high"}}
+{"request":"drive","ask":"listen","claude_session":"claude-1"}
+{"request":"drive","ask":"tell","claude_session":"claude-1"}
+{"request":"drive","ask":"ran","claude_session":"claude-1","id":"abcd","how":"done","text":"t"}
+{"request":"route","ask":"tune","tune":{"model":"opus","effort":"high"}}

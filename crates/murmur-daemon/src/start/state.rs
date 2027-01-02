@@ -11,6 +11,7 @@ use murmur_core::{Label, MachineId};
 use murmur_engine::Engine;
 use murmur_proto::{
     Area, EntryId, Failure, NewAgent, RoleFacts, Start, StartInfo, StartRun, StartStep, Starts,
+    Tune,
 };
 use tokio::{sync::Notify, time::Instant};
 
@@ -50,7 +51,7 @@ pub(super) enum What {
     /// It takes over from the lead that was chosen in `replaces`.
     Lead {
         replaces: Option<EntryId>,
-        model: Option<String>,
+        tune: Tune,
     },
     New(Box<NewAgent>),
     /// An agent that is offline, in its old conversation.
@@ -305,7 +306,7 @@ impl State {
         attempts.retain(|one| !one.is_lead());
         let what = What::Lead {
             replaces,
-            model: None,
+            tune: Tune::default(),
         };
         attempts.push(Attempt {
             id: String::new(),

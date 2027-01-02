@@ -16,6 +16,7 @@ use super::{
 };
 use crate::{
     DaemonError, RoleError,
+    drive::flags,
     house::House,
     hub::{Hub, lock, now},
     human, tasks,
@@ -224,8 +225,9 @@ async fn care_for(
         return Ok(Found::Running);
     }
     if is_wanted {
+        let tune = hub.with(|active| Ok::<_, DaemonError>(flags(&active.engine, session)))?;
         runner
-            .wake(session, Path::new(&one.folder), &one.marks)
+            .wake((session, &tune), Path::new(&one.folder), &one.marks)
             .await?;
         seen(false)?;
         return Ok(Found::Woken);

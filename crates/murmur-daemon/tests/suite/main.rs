@@ -35,6 +35,8 @@ mod cut_off;
 mod daemons;
 mod defaults;
 mod dialogs;
+mod drive;
+mod drive_attacks;
 mod files;
 mod first_main;
 #[cfg(unix)]

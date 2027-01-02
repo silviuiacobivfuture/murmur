@@ -66,6 +66,14 @@ defaults show: nothing passes
 dialog_done: nothing passes
 disable_agent: nothing passes
 dismiss_agent: login passes
+drive listen: nothing passes
+drive look: login refused
+drive ran: nothing passes
+drive room: nothing passes
+drive run: login refused
+drive set: login refused
+drive set_room: login passes
+drive tell: nothing passes
 enable_agent  switch=false: nothing passes
 enable_agent  switch=true: human passes
 find past: nothing passes
@@ -136,6 +144,7 @@ room why: nothing passes
 route find: nothing passes
 route set: login passes
 route show: nothing passes
+route tune: login passes
 save_file: nothing passes
 select: nothing passes
 send  from="user": login waits

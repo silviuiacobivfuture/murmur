@@ -196,6 +196,7 @@ impl Request {
             Self::Login(ask) => ask.rule(),
             Self::Sounds(ask) => ask.rule(),
             Self::Share(ask) => ask.rule(),
+            Self::Drive(ask) => ask.rule(),
         }
     }
 }
@@ -280,7 +281,7 @@ impl RouteAsk {
         match self {
             // Sending is a request of its own, with the PIN of that room.
             Self::Find { .. } | Self::Show => OPEN,
-            Self::Set { .. } => LOGIN,
+            Self::Set { .. } | Self::Tune { .. } => LOGIN,
         }
     }
 }

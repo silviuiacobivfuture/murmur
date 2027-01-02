@@ -16,7 +16,7 @@ use eframe::egui::{
 use image::imageops;
 use murmur_proto::{
     Attachment, DefaultsAsk, Failure, Nets, PlaneAsk, PlaneProject, Reply, Request, RoomAsk,
-    RouteAsk, SoundAsk, SoundReply, SoundState, Storage, TemplateInfo,
+    RouteAsk, SoundAsk, SoundReply, SoundState, Storage, TemplateInfo, Tune,
 };
 
 use crate::{link::Link, text};
@@ -71,7 +71,7 @@ pub struct Loaded {
     projects: Slot<Vec<PlaneProject>>,
     defaults: Slot<Defaults>,
     /// Whether the Human always chooses who gets a message.
-    router: Slot<bool>,
+    router: Slot<(bool, Tune)>,
     sounds: Slot<SoundState>,
 }
 
@@ -209,7 +209,7 @@ impl Loaded {
         self.router.is_wanted.set(true);
     }
 
-    pub fn router(&self) -> Option<&Result<bool, Failure>> {
+    pub fn router(&self) -> Option<&Result<(bool, Tune), Failure>> {
         self.router.get()
     }
 
@@ -319,7 +319,7 @@ impl Loaded {
                 _ => None,
             })),
             Some(Asked::Router) => self.router.set(result.map(|reply| match reply {
-                Reply::Router { always_ask } => Some(always_ask),
+                Reply::Router { always_ask, tune } => Some((always_ask, tune)),
                 _ => None,
             })),
             Some(Asked::Sounds) => self.sounds.set(result.map(|reply| match reply {

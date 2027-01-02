@@ -6,10 +6,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     AppAsk, ArrangeAsk, Ask, BlockAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, DialogReply,
-    EntryId, Failure, FileLimits, FindAsk, FirstPin, Limits, LocalAsk, LoginAsk, MachineAsk,
-    MessageAsk, NetChange, PhoneId, PlaneAsk, Role, RoomAsk, RouteAsk, Scope, Secret, Sender,
-    ShareAsk, SoundAsk, SshAsk, StartAsk, SubagentAsk, TaskAsk, TitleAsk, TransferAsk, TurnEnd,
-    UpdateAsk, WorkAsk,
+    DriveAsk, EntryId, Failure, FileLimits, FindAsk, FirstPin, Limits, LocalAsk, LoginAsk,
+    MachineAsk, MessageAsk, NetChange, PhoneId, PlaneAsk, Role, RoomAsk, RouteAsk, Scope, Secret,
+    Sender, ShareAsk, SoundAsk, SshAsk, StartAsk, SubagentAsk, TaskAsk, TitleAsk, TransferAsk,
+    TurnEnd, UpdateAsk, WorkAsk,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -213,11 +213,10 @@ pub enum Request {
         claude_session: String,
         launcher: String,
     },
-    /// Takes the messages that are ready for an agent.
     Receive {
         claude_session: String,
     },
-    /// As `Receive`, but waits for one. A newer wait of the agent replaces it.
+    /// Waits for a message, if `Receive` has none. A newer wait of the agent replaces it.
     Wait {
         claude_session: String,
     },
@@ -397,4 +396,5 @@ pub enum Request {
     Sounds(SoundAsk),
     Share(ShareAsk),
     Title(TitleAsk),
+    Drive(DriveAsk),
 }

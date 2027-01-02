@@ -39,7 +39,10 @@ fn router(sure: bool, failure: Option<Failure>) -> impl FnMut(&Request) -> Reply
             sure,
             failure: failure.clone(),
         }),
-        Request::Route(RouteAsk::Show) => Reply::Router { always_ask: true },
+        Request::Route(RouteAsk::Show) => Reply::Router {
+            always_ask: true,
+            tune: Default::default(),
+        },
         Request::Send { to, .. } => Reply::Sent {
             messages: vec![Sent {
                 id: EntryId {

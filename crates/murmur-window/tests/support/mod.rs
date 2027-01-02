@@ -335,6 +335,7 @@ impl State {
             }
             Request::Start(_)
             | Request::Subagents(_)
+            | Request::Drive(_)
             | Request::Control(_)
             | Request::Context(_)
             | Request::Sounds(_)

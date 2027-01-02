@@ -9,7 +9,8 @@ use hyper::{
 };
 
 use crate::{
-    agents, chat, context, extra, flow, herdr, inbox, inside, machines, map, more, own, plane,
+    agents, chat, context, drive, extra, flow, herdr, inbox, inside, machines, map, more, own,
+    plane,
     respond::{Response, bytes, cached},
     seek, settings, share, sheets,
     short::{short_style, without_comments},
@@ -141,6 +142,8 @@ static VERSION: LazyLock<String> = LazyLock::new(|| {
         &machines::SERVED_STYLE,
         &extra::SERVED,
         &agents::SERVED,
+        &drive::SERVED,
+        &drive::SERVED_STYLE,
         &context::SERVED,
         &context::SERVED_STYLE,
         &map::SERVED,
@@ -193,7 +196,7 @@ macro_rules! text {
 
 /// Each is compressed once, when it is first asked for. Together they take so
 /// long that the first page after a start would open noticeably later.
-static LASTING: [(&str, Part); 36] = [
+static LASTING: [(&str, Part); 38] = [
     ("/", text!(INDEX)),
     // The same page. Its script sees the address and shows the other layout.
     ("/herdr", text!(INDEX)),
@@ -212,6 +215,8 @@ static LASTING: [(&str, Part); 36] = [
     ("/share.js", text!(share::SERVED)),
     ("/share.css", text!(share::SERVED_STYLE)),
     ("/agents.js", text!(agents::SERVED)),
+    ("/drive.js", text!(drive::SERVED)),
+    ("/drive.css", text!(drive::SERVED_STYLE)),
     ("/context.js", text!(context::SERVED)),
     ("/context.css", text!(context::SERVED_STYLE)),
     ("/map.js", text!(map::SERVED)),
@@ -289,6 +294,8 @@ fn whole(path: &str) -> Option<Response> {
         "/share.js" => script(&share::SERVED),
         "/share.css" => style(&share::SERVED_STYLE),
         "/agents.js" => script(&agents::SERVED),
+        "/drive.js" => script(&drive::SERVED),
+        "/drive.css" => style(&drive::SERVED_STYLE),
         "/context.js" => script(&context::SERVED),
         "/context.css" => style(&context::SERVED_STYLE),
         "/map.js" => script(&map::SERVED),

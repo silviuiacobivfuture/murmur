@@ -5,6 +5,7 @@ mod app;
 mod asks;
 mod contexts;
 mod control;
+mod drive;
 mod humans;
 mod keys;
 mod local;
@@ -63,6 +64,7 @@ pub fn all() -> Vec<Explanation> {
         asks::ENTRIES,
         contexts::ENTRIES,
         control::ENTRIES,
+        drive::ENTRIES,
         humans::ENTRIES,
         keys::ENTRIES,
         local::ENTRIES,

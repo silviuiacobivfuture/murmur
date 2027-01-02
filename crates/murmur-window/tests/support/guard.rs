@@ -102,6 +102,7 @@ pub fn protected(request: &Request) -> bool {
             | Request::SetPin { .. }
             | Request::Messages(_)
             | Request::Subagents(_)
+            | Request::Drive(_)
             | Request::Work(_)
             | Request::Block(_)
             | Request::Ssh(SshAsk::Allow { .. } | SshAsk::Window { .. })

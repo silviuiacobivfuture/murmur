@@ -6,7 +6,7 @@ use clap::{Args, Subcommand, ValueEnum};
 use murmur_core::Label;
 use murmur_proto::{Language, Sender, WorkRole};
 
-use super::{CheckWord, Entry, LevelWord, On, Share, Switch, Templates, levels, share};
+use super::{CheckWord, Entry, LevelWord, On, RoomModel, Share, Switch, Templates, levels, share};
 use crate::CliError;
 
 pub const ROOM: &str = "\
@@ -275,6 +275,8 @@ pub enum Room {
         /// Show what this person had your agents do
         person: Option<String>,
     },
+    /// Show or set the model and the effort with which new agents start
+    Model(RoomModel),
     /// End the access of a person at once
     Unshare { person: String },
     /// Until 0.6 each room had one. `murmur password` changes the one for all

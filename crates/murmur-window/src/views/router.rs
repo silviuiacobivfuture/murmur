@@ -8,7 +8,7 @@ use crate::{action::Action, app::App, kit, overlays, router::Routing};
 
 pub fn show(app: &mut App, ui: &mut Ui) {
     let now = match app.loaded.router() {
-        Some(Ok(now)) => *now,
+        Some(Ok((now, _))) => *now,
         Some(Err(failure)) => return overlays::failure_lines(ui, failure),
         None => {
             kit::faint(ui, "Asking");

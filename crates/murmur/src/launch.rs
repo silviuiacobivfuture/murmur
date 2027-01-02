@@ -11,7 +11,7 @@ use clap::{Arg, ArgMatches, Command};
 use murmur_agent::LAUNCHER;
 use murmur_client::Client;
 use murmur_daemon::NOT_INHERITED;
-use murmur_proto::{CONTEXT_MARKS, Failure, Reply, Request, START_KEY, StartReply};
+use murmur_proto::{CONTEXT_MARKS, Failure, Reply, Request, START_KEY, StartReply, Tune};
 use tokio::{process::Child, time::timeout};
 
 use crate::{Outcome, arguments};
@@ -134,7 +134,7 @@ pub async fn keep(
         end(&mut claude).await;
         restore(terminal.as_deref());
         now = match wanted {
-            Wanted::Restart(session) => again(&given, session.as_deref()),
+            Wanted::Restart(session, tune) => tuned(again(&given, session.as_deref()), &tune),
             Wanted::End => break Ended::Wanted,
         };
     };
@@ -171,8 +171,8 @@ fn missing(error: &std::io::Error) -> Failure {
 }
 
 enum Wanted {
-    /// With the session to continue.
-    Restart(Option<String>),
+    /// With the session to continue, and what the Human chose for it.
+    Restart(Option<String>, Tune),
     End,
 }
 
@@ -184,7 +184,10 @@ async fn asked(launcher: &str) -> Wanted {
             let mut client = Client::connect(&murmur_client::default_path()).await.ok()?;
             let launcher = launcher.to_owned();
             match client.request(&Request::Launch { launcher }).await.ok()? {
-                Reply::Restart { claude_session } => Some(Wanted::Restart(claude_session)),
+                Reply::Restart {
+                    claude_session,
+                    tune,
+                } => Some(Wanted::Restart(claude_session, tune)),
                 Reply::Start(StartReply::End) => Some(Wanted::End),
                 _ => None,
             }
@@ -243,6 +246,32 @@ fn again(given: &[String], session: Option<&str>) -> Vec<String> {
         None => kept.push("--continue".into()),
     }
     kept.push(GO_ON.into());
+    kept
+}
+
+/// With another model or effort than it was started with. `all` ends with a prompt.
+fn tuned(all: Vec<String>, tune: &Tune) -> Vec<String> {
+    let effort = tune.effort.map(|effort| effort.word().to_owned());
+    let chosen = [("--model", tune.model.clone()), ("--effort", effort)];
+    let mut kept: Vec<String> = Vec::new();
+    let mut all = all.into_iter().peekable();
+    while let Some(word) = all.next() {
+        let is_replaced = |(option, value): &(&str, Option<String>)| {
+            let rest = word.strip_prefix(option);
+            value.is_some() && rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('='))
+        };
+        if !chosen.iter().any(is_replaced) {
+            kept.push(word);
+        } else if !word.contains('=') {
+            all.next();
+        }
+    }
+    for (option, value) in chosen {
+        if let Some(value) = value {
+            // Before all others, since some take any number of values.
+            kept.splice(0..0, [option.to_owned(), value]);
+        }
+    }
     kept
 }
 
@@ -314,5 +343,35 @@ mod tests {
             assert_eq!(again(&words(given), Some("s1")), expected, "{given}");
         }
         assert_eq!(again(&["fix it".into()], None), ["--continue", GO_ON]);
+    }
+
+    #[test]
+    fn what_the_human_chose_comes_in_place_of_the_first_options() {
+        let words = |text: &str| text.split(' ').map(String::from).collect::<Vec<_>>();
+        let tune = |model: Option<&str>, effort| Tune {
+            model: model.map(Into::into),
+            effort,
+        };
+        let high = Some(murmur_proto::Effort::High);
+        for (given, tune, wanted) in [
+            ("--verbose p", tune(None, None), "--verbose p"),
+            (
+                "--model opus --add-dir a b",
+                tune(Some("haiku"), None),
+                "--model haiku --add-dir a b",
+            ),
+            (
+                "--model=opus --effort low p",
+                tune(Some("haiku"), high),
+                "--effort high --model haiku p",
+            ),
+            (
+                "--model opus p",
+                tune(None, high),
+                "--effort high --model opus p",
+            ),
+        ] {
+            assert_eq!(tuned(words(given), &tune), words(wanted), "{given}");
+        }
     }
 }

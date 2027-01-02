@@ -259,6 +259,9 @@ impl World {
                         LoginAsk::In { .. } | LoginAsk::Show | LoginAsk::Find | LoginAsk::Rooms
                     )
                     | Request::Defaults(DefaultsAsk::Show)
+                    | Request::Drive(
+                        murmur_proto::DriveAsk::Look { .. } | murmur_proto::DriveAsk::Room
+                    )
                     | Request::Route(RouteAsk::Find { .. } | RouteAsk::Show)
                     | Request::Share(
                         murmur_proto::ShareAsk::Show | murmur_proto::ShareAsk::Done { .. }

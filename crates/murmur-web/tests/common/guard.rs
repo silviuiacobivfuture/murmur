@@ -1,8 +1,8 @@
 //! Asks for the PIN as the real daemon does.
 
 use murmur_proto::{
-    DefaultsAsk, Failure, LoginAsk, Reply, Request, RouteAsk, Secret, ShareAsk, SshAsk, StartAsk,
-    TaskAsk,
+    DefaultsAsk, DriveAsk, Failure, LoginAsk, Reply, Request, RouteAsk, Secret, ShareAsk, SshAsk,
+    StartAsk, TaskAsk,
 };
 
 use super::{
@@ -132,6 +132,7 @@ pub fn changes(request: &Request) -> bool {
             | Request::Ssh(SshAsk::Look { .. } | SshAsk::Terminal { .. })
             | Request::Defaults(DefaultsAsk::Show)
             | Request::Route(RouteAsk::Find { .. } | RouteAsk::Show)
+            | Request::Drive(DriveAsk::Look { .. } | DriveAsk::Room)
             | Request::Start(StartAsk::Look { .. } | StartAsk::Browse { .. })
     )
 }

@@ -4,7 +4,7 @@
 use murmur_core::{Address, Label};
 use serde::{Deserialize, Serialize};
 
-use crate::{Failure, ProjectRef, Secret, Sender, WorkRole, facts, room::is_false};
+use crate::{Effort, Failure, ProjectRef, Secret, Sender, Tune, WorkRole, facts, room::is_false};
 
 /// The longest name of a model.
 pub const MAX_MODEL: usize = 100;
@@ -28,6 +28,11 @@ pub struct NewAgent {
     pub project: Option<ProjectRef>,
     /// As Claude Code calls it. `None` is the usual one.
     pub model: Option<String>,
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "facts::readable"
+    )]
+    pub effort: Option<Effort>,
     /// In a terminal window on that machine, or in the background.
     pub window: bool,
     /// It takes over as lead. Its name and roles are then given.
@@ -44,8 +49,19 @@ impl Default for NewAgent {
             roles: Vec::new(),
             project: None,
             model: None,
+            effort: None,
             window: true,
             lead: false,
+        }
+    }
+}
+
+impl NewAgent {
+    /// What was chosen for it alone.
+    pub fn tune(&self) -> Tune {
+        Tune {
+            model: self.model.clone(),
+            effort: self.effort,
         }
     }
 }

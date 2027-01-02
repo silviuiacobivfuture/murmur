@@ -3,6 +3,7 @@
 //! This Claude has no tools, no plugins and no memory. Whatever a message or an agent
 //! says, all it can do is name numbers, and only those that were in the question count.
 
+use murmur_proto::Tune;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -98,6 +99,7 @@ fn both_ends(text: &str) -> String {
 
 pub(super) async fn ask(
     find: &FindClaude,
+    tune: &Tune,
     input: &Value,
     count: usize,
 ) -> Result<(Vec<usize>, bool), DaemonError> {
@@ -115,7 +117,9 @@ pub(super) async fn ask(
         // Without the Human's hooks and plugins, murmur's own among them.
         .args(["-p", "--safe-mode", "--strict-mcp-config"])
         .args(["--disable-slash-commands", "--no-session-persistence"])
-        .args(["--tools", "", "--model", MODEL, "--output-format", "json"])
+        .args(["--tools", "", "--output-format", "json"])
+        .args(["--model", tune.model.as_deref().unwrap_or(MODEL)])
+        .args(tune.effort.iter().flat_map(|one| ["--effort", one.word()]))
         .args(["--json-schema", &schema.to_string()])
         .args(["--system-prompt", TASK])
         .current_dir(std::env::temp_dir());

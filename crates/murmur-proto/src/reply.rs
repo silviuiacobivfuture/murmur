@@ -6,14 +6,14 @@ use murmur_core::{Address, Label, MachineId, Popups, Resolved, Timestamp, Verdic
 use serde::{Deserialize, Deserializer, Serialize, de::IgnoredAny};
 
 use crate::{
-    BlockText, ChangeInfo, ContextReply, ControlReply, Delivery, Device, DialogReply, EntryId,
-    Event, Facts, Failure, Findings, FoundClaude, GuideFacts, HumanInfo, InboxItem, InvitationInfo,
-    LocalReply, LoginInfo, LoginReply, MachineReply, Nets, NewsKind, Outcome, Pass, Past,
-    PasteInfo, Pasted, Picture, PlaneCheck, PlaneInfo, PlaneProject, ProjectLevels, Ran, Reach,
-    Reason, Release, RemovedTalk, RoleRequest, Roles, RoomInfo, RoomSettings, Routed, Secret,
-    ShareReply, SoundReply, SshAccess, SshInfo, StartReply, Storage, Task, TaskFlows, TaskInfo,
-    TaskList, TemplateInfo, TerminalReply, Transfer, UpdateNotice, Versions, Visit, WaitingChange,
-    WorkPage, room::is_false,
+    BlockText, ChangeInfo, ContextReply, ControlReply, Delivery, Device, DialogReply, DriveReply,
+    EntryId, Event, Facts, Failure, Findings, FoundClaude, GuideFacts, HumanInfo, InboxItem,
+    InvitationInfo, LocalReply, LoginInfo, LoginReply, MachineReply, Nets, NewsKind, Outcome, Pass,
+    Past, PasteInfo, Pasted, Picture, PlaneCheck, PlaneInfo, PlaneProject, ProjectLevels, Ran,
+    Reach, Reason, Release, RemovedTalk, RoleRequest, Roles, RoomInfo, RoomSettings, Routed,
+    Secret, ShareReply, SoundReply, SshAccess, SshInfo, StartReply, Storage, Task, TaskFlows,
+    TaskInfo, TaskList, TemplateInfo, TerminalReply, Transfer, Tune, UpdateNotice, Versions, Visit,
+    WaitingChange, WorkPage, room::is_false,
 };
 
 mod activity;
@@ -51,6 +51,9 @@ pub enum Reply {
     /// Answers `Launch`: the Claude session to continue, if it is known.
     Restart {
         claude_session: Option<String>,
+        /// What the Human chose for it, which comes before its first options.
+        #[serde(default, skip_serializing_if = "Tune::is_empty")]
+        tune: Tune,
     },
     /// Answers `Paste`.
     Pasted(Pasted),
@@ -147,11 +150,13 @@ pub enum Reply {
     Release {
         release: Option<Release>,
     },
-    /// Answers `RouteAsk::Find`.
     Routed(Routed),
     /// Answers `RouteAsk::Show`.
     Router {
         always_ask: bool,
+        /// Empty if the Human chose none.
+        #[serde(default, skip_serializing_if = "Tune::is_empty")]
+        tune: Tune,
     },
     Context(ContextReply),
     Machine(MachineReply),
@@ -176,6 +181,7 @@ pub enum Reply {
     Sounds(SoundReply),
     /// Answers `Share`.
     Share(ShareReply),
+    Drive(DriveReply),
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

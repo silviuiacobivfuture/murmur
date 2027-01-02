@@ -145,7 +145,7 @@ async fn an_agent_is_restarted_from_another_machine() {
     a.until("it can be restarted", can).await;
     a.ask(restart()).await.unwrap();
     let reply = timeout(Duration::from_secs(5), waiting).await.unwrap();
-    let Reply::Restart { claude_session } = reply.unwrap().unwrap() else {
+    let Reply::Restart { claude_session, .. } = reply.unwrap().unwrap() else {
         panic!("not a restart")
     };
     assert_eq!(claude_session.as_deref(), Some("sb"));

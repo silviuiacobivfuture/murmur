@@ -4,7 +4,7 @@
 use std::{path::Path, sync::Arc};
 
 use murmur_engine::{Engine, EngineError};
-use murmur_proto::{Area, Failure, StartStep};
+use murmur_proto::{Area, Failure, StartStep, Tune};
 use tokio::time::{Instant, sleep_until};
 
 use super::{
@@ -17,7 +17,7 @@ use super::{
 use crate::{
     DaemonError, RoleError, StartError,
     contexts::prompt::{self, Prompt},
-    guard,
+    drive, guard,
     house::{House, Room},
     hub::Hub,
     human,
@@ -176,6 +176,14 @@ async fn attempt(house: &House, hub: &Hub, id: &str) -> Result<(), DaemonError> 
         What::Show { .. } => Prompt::default(),
     };
     starts.with(id, |one| one.marks = texts.marks.clone());
+    let tune = match &what {
+        What::Lead { tune, .. } => drive::with_defaults(hub, tune)?,
+        What::New(agent) => drive::with_defaults(hub, &agent.tune())?,
+        What::Again { claude_session, .. } => {
+            hub.with(|active| Ok::<_, DaemonError>(drive::flags(&active.engine, claude_session)))?
+        }
+        What::Show { .. } => Tune::default(),
+    };
     let mut in_window = false;
     if window {
         // What it asks in the window comes before a lock, which only hides it.
@@ -185,7 +193,7 @@ async fn attempt(house: &House, hub: &Hub, id: &str) -> Result<(), DaemonError> 
         } else if !is_trusted {
             note(&StartError::TrustThere.into());
         }
-        let run = runner.in_window(&what, &folder, &key, shown.as_deref(), &texts)?;
+        let run = runner.in_window((&what, &tune), &folder, &key, shown.as_deref(), &texts)?;
         starts.offer(id, Some(run));
         match starts.desk.open(id).await {
             Ok(locked) => {
@@ -214,7 +222,7 @@ async fn attempt(house: &House, hub: &Hub, id: &str) -> Result<(), DaemonError> 
         if !is_logged_in {
             return Err(RoleError::NotLoggedIn.into());
         }
-        short = Some(runner.begin(&what, &folder, &key, &texts).await?);
+        short = Some(runner.begin((&what, &tune), &folder, &key, &texts).await?);
         starts.step(id, StartStep::Running);
         hub.changed();
     }

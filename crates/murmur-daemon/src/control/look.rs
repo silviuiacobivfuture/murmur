@@ -31,6 +31,7 @@ pub(super) async fn settings(
     let infos = house.room_infos(hub).into_iter();
     let own = shared.room_id().map(|id| hex(&id));
     let page = web::room(house);
+    let (always_ask, router) = route::settings(house)?;
     let settings = MachineSettings {
         control: allowed(Area::Control)?,
         starts: allowed(Area::Starts)?,
@@ -38,7 +39,8 @@ pub(super) async fn settings(
         popups: popups.map_or_else(Popups::default, |(_, popups)| popups),
         fast_sending: upkeep::is_fast(house),
         update_check: !hub.fleet.news.is_off(),
-        always_ask: route::always_asks(house)?,
+        always_ask,
+        router,
         storage: upkeep::storage(hub)?,
         default_password: defaults::is_set(house, Kind::Password)?,
         default_pin: defaults::is_set(house, Kind::Pin)?,
