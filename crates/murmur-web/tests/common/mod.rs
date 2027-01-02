@@ -178,9 +178,9 @@ fn answer(request: &Request, world: &mut World) -> Reply {
                 items: older.take((*limit).into()).cloned().collect(),
             };
         }
-        Request::Login(ask) => {
+        Request::Login(_) | Request::Backup(_) => {
             world.asked.push(request.clone());
-            return own::answer(ask, &mut world.status, nets::PASSWORD);
+            return own::reply(request, &mut world.status, nets::PASSWORD);
         }
         Request::Defaults(ask) => {
             if *ask != DefaultsAsk::Show {

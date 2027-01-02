@@ -5,9 +5,9 @@
 use std::time::Duration;
 
 use murmur_proto::{
-    ArrangeAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, FindAsk, HELP_SECONDS, LogAsk,
-    LoginAsk, PlaneAsk, Reply, Request, RoomAsk, RouteAsk, Secret, Sender, ShareAsk, SoundAsk,
-    SshAsk, StartAsk, SubagentAsk, TaskAsk, UpdateAsk,
+    ArrangeAsk, BackupAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, FindAsk, HELP_SECONDS,
+    LogAsk, LoginAsk, PlaneAsk, Reply, Request, RoomAsk, RouteAsk, Secret, Sender, ShareAsk,
+    SoundAsk, SshAsk, StartAsk, SubagentAsk, TaskAsk, UpdateAsk,
 };
 use serde::{Deserialize, de::DeserializeOwned};
 
@@ -29,8 +29,11 @@ const WRITING: Duration = Duration::from_secs(HELP_SECONDS + 60);
 /// Another machine carries it out. The daemon gives up before.
 const AFAR: Duration = Duration::from_secs(75);
 
+/// A large backup is written, read or sent.
+const BACKING: Duration = Duration::from_secs(30 * 60);
+
 /// The paths below `/api/asks/`.
-pub(crate) const GROUPS: [&str; 18] = [
+pub(crate) const GROUPS: [&str; 19] = [
     "room",
     "change",
     "task",
@@ -49,6 +52,7 @@ pub(crate) const GROUPS: [&str; 18] = [
     "login",
     "share",
     "log",
+    "backup",
 ];
 
 /// Access for another person, with the murmur password that was typed for it.
@@ -137,6 +141,7 @@ pub(crate) async fn handle(
         "find" => read::<FindAsk>(body, Request::Find),
         "login" => read::<LoginAsk>(body, Request::Login),
         "log" => read::<LogAsk>(body, Request::Log),
+        "backup" => read::<BackupAsk>(body, Request::Backup),
         _ => Err(WebError::NotOffered),
     }?;
     // The page cannot say that it is another device.
@@ -165,6 +170,7 @@ pub(crate) async fn handle(
             daemon.ask_within(&request, AFAR).await?
         }
         Request::Login(_) => owners.ask_within(daemon, &request, AFAR).await?,
+        Request::Backup(_) => owners.ask_within(daemon, &request, BACKING).await?,
         // The other machine may need time, for example to test its hotkeys.
         Request::Control(_)
         | Request::Start(_)
@@ -211,7 +217,8 @@ pub(crate) async fn handle(
         | Reply::Share(_)
         | Reply::Terminal(_)
         | Reply::Found(_)
-        | Reply::Past(_)) => json(&reply),
+        | Reply::Past(_)
+        | Reply::Backup(_)) => json(&reply),
         _ => Err(unexpected()),
     }
 }

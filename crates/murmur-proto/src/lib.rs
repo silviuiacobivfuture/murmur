@@ -7,6 +7,7 @@
 mod asked;
 mod asks;
 mod backup;
+mod backup_words;
 mod change;
 mod claudes;
 mod clock;
@@ -94,6 +95,7 @@ pub use backup::{
     BackupHas, BackupMade, BackupPiece, BackupReply, BackupRoom, BackupState, LostPreview,
     NOT_IN_BACKUP, RestoreHow, RestorePreview, Restored, RoomFate, StillThere, THIEF_READS,
 };
+pub use backup_words::{Forms, Told, names_of};
 pub use change::{
     ApprovalOf, Change, ChangeInfo, Flow, GuestWish, MAX_OPEN_CHANGES, MAX_PROGRAM,
     MAX_ROOM_CHANGES, MAX_WHY, NamedChange, Outcome, REFUSED_MILLIS,

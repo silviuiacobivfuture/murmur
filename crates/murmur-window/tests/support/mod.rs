@@ -341,8 +341,8 @@ impl State {
             | Request::Ssh(_) => {
                 return starts::answer(&mut self.starting, &mut self.status, request);
             }
-            Request::Login(ask) => {
-                return own::answer(ask, &mut self.status, data::PASSWORD);
+            Request::Login(_) | Request::Backup(_) => {
+                return own::reply(request, &mut self.status, data::PASSWORD);
             }
             Request::Share(ask) => return shares::answer(ask, self),
             Request::Defaults(ask) => return self.defaults.answer(ask),

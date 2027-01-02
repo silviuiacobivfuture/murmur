@@ -26,6 +26,7 @@ mod agents;
 mod api;
 mod asks;
 mod assets;
+mod backup;
 mod chat;
 mod codes;
 mod context;

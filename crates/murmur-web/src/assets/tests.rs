@@ -100,6 +100,7 @@ fn every_page_file_is_served() {
         seek::SCRIPT,
         share::SCRIPT,
         own::SCRIPT,
+        backup::SCRIPT,
         settings::SCRIPT,
         crate::early::FIRST,
     ];

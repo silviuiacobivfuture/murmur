@@ -1,11 +1,14 @@
 //! The password of the Human and their machines, as the real daemon answers about them.
 
+#[path = "backups.rs"]
+pub mod backups;
+
 use std::net::SocketAddr;
 
 use murmur_core::Label;
 use murmur_proto::{
     Failure, ForgottenInfo, FoundHuman, Guessed, LoginAsk, LoginInfo, LoginReply, OwnMachine,
-    Reply, RoomState, RoomThere, Status,
+    Reply, Request, RoomState, RoomThere, Status,
 };
 
 fn label(text: &str) -> Label {
@@ -147,4 +150,13 @@ pub fn answer(ask: &LoginAsk, status: &mut Status, right: &str) -> Reply {
         _ => LoginReply::State(login.clone()),
     };
     Reply::Login(reply)
+}
+
+/// What needs the password of murmur, and not the PIN of a room.
+pub fn reply(request: &Request, status: &mut Status, password: &str) -> Reply {
+    match request {
+        Request::Login(ask) => answer(ask, status, password),
+        Request::Backup(ask) => backups::answer(ask, password),
+        _ => Reply::Done,
+    }
 }

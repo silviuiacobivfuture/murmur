@@ -45,7 +45,8 @@ pub async fn restore(env: &mut Env, args: args::Restore) -> Outcome {
         return Err(CliError::UnexpectedReply);
     };
     if !env.json {
-        let text = view::preview(&env.look(), &preview);
+        let is_through = args.lost.is_empty() && preview.there.is_some() || args.through.is_some();
+        let text = view::preview(&env.look(), &preview, is_through);
         env.print(&text)?;
     }
     let lost: Vec<Label> = args
@@ -175,42 +176,7 @@ fn of_others(env: &mut Env) -> Result<Secret, CliError> {
 }
 
 fn tell(env: &mut Env, restored: &Restored, is_alone: bool) {
-    if let Some(before) = &restored.before {
-        env.note(&format!(
-            "The state from before is in {}.",
-            before.display()
-        ));
-    }
-    if !restored.waiting.is_empty() {
-        env.note(&format!(
-            "{} comes once one of its machines is on. `murmur join` shows the rooms.",
-            view::names(&restored.waiting)
-        ));
-    }
-    if !restored.invite.is_empty() {
-        env.note(&format!(
-            "{} belongs to somebody else. Ask them for a new invitation.",
-            view::names(&restored.invite)
-        ));
-    }
-    for agent in &restored.no_folder {
-        env.note(&format!(
-            "The agent {} stays away: {} is not on this computer. Open its project here, then \
-             run `/murmur` in Claude Code.",
-            clean(agent.name.as_str()),
-            clean(&agent.folder)
-        ));
-    }
-    if let Some(still) = &restored.still {
-        env.note(&format!(
-            "{still} is still one of your machines. If it is gone, run `murmur machines lost \
-             {still}`."
-        ));
-    }
-    if is_alone {
-        env.note(
-            "The murmur password is the one from the time of the backup. If you changed it since \
-             then because a machine was lost, run `murmur password` now.",
-        );
+    for line in restored.words(is_alone) {
+        env.note(&clean(&line));
     }
 }

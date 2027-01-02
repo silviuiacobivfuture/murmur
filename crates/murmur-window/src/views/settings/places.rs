@@ -23,7 +23,7 @@ pub struct Place {
 }
 
 /// Each part with its tab.
-const PARTS: [(&str, usize); 19] = [
+const PARTS: [(&str, usize); 20] = [
     ("guide", 0),
     ("window", 0),
     ("news", 1),
@@ -43,10 +43,11 @@ const PARTS: [(&str, usize); 19] = [
     ("hotkeys", 5),
     ("version", 5),
     ("sending", 5),
+    ("backup", 5),
 ];
 
 /// Titles as they are on the screen. The page has the same.
-const PLACES: [(&str, &str, &str); 41] = [
+const PLACES: [(&str, &str, &str); 44] = [
     ("guide", "First steps", "guide setup start begin help"),
     ("guide", GUIDE, "first steps"),
     ("window", "Theme", "dark light system colours look"),
@@ -127,6 +128,17 @@ const PLACES: [(&str, &str, &str); 41] = [
         "sending",
         "Faster sending",
         "speed slow network poor connection",
+    ),
+    ("backup", "Backup", "save copy export file password"),
+    (
+        "backup",
+        "Automatic backups",
+        "each day folder copies other machines",
+    ),
+    (
+        "backup",
+        "Restore",
+        "bring back new computer import disk broken",
     ),
 ];
 

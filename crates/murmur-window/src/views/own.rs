@@ -9,7 +9,7 @@ use crate::{
     app::App,
     icons,
     kit::{self, Button, Entry},
-    overlays::{login, own::What, room::What as Edit},
+    overlays::{backup::What as Lost, login, own::What, room::What as Edit},
     own::{self, Own},
     text,
     theme::{self, Tone},
@@ -221,7 +221,7 @@ fn waits(app: &mut App, ui: &mut Ui, info: &LoginInfo) {
 fn machines(app: &mut App, ui: &mut Ui, info: &LoginInfo) {
     let blocked = app.model.blocked().map(ToOwned::to_owned);
     let blocked = blocked.as_deref();
-    let mut remove = None;
+    let (mut remove, mut lost) = (None, None);
     if !info.machines.is_empty() {
         ui.add_space(8.0);
         kit::text(ui, "Your machines", theme::medium(theme::BODY), None);
@@ -249,13 +249,20 @@ fn machines(app: &mut App, ui: &mut Ui, info: &LoginInfo) {
                 let name = format!("Remove {} everywhere", machine.name);
                 let button = Button::new("Remove").named(&name).blocked(blocked);
                 if ui.add(button).clicked() {
-                    remove = Some(machine.name.clone());
+                    remove = Some(What::Remove(machine.name.clone()));
+                }
+                let name = format!("This machine is lost: {}", machine.name);
+                let button = Button::new("Lost").named(&name).blocked(blocked);
+                if ui.add(button).clicked() {
+                    lost = Some(Lost::Lost(machine.name.clone()));
                 }
             },
         );
     }
-    if let Some(machine) = remove {
-        app.open_own(What::Remove(machine));
+    if let Some(what) = remove {
+        app.open_own(what);
+    } else if let Some(what) = lost {
+        app.open_backup(what);
     }
     ui.add_space(8.0);
     kit::controls(ui, |ui| {

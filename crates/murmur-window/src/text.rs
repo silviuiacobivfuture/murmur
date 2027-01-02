@@ -184,6 +184,12 @@ pub fn for_file(millis: u64) -> String {
     local(millis, "%Y-%m-%d %H.%M.%S")
 }
 
+/// How this window writes what is shared with the terminal.
+pub const FORMS: murmur_proto::Forms<'static> = murmur_proto::Forms {
+    at: &exact,
+    size: &size,
+};
+
 pub fn size(bytes: u64) -> String {
     const UNITS: [&str; 5] = ["kB", "MB", "GB", "TB", "PB"];
     if bytes < 1000 {
