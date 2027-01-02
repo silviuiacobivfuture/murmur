@@ -41,6 +41,7 @@ mod moving;
 mod names;
 mod native;
 mod navigation;
+mod net_list;
 mod notices;
 mod outbox;
 mod overlays;

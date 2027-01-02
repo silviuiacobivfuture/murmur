@@ -25,6 +25,7 @@ pub mod members;
 pub mod moving;
 pub mod name;
 pub mod net;
+pub mod net_move;
 pub mod new_agent;
 mod new_agent_allow;
 mod new_agent_asks;
@@ -97,6 +98,7 @@ pub enum Overlay {
     /// The model and the effort of an agent.
     Tune(Box<tune::TuneSheet>),
     Net(net::NetEdit),
+    NetMove(Box<net_move::MoveSheet>),
     OnPhone(on_phone::OnPhone),
     Permit(Box<permit::Permit>),
     /// The files of a message, large.
@@ -153,6 +155,7 @@ impl Overlay {
                 | Self::Move(_)
                 | Self::Give(_)
                 | Self::Net(_)
+                | Self::NetMove(_)
                 | Self::Invite(_)
                 | Self::Accept(_)
                 | Self::Room(_)
@@ -340,6 +343,7 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Tune(sheet) => sheet.show(app, ui),
         Overlay::Limits(edit) => edit.show(app, ui),
         Overlay::Net(edit) => edit.show(app, ui),
+        Overlay::NetMove(sheet) => sheet.show(app, ui),
         Overlay::OnPhone(sheet) => sheet.show(app, ui),
         Overlay::Permit(sheet) => sheet.show(app, ui),
         // It has a frame of its own.

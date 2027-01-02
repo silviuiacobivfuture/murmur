@@ -141,6 +141,12 @@ impl App {
                 };
                 failure = rest;
             }
+            Action::Nets(netting) => {
+                let Some(rest) = self.nets_refused(netting, failure) else {
+                    return;
+                };
+                failure = rest;
+            }
             Action::Move(moved) => {
                 let Some(rest) = self.move_refused(moved, failure) else {
                     return;
@@ -273,6 +279,11 @@ impl App {
                     return;
                 }
             }
+            Action::Nets(netting) => {
+                if !self.nets_done(&netting, reply) {
+                    return;
+                }
+            }
             Action::Move(moved) => {
                 if !self.moved(moved, &reply) {
                     return;
@@ -320,6 +331,7 @@ impl App {
             }
             Action::Net(_) => {
                 self.overlay.take_if(|open| matches!(open, Overlay::Net(_)));
+                self.nets.is_stale();
                 self.loaded.want_nets();
             }
             _ => {}

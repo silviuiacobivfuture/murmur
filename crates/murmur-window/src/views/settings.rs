@@ -71,6 +71,13 @@ pub fn clear(ctx: &Context) -> bool {
     typed.is_some_and(|typed| !typed.is_empty())
 }
 
+/// Shows this part as soon as the settings are open.
+pub fn open_at(ctx: &Context, part: &'static str) {
+    ctx.data_mut(|data| data.remove_temp::<String>(typed()));
+    kit::go_to(ctx, NAME, part);
+    ctx.request_repaint();
+}
+
 fn search(app: &mut App, ui: &mut Ui) {
     let mut wanted: String = ui.data(|data| data.get_temp(typed())).unwrap_or_default();
     let icon = icons::MAGNIFYING_GLASS;
@@ -110,9 +117,7 @@ fn results(ui: &mut Ui, wanted: &str) {
         }
     });
     if let Some(part) = chosen {
-        ui.data_mut(|data| data.remove_temp::<String>(typed()));
-        kit::go_to(ui.ctx(), NAME, part);
-        ui.ctx().request_repaint();
+        open_at(ui.ctx(), part);
     }
 }
 
@@ -137,6 +142,10 @@ fn contents(app: &mut App, ui: &mut Ui, status: &Status, tab: &str) {
                          besides.";
             part(ui, "password", "Password and machines", about, |ui| {
                 super::own::show(app, ui, status);
+            });
+            let about = "The networks of your machines and rooms. A room is on one of them.";
+            part(ui, "nets", "Nets", about, |ui| {
+                super::all_nets::show(app, ui);
             });
             let about =
                 format!("For {own}. Check on your agents from a phone in the same tailnet.");

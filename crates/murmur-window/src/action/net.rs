@@ -6,7 +6,9 @@ use crate::text;
 
 pub(super) fn net(change: &NetChange) -> String {
     match change {
-        NetChange::Add { name } => format!("{name} is a trusted net now"),
+        NetChange::Add { name } | NetChange::AddFound { name, .. } => {
+            format!("{name} is a trusted net now")
+        }
         NetChange::Rename { net, name } => format!("Renamed the net {net} to {name}"),
         NetChange::Remove { net } => format!("{net} is no longer trusted"),
         NetChange::Allow {
@@ -18,6 +20,9 @@ pub(super) fn net(change: &NetChange) -> String {
         NetChange::Move { net } => {
             format!("The room belongs to {net} now. Switch each machine to it")
         }
+        // The sheet of a move says it better, see `net_list.rs`.
+        NetChange::MoveRoom { net, .. } => format!("The room moves to {net}"),
+        NetChange::MoveBack => "The room goes back".into(),
         NetChange::Use { net } => format!("This machine is on {net} now"),
     }
 }

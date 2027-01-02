@@ -58,7 +58,7 @@ pub fn reads(request: &Request) -> bool {
             | Request::Route(RouteAsk::Show)
             | Request::Drive(DriveAsk::Look { .. } | DriveAsk::Room)
             | Request::Plane(PlaneAsk::Accounts | PlaneAsk::Projects { .. })
-            | Request::Login(LoginAsk::Rooms)
+            | Request::Login(LoginAsk::Rooms | LoginAsk::Nets | LoginAsk::NetPreview { .. })
             | Request::Backup(BackupAsk::Show)
     )
 }

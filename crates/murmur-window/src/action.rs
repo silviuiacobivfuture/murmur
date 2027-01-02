@@ -81,6 +81,7 @@ pub enum Action {
     RefreshTasks,
     Plane(Tied),
     Backup(crate::backup::Backing),
+    Nets(crate::net_list::Netting),
     AnswerUpdate {
         version: String,
         answer: UpdateAnswer,
@@ -239,6 +240,7 @@ impl Action {
             Self::Permit { machine, .. } => format!("What is allowed on {machine} is unchanged"),
             Self::Own(own) => own.failed(),
             Self::Backup(backing) => backing.failed(),
+            Self::Nets(netting) => netting.failed(),
             Self::Manage(manage) => manage.failed(),
             Self::Router(routing) => routing.failed(),
             Self::Starting(starting) => starting.failed(),
@@ -364,6 +366,7 @@ impl Action {
             },
             Self::Own(own) => own.succeeded(),
             Self::Backup(backing) => backing.succeeded(),
+            Self::Nets(netting) => netting.succeeded(),
             Self::Manage(manage) => manage.succeeded(reply),
             Self::Router(routing) => routing.succeeded(),
             Self::Starting(starting) => starting.succeeded(),
