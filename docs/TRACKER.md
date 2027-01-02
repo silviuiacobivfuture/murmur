@@ -309,6 +309,7 @@ Asked on 2026-12-26.
 | 273 | A pasted file arrives as a file, also where a program takes only text: `murmur paste --here` puts it in the folder of the terminal, and the notice about a paste can save it | Agreed | Reported on 2027-01-02: a program pasted the name of the file as text. The cause is not known yet. For 0.9 |
 | 274 | Each message "you are not logged in here" has a "Log in" button and says that the password is wanted, and not the PIN of the room | In progress | Reported on 2027-01-02: the page of a machine had only "Try again". Written for 0.9, not tested yet |
 | 275 | One press copies, and one press pastes, from and to Linux, macOS and Windows: the copy key takes what is selected and shares it, and the paste key gets it and puts it where the cursor is. The notice says what it is, from which machine and how old | Agreed | Reported on 2027-01-02: a text copied with Ctrl+C alone was not shared, and the paste key offered an older file. For 0.9. On Linux, murmur reads the marked text itself, because Ctrl+C in a terminal copies nothing. Where a desktop does not let murmur press keys, the two steps stay and the notice says so |
+| 276 | The key that adds takes texts, files and pictures, from any machine, and one press pastes them all: first the texts, then the files | Agreed | Asked for on 2027-01-02. Today it adds files only |
 
 ## Waiting for a look on real machines
 
