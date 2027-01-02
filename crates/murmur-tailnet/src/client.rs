@@ -17,12 +17,23 @@ const TIMEOUT: Duration = Duration::from_secs(5);
 pub struct Client {
     /// `None` looks for it each time, so one installed meanwhile is found.
     program: Option<PathBuf>,
+    /// Runs the client with more rights, as `sudo` does.
+    through: Option<PathBuf>,
 }
 
 impl Client {
     pub fn with_program(program: impl Into<PathBuf>) -> Self {
         Self {
             program: Some(program.into()),
+            through: None,
+        }
+    }
+
+    /// The same client, started by `helper`, such as `sudo`.
+    pub fn through(&self, helper: impl Into<PathBuf>) -> Self {
+        Self {
+            program: self.program.clone(),
+            through: Some(helper.into()),
         }
     }
 
@@ -30,13 +41,35 @@ impl Client {
         self.program.clone().unwrap_or_else(find)
     }
 
+    /// The same as text, for a command that a person reads.
+    pub fn program_name(&self) -> String {
+        self.program().to_string_lossy().into_owned()
+    }
+
     pub(crate) fn command(&self, args: &[&str]) -> Command {
-        let mut command = Command::new(self.program());
+        let mut command = match &self.through {
+            Some(helper) => {
+                let mut command = Command::new(helper);
+                command.arg(self.program());
+                command
+            }
+            None => Command::new(self.program()),
+        };
         // The macOS app guesses from the terminal's variables whether to be a
         // window or a command. A background service has none of them.
         command.env("TAILSCALE_BE_CLI", "1");
         command.args(args).stdin(Stdio::null()).kill_on_drop(true);
         command
+    }
+
+    pub(crate) fn not_started(&self, error: &io::Error) -> TailnetError {
+        match (error.kind(), &self.through) {
+            (io::ErrorKind::NotFound, None) => TailnetError::NotInstalled,
+            (io::ErrorKind::NotFound, Some(helper)) => {
+                TailnetError::Denied(format!("the `{}` command was not found", helper.display()))
+            }
+            _ => TailnetError::ServiceDown(error.to_string()),
+        }
     }
 
     pub async fn status(&self) -> Result<Status, TailnetError> {
@@ -62,10 +95,7 @@ impl Client {
         timeout(limit, self.command(args).output())
             .await
             .map_err(|_| TailnetError::TimedOut)?
-            .map_err(|error| match error.kind() {
-                io::ErrorKind::NotFound => TailnetError::NotInstalled,
-                _ => TailnetError::ServiceDown(error.to_string()),
-            })
+            .map_err(|error| self.not_started(&error))
     }
 
     /// As `run`, and fails if the command does.
@@ -150,6 +180,15 @@ mod tests {
 echo '{"BackendState":"Running","CurrentTailnet":{"Name":"home.example"}}'"#;
         let name = crate::stand_in::with(app, async |client| client.tailnet().await).await;
         assert_eq!(name.unwrap(), "home.example");
+    }
+
+    #[tokio::test]
+    async fn a_missing_helper_is_not_a_missing_client() {
+        let client = Client::with_program("tailscale").through("murmur-no-such-program");
+        assert!(matches!(
+            client.status().await,
+            Err(TailnetError::Denied(why)) if why.contains("murmur-no-such-program")
+        ));
     }
 
     #[cfg(unix)]

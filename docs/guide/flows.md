@@ -36,7 +36,7 @@ Details: `murmur docs start`.
 I want to install murmur, so that my machine has a room.
 
 1. Run the command to install murmur from `murmur docs start`.
-2. Step 1: If setup shows a command for Tailscale, run it in another terminal. Setup waits.
+2. Step 1: If Tailscale is missing, say yes and choose your network. Or do it yourself. Setup waits.
 3. Step 2: Choose "Create a new room". Type a name and a password. Keep the password in a safe place.
 4. Step 3: Choose "Start my first agent" or "Add an open Claude", and send the first message.
 
@@ -1253,8 +1253,7 @@ I want a room on another Tailscale or Headscale network, so that I can work ther
 
 **Warning:** a switch stops all that uses the current network, such as SSH.
 
-1. Log in to the second network with `tailscale login`. For Headscale, add `--login-server=` and its
-   address.
+1. Log in to the second network with `murmur setup --login-server` and its address.
 2. Trust it, and choose who works there.
 3. Move the room.
 4. On each machine, switch to the network with `murmur net use work`.

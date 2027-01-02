@@ -87,8 +87,9 @@ alone in its room. Keep one room, here with the name `home`. On the computer tha
 
 ## Tailscale is missing or not logged in
 
-Run `murmur doctor`. It shows the exact command for this machine. murmur never installs Tailscale or
-logs in for you. During `murmur setup`, run the command in another terminal. Setup goes on by itself.
+Run `murmur setup`. If the machine is in a room already, run `murmur fix`. Both offer to install
+Tailscale, to start it and to log in. They show each command and ask first. If you say no, run the
+command yourself. `murmur setup` waits for that, and goes on by itself.
 
 **To see what setup met,** open the log and look for "Setup:". It names each state with its cause and
 what to do, also from before murmur ran.

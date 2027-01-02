@@ -1,7 +1,10 @@
-//! Step 1 of setup: this machine is on the net. A person installs Tailscale, signs in and
-//! chooses the net. murmur says what is missing and the exact command, and goes on by
-//! itself once it is done.
+//! Step 1 of setup: this machine is on the net. murmur offers to install Tailscale, to
+//! start it and to sign in. Each time it shows the exact command, and asks. After a no, the
+//! person does it, and murmur goes on by itself once it is done.
 
+mod install;
+mod login;
+mod offer;
 mod server;
 
 use std::time::Duration;
@@ -32,15 +35,17 @@ struct Found {
 }
 
 /// `wanted` is the address of a server given as an option. With `waits`, a person is there
-/// who can do what is missing. Otherwise the checks that follow report it.
+/// who can say yes, or do what is missing. Otherwise nothing is changed, and the checks that
+/// follow report it.
 pub async fn ready(
     env: &mut Env,
     wanted: Option<&str>,
     waits: bool,
 ) -> Result<Option<SetupState>, CliError> {
     let wanted = wanted.map(server::parse).transpose()?;
-    let end = Instant::now() + env.net_patience;
+    let mut end = Instant::now() + env.net_patience;
     let mut told = None;
+    let mut offered = Vec::new();
     loop {
         let found = look(env, wanted.as_ref()).await;
         let Some(state) = found.state else {
@@ -57,13 +62,27 @@ pub async fn ready(
         if !waits {
             // The checks see only whether there is a net, and not which one.
             if state == SetupState::OtherNet {
-                say(env, &found, state, wanted.as_ref());
+                say(env, &found, state);
+                by_hand(env, state, wanted.as_ref());
                 return Err(CliError::Requirements);
             }
             return Ok(Some(state));
         }
         if is_new {
-            say(env, &found, state, wanted.as_ref());
+            say(env, &found, state);
+            let mut server = wanted.clone();
+            // Once only, so that what does not help is not asked again and again.
+            if !offered.contains(&state) {
+                offered.push(state);
+                let is_done = offer::offer(env, state, wanted.as_ref(), &mut server).await?;
+                end = Instant::now() + env.net_patience;
+                if is_done {
+                    // What comes next is said also if it is the same state.
+                    told = None;
+                    continue;
+                }
+            }
+            by_hand(env, state, server.as_ref());
             env.busy("Waiting until this is done. murmur then goes on by itself. Ctrl+C stops");
         }
         if Instant::now() >= end {
@@ -75,6 +94,26 @@ pub async fn ready(
             Ok(())
         })
         .await?;
+    }
+}
+
+/// The same offers for `murmur fix` and `murmur doctor --fix`, which do not wait for what
+/// the person does. Returns whether anything was changed.
+pub async fn repair(env: &mut Env) -> Result<bool, CliError> {
+    let mut offered = Vec::new();
+    loop {
+        let found = look(env, None).await;
+        let Some(state) = found.state.filter(|state| !state.is_on_net()) else {
+            return Ok(!offered.is_empty());
+        };
+        say(env, &found, state);
+        let mut server = None;
+        let is_known = offered.contains(&state);
+        if is_known || !offer::offer(env, state, None, &mut server).await? {
+            by_hand(env, state, server.as_ref());
+            return Ok(!offered.is_empty());
+        }
+        offered.push(state);
     }
 }
 
@@ -127,15 +166,19 @@ fn there(env: &mut Env, found: &Found, state: SetupState) {
     });
 }
 
-/// What it is, why, and what to do, with the command on a line of its own.
-fn say(env: &mut Env, found: &Found, state: SetupState, wanted: Option<&Server>) {
+/// What it is, and why it matters.
+fn say(env: &mut Env, found: &Found, state: SetupState) {
     let words = state.words();
     let what = match state {
         SetupState::OtherNet => format!("{} It is {}.", words.what, found.name),
         _ => words.what.to_owned(),
     };
     env.part(what.trim_end_matches('.'), words.why);
-    env.note(words.fix);
+}
+
+/// What the person does, with the command on a line of its own.
+fn by_hand(env: &mut Env, state: SetupState, wanted: Option<&Server>) {
+    env.note(state.words().fix);
     if let Some(command) = command(env, state, wanted) {
         let command = env.err_look().paint(Tone::Code, &command);
         env.note(&format!("\n{WHOLE}    {command}\n"));

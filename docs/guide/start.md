@@ -11,7 +11,7 @@ The terminal, the window and the page show the same steps with the same words.
 ## What you need
 
 - Tailscale on each machine, signed in with the same user. Your own Headscale server works too.
-  murmur shows you the command if something is missing, but you run it yourself.
+  If something is missing, setup offers to install Tailscale and to sign in.
 - Claude Code on the machines where agents work.
 
 ## 1. Install
@@ -50,26 +50,38 @@ through the three steps. Setup shows how far you are, and explains each new word
 murmur looks at Tailscale, and starts itself in the background after your yes. If Tailscale is
 ready, there is no question about it.
 
-murmur never installs Tailscale, signs in or changes your network. If something is missing, setup
-says what it is, why it matters, and the exact command. Run that command in another terminal.
-Setup waits up to 10 minutes, and goes on by itself when it is done.
+If something is missing, setup says what it is and why it matters. Then it shows the exact command
+and asks. murmur runs the command only after you type `y`.
 
-| What setup says | What you do |
+- **If you say yes,** murmur does it. This needs administrator rights, so your system can ask for
+  your password. murmur does not see it.
+- **If you say no,** do it yourself in another terminal. Setup shows the command and waits up to 10
+  minutes. It goes on by itself when it is done.
+
+| What setup says | What murmur offers, or what you do |
 |---|---|
-| Tailscale is not installed on this machine | Install it, and sign in |
-| Tailscale does not answer on this machine | Start its service |
-| Tailscale is not signed in on this machine | Sign in with the same account as on your other machines |
+| Tailscale is not installed on this machine | Install the latest version |
+| Tailscale does not answer on this machine | Start its service. On Windows, you do this |
+| Tailscale is not signed in on this machine | Choose a network, and sign in |
 | Tailscale is turned off on this machine | Turn it on |
 | The net did not let this machine in yet | Ask the administrator of the net |
 | The net does not reach this machine now | Connect it to the Internet. Setup goes on, but cannot find your other machines |
-| This machine is on another net | Change the net in Tailscale |
+| This machine is on another net | Sign in to the net that you named |
 | An older version of murmur runs | Say yes, and murmur starts again in the new version |
 
-For a private server, name it. Setup then shows the command for it:
+**To choose a network,** take Tailscale's own servers, or type the address of a private server, such
+as Headscale. murmur tries the address first. Then it shows a page to open in a browser. Sign in
+there. On a private server, its owner may have to let the machine in.
+
+If the machine is in a network already, setup says which one and uses it. To use another one, name
+its server:
 
 ```
 murmur setup --login-server https://headscale.example.com
 ```
+
+For Tailscale's own servers, the address is `https://controlplane.tailscale.com`. If the login fails
+or you stop it, murmur goes back to the network from before.
 
 **Warning:** Tailscale uses one network at a time. If you change it, everything that uses the
 network of now stops, such as SSH.
@@ -230,7 +242,8 @@ cat password.txt | murmur join home --machine laptop --another --password-stdin
 - If murmur has a password already, a new room does not need one.
 - `--another` joins one more room without a question, if this machine is in a room already.
 
-Without a terminal, setup does not wait for Tailscale. It says what is missing, and stops.
+Without a terminal, or with `--yes`, setup never installs Tailscale and never signs in. It shows the
+command, and stops.
 
 ## Next
 

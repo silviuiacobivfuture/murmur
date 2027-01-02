@@ -3,7 +3,7 @@
 use murmur_client::ClientError;
 use murmur_proto::{Failure, LocalAsk, PlaneInfo, Status};
 
-use super::{Outcome, background, keys, password, success, there, versions};
+use super::{Outcome, background, keys, network, password, success, there, versions};
 use crate::{
     CliError, Env, args,
     check::{self, Check, Level, Repair},
@@ -299,6 +299,21 @@ pub async fn repair(env: &mut Env, checks: &[Check], yes: bool) -> Result<bool, 
             Repair::ReloadI3 => "Have i3 load the keys of murmur (i3-msg reload)?",
             Repair::EnableService => "Start murmur now and at every login (murmur service enable)?",
             Repair::RestartService => "Restart murmur (murmur service restart)?",
+            Repair::Tailscale => {
+                if yes || !env.can_ask() {
+                    env.note(
+                        "Installing Tailscale and choosing its network needs your own answers: \
+                         run `murmur setup`, or `murmur doctor --fix` without --yes.",
+                    );
+                    continue;
+                }
+                match network::repair(env).await {
+                    Ok(done) => changed |= done,
+                    Err(CliError::Interrupted) => return Err(CliError::Interrupted),
+                    Err(error) => env.warn(&error.failure()),
+                }
+                continue;
+            }
         };
         if !yes && !env.agree(question, false, "--yes")? {
             continue;
@@ -320,6 +335,8 @@ pub async fn repair(env: &mut Env, checks: &[Check], yes: bool) -> Result<bool, 
 
 pub async fn apply(env: &mut Env, repair: Repair) -> Result<(), CliError> {
     match repair {
+        // Has asked and acted already.
+        Repair::Tailscale => Ok(()),
         Repair::AllowIncoming => {
             let program = env.tailscale.clone();
             let ran = env.system.run(&program, &["set", "--shields-up=false"]);

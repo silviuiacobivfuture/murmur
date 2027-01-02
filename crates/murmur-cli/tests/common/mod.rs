@@ -169,6 +169,7 @@ impl World {
             },
             tailnet: murmur_tailnet::Client::with_program(tailscale(path, CONNECTED)),
             tailscale: "tailscale".into(),
+            sudo: path.join("no-sudo"),
             port: 0,
             data: path.join("data"),
             host: Host::new(

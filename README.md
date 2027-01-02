@@ -128,7 +128,7 @@ decides what happens.
 ## Install
 
 murmur works over [Tailscale](https://tailscale.com) or your own Headscale server. If a machine does
-not have Tailscale, setup shows the command for it, waits, and goes on. You install it and sign in yourself.
+not have Tailscale, setup offers to install it and asks which network to use. It shows each command first.
 
 On Linux and macOS:
 

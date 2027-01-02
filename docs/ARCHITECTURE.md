@@ -1280,20 +1280,44 @@ of the Human's own, and keeps the same hash in any case.
 `Step::FIRST` has them, and all screens count them. The rest of `Step` is optional and is
 offered only after the answer. Without a room, `Status::guide` is there too, with only the three.
 
-**What a person does.** Nothing installs Tailscale, signs in, turns it on or changes the net:
-`commands/network` shows the command and looks again each second, for 10 minutes at most. Then, and
-without a person, it ends with `setup.requirements`. The address of `--login-server` becomes part of
-a command that somebody copies, so only a host and a port pass (`network/server.rs`).
+**Offers for the net.** `commands/network` shows the exact command of each state and asks. Enter
+means no. It offers each state once:
 
-**What needs a yes:** starting murmur, starting it again after an update, the plugin, hotkeys,
-opening this machine, and starting agents in a folder. **What is not asked:** the net, and the
-name of the machine.
+- **Install** (`install.rs`, `check/plan.rs`). Commands get their arguments directly, not through a
+  shell. The download goes to a new private folder.
+
+  | System | Way |
+  |---|---|
+  | Arch | its package, with pacman |
+  | NixOS | not by murmur; the setting is shown |
+  | Other Linux | Tailscale's `install.sh`, then `tailscaled` is started if needed |
+  | macOS | Homebrew's `tailscale-app`, or Tailscale's package if its signature is right |
+  | Windows | winget, or Tailscale's MSI |
+
+- **Start the service, or turn it on** (`offer.rs`). Windows starts services only for an
+  administrator, so there murmur only shows the command.
+- **Choose the net** (`offer.rs`, `server.rs`): Tailscale's own servers or a private one. An address
+  must be https, without a user name, password or path. Plain http needs a yes after a warning.
+  murmur first asks the server for its public key (`/key`), and waits at most 8 seconds.
+- **Sign in** (`login.rs`). `tailscale login` adds a net and leaves the current one first. If it
+  fails, ends after 10 minutes or is stopped, murmur switches back.
+
+A machine that is on a net gets no question about it. `--login-server` names another one.
+
+**After a no,** murmur shows the command and looks again each second, for 10 minutes at most.
+Without a person (`--yes`, `--json`, no terminal) it changes nothing and ends with
+`setup.requirements`. `murmur fix` and `murmur doctor --fix` make the same offers, and do not wait.
+The window and the page only give the command to copy.
+
+**What needs a yes:** all that changes Tailscale, starting murmur, starting it again after an update, the plugin, hotkeys,
+opening this machine, and starting agents in a folder. **What is not asked:** the net if
+there is one, and the name of the machine.
 
 **States.** `SetupState` has the words (what, why, what to do) and the level for the log:
 
 | Step | States |
 |---|---|
-| 1 | no Tailscale, its service is down, signed out, turned off, waits for the administrator, no Internet, another net, on the net, no rights, an old version, runs already |
+| 1 | no Tailscale, installation failed, its service is down, signed out, sign-in failed, turned off, waits for the administrator, no Internet, another net, on the net, no rights, an old version, runs already |
 | 2 | a room on another machine, none found, in a room |
 | 3 | no Claude Code, no plugin, no agent, no answer yet, answered |
 | any | stopped |
@@ -1311,8 +1335,9 @@ name of the machine.
 **The budget.** `murmur/tests/first.rs` measures from the command to the first answer, in
 namespaces of its own with a stand-in for Claude Code. It also counts the questions.
 
-**Rights on Linux.** Tailscale's operator is a setting of each network. Without it, the daemon can
-neither list nor switch networks. Reading the status, the control server and the name of the network
+**Rights on Linux.** The login always runs through sudo. Tailscale's operator is a setting of each
+network, so even an operator loses it in the middle of a new login. Setup asks whether you should be
+the operator of the new network. Without it, the daemon can neither list nor switch networks. Reading the status, the control server and the name of the network
 works for every account.
 
 ## Errors and guidance

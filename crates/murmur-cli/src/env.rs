@@ -84,6 +84,8 @@ pub struct Env {
     /// Looks at the hotkeys of this machine, which only the program knows. It is
     /// told whether the daemon runs. `None` where there can be none.
     pub hotkeys: fn(bool) -> Option<Hotkeys>,
+    /// Starts the client with the rights to change networks, on Linux.
+    pub sudo: PathBuf,
     /// The daemon's UDP port and folder.
     pub port: u16,
     pub data: PathBuf,
@@ -147,14 +149,12 @@ impl Env {
             system: Box::new(Tools),
             service: Service::current(),
             tailnet: murmur_tailnet::Client::default(),
-            tailscale: murmur_tailnet::Client::default()
-                .program()
-                .to_string_lossy()
-                .into_owned(),
+            tailscale: murmur_tailnet::Client::default().program_name(),
             claude: "claude".into(),
             editor: crate::editor::program(),
             has_plugin: true,
             hotkeys: |_| None,
+            sudo: "sudo".into(),
             port: PORT,
             data: data_folder(),
             host: host(),

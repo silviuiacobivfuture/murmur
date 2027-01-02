@@ -12,7 +12,11 @@ pub enum SetupState {
     NoTailscale,
     /// Its service does not answer.
     TailscaleDown,
+    /// murmur tried to install it, after a yes.
+    InstallFailed,
     SignedOut,
+    /// It was refused, or nobody finished it.
+    SignInFailed,
     TailscaleOff,
     /// An administrator of the net has to let this machine in.
     WaitsForNet,
@@ -50,10 +54,12 @@ pub struct SetupWords {
 }
 
 impl SetupState {
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 22] = [
         Self::NoTailscale,
         Self::TailscaleDown,
+        Self::InstallFailed,
         Self::SignedOut,
+        Self::SignInFailed,
         Self::TailscaleOff,
         Self::WaitsForNet,
         Self::NoInternet,
@@ -130,10 +136,20 @@ impl SetupState {
                 "Its service does not run, or it starts now.",
                 "Start the service of Tailscale.",
             ),
+            Self::InstallFailed => (
+                "Tailscale could not be installed on this machine.",
+                "A step of the installation failed.",
+                "Install it from https://tailscale.com/download. Then run `murmur setup` again.",
+            ),
             Self::SignedOut => (
                 "Tailscale is not signed in on this machine.",
                 "Without it, this machine is on no net.",
                 "Sign in with the same account as on your other machines.",
+            ),
+            Self::SignInFailed => (
+                "This machine could not sign in to the net.",
+                "The server refused it, or nobody finished it in time.",
+                "Run `murmur setup` again. If it fails again, ask the person who runs the net.",
             ),
             Self::TailscaleOff => (
                 "Tailscale is turned off on this machine.",

@@ -228,7 +228,7 @@ function Install-Murmur {
     Add-ToPath
 
     Write-Host ''
-    # Setup also says how to install Tailscale if it is missing.
+    # Setup also offers to install Tailscale if it is missing.
     if ($env:MURMUR_NO_SETUP -ne '1' -and -not [Console]::IsInputRedirected) {
         & $program setup
     } else {

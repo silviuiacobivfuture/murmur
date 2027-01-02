@@ -6,6 +6,7 @@ mod hotkeys;
 mod install;
 mod judge;
 mod phones;
+mod plan;
 
 use serde::Serialize;
 
@@ -19,6 +20,7 @@ pub use hotkeys::{Hotkeys, hotkeys};
 pub use install::{Host, Os, Tool};
 pub use judge::judge;
 pub use phones::{phones, web};
+pub use plan::{Fetcher, Means, Step};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -42,6 +44,8 @@ pub enum Repair {
     Hotkeys,
     /// Has i3 read its config again.
     ReloadI3,
+    /// Installs the client, starts it, or signs it in. Each explains itself and asks.
+    Tailscale,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
