@@ -72,9 +72,8 @@ No client reads the store or opens a peer connection itself.
   password.
 - An optional PIN protects actions only the Human may take: approving, allowing a
   tool, changing policies, writing as the Human, removing machines, changing the
-  password, pairing phones, and looking at the work of an agent. It also stands
-  before asking to move a role, accepting or withdrawing that, the order of those
-  who stand in, and starting a lead, waiting for one or allowing the start.
+  password, signing out devices, and looking at the work of an agent. It also stands
+  before moving the page, and starting a lead, waiting for one or allowing the start.
   Denying and refusing need none. It applies on every machine and unlocks one connection at a
   time; a new PIN locks them all again. `murmur pin reset` replaces a forgotten
   one, with the murmur password. It stops agents that use murmur's commands from
@@ -98,7 +97,7 @@ The password belongs to the Human, and not to a room. `crates/murmur-daemon/src/
 their machines, and `src/login` says where they are logged in.
 
 **The group** is a room that no list shows: its own folder `own/<time>`, log, key and membership, with
-the same pairing and the same rule that a removal wins. Its seat at the port is hidden, so a version
+the same way in and the same rule that a removal wins. Its seat at the port is hidden, so a version
 without it finds nothing. It holds the verifier of the password, the names of the machines, and which
 rooms each one is in. To be in the group opens no room.
 
@@ -409,39 +408,24 @@ Some things can be done by only one machine or agent at a time.
 |---|---|---|---|
 | Human | name, machines, a PIN in each room | themselves; the owner can remove guests | log; the PIN goes only between their own machines |
 | Machine | a key for each room, name, version | its Human; the owner can remove it | log; its present state in `Facts` |
-| Main machine | the only one that serves the page, and who stands in for it | its Human | `Event::Main` |
+| The page | which machine serves it now. Every other one leads there | nobody has to; its Human can pick one | `shared` in the group of the Human's machines |
 | Room | ID, name, owner, net, password | owner | log, `session.json` |
-| Where new leads start | the machine that is offered first | owner | `Event::LeadPlace` |
 | Agent | name, folder, policy, state | its Human | its machine; live list to the others |
 | Lead | the one agent that leads a room | owner; their machines if it is gone | `Event::Lead`, `Event::LeadStep` |
 | Notes of the lead | what the next lead needs | each lead its own | `Event::LeadNotes` |
 | Room settings | texts, language, approval, tasks | owner | log |
 | Role | worker, reviewer, both or none | owner | log |
 | Project of an agent | none or one, of the owner's agents only | owner; the lead among those of the room | log |
-| Phone | ID, name, a cookie for each machine | its Human | ID and removal in the log; the hash of a cookie only on the machine that gave it |
+| Device | ID, name, a cookie for each machine | its Human | ID and removal in the log; the hash of a cookie only on the machine that gave it |
 | Guest | another Human | themselves | their machines have a role only among their own |
 
-The window (`murmur ui`) is local and stays on every machine. "The page" is what
-the main machine serves, and it starts it by itself. `murmur web disable` means
-that no machine serves one. All entries about roles, phones and dialogs are hidden
-from other Humans, in both directions.
+The window (`murmur ui`) is local and stays on every machine. "The page" is what one of the
+Human's machines serves for all of them, see "The page on all machines". All entries about
+devices and dialogs are hidden from other Humans, in both directions.
 
-**Who is main.** The latest choice of the Human. Without one: the machine with the
-page on, else the founder, else the lowest key. Behind it comes the order the
-Human chose, then all others by key. Only machines whose `Facts::roles` say that
-they can serve are considered, so one with murmur 0.2.1 is never main.
-
-| Main machine | Becomes | When | The Human sees |
-|---|---|---|---|
-| Here | Moving | a takeover was accepted | "Moving to laptop" |
-| Moving | signpost | the new one is chosen | "laptop is the main machine" |
-| Here | Missing | others cannot reach it | nothing yet |
-| Missing | Replaced | it stays away for 2 minutes | a notification, and a banner everywhere |
-| Replaced | Returning | it is back | nothing |
-| Returning | asks for the role | it stayed for 5 minutes | the request, once |
-
-A machine that served the page before keeps a **signpost** at its address. It
-shows no room, only where the page is now, and lets paired phones through.
+**Before 0.9** one machine had this as a role (`Event::Main`, `LeadPlace`, `RoleAsked`,
+`RoleAnswered`, `RoleClosed`). These entries can still be read, so that an older log opens and
+`murmur history` shows them. Nothing writes them any more.
 
 **Whether a phone can come** (`reach.rs`, `murmur_proto::Reach`). A phone outside
 the tailnet gets no byte from the page, so no page can explain itself there. Each
@@ -450,47 +434,12 @@ of the same user are connected, and puts that in `Status::reach` for its own
 screens. It is never sent to another machine, so no Guest sees it. A machine
 with a tag, or a tailnet that names no systems, gives "cannot tell" and no claim.
 A machine without the page also opens a TCP connection to the page's port on the
-main one, as a phone would: silence there means a firewall or a machine that is
+one that serves it, as a phone would: silence there means a firewall or a machine that is
 off. The tailnet is asked when a status is read and the answer is older than 3
-seconds, and every 3 seconds while a pairing code is valid. The sentences are in
+seconds. The sentences are in
 `murmur-proto/src/reach.rs`, for the terminal and the window, and again in
 `page/sheets/reach.js`; `tests/reach.mjs` compares them. `page/first.js` runs
 before the page's own script and says why that one did not start.
-
-- **Each works it out alone** (`main_role/rule.rs`), from its connections and from
-  what the others say: whether they can serve, whether they do, and for which
-  choice (`RoleFacts::under`). A new choice therefore counts at once, and the page
-  stays where it was until the new machine has it.
-- **A machine that left** is still named by the last choice. So whoever reads
-  `main_choice` also checks that it is a member.
-- **The page's room** is the one where the choice was made. Its PIN protects the
-  page. If there are several, own ones come first, then the lowest ID. The machine
-  notes which one it is (`web/room.rs`). Once that one has a PIN, no other room
-  gets the page before it was turned off with this PIN and then turned on in the
-  other one. A room with a PIN that was never noted gets it only if none was. Two
-  machines can therefore have pages in different rooms, each with its own PIN.
-- **When the page is on.** The machine that creates a room becomes the main one
-  and serves the page at once. Not if it is in another room, which the page
-  would show as well without its PIN. An update turns no page on: without a choice,
-  only a machine where it was on before serves it. `murmur web enable` makes a
-  choice: the main machine if there is one, else the machine where it was run.
-- **Off stays off.** `murmur web disable` is noted on each of the Human's machines
-  (`page_off.json`), also for rooms that they create later.
-- **After an update**, a machine that has the page on goes on at once. After 2
-  minutes it notes itself as the main one. If several have it on, that is the one
-  with phones, then the one with more rooms. The others become signposts. One
-  that was off at that time cannot be asked, and becomes a signpost later. While
-  a connected machine is too old to say whether it has a page, nobody notes
-  anything, and every page stays.
-- **Back after a break.** A main machine that restarted, slept or lost its network
-  shows its page again, but says so to the others only when it knows that nobody
-  stands in. For that it waits for each machine that is connected and has not said
-  yet what it does, however long that takes: after a long absence, all that it missed
-  comes first. If somebody stands in, it becomes a signpost. Its restart within 2
-  minutes changes nothing.
-
-**Where new leads start** (`Event::LeadPlace`) is only the machine that is offered first when the
-Human starts a lead. Nothing that murmur does by itself depends on it.
 
 **Lead.** A room always has one (0.9). A room that is created on a machine that may start agents
 starts its first lead at once (`start/follow.rs`, `first`), one time. Else the first agent becomes
@@ -664,102 +613,94 @@ hash.
 
 | Case | Result |
 |---|---|
-| A machine sleeps or restarts | Waiting times use its steady clock and begin again, so it takes over nothing at once |
+| A machine sleeps or restarts | Waiting times use its steady clock and begin again, so it starts nothing at once |
 | Its own network is down | It judges nobody |
-| The network splits | Each side may have a page. That does no harm, since every action is an entry in the log. Once healed, the first in the order keeps it and the other stops after half a minute. Nobody is asked, since the first never gave it up |
-| Two choices during a split | The latest counts, unless a holder that was there all the time did not accept it (see Takeovers) |
+| The network splits | Each side may have a page. That does no harm, since every action is an entry in the log. Once healed, the better one keeps it and the other leads there. Nobody is asked |
+| Two choices during a split | The latest counts |
 | Clocks are wrong | No waiting time compares the clocks of two machines. A choice is signed later than the one it replaces |
-| The main machine leaves | The next one in the order serves, and murmur asks for a new choice |
-| The last machine | is main, and new leads start there |
-| The main machine is not in a room | Its page cannot show that one. Machines that are in it say so |
+| The machine with the page leaves | The next one serves it. If the Human had picked the one that left, murmur picks again |
+| The machine with the page is not in a room | Its page cannot show that one. Machines that are in it say so |
 
 `Timing` holds all waiting times, so that tests can shorten them.
 
-## Takeovers
+## The page on all machines
 
-The main machine, and where new leads start, move only if the Human accepts it by hand,
-whatever the receive policy says. Agents could ask as well, so **asking never
-counts as accepting**, also not when the holder gives a role away.
+Every machine of the Human listens at its page address. One serves the page, and the others send
+the browser to it. `murmur-daemon/src/page` has all of it. What the Human chose is in the group of
+their machines (`PageChoice`: on or off, a machine or none, and where never), so the rooms do not
+matter. A machine of a guest is not in that group: it never serves the page, and gets neither the
+devices nor a key.
 
-1. `AskRole` writes `RoleAsked` with the role, its holder and the receiver. All
-   machines must be connected. Both show the request, with a colour of its own.
-2. The Human accepts it **on both**, in the window or a terminal. One answer on
-   the page or a phone counts for both, so a phone is always enough. `murmur
-   requests accept` therefore wants a terminal with a person at it: it refuses
-   inside Claude Code, with `--json` and without a terminal, and has no `--yes`.
-3. The holder judges. It writes the choice, and closes the request with
-   `RoleClosed` once the receiver reports in. After 60 seconds of silence it
-   failed, and nothing moved.
+**Who serves** (`rule.rs`). Each machine works it out alone, from its connections and from what the
+others say (`PageFacts`, `PageRank`, `RoleFacts`). No machine needs a yes from another one.
 
-| Ends as | When |
-|---|---|
-| Withdrawn | either side refused, it was cancelled, or a machine went away |
-| Expired | 10 minutes passed on the holder's steady clock |
-| Overtaken | the role moved in another way |
+- The machine that the Human picked comes first. If it was away, it waits until it is there
+  steadily for 60 seconds, so that a bad connection does not move the page again and again.
+- Without a pick, or while that one is gone, a machine without a battery comes before one with a
+  battery. Then counts how many others it reaches, and how long it runs. The key decides the rest.
+- If nobody serves, the best machine starts after 10 seconds. Each next one waits 5 seconds more.
+- If two serve after a split, the better one goes on, and the other one sends its browsers there.
+- `never` keeps the page away from a machine. That machine still leads there.
+- A machine with an older murmur that serves the page goes on. Nobody takes it away from there.
 
-- **Whose answer counts.** The holder's and the receiver's, each signed by that
-  machine and for its own side. For an answer from the page, the holder checks
-  that the machine that signed it serves the page. To move the main machine, that
-  is the holder itself. If the main machine is back while another one stands in
-  and should stay, it is that one, so that a phone is enough here too. To move where
-  new leads start, it is the holder or the main machine that the Human chose. While
-  another one stands in for that, the holder has to accept as well, since any machine
-  could say that it stands in.
-- **A no is final.** It also counts if the same side accepted before.
-- **When it is over.** Whatever ends a request wins over a late answer, and it
-  stays over. This includes those that were open when the holder started or
-  slept, and those that arrive a day after they were signed. `Asked::moved` says who
-  got the role after a request. One that names a machine which was removed is gone
-  without a `RoleClosed`, since nobody is left to write it.
-- **What the page is.** The daemon knows it from the pass that it gave to its
-  page. A request cannot claim it.
-- **PIN.** Needed to ask, accept and cancel, and not to refuse. Nothing inside
-  Claude Code may accept.
-- **One at a time** for each role. A holder that is away cannot be asked; the 2
-  minutes above apply.
+If no machine serves it, each address shows a page that says why, and looks again every 3 seconds.
+`PageInfo::nobody` has the words.
 
-**The holder is gone for good.** Once another machine stands in, that one can get
-the role without the holder. Then nobody else is left to ask, so only an answer
-on the page of the stand-in counts, also from a phone. An answer in its window or
-terminal does not, since a program there could give it. If the holder is back
-before the answer, the request ends, and the holder is asked by a new one. If it
-is back later, it finds the new choice, keeps no role, and its old page leads to
-the new one. A third machine gets the role from the stand-in as usual.
+**Moving** is one act (`PageAsk::Move`) of a Human who is logged in, with the PIN of the room if
+there is one. Nothing inside Claude Code can do it.
 
-**A machine that does not ask.** The log cannot refuse a choice that one of the
-Human's own machines signs. So a holder that was there all the time, and did not
-sign the choice, writes its own again and tells the Human who tried
-(`role.taken`). Two that both insist would never end. So a new one insists only
-after 2 minutes, and until the former one agrees it yields to that one. A stand-in
-that insists names the same main machine again, which gives nothing back: only an
-accepted request does that.
+**Signing in** (`sign.rs`). A device needs the password of murmur, once, and gets a cookie. There is
+no code. The address is no secret. The device is known in the group, so all machines let it in and
+all lists show it. It is signed out after 30 days without use, when the Human ends it
+(`murmur web end`, "End"), and when the machine on which it signed in is removed. Ending is final
+and wins over everything.
 
-**What this does not stop.** Without a PIN, a program on the machine with the page
-can pair itself as a phone. A machine of the Human with a changed murmur can take
-the role while the holder is off, or has had it for less than 2 minutes.
+**The pause** (`pause.rs`). Three wrong passwords are free for an address. Then the pause doubles up
+to 15 minutes, and is forgotten after 24 hours. The machines tell each other their counts
+(`PageTry`), so another address does not help. All strangers together have a limit (10), and the
+devices of the Human have one of their own (30), so a stranger cannot keep them out. The web
+server also stops an address after 10 wrong ones in 60 seconds. The password is checked only when
+no pause is on, so a right one in the pause tells nothing.
+
+**The notice.** Each new device is news on all machines and on each page (`SignIn`), for 7 days or
+until the Human says something about it. The new device itself does not see it, since it cannot say
+that it is known. "That was not me" ends the device and leads to the password.
+
+**What a browser shows.** The page is plain http on the address in the tailnet, which encrypts it. So
+a browser shows "Not secure" beside the address, on a computer and on a phone, and no warning page.
+Nothing is installed. A public certificate would write the names of the machines into a public list,
+so murmur asks for none. See "The phone app" for https.
+
+**What this does not stop.** A program that runs as the Human on a machine can read the files of
+murmur there. Who knows the password can sign in, and the notice is how the Human hears of it. A
+machine of the Human with a changed murmur can serve a page of its own.
+
+**From before 0.9.** At the first start the machine that served the page notes itself as picked, if
+nobody picked one, so nothing moves on the day of the update. Open requests to move a role are over,
+and murmur says why once. Devices stay signed in, and their address goes on. A machine that had
+turned the page off keeps that for all.
 
 ## Phones on several machines
 
-A cookie works only on the machine that gave it, or a stolen machine could use it
-elsewhere. Whenever a phone opens the page, it gets one pass for each machine that
-may stand in. The code of a pass is only on the phone and its hash in the log
-(`PhonePass`). It works once, on one machine, for 90 days. A new one replaces it.
-Removing a phone is final and wins over everything. It also ends the passes that
-were given to it, and removing a machine ends those that it gave.
+A cookie works only on the machine that gave it, or a stolen machine could use it elsewhere.
+Whenever a device opens the page, it gets one pass for each other machine. The code of a pass is
+only on the device and its hash in the log (`PhonePass`). It works once, on one machine, for 30
+days. A new one replaces it. Ending a device also ends its passes, and removing a machine ends
+those that it gave.
 
-A cookie got with a pass or a code of another machine remembers which one that was, and
-ends when that machine is removed. The phone could have carried on from there to a third
-machine, so what it was given before the removal ends there too. A phone that was paired
-on the page's own machine stays. The settings show for each phone since when it is paired
-and through which machine.
+A cookie got with a pass remembers which machine gave that, and ends when that machine is removed.
+The device could have carried on from there to a third machine, so what it was given before the
+removal ends there too. The settings show for each device since when it is signed in, and on which
+machine.
 
 **Limits.** A machine that did not know of the first pass learns of it only from one that
-does, so the phone stays there until both are connected. While there is no PIN, a phone
-that got in this way can pair another one on the page, which then counts as paired there.
+does, so the device stays there until both are connected.
 
 **When the page's machine does not answer,** the page asks the others in turn
-whether they serve it, goes to the one that does, and says so. Whoever is writing
-goes only when they want to.
+whether they serve it, goes to the one that does, and says so. The text that the Human
+typed, what was read and the place go along, behind the pass in the `#` part of the address (at
+most 32,000 characters). The new page unpacks them only after its machine accepted the pass.
+Files, an edited message and a half answer cannot go along, so then the Human decides when.
 
 1. `GET /api/here` names the pass by the first half of its hash. The machine
    answers with a seal: a hash of the address that the phone asked for, with the whole
@@ -772,18 +713,18 @@ goes only when they want to.
    sites cannot make. It gets a cookie for it.
 3. The machine writes down that the pass was used before it gives the cookie.
 
-The signpost knows paired phones, so it gives passes too. A phone that has a cookie
-on the other machine from before keeps it; both are one device from then on, and
-are removed together. `murmur web pair` makes a code on the machine with the page. With
-a PIN it works on every other one too: it makes a pass that pairs a new phone, for 5
-minutes. Without a PIN a program there could do that, so it only says where to go.
+A machine that does not serve the page knows the devices too, so it gives passes as well. A device
+that has a cookie on the other machine from before keeps it; both are one device from then on, and
+end together. Without a pass the browser just opens the other address, and the password is asked
+there once. A page goes only to the addresses that the daemon named for the Human's own machines.
 
 **Opening the saved address of a machine that is off.** The browser keeps the page
 for a year and opens it without asking, so it can look for the others. That is not
 certain: over plain http there is no service worker, and a browser may drop what it
 kept, ask again when the page is reloaded, or keep nothing in a private window. It
 then shows its own error, which murmur cannot change. So the settings show the
-address of every machine that may stand in, to put on the home screen as well.
+address of every machine, to put on the home screen as well. `murmur web` shows them too, and
+an agent can be asked.
 
 ## The phone app
 
@@ -864,7 +805,7 @@ murmur-phone-v1
 - **Body:** it is compared before anything is done with it. An upload is compared at the
   end, and deleted if it differs.
 - **No way back:** a second key is refused (`web.key_known`), and a pass does not replace
-  a phone that has a key. A phone that lost its key is paired again.
+  a phone that has a key. A phone that lost its key signs in again.
 
 The server side is `crates/murmur-web/src/signature.rs`, and that of the page is
 `page/app/signing.js`, which nothing loads yet. Both are tested with the same example.
@@ -884,12 +825,12 @@ The server side is `crates/murmur-web/src/signature.rs`, and that of the page is
 - A script that runs in the page can use the key while the page is open, and can sign
   requests for the life of a nonce. It cannot take the key away.
 - Whoever has the cookie before the phone registers can register first. The phone then
-  gets `web.key_known` or `web.unsigned`, so it must register right after pairing.
-- A pass and a pairing code still let in whoever has them, on machines where the phone
+  gets `web.key_known` or `web.unsigned`, so it must register right after signing in.
+- A pass and the password still let in whoever has them, on machines where the phone
   has no key yet. A key belongs to one address, so a phone has one for each machine.
 - After a phone registered, the page over http is closed to its cookie from there too.
 - A browser may delete the key, as Safari does for pages that were not opened for a week.
-  Then the phone is paired again.
+  Then the phone signs in again.
 - Going back to 0.6.0 ends this protection, because that version does not know keys.
 - A machine of the Human with a changed murmur can keep the key of an authority that it
   made. It can put more single addresses, or more names in the same network, in the limit.
@@ -939,8 +880,8 @@ mechanism.
 
 ## Sounds
 
-A sound plays where the Human used a machine or a page last, else on the main machine, else
-on the next one that can. `murmur-daemon/src/sounds` decides it, in four parts.
+A sound plays where the Human used a machine or a page last, however long ago that was. If that
+one is off or has no loudspeaker, it plays on the next one that can. `murmur-daemon/src/sounds` decides it, in four parts.
 
 **What wants a sound** (`calls`). It comes from the list of the inbox, from the facts of agents,
 tasks and machines, and from the activities that the notifications show. A new kind of either
@@ -949,7 +890,7 @@ machines. What is there when the daemon starts, or when a room is entered, makes
 
 **Where it can play** (`places`). The desktop part measures the last input when the daemon asks,
 so nothing polls. The window and each page say when they are in front. A rank is why (chosen,
-used in the last 5 minutes, main machine, any other), then how long ago in milliseconds, then
+used last, any other), then how long ago in milliseconds, then
 the key of the machine. Each machine counts its own milliseconds, so clocks are never compared.
 
 **Who plays** (`floor`). There is no arbiter that could be away. A machine asks all others over
@@ -1523,15 +1464,14 @@ in the browser.
   are scripts of their own, which load when they are opened (`/inbox.js`, `/room.js`, `/tasks.js`,
   `/machines.js`, `/agents.js`, `/context.js`, `/more.js`, `/flow.js`, `/seek.js`,
   `/own.js`). The messages, the clipboard and the transfers are in `/chat.js`. The settings of
-  the web page, the pairing code and the sheets for an invitation are in `/sheets.js`.
+  the web page, its address as a picture and the sheets for an invitation are in `/sheets.js`.
   `/first.js` is not counted: it only says why the page did not start.
 - On from the start in a new room, else `murmur web enable` or `murmur ui` turns
-  it on, once for all machines. The main machine starts it by itself. It listens only on
+  it on, once for all machines. Each machine answers, and one serves it. It listens only on
   the tailnet address. A click on a notification never turns it on.
-- Being on the tailnet grants nothing. Each device is paired once with a single-use
-  code that expires, and can be revoked. `murmur ui` pairs this machine's browser
-  under the name `<machine>-browser`, and still asks there first. The code reaches
-  the browser in a private file, since other accounts can read program arguments.
+- Being on the tailnet grants nothing. Each device signs in once with the password of murmur, and
+  can be signed out. `murmur ui` opens this machine's browser, and the browser signs in as any other
+  device does.
 - Traffic is encrypted by the tailnet. Cookies are HttpOnly and SameSite=Strict;
   the Host and Origin headers are checked, and no third-party content is loaded. Over
   https the cookie has its own name (`__Host-…`) and is Secure.
@@ -1545,12 +1485,11 @@ in the browser.
   typed. Passwords are passed on, and never kept, shown or logged.
 - Not offered: resetting the PIN.
 - If a PIN is set, the page asks for it before it loosens an approval setting, removes
-  machines or people, invites somebody, changes a name of the Human or the nets, pairs or
-  removes devices, turns itself off or changes storage limits. The same goes for allowing a tool
+  machines or people, invites somebody, changes a name of the Human or the nets, signs out
+  devices, turns itself off or changes storage limits. The same goes for allowing a tool
   (`/api/dialog`), the work of an agent (`/api/work`, `/api/block`), machines (`/api/about`), starting a
-  lead or allowing that, and roles: asking to move one, accepting,
-  withdrawing, and the order. Denying a tool and refusing a role need none.
-  Everything else is what a paired device is for.
+  lead or allowing that, and moving the page. Denying a tool needs none.
+  Everything else is what a device that is signed in is for.
 
 ## Formats of a message
 
@@ -1628,7 +1567,7 @@ names stay wherever a program reads them:
   and else gets the old ones (`murmur-proto/src/codes.rs`), as do other machines and the
   page. `net.js` turns names and codes into the new ones where the page reads them.
 - **Files and the network** change nothing: `session.json`, `sessions/<id>`, the names in
-  the pairing and in TLS. The window and the page keep their files' names too, so going
+  the exchange of the password and in TLS. The window and the page keep their files' names too, so going
   back to an older version loses nothing.
 - **Commands** and addresses of the page have only the new names since 0.5.
 
@@ -1796,7 +1735,6 @@ between machines, and `Rule::passage` says the same of requests.
   newest, and nobody goes back by themselves.
 - If the target was never released, a machine that has the newest release cannot follow.
   It says `versions.not_released` instead of looking as if all was well.
-- Machines behind the target come last in the order of who stands in as the main machine.
 - One waiting entry (`Waiting::Versions`) is for all machines, not one for each. "Not
   now" is an `UpdateAnswered` about its target.
 - Clients say which kinds they know (`READS`, 2 in this version). `Waiting::is_known_to`
@@ -1968,7 +1906,7 @@ state of a task to be the same everywhere.
   worker has begun once its Claude has that message.
 - All else is news, as one message that is in no log. Each machine keeps what its agents were
   told of each task (`tasks_told`) and compares it with the tasks as they are. So nothing is
-  lost or told twice after a restart, or when the lead or the main machine changes.
+  lost or told twice after a restart, or when the lead or the machine with the page changes.
 - `plane::take_news` is only used for `Happened::Wish`, since a label that murmur took away
   shows nowhere else. It is kept in `tasks_chosen` and goes to the others in `Facts::chosen`.
 - `TurnEnd` is kept too, and goes in `Facts::turns`. Without it an agent counts as silent a

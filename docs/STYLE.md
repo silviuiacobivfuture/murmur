@@ -38,7 +38,7 @@ word.
 | reviewer | an agent that checks the tasks of others |
 | project | a project in Plane. An agent works in one at a time |
 | task | one piece of work in a project, with a goal |
-| main machine | the machine that serves the page |
+| the machine that serves the page | the machine on which the page is now |
 | window | murmur's own program window on a computer |
 | page | the same in a browser or on a phone |
 | to open a machine | to get a terminal on another machine by SSH |
