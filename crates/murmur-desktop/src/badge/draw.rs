@@ -1,13 +1,12 @@
 //! Draws the badge into memory.
 
-use tiny_skia::{
-    Color, FillRule, LineCap, LineJoin, Paint, Path, PathBuilder, Pixmap, Stroke, Transform,
-};
+use tiny_skia::{Path, PathBuilder, Pixmap};
 
 use super::{
     layout::{HEIGHT, ICON, INSET, Layout, TEXT, glyph},
     state::{Mark, View},
 };
+use crate::paint::{Canvas, rounded};
 
 const BACKGROUND: (u8, u8, u8, u8) = (22, 21, 32, 245);
 const EDGE: (u8, u8, u8, u8) = (255, 255, 255, 34);
@@ -31,13 +30,14 @@ pub(super) fn size(layout: &Layout, scale: f32) -> (u16, u16) {
 /// Returns `None` only if there is no memory for it.
 pub(super) fn draw(view: &View, layout: &Layout, scale: f32) -> Option<Pixmap> {
     let (width, height) = size(layout, scale);
-    let mut canvas = Canvas {
-        pixmap: Pixmap::new(width.into(), height.into())?,
-        scale,
-    };
+    let mut canvas = Canvas::new((width, height), scale)?;
     let (w, h) = (f32::from(width) / scale, f32::from(height) / scale);
-    canvas.fill(pill(0.0, 0.0, w, h), BACKGROUND);
-    canvas.line(pill(0.5, 0.5, w - 1.0, h - 1.0), EDGE, 1.0);
+    canvas.fill(rounded((0.0, 0.0, w, h), h / 2.0), BACKGROUND);
+    canvas.line(
+        rounded((0.5, 0.5, w - 1.0, h - 1.0), (h - 1.0) / 2.0),
+        EDGE,
+        1.0,
+    );
     icon(&mut canvas, view);
     // Centres lower-case letters, which is what names are made of.
     let baseline = HEIGHT / 2.0 + TEXT * 0.29;
@@ -114,63 +114,6 @@ fn arrow(canvas: &mut Canvas, view: &View, color: (u8, u8, u8, u8), scale: f32) 
         1.7
     };
     canvas.line(path.finish(), color, width);
-}
-
-struct Canvas {
-    pixmap: Pixmap,
-    scale: f32,
-}
-
-fn paint((r, g, b, a): (u8, u8, u8, u8)) -> Paint<'static> {
-    let mut paint = Paint {
-        anti_alias: true,
-        ..Paint::default()
-    };
-    paint.set_color(Color::from_rgba8(r, g, b, a));
-    paint
-}
-
-impl Canvas {
-    fn fill(&mut self, path: Option<Path>, color: (u8, u8, u8, u8)) {
-        let scale = Transform::from_scale(self.scale, self.scale);
-        if let Some(path) = path {
-            self.pixmap
-                .fill_path(&path, &paint(color), FillRule::Winding, scale, None);
-        }
-    }
-
-    fn line(&mut self, path: Option<Path>, color: (u8, u8, u8, u8), width: f32) {
-        let scale = Transform::from_scale(self.scale, self.scale);
-        let stroke = Stroke {
-            width,
-            line_cap: LineCap::Round,
-            line_join: LineJoin::Round,
-            ..Stroke::default()
-        };
-        if let Some(path) = path {
-            self.pixmap
-                .stroke_path(&path, &paint(color), &stroke, scale, None);
-        }
-    }
-}
-
-/// Distance of the control points that make a cubic curve a quarter circle.
-const KAPPA: f32 = 0.552_285;
-
-fn pill(x: f32, y: f32, width: f32, height: f32) -> Option<Path> {
-    let r = height / 2.0;
-    let k = r * KAPPA;
-    let (left, right, bottom) = (x + r, x + width - r, y + height);
-    let mut path = PathBuilder::new();
-    path.move_to(left, y);
-    path.line_to(right, y);
-    path.cubic_to(right + k, y, x + width, y + r - k, x + width, y + r);
-    path.cubic_to(x + width, y + r + k, right + k, bottom, right, bottom);
-    path.line_to(left, bottom);
-    path.cubic_to(left - k, bottom, x, y + r + k, x, y + r);
-    path.cubic_to(x, y + r - k, left - k, y, left, y);
-    path.close();
-    path.finish()
 }
 
 /// Part of the circle around the icon's centre, clockwise from the top.

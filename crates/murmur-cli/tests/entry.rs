@@ -105,6 +105,7 @@ async fn follow(world: &mut World, line: &[&str]) -> u8 {
                         tokio::time::sleep(std::time::Duration::from_millis(200)).await;
                         let transfer = Transfer {
                             picture: None,
+                            set: None,
                             cancelled: false,
                             why: None,
                             id: 1,

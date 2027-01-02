@@ -44,6 +44,8 @@ impl LocalAsk {
         match self {
             Self::Look | Self::Check => OPEN,
             Self::Cursor { .. }
+            | Self::Screen { .. }
+            | Self::TryScreen
             | Self::Terminal { .. }
             | Self::InstallKeys { .. }
             | Self::RemoveKeys

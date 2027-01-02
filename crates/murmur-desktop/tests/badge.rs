@@ -17,6 +17,7 @@ use x::{OTHER, Server, State};
 fn file(done: u64) -> BadgeEvent {
     BadgeEvent::Moved(Transfer {
         picture: None,
+        set: None,
         cancelled: false,
         why: None,
         id: 1,

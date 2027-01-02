@@ -218,7 +218,7 @@ impl Request {
             | Self::Updates(UpdateAsk::Look { .. })
             | Self::Route(RouteAsk::Set { .. })
             | Self::Arrange(ArrangeAsk::MoveAgent { .. })
-            | Self::Local(LocalAsk::Cursor { .. }) => ControlKind::CanWait,
+            | Self::Local(LocalAsk::Cursor { .. } | LocalAsk::Screen { .. }) => ControlKind::CanWait,
             Self::CreateRoom { .. }
             | Self::Defaults(DefaultsAsk::Password { .. } | DefaultsAsk::Pin { .. })
             | Self::Arrange(ArrangeAsk::RenameRoom { .. })
@@ -235,7 +235,8 @@ impl Request {
                 | LocalAsk::AtLogin { enabled: true }
                 | LocalAsk::InstallKeys { .. }
                 | LocalAsk::RemoveKeys
-                | LocalAsk::TestKeys { .. },
+                | LocalAsk::TestKeys { .. }
+                | LocalAsk::TryScreen,
             ) => ControlKind::Now,
             // It is one for all machines. From here it says first what ends.
             Self::SetWeb { enabled: true } => ControlKind::Now,

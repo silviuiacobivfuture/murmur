@@ -71,6 +71,7 @@ mod demo {
         state.approvals = vec![message(9, text)];
         state.transfers = vec![Transfer {
             picture: None,
+            set: None,
             cancelled: false,
             why: None,
             id: 1,

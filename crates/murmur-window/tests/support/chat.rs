@@ -154,6 +154,7 @@ pub fn transfers() -> State {
         total: 48_300_000,
         failed,
         picture: None,
+        set: None,
         cancelled,
         why: None,
     };

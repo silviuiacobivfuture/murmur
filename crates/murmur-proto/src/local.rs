@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::Failure;
+use crate::{Failure, LocalScreen, ScreenChange};
 
 /// The longest test of the keys that is asked for through the daemon.
 pub const MAX_KEY_TEST: u16 = 40;
@@ -17,6 +17,12 @@ pub enum LocalAsk {
     Cursor {
         shows: String,
     },
+    /// What murmur shows on the screen by itself, and where.
+    Screen {
+        change: ScreenChange,
+    },
+    /// Shows a sample of it there, for a few seconds.
+    TryScreen,
     /// The program for the windows of new agents. `None`: murmur finds one.
     Terminal {
         program: Option<String>,
@@ -78,6 +84,9 @@ pub struct LocalPlace {
     /// `None` from a program that does not know it yet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub at_login: Option<AtLogin>,
+    /// The same.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub screen: Option<LocalScreen>,
 }
 
 /// Whether murmur starts when the Human logs in.
@@ -97,6 +106,9 @@ pub struct LocalKeys {
     pub keys: Vec<LocalKey>,
     /// Why they do not work, if murmur knows.
     pub problem: Option<Failure>,
+    /// A second set works as well, and is for a stream of Moonlight.
+    #[serde(default, skip_serializing_if = "crate::room::is_false")]
+    pub second: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

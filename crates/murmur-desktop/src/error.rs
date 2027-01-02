@@ -5,6 +5,8 @@ use murmur_core::Diagnostic;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DesktopError {
     NoDisplay(String),
+    /// Such as GNOME on Wayland.
+    NoPlaces,
     ClipboardEmpty,
     /// Holds the formats that were offered.
     ClipboardUnsupported(Vec<String>),
@@ -46,6 +48,7 @@ impl fmt::Display for DesktopError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NoDisplay(_) => f.write_str("there is no graphical display to use"),
+            Self::NoPlaces => f.write_str("this desktop lets no program place a card"),
             Self::ClipboardEmpty => f.write_str("the clipboard is empty"),
             Self::ClipboardUnsupported(_) => {
                 f.write_str("the clipboard holds something murmur cannot send")
@@ -75,6 +78,7 @@ impl Diagnostic for DesktopError {
     fn code(&self) -> &'static str {
         match self {
             Self::NoDisplay(_) => "desktop.no_display",
+            Self::NoPlaces => "desktop.no_places",
             Self::ClipboardEmpty => "clipboard.empty",
             Self::ClipboardUnsupported(_) => "clipboard.unsupported",
             Self::ClipboardTooLarge => "clipboard.too_large",
@@ -98,6 +102,11 @@ impl Diagnostic for DesktopError {
             | Self::Notifications(detail)
             | Self::Hotkeys(detail)
             | Self::File { detail, .. } => detail.clone(),
+            Self::NoPlaces => {
+                "its Wayland has no layer shell, as with GNOME, so the notifications of the \
+                 system are used instead"
+                    .into()
+            }
             Self::ClipboardEmpty => "nothing has been copied yet".into(),
             Self::ClipboardUnsupported(formats) if formats.is_empty() => {
                 "it is not text, an image or files".into()
@@ -127,6 +136,7 @@ impl Diagnostic for DesktopError {
                 "run murmur from your desktop session; if the daemon started before it, \
                  run `murmur service restart` there"
             }
+            Self::NoPlaces => "nothing to do; set the place in the settings of your desktop",
             Self::ClipboardEmpty => "copy something, then try again",
             Self::ClipboardUnsupported(_) => "copy text, an image or files, then try again",
             Self::ClipboardTooLarge => "save it to a file and send that instead",

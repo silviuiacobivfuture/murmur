@@ -234,10 +234,13 @@ pub(super) fn transfer(transfer: &Transfer) -> Option<Notice> {
         (Direction::Sending, true) => format!("Could not send {what} to {machine}"),
         (Direction::Receiving, true) => format!("Could not receive {what} from {machine}"),
     };
-    let body = if transfer.failed {
-        "Run `murmur status` to see if that machine is online.".into()
-    } else {
-        String::new()
+    let body = match &transfer.why {
+        _ if !transfer.failed => String::new(),
+        Some(failure) => {
+            let why = one_line(&failure.why, MAX_PREVIEW);
+            format!("{why}. Fix: {}", one_line(&failure.fix, MAX_PREVIEW))
+        }
+        None => "Run `murmur status` to see if that machine is online.".into(),
     };
     Some(Notice {
         news: Some(of_transfer(transfer)),

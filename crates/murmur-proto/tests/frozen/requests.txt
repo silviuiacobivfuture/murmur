@@ -287,3 +287,8 @@
 {"request":"share","ask":"guest","machine":"desk","guest":{"act":{"write":{"agent":"api","text":"t"}}}}
 {"request":"share","ask":"done","by":"ann"}
 {"request":"title","claude_session":"claude-1"}
+{"request":"local","ask":"screen","change":{"set":"style","style":"murmur"}}
+{"request":"local","ask":"screen","change":{"set":"progress","on":false}}
+{"request":"local","ask":"screen","change":{"set":"place","part":"boxes","place":{"spot":"top_right","monitor":"pointer","edge":24}}}
+{"request":"local","ask":"screen","change":{"set":"reset"}}
+{"request":"local","ask":"try_screen"}

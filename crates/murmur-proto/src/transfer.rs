@@ -45,6 +45,40 @@ pub struct Transfer {
     /// Why it failed. Older programs do not say it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub why: Option<Box<Failure>>,
+    /// The files that it belongs to, if there are several. They travel in their order.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub set: Option<Box<TransferSet>>,
+}
+
+/// Files that were copied, sent or pasted together.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TransferSet {
+    /// The same for all files of the set.
+    pub id: u64,
+    /// The place of this file in it, from 1.
+    pub at: u32,
+    pub of: u32,
+    /// The bytes of the files before this one.
+    pub before: u64,
+    /// The bytes of all files.
+    pub total: u64,
+}
+
+impl TransferSet {
+    /// `None` for a file that is alone, or that is not among these.
+    pub fn of(id: u64, sizes: &[u64], index: usize) -> Option<Box<Self>> {
+        let (before, rest) = sizes.split_at_checked(index)?;
+        let sum = |sizes: &[u64]| sizes.iter().fold(0u64, |sum, one| sum.saturating_add(*one));
+        (sizes.len() > 1 && !rest.is_empty()).then(|| {
+            Box::new(Self {
+                id,
+                at: index as u32 + 1,
+                of: sizes.len() as u32,
+                before: sum(before),
+                total: sum(sizes),
+            })
+        })
+    }
 }
 
 /// `Request::Transfers`: about a file, by the ID of its transfer.
@@ -73,4 +107,21 @@ pub struct Device {
     pub since: u64,
     /// The machine whose code or pass let it in, if it was another one.
     pub through: Option<Label>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_set_knows_what_is_before_each_file() {
+        let set = TransferSet::of(7, &[10, 20, 30], 1).unwrap();
+        assert_eq!((set.at, set.of, set.before, set.total), (2, 3, 10, 60));
+        assert_eq!(TransferSet::of(7, &[10], 0), None);
+        assert_eq!(TransferSet::of(7, &[10, 20], 2), None);
+        assert_eq!(
+            TransferSet::of(7, &[u64::MAX, 20], 0).unwrap().total,
+            u64::MAX
+        );
+    }
 }

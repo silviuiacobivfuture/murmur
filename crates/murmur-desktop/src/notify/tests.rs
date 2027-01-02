@@ -9,6 +9,7 @@ use murmur_proto::{
 use super::*;
 use crate::bar::Bar;
 
+mod cards;
 mod dialogs;
 mod hidden;
 mod roles;
@@ -23,6 +24,7 @@ struct Log {
     badge_fails: bool,
     system_fails: bool,
     dunst_paused: bool,
+    progress: Vec<Option<String>>,
 }
 
 #[derive(Clone, Default)]
@@ -70,6 +72,10 @@ impl SystemChannel for Fake {
         self.log().system.push(notice.clone());
         Ok(())
     }
+    fn progress(&mut self, words: Option<(&str, &str)>) {
+        let words = words.map(|(title, _)| title.to_owned());
+        self.log().progress.push(words);
+    }
     fn close(&mut self, subject: Subject) {
         self.log().closed.push(subject);
     }
@@ -93,6 +99,7 @@ fn setup() -> Setup {
     let notifier = Notifier::with(
         Box::new(fake.clone()),
         Box::new(fake.clone()),
+        Cards::new(None, None, Arc::new(|_| {}), None),
         CursorMode::All,
         folder.path(),
     );
@@ -110,6 +117,7 @@ fn moved(what: Moving, done: u64) -> Activity {
 fn transfer(what: Moving, done: u64) -> Transfer {
     Transfer {
         picture: None,
+        set: None,
         cancelled: false,
         why: None,
         id: 1,

@@ -210,6 +210,10 @@ impl State {
                     }
                 }
             }
+            Request::QueryTree(_) => super::screen::tree(self, client),
+            Request::GetGeometry(request) => {
+                super::screen::geometry(self, client, request.drawable);
+            }
             Request::CreateColormap(_) | Request::CreateGC(_) | Request::FreeGC(_) => {}
             other => panic!("the test server does not know {other:?}"),
         }

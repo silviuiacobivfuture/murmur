@@ -14,13 +14,17 @@ murmur-core.workspace = true
 murmur-proto.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+skrifa = "0.50"
 tempfile = "3"
+tiny-skia = "0.12"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 percent-encoding = "2.3"
-tiny-skia = "0.12"
+# The versions wl-clipboard-rs uses, so that only one is built.
+wayland-client = "0.31"
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 # The version global-hotkey and arboard use, so that only one is built.
-x11rb = { version = "0.14", features = ["randr", "screensaver", "shape"] }
+x11rb = { version = "0.14", features = ["composite", "randr", "screensaver", "shape"] }
 wl-clipboard-rs = "0.9.5"
 zbus = "6.10"
 
