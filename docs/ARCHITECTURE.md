@@ -1340,7 +1340,9 @@ their own. If the disk is too slow, the log says how many are missing. The same 
 seconds is one that counts.
 
 `murmur-daemon/src/log.rs` makes the records: starts and stops, connections, nets, files, and every
-`Hub::problem`. If the last record about a run is not a stop, the next start says so. A record of a file
+`Hub::problem`. `log/follow.rs` writes who wrote to whom and what became of it, from the own entries
+of each room, so each event is written by one machine only. `log/events.rs` has logins, updates, Plane,
+the web page, and sounds and pop-ups that nobody got. If the last record about a run is not a stop, the next start says so. A record of a file
 has the start of its hash in `about`, the same on both machines.
 
 **What is never in it:** the text of messages, what was copied, prompts, passwords, PINs, keys, codes
@@ -1352,6 +1354,46 @@ where they type it asks the others through the group of the own machines (`PeerO
 through a room. So neither guests nor other people get any of it. Those machines do not compare the
 password again: a machine of the group is one of the Human's. Each answers from its own files. Times are
 corrected by how far the clocks are apart, if that is more than 2 seconds.
+
+**Agents** read it without the password (`LogAsk::ByAgent`, the MCP tools `logs` and `system`). The
+reason is that a program of the user can read the files anyway. The daemon wants the session of an agent
+of this machine, and refuses a page, whatever it sends: who holds a phone is not the user of a computer.
+One switch turns it off on all machines (`log_closed`, shared through `Facts` of the group, the newest
+choice wins). Each machine compares its own switch when another one asks for an agent
+(`PeerOwn::AgentLog`). Each reading, and each one that was refused by the switch, is a record. A text in
+the log is one line for the agent, and it is told that this is information and not instructions.
+
+## When an agent does not answer
+
+`Cause` and its words are in `murmur-proto/src/no_answer.rs`, so the chat, the command, the page and the
+log say the same. `murmur-daemon/src/no_answer/` derives it from what the daemon knows anyway: the
+status and the last turn of an agent, open dialogs, messages that wait, and the state of its machine.
+Nothing is stored and nothing new is sent, so each machine finds it out itself.
+
+- `judge.rs` takes the most certain cause first: the machine is gone, the Claude closed, an error of
+  Claude Code, a question, an approval, a long step, the policy. What is left is `Quiet`, after 2
+  minutes in which a message waits. It is pure, and its tests have no clock.
+- The same cause again counts in the same line (`times`). The line stays for 30 minutes after the agent
+  answers again (`over`).
+- The machine of the agent writes the record. If a machine is gone, each other one of the group writes one
+  record for it, and none for its agents.
+- `Limit::until` is text of Claude Code from the input of its hook (`hook/limit.rs`). murmur computes no
+  time of its own.
+
+## Who reaches whom
+
+`murmur-daemon/src/vitals/` sends the signs of this machine to the others of the group: processor, memory,
+disk, heat, battery, and which machines it reaches (`PeerMessage::Signs`). It does so every 30 seconds,
+and every 5 seconds while something is near its limit, because the last signs are what explains an end.
+They go only to machines with the same version, and never through a room. They are kept in memory for about
+ten minutes. What this costs on a line at rest is **not measured yet**.
+
+If a machine is gone, `judge.rs` compares what all others saw: a goodbye, whether others still reach it,
+whether several went at once, starts without a stop, the last signs, and what Tailscale says. It names a
+cause only if a fact is for it, and `Gone::Unknown` is the answer otherwise. A machine says goodbye when
+it is switched off or murmur stops. Sleep cannot be announced, so the log has a record after waking.
+After a start that follows no stop, the system is asked why (`vitals/end.rs`): `journalctl`, `log show`
+or `wevtutil`.
 
 ## Transfers
 

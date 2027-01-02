@@ -159,7 +159,8 @@ Open an agent in Chats, or press "Message" at the agent.
   Enter.
 - **What is new.** A line shows where the new messages start. The chat opens there. If you
   read further up, a round button brings you to the newest one, and shows how many are new.
-- **What the agent does.** The last line shows if it works, with its tool, or why it stopped.
+- **What the agent does.** The last line shows if it works, with its tool, or why it
+  does not answer, what you can do, and who waits for it.
 - **Search.** Press the magnifying glass above the chat, or `f`. Enter goes to the next
   message that has the words, and Shift+Enter to the one before.
 - **What you did not send** stays in the field, for each chat.

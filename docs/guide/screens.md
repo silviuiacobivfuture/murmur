@@ -496,7 +496,7 @@ The settings have six tabs:
 | **General** | The list of the first steps, this window, and the version |
 | **Notifications** | Pop-ups, what murmur tells you, sounds and quiet hours |
 | **Access** | Your password, your machines, and the web page for a phone |
-| **Agents** | The text for all agents, messages without an address, and defaults for new rooms |
+| **Agents** | The text for all agents, messages without an address, if agents may read the log, and defaults for new rooms |
 | **Tasks** | How much murmur checks, and Plane |
 | **Advanced** | Faster sending |
 

@@ -188,12 +188,38 @@ Each error has a code that starts with `ssh.`. `murmur explain` tells you more a
 4. If the agent is `offline`, its Claude is closed. Open the same Claude session again.
 5. If murmur was updated while the agent ran, start a new Claude session.
 
+If a message waits for an agent, the last line of its chat tells you why the agent does not answer.
+It shows the cause, what it means, what you can do, and who waits. `murmur agents` shows the same.
+When the agent works again, the line says "Answers again".
+
+murmur says "Probably" if it is not sure. If nothing says why, the line is "Gives no sign".
+
 ## An agent stopped
 
 The Inbox shows it at "Needs a look", and the chat shows the reason. It does not say "Idle".
 
 - **The limit of the plan is reached:** wait until the limit ends, then write "Go on" to the agent.
+  murmur shows the end of the limit only if Claude Code says it.
 - **Another error of Claude Code:** look at the terminal of the agent, or write to it again.
+
+## A machine is gone
+
+1. Look at all your machines:
+
+   ```
+   murmur reach
+   ```
+
+   It shows which machine reaches which, how fast, and how busy each one is.
+2. Ask for the cause. Use the name of your machine:
+
+   ```
+   murmur why desk
+   ```
+
+murmur compares what your machines saw last. It can say, for example, that the computer was switched
+off, that its memory was full, or that only this machine has no connection. Below the cause you see
+the facts. If they do not show a cause, murmur says that it does not know.
 
 ## I forgot the PIN
 
@@ -240,8 +266,18 @@ The last command shows all about one file, on the machine that sent it and on th
 - A code in `[ ]` is the code of an error. `murmur explain` tells you more about it.
 - The log has the names of files, rooms and machines. It never has the text of messages, what you
   copied, or a password.
-- Other people in your rooms cannot read it. Agents cannot read it.
+- It also shows who wrote to whom and when, logins, updates, and agents that stopped.
+- Other people in your rooms cannot read it, and their agents cannot read it.
 - Each machine keeps at most 20 MB, and deletes full files after 14 days.
+
+**Your agents can read the log.** Ask one of them, for example: "Why did the file not arrive?" Your
+agents also know where the web page is, and which machines reach each other. Each reading is in the
+log. To turn this off on all your machines, use Settings, "Agents", "Agents may read the log", or
+type:
+
+```
+murmur logs --agents off
+```
 
 ## Report a problem
 
