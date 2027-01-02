@@ -1,5 +1,5 @@
 //! One press pastes texts and files that were collected. Most programs take only one of the
-//! two from one paste, so they come one after the other.
+//! two from one paste, so they come one after the other. Firefox takes only one file.
 
 use std::{path::PathBuf, time::Instant};
 
@@ -11,6 +11,9 @@ use super::{
     one_press::{self, Aim, Told, What, ready, told},
     words::counted,
 };
+
+/// A program that takes one file from each paste gets no more than this.
+const MOST: usize = 20;
 
 pub(super) fn texts(count: usize) -> String {
     match count {
@@ -38,21 +41,24 @@ pub(super) fn with_files(text_count: usize, files: &[PathBuf]) -> String {
     joined([Some(texts(text_count)), Some(counted(files))])
 }
 
-pub(super) struct Both {
-    pub(super) text: String,
+/// Whether these files come one by one there, since one paste gives only the first.
+pub(super) fn goes_apart(aim: &Aim, files: &[PathBuf]) -> bool {
+    let takes_one = aim.as_ref().is_ok_and(|focus| focus.kind == Kind::OneFile);
+    takes_one && files.len() > 1
+}
+
+pub(super) struct Collected {
+    /// The texts, joined.
+    pub(super) text: Option<String>,
     pub(super) files: Vec<PathBuf>,
     /// How many are joined in `text`.
     pub(super) texts: usize,
 }
 
-impl Both {
+impl Collected {
     /// `from` is such as "from laptop, just now".
     pub(super) fn paste(self, aim: Aim, from: &str) -> Result<Told, Failure> {
-        let words = Words {
-            texts: texts(self.texts),
-            files: counted(&self.files),
-            from,
-        };
+        let words = Words { all: &self, from };
         let focus = match aim {
             Ok(focus) => focus,
             Err(why) => {
@@ -60,72 +66,122 @@ impl Both {
                 return Ok(words.by_hand(&why));
             }
         };
-        let is_marked = focus.kind.pastes_marked();
-        let text = Pasted::Text(self.text.clone());
-        if focus.kind.takes_only_text() {
-            keep(&text, if is_marked { &[MARKED] } else { &[] })?;
-            let pressed = press::press(None, &focus, Act::Paste);
-            return Ok(words.only_texts(&focus, &pressed));
-        }
+        let press = || press::press(None, &focus, Act::Paste);
         let files = Pasted::Files(self.files.clone());
-        if focus.kind == Kind::Files {
+        if let Some(text) = &self.text {
+            let is_too_many = focus.kind == Kind::OneFile && self.files.len() > MOST;
+            if focus.kind.takes_only_text() || is_too_many {
+                let is_marked = focus.kind.pastes_marked();
+                let text = Pasted::Text(text.clone());
+                keep(&text, if is_marked { &[MARKED] } else { &[] })?;
+                return Ok(words.only_texts(&focus, &press()));
+            }
+            if focus.kind == Kind::Files {
+                keep(&files, &[])?;
+                return Ok(words.only_files(&focus, &press()));
+            }
+        } else if self.files.len() > MOST {
             keep(&files, &[])?;
-            let pressed = press::press(None, &focus, Act::Paste);
-            return Ok(words.only_files(&focus, &pressed));
+            return Ok(words.too_many(&focus));
         }
 
-        let watched = keep_watched(&text)?;
-        if let Err(why) = press::press(None, &focus, Act::Paste) {
-            keep(&self.together(), &[])?;
-            return Ok(words.by_hand(&why));
+        let steps = self.steps(focus.kind);
+        for (at, step) in steps.iter().enumerate() {
+            let as_picture = one_press::what(&Ok(focus.clone()), step) == What::Picture;
+            let watched = keep_watched(step, if as_picture { &[AS_PICTURE] } else { &[] })?;
+            // Not if another window is in front now.
+            if let Err(why) = press() {
+                if at == 0 {
+                    keep(&self.together(), &[])?;
+                    return Ok(words.by_hand(&why));
+                }
+                let (done, left) = self.files.split_at(files_in(&steps[..at]));
+                keep(&Pasted::Files(left.to_vec()), &[])?;
+                return Ok(words.stopped(&focus, &why, done, left));
+            }
+            // The key is pressed already, and a fast program may read before this.
+            let pressed = Instant::now();
+            let pressed = pressed.checked_sub(press::PRESSING).unwrap_or(pressed);
+            let is_last = at + 1 == steps.len();
+            if !is_last && !watched.is_read(pressed) {
+                return Ok(words.unread(&focus));
+            }
         }
-        // The key is pressed already, and a fast program may read before this.
-        let pressed = Instant::now();
-        let pressed = pressed.checked_sub(press::PRESSING).unwrap_or(pressed);
-        if !watched.is_read(pressed) {
-            return Ok(words.unread(&focus));
-        }
-        let as_picture = one_press::what(&Ok(focus.clone()), &files) == What::Picture;
-        keep(&files, if as_picture { &[AS_PICTURE] } else { &[] })?;
-        // Not if another window is in front now.
-        let second = press::press(None, &focus, Act::Paste);
-        Ok(words.twice(&focus, &second))
+        Ok(words.done(&focus, steps.len()))
+    }
+
+    /// What each press pastes.
+    fn steps(&self, kind: Kind) -> Vec<Pasted> {
+        let text = self.text.iter().map(|text| Pasted::Text(text.clone()));
+        let size = match kind {
+            Kind::OneFile => 1,
+            _ => self.files.len().max(1),
+        };
+        let files = self.files.chunks(size);
+        text.chain(files.map(|files| Pasted::Files(files.to_vec())))
+            .collect()
     }
 
     fn together(&self) -> Pasted {
-        Pasted::Both {
-            text: self.text.clone(),
-            files: self.files.clone(),
+        let files = self.files.clone();
+        match &self.text {
+            Some(text) => Pasted::Both {
+                text: text.clone(),
+                files,
+            },
+            None => Pasted::Files(files),
         }
     }
+
+    fn texts(&self) -> Option<String> {
+        self.text.as_ref().map(|_| texts(self.texts))
+    }
+}
+
+fn files_in(steps: &[Pasted]) -> usize {
+    let counts = steps.iter().map(|step| match step {
+        Pasted::Files(files) => files.len(),
+        _ => 0,
+    });
+    counts.sum()
 }
 
 /// What the notices say.
 struct Words<'a> {
-    texts: String,
-    files: String,
+    all: &'a Collected,
     from: &'a str,
 }
 
 impl Words<'_> {
-    fn all(&self) -> String {
-        format!("{} and {} {}", self.texts, self.files, self.from)
+    fn files(&self) -> String {
+        counted(&self.all.files)
+    }
+
+    fn texts(&self) -> String {
+        self.all.texts().unwrap_or_default()
+    }
+
+    fn about(&self) -> String {
+        let all = joined([self.all.texts(), Some(self.files())]);
+        format!("{all} {}", self.from)
     }
 
     fn by_hand(&self, why: &Unpressed) -> Told {
-        // There, the system keeps only one of the two.
+        let (texts, files) = (self.texts(), self.files());
+        // On macOS and Windows, murmur can put only one of the two on the clipboard.
         let gives = match cfg!(any(target_os = "macos", windows)) {
+            _ if self.all.text.is_none() => "Paste them as usual.".into(),
             true => format!(
-                "Your keys for paste give the {}. To get the {}, run `murmur paste --save`.",
-                self.texts, self.files
+                "Your keys for paste give the {texts}. To get the {files}, run `murmur paste \
+                 --save`."
             ),
             false => format!(
-                "Your keys for paste give the {} in a text field, and the {} in a file manager.",
-                self.texts, self.files
+                "Your keys for paste give the {files} in a browser or a file manager, and the \
+                 {texts} in most other programs."
             ),
         };
         Told {
-            title: ready(&self.all()),
+            title: ready(&self.about()),
             body: format!("{why} {gives}"),
             keys: why.code().into(),
             offers: false,
@@ -133,62 +189,77 @@ impl Words<'_> {
     }
 
     fn only_texts(&self, focus: &Focus, pressed: &Result<(), Unpressed>) -> Told {
-        let first = told(focus, pressed, &format!("{} {}", self.texts, self.from));
+        let first = told(focus, pressed, &format!("{} {}", self.texts(), self.from));
+        let takes = match focus.kind.takes_only_text() {
+            true => "takes only text",
+            false => "takes one file from each paste",
+        };
+        let (program, files) = (&focus.program, self.files());
         Told {
-            body: format!(
-                "{} {} takes only text, so save the {}.",
-                first.body, focus.program, self.files
-            ),
+            body: format!("{} {program} {takes}, so save the {files}.", first.body),
             offers: true,
             ..first
         }
     }
 
     fn only_files(&self, focus: &Focus, pressed: &Result<(), Unpressed>) -> Told {
-        let first = told(focus, pressed, &format!("{} {}", self.files, self.from));
+        let first = told(focus, pressed, &format!("{} {}", self.files(), self.from));
         Told {
             body: format!(
                 "{} {} takes only files. To paste the {}, press the same keys in a text field.",
-                first.body, focus.program, self.texts
+                first.body,
+                focus.program,
+                self.texts()
             ),
             ..first
         }
     }
 
-    fn unread(&self, focus: &Focus) -> Told {
-        let keys = focus.keys(Act::Paste);
+    fn too_many(&self, focus: &Focus) -> Told {
         let program = &focus.program;
         Told {
-            title: ready(&self.all()),
-            body: format!(
-                "murmur pressed {keys}, but {program} did not take the {}. Save the {}, or press \
-                 the keys of murmur again.",
-                self.texts, self.files
-            ),
-            keys: format!("pressed {keys} in {program}, which read nothing"),
+            title: ready(&self.about()),
+            body: format!("{program} takes one file from each paste, so save the files."),
+            keys: format!("none in {program}, which takes one file from each paste"),
             offers: true,
         }
     }
 
-    fn twice(&self, focus: &Focus, second: &Result<(), Unpressed>) -> Told {
-        let keys = focus.keys(Act::Paste);
-        let program = &focus.program;
-        match second {
-            Ok(()) => Told {
-                title: format!("Pasted: {}", self.all()),
-                body: format!("murmur pressed {keys} in {program} two times."),
-                keys: format!("pressed {keys} two times in {program}"),
-                offers: false,
-            },
-            Err(why) => Told {
-                title: format!("Pasted: {} {}", self.texts, self.from),
-                body: format!(
-                    "{why} The {} are on the clipboard now. Paste them as usual.",
-                    self.files
-                ),
-                keys: format!("pressed {keys} in {program}, then {}", why.code()),
-                offers: false,
-            },
+    fn unread(&self, focus: &Focus) -> Told {
+        let (program, keys) = (&focus.program, focus.keys(Act::Paste));
+        Told {
+            title: ready(&self.about()),
+            body: format!(
+                "murmur pressed {keys}, but {program} did not take all of it. Save the files, or \
+                 press the keys of murmur again."
+            ),
+            keys: format!("pressed {keys} in {program}, which then read nothing"),
+            offers: true,
+        }
+    }
+
+    fn stopped(&self, focus: &Focus, why: &Unpressed, done: &[PathBuf], left: &[PathBuf]) -> Told {
+        let files = (!done.is_empty()).then(|| counted(done));
+        let pasted = joined([self.all.texts(), files]);
+        let (program, keys) = (&focus.program, focus.keys(Act::Paste));
+        Told {
+            title: format!("Pasted: {pasted} {}", self.from),
+            body: format!(
+                "{why} Still on the clipboard: {}. Paste it as usual.",
+                counted(left)
+            ),
+            keys: format!("pressed {keys} in {program}, then {}", why.code()),
+            offers: false,
+        }
+    }
+
+    fn done(&self, focus: &Focus, times: usize) -> Told {
+        let (program, keys) = (&focus.program, focus.keys(Act::Paste));
+        Told {
+            title: format!("Pasted: {}", self.about()),
+            body: format!("murmur pressed {keys} in {program} {times} times."),
+            keys: format!("pressed {keys} {times} times in {program}"),
+            offers: false,
         }
     }
 }
@@ -197,10 +268,17 @@ impl Words<'_> {
 mod tests {
     use super::*;
 
-    fn words() -> Words<'static> {
+    fn collected(text: Option<&str>) -> Collected {
+        Collected {
+            text: text.map(str::to_owned),
+            files: vec!["/nowhere/a".into(), "/nowhere/b".into()],
+            texts: 2,
+        }
+    }
+
+    fn words(all: &Collected) -> Words<'_> {
         Words {
-            texts: texts(2),
-            files: "2 files".into(),
+            all,
             from: "from laptop, just now",
         }
     }
@@ -214,27 +292,53 @@ mod tests {
     }
 
     #[test]
+    fn one_press_pastes_the_texts_and_then_the_files() {
+        let all = collected(Some("x"));
+        let text = Pasted::Text("x".into());
+        let steps = all.steps(Kind::Other);
+        assert_eq!(steps, [text.clone(), Pasted::Files(all.files.clone())]);
+        // Firefox would take only the first file.
+        let steps = all.steps(Kind::OneFile);
+        let one = |at: usize| Pasted::Files(vec![all.files[at].clone()]);
+        assert_eq!(steps, [text, one(0), one(1)]);
+        assert_eq!(files_in(&steps[..2]), 1);
+        let firefox = Ok(Focus::for_tests("firefox", Kind::OneFile));
+        assert!(goes_apart(&firefox, &all.files));
+        assert!(!goes_apart(&firefox, &all.files[..1]));
+        let chrome = Ok(Focus::for_tests("chrome", Kind::Other));
+        assert!(!goes_apart(&chrome, &all.files));
+    }
+
+    #[test]
     fn a_terminal_gets_the_texts_and_an_offer_for_the_files() {
         let focus = Focus::for_tests("kitty", Kind::Terminal);
-        let told = words().only_texts(&focus, &Ok(()));
+        let told = words(&collected(Some("x"))).only_texts(&focus, &Ok(()));
         assert_eq!(told.title, "Pasted: 2 texts from laptop, just now");
         assert!(told.offers && told.body.ends_with("so save the 2 files."));
     }
 
     #[test]
-    fn both_come_with_one_press_or_the_notice_says_what_is_left() {
-        let focus = Focus::for_tests("firefox", Kind::Other);
-        let told = words().twice(&focus, &Ok(()));
+    fn the_notice_says_what_was_pasted_and_what_is_left() {
+        let focus = Focus::for_tests("firefox", Kind::OneFile);
+        let all = collected(Some("x"));
+        let told = words(&all).done(&focus, 3);
         assert_eq!(
             told.title,
             "Pasted: 2 texts and 2 files from laptop, just now"
         );
-        let told = words().twice(&focus, &Err(Unpressed::Moved));
-        assert_eq!(told.title, "Pasted: 2 texts from laptop, just now");
-        assert!(told.body.contains("The 2 files are on the clipboard"));
+        let (done, left) = all.files.split_at(1);
+        let told = words(&all).stopped(&focus, &Unpressed::Moved, done, left);
+        assert_eq!(
+            told.title,
+            "Pasted: 2 texts and 1 file from laptop, just now"
+        );
+        assert!(told.body.contains("Still on the clipboard: 1 file."));
         assert!(told.keys.ends_with("press.moved"));
-        let told = words().by_hand(&Unpressed::Off);
+        let told = words(&all).by_hand(&Unpressed::Off);
         assert!(told.body.contains("2 texts") && told.body.contains("2 files"));
-        assert!(words().unread(&focus).offers);
+        assert!(words(&all).unread(&focus).offers);
+        let files = collected(None);
+        let told = words(&files).too_many(&focus);
+        assert_eq!(told.title, "Ready to paste: 2 files from laptop, just now");
     }
 }

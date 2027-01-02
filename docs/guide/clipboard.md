@@ -46,8 +46,11 @@ example "3 texts and 2 files". One paste gives all of it:
   files there.
 - **In a terminal** you get the texts. The notification offers to save the files.
 - **In a file manager** you get the files. Press the keys in a text field to get the texts.
-- **If murmur cannot press keys,** your own keys give the texts in a text field, and the files in a
-  file manager. On macOS and Windows they give the texts. `murmur paste --save` saves the files.
+- **Firefox on Linux** takes only one file from each paste. murmur pastes up to 20 files there, one
+  after the other. If there are more, the notification offers to save them.
+- **If murmur cannot press keys,** your own keys give the files in a browser or a file manager, and
+  the texts in most other programs. On macOS and Windows they always give the texts. `murmur paste
+  --save` saves the files.
 
 A normal copy starts again. To see what you collected, open Clipboard in the window or on the page.
 There you can remove one part, or press "Clear". In a terminal:

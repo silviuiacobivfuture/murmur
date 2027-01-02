@@ -14,6 +14,8 @@ pub enum Kind {
     Files,
     /// It takes only text, and its keys are the usual ones.
     TextOnly,
+    /// As [`Kind::Other`], but one paste gives only the first of several files.
+    OneFile,
     Other,
 }
 
@@ -149,6 +151,27 @@ const TEXT_ONLY: &[&str] = &[
     "xed",
 ];
 
+/// Firefox and its relatives on Linux. Seen with Firefox on X11, with files of any program.
+#[cfg(target_os = "linux")]
+const ONE_FILE: &[&str] = &[
+    "firefox",
+    "firefox-developer-edition",
+    "firefox-esr",
+    "firefox-nightly",
+    "firefoxdeveloperedition",
+    "floorp",
+    "icecat",
+    "librewolf",
+    "org.mozilla.firefox",
+    "org.mozilla.thunderbird",
+    "thunderbird",
+    "waterfox",
+    "zen",
+    "zen-browser",
+];
+#[cfg(not(target_os = "linux"))]
+const ONE_FILE: &[&str] = &[];
+
 /// By the names that the program gives its window.
 pub(super) fn kind<'a>(names: impl IntoIterator<Item = &'a str>) -> Kind {
     let lists = [
@@ -157,6 +180,7 @@ pub(super) fn kind<'a>(names: impl IntoIterator<Item = &'a str>) -> Kind {
         (EDITORS, Kind::Editor),
         (FILES, Kind::Files),
         (TEXT_ONLY, Kind::TextOnly),
+        (ONE_FILE, Kind::OneFile),
     ];
     let names: Vec<_> = names.into_iter().map(str::to_ascii_lowercase).collect();
     let is_in = |list: &[&str]| names.iter().any(|name| list.contains(&name.as_str()));
@@ -182,7 +206,6 @@ mod tests {
             // A file manager in a terminal is a terminal.
             (["nautilus", "XTerm"], Kind::OldTerminal),
             (["emacs", "Emacs"], Kind::Editor),
-            (["Navigator", "firefox"], Kind::Other),
             (["com.apple.Terminal", "Terminal"], Kind::Terminal),
             (["com.apple.finder", "Finder"], Kind::Files),
             (["ConsoleWindowClass", "cmd"], Kind::OldTerminal),
@@ -194,5 +217,10 @@ mod tests {
         ] {
             assert_eq!(kind(names), expected, "{names:?}");
         }
+        let firefox = match cfg!(target_os = "linux") {
+            true => Kind::OneFile,
+            false => Kind::Other,
+        };
+        assert_eq!(kind(["Navigator", "firefox"]), firefox);
     }
 }

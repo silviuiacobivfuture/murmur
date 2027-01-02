@@ -41,8 +41,8 @@ pub(super) fn keep(content: &Pasted, how: &[&str]) -> Result<(), Failure> {
 }
 
 /// As `keep`, and then says when a program has read it.
-pub(super) fn keep_watched(content: &Pasted) -> Result<Watched, Failure> {
-    let (ready, output) = start(content, &[READS])?;
+pub(super) fn keep_watched(content: &Pasted, how: &[&str]) -> Result<Watched, Failure> {
+    let (ready, output) = start(content, &[how, &[READS]].concat())?;
     let Some(output) = output.filter(|_| ready == READY_TELLS) else {
         return Ok(Watched(None));
     };

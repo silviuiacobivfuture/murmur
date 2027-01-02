@@ -10,6 +10,7 @@ mod words;
 use clap::ArgMatches;
 use murmur_cli::exit;
 use murmur_client::Client;
+use murmur_core::Label;
 use murmur_desktop::{
     clipboard::{self, Content, Source},
     press::Unpressed,
@@ -19,10 +20,11 @@ use tokio::task::block_in_place;
 
 use crate::{Outcome, companion, failure};
 
+use collected::Collected;
 use hold::keep;
 pub(crate) use hold::{AS_PICTURE, MARKED, READS, run as hold};
-use one_press::What;
 pub(crate) use one_press::watch;
+use one_press::{Aim, What};
 use words::{characters, counted, shared};
 
 /// The name of a copied picture while it travels as a file.
@@ -37,17 +39,9 @@ pub async fn copy(matches: ArgMatches) -> Outcome {
     let Some(_turn) = one_press::turn(act, &matches) else {
         return Ok(exit::OK);
     };
-    let (mut used, mut source) = (ClipboardUse::of(act), Source::Copied);
-    let outcome = copy_now(&matches, &mut used, &mut source).await;
-    // Another question after a program that did not answer would only take longer.
-    let is_silent = matches!(&outcome, Err(why) if why.code == "clipboard.timeout");
-    let (through, offered) = match is_silent {
-        true => ("", Vec::new()),
-        false => block_in_place(|| clipboard::offered(None, source)),
-    };
+    let mut used = ClipboardUse::of(act);
+    let outcome = copy_now(&matches, &mut used).await;
     note(ClipboardUse {
-        through: through.into(),
-        offered,
         failure: outcome.as_ref().err().cloned(),
         ..used
     })
@@ -64,16 +58,23 @@ async fn note(used: ClipboardUse) {
 }
 
 /// `used` says what was on the clipboard, also if it could not be shared.
-async fn copy_now(matches: &ArgMatches, used: &mut ClipboardUse, source: &mut Source) -> Outcome {
+async fn copy_now(matches: &ArgMatches, used: &mut ClipboardUse) -> Outcome {
     let add = matches.get_flag("add");
     let notify = matches.get_flag("notify");
     let read = block_in_place(|| match notify {
         true => one_press::gather(&mut used.keys),
         false => clipboard::read(None).map(one_press::Found::plain),
     });
-    let taken = read.map_err(|error| failure(&error))?;
+    let read = read.map_err(|error| failure(&error));
+    // Another question after a program that did not answer would only take longer.
+    let is_silent = matches!(&read, Err(why) if why.code == "clipboard.timeout");
+    if !is_silent {
+        let source = read.as_ref().map_or(Source::Copied, |taken| taken.source);
+        let (through, offered) = block_in_place(|| clipboard::offered(None, source));
+        (used.through, used.offered) = (through.into(), offered);
+    }
+    let taken = read?;
     let clip = taken.clip;
-    *source = taken.source;
     used.found = match &clip.content {
         Content::Text(text) => characters(text),
         Content::Files(files) | Content::Both { files, .. } => counted(files),
@@ -219,6 +220,9 @@ async fn paste_now(matches: &ArgMatches, used: &mut ClipboardUse) -> Outcome {
             let _ = block_in_place(|| murmur_client::browser::open(folder.as_os_str()));
         }
         if notify {
+            if let Pasted::Both { files, .. } = &content {
+                used.found = counted(files);
+            }
             let title = format!("Saved: {}", used.found);
             let body = format!("In {}.", folder.display());
             words::note(
@@ -228,16 +232,28 @@ async fn paste_now(matches: &ArgMatches, used: &mut ClipboardUse) -> Outcome {
         }
         return Ok(exit::OK);
     }
-    let (content, aim) = match (content, aim) {
-        (Pasted::Both { text, files }, Some(aim)) => {
-            let from = one_press::origin(from.as_ref(), at);
-            let both = collected::Both { text, files, texts };
-            let told = block_in_place(|| both.paste(aim, &from))?;
-            tell(told, used).await;
-            return Ok(exit::OK);
+    let (text, files, aim) = match (content, aim) {
+        (Pasted::Both { text, files }, Some(aim)) => (Some(text), files, aim),
+        (Pasted::Files(files), Some(aim)) if collected::goes_apart(&aim, &files) => {
+            (None, files, aim)
         }
-        other => other,
+        (content, aim) => return paste_one(content, aim, from, at, used).await,
     };
+    let from = one_press::origin(from.as_ref(), at);
+    let all = Collected { text, files, texts };
+    let told = block_in_place(|| all.paste(aim, &from))?;
+    tell(told, used).await;
+    Ok(exit::OK)
+}
+
+/// What one paste can give.
+async fn paste_one(
+    content: Pasted,
+    aim: Option<Aim>,
+    from: Option<Label>,
+    at: Option<u64>,
+    used: &mut ClipboardUse,
+) -> Outcome {
     let what = aim.as_ref().map(|aim| one_press::what(aim, &content));
     let mut how = Vec::new();
     if aim.as_ref().is_some_and(one_press::wants_marked) {

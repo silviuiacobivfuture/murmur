@@ -80,8 +80,8 @@ fn keys(act: Act, kind: Kind) -> &'static [Key] {
         (Act::Paste, Kind::Terminal) => &[Control, Shift, V],
         (Act::Copy, Kind::OldTerminal | Kind::Editor) => &[Control, Insert],
         (Act::Paste, Kind::OldTerminal | Kind::Editor) => &[Shift, Insert],
-        (Act::Copy, Kind::Files | Kind::TextOnly | Kind::Other) => &[Control, C],
-        (Act::Paste, Kind::Files | Kind::TextOnly | Kind::Other) => &[Control, V],
+        (Act::Copy, Kind::Files | Kind::TextOnly | Kind::OneFile | Kind::Other) => &[Control, C],
+        (Act::Paste, Kind::Files | Kind::TextOnly | Kind::OneFile | Kind::Other) => &[Control, V],
     }
 }
 

@@ -55,6 +55,10 @@ def files_in(program):
         process = opened(start(["dbus-run-session", program, folder], env=murmur.env,
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
         if name:
+            if program == "nautilus":
+                # Its list has the focus only after a click.
+                subprocess.run(["xdotool", "mousemove", "1000", "700", "click", "1"], check=True)
+                time.sleep(0.5)
             press("ctrl+a")
             time.sleep(0.5)
 

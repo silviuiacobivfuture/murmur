@@ -32,8 +32,10 @@ def uris(names):
 def add(murmur, press, kind, data, expected):
     offer(kind, data)
     press("ctrl+alt+shift+equal")
-    until(expected, lambda: expected in murmur.clips(), 15)
-    check(f"the key that adds: {expected}", expected in murmur.clips(), murmur.clips()[-300:])
+    # The newest one is below the head of the table.
+    newest = lambda: "".join(murmur.clips().splitlines()[1:2])
+    until(expected, lambda: expected in newest(), 15)
+    check(f"the key that adds: {expected}", expected in newest(), newest())
     time.sleep(0.5)
 
 
@@ -47,8 +49,8 @@ def paste(field, press, count):
     return got
 
 
-def files_of(one):
-    return {name: text for name, _, text in one["files"]}
+def files_of(*pastes):
+    return [(name, text) for one in pastes for name, _, text in one["files"]]
 
 
 def go(murmur, press, in_terminal):
@@ -66,8 +68,8 @@ def go(murmur, press, in_terminal):
     murmur.new_clip(lambda: press("ctrl+alt+shift+c"))
     for name, field in fields.items():
         got = paste(field, press, 1)
-        arrived = [files_of(one) for one in got["pastes"]]
-        check(f"{name}: one file arrives as the file", arrived == [{names[0]: "the plan"}], str(got))
+        arrived = files_of(*got["pastes"])
+        check(f"{name}: one file arrives as the file", arrived == [(names[0], "the plan")], str(got))
 
     say("\nTwo texts and two files")
     offer("UTF8_STRING", TEXTS[0].encode())
@@ -77,14 +79,24 @@ def go(murmur, press, in_terminal):
     add(murmur, press, "text/uri-list", uris(names[1:]), "2 texts and 2 files")
     joined = "\n\n".join(TEXTS)
     for name, field in fields.items():
-        got = paste(field, press, 2)
+        got = paste(field, press, 3 if name == "firefox" else 2)
         pastes = got["pastes"]
         check(f"{name}: the texts arrive first, with an empty line between",
               pastes and pastes[0]["text"] == joined and not pastes[0]["files"], str(got))
         check(f"{name}: then the files arrive as files",
-              len(pastes) == 2 and files_of(pastes[1]) == FILES, str(got))
-        check(f"{name}: the field has the texts once", got["field"].strip() == joined, repr(got["field"]))
+              files_of(*pastes[1:]) == list(FILES.items()), str(got))
+        # Firefox keeps several spaces in that way.
+        written = got["field"].replace("\xa0", " ").strip()
+        check(f"{name}: the field has the texts once", written == joined, repr(written))
     check("a terminal gets only the texts", in_terminal() == joined, "")
+
+    say("\nTwo files alone")
+    offer("text/uri-list", uris(names))
+    murmur.new_clip(lambda: press("ctrl+alt+shift+c"))
+    for name, field in fields.items():
+        got = paste(field, press, 2 if name == "firefox" else 1)
+        check(f"{name}: both files arrive", files_of(*got["pastes"]) == list(FILES.items()), str(got))
+    add(murmur, press, "UTF8_STRING", TEXTS[0].encode(), "1 text and 2 files")
 
     say("\nWithout one press, both kinds are offered together")
     murmur.run("config", "set", "paste-at-cursor", "off")
@@ -109,7 +121,8 @@ def go(murmur, press, in_terminal):
             say(f"{name}: {kind} gives {field.get('rich', 'rich')}")
             common.close(process)
 
+    add(murmur, press, "UTF8_STRING", TEXTS[1].encode(), "2 texts and 2 files")
     murmur.run("clip", "remove", "1")
-    check("one part is removed", "1 text and 2 files" in murmur.clips(), murmur.clips()[-300:])
+    check("one part is removed", "2 texts and 1 file" in murmur.clips(), murmur.clips()[-300:])
     murmur.run("clip", "clear")
     check("all is cleared", "empty" in murmur.run("clip", "show").stdout)
