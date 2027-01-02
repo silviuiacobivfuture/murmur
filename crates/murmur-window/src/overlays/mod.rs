@@ -9,6 +9,7 @@ mod back;
 pub mod change;
 pub mod confirm;
 pub mod defaults;
+mod elsewhere;
 pub mod files;
 pub mod finder;
 pub mod found;
@@ -71,6 +72,8 @@ pub enum Overlay {
     Finder(finder::Finder),
     Files(files::FilePicker),
     Router(router::Unaddressed),
+    /// For a message that the router had, see `router_talk`.
+    Elsewhere,
     Task(Box<task::TaskSheet>),
     NewAgent(Box<new_agent::NewAgent>),
     /// An account in Plane, which a room uses or that goes.
@@ -313,6 +316,7 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Finder(finder) => finder.show(app, ui),
         Overlay::Files(picker) => picker.show(app, ui),
         Overlay::Router(message) => message.show(app, ui),
+        Overlay::Elsewhere => elsewhere::show(app, ui),
         Overlay::Task(sheet) => sheet.show(app, ui),
         Overlay::NewAgent(sheet) => sheet.show(app, ui),
         Overlay::Plane(sheet) => sheet.show(app, ui),

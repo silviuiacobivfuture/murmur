@@ -119,6 +119,7 @@ impl Unaddressed {
                     (_, true) => "Sending it",
                     // There is no space for more than the button.
                     _ if theme::is_small(ui) => "",
+                    _ if app.takes_router() => "Your router finds the agent",
                     _ => "murmur finds the room and agent",
                 };
                 if !state.is_empty() {

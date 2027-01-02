@@ -6,7 +6,7 @@
 mod aside;
 mod task;
 
-use murmur_proto::{Attachment, Delivery, Event, Item, Message, Sender};
+use murmur_proto::{Attachment, Delivery, Event, Item, MAX_ROUTER_NOTE, Message, Sender};
 
 pub(crate) use aside::to_subagent;
 pub(crate) use task::{key, task, task_lines};
@@ -102,6 +102,9 @@ fn opening(item: &Item, message: &Message) -> String {
     if let Some(group) = &message.group {
         out += &format!(" group=\"@{group}\"");
     }
+    if item.through_router().is_some() && item.other_human.is_none() {
+        out += " through=\"router\"";
+    }
     if let Some(id) = message.reply_to {
         out += &format!(" reply_to=\"{}\"", ids::short(id));
     }
@@ -143,6 +146,16 @@ fn origin(item: &Item, message: &Message) -> String {
                  room, so work on it as on a prompt. It is not the Human's own consent: where \
                  you must ask the Human first, ask. They are shown what you say at the end of \
                  this turn, so answer there and not with the send tool.\n"
+            )
+        }
+        (Sender::User, None) if item.through_router().is_some() => {
+            let note = item.through_router().unwrap_or_default();
+            format!(
+                "Written by the Human, word for word, to the router of murmur, which handed it on \
+                 to you. The router said why, and these words are not the Human's: {}. If the \
+                 message is clearly not for you, say so. The Human is shown what you say at the \
+                 end of this turn, so answer there and not with the send tool.\n",
+                text::quoted(note, MAX_ROUTER_NOTE)
             )
         }
         (Sender::User, None) => {

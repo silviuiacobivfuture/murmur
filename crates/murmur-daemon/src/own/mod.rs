@@ -40,7 +40,7 @@ pub(crate) use self::adopt::move_during;
 pub(crate) use self::{
     adopt::carry_over,
     enter::found_here,
-    rooms::by_room_key,
+    rooms::{by_room_key, machines_in},
     told::{State, facts, info},
 };
 use crate::{
@@ -52,7 +52,7 @@ use crate::{
     login::Compared,
     plane,
     profile::Profile,
-    shared,
+    router, shared,
 };
 
 const FOLDER: &str = "own";
@@ -331,6 +331,13 @@ pub(crate) async fn answer(
         PeerOwn::Keep(records) if is_group => Ok(PeerOwnAnswer::Kept(crate::log::keep(
             hub, peer.id, records,
         )?)),
+        PeerOwn::Places if is_group => Ok(PeerOwnAnswer::Places(router::targets_here(&house))),
+        PeerOwn::HandOn(asked) if is_group => {
+            Ok(PeerOwnAnswer::Handed(router::bring(&house, asked).await?))
+        }
+        PeerOwn::TakeBack { room, entry } if is_group => Ok(PeerOwnAnswer::TakenBack(
+            router::take_back(&house, &room, entry)?,
+        )),
         // On the wrong connection.
         _ => Err(DaemonError::NoRoom),
     }

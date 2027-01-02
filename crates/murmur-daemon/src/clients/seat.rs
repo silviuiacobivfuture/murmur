@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use murmur_client::{Stream, process_of};
-use murmur_proto::{LoginAsk, LoginReply, Needs, Request, Secret, TaskAsk};
+use murmur_proto::{LoginAsk, LoginReply, Needs, Request, RouteAsk, Secret, TaskAsk};
 use tokio::sync::OwnedSemaphorePermit;
 
 use crate::{
@@ -193,6 +193,10 @@ fn needs_author(request: &Request) -> bool {
             | Request::Change(_)
             | Request::Context(_)
             | Request::Login(_)
+            // Only the Human makes the router start, and reads what they wrote to it.
+            | Request::Route(
+                RouteAsk::Find { .. } | RouteAsk::Chat { .. } | RouteAsk::Places { .. }
+            )
             // What others share is only for the Human.
             | Request::Share(_)
             // To check less needs the Human.

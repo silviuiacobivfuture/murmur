@@ -15,6 +15,7 @@ mod on_screen;
 mod plane;
 mod roles;
 mod room;
+mod router;
 mod share;
 mod sounds;
 mod ssh;
@@ -24,7 +25,7 @@ mod templates;
 
 use std::path::PathBuf;
 
-use clap::{Args, Parser, Subcommand, ValueEnum};
+use clap::{Args, Parser, Subcommand};
 
 pub use aside::*;
 pub use context::{CONTEXT, Context, Text as ContextText, Which};
@@ -40,6 +41,7 @@ pub use on_screen::OnScreen;
 pub use plane::*;
 pub use roles::*;
 pub use room::*;
+pub use router::{Router, RouterCommand, Tell};
 pub use share::*;
 pub use sounds::*;
 pub use ssh::*;
@@ -136,13 +138,8 @@ pub enum Command {
     Send(Send),
     /// Write without an address: murmur finds the room and the agent for it
     Tell(Tell),
-    /// Choose if murmur shows who gets a message of `murmur tell` first
-    Router {
-        #[arg(value_enum)]
-        when: Option<AskFirst>,
-        #[command(flatten)]
-        on: On,
-    },
+    /// See and turn on your router, the agent that hands your messages on to the right one
+    Router(Router),
     /// Show messages for agents on this machine
     Inbox(Inbox),
     /// Show recent messages, clips and changes in the room
@@ -372,28 +369,4 @@ pub struct Send {
     pub why: Option<String>,
     #[command(flatten)]
     pub aside: Aside,
-}
-
-#[derive(Debug, Args)]
-pub struct Tell {
-    /// The message; leave it out to read standard input
-    pub text: Option<String>,
-    /// Attach a file; can be repeated
-    #[arg(long = "file", short, value_name = "PATH")]
-    pub files: Vec<PathBuf>,
-    /// As in `murmur send`
-    #[arg(long)]
-    pub ask_each: bool,
-    /// Only say who would get it, and send nothing
-    #[arg(long)]
-    pub dry_run: bool,
-}
-
-/// When the Human sees who gets a message before it is sent.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
-pub enum AskFirst {
-    /// Before every message
-    Always,
-    /// Only if murmur is not sure
-    Unsure,
 }

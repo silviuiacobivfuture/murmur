@@ -90,7 +90,10 @@ fn read<T: DeserializeOwned>(body: &[u8], group: fn(T) -> Request) -> Result<Req
         | Request::Login(LoginAsk::Key | LoginAsk::Use { .. } | LoginAsk::Out { .. })
         // What agents and the desktop part say of themselves. The page shows no records yet.
         | Request::Log(LogAsk::Read { .. } | LogAsk::ByAgent { .. } | LogAsk::NotShown { .. })
-        | Request::Ssh(SshAsk::Connect { .. } | SshAsk::Close { .. } | SshAsk::Result { .. }) => {
+        | Request::Ssh(SshAsk::Connect { .. } | SshAsk::Close { .. } | SshAsk::Result { .. })
+        // Only the router itself hands on. What the Human writes to it comes by `/api/say`,
+        // where files are uploads and no paths of this machine.
+        | Request::Route(RouteAsk::HandOn { .. } | RouteAsk::Say { .. }) => {
             return Err(WebError::NotOffered);
         }
         // Without a name it would be the window.
@@ -174,17 +177,18 @@ pub(crate) async fn handle(
             owners.ask_within(daemon, &request, AFAR).await?
         }
         Request::Context(ContextAsk::Help(_)) => daemon.ask_within(&request, WRITING).await?,
-        // The PIN of another room is no way around that of the page.
-        Request::Route(RouteAsk::Set { .. }) => {
+        // The PIN of another room is no way around that of the page. The router sees all rooms.
+        Request::Route(ask) if !matches!(ask, RouteAsk::Show) => {
             let status = daemon.status().await?;
             owners.check_page(daemon, &status, paired).await?;
-            owners.ask(daemon, &request).await?
+            owners.ask_within(daemon, &request, AFAR).await?
         }
         _ => owners.ask(daemon, &request).await?,
     };
     match reply {
         Reply::Done => Ok(done()),
         Reply::Sent { messages } => json(&messages),
+        Reply::Items { items } => json(&items),
         reply @ (Reply::ChangeWaits { .. }
         | Reply::Outcome(_)
         | Reply::Why(_)
@@ -206,6 +210,8 @@ pub(crate) async fn handle(
         | Reply::Ssh(_)
         | Reply::Login(_)
         | Reply::Router { .. }
+        | Reply::RouteTargets { .. }
+        | Reply::Handed(_)
         | Reply::Sounds(_)
         | Reply::Share(_)
         | Reply::Terminal(_)

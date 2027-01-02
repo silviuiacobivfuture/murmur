@@ -6,7 +6,7 @@ use std::{ffi::OsString, path::Path};
 use murmur_proto::MAX_MODEL;
 
 use super::{claude::is_id, state::What};
-use crate::{DaemonError, RoleError, StartError, contexts::prompt::Prompt};
+use crate::{DaemonError, RoleError, StartError, contexts::prompt::Prompt, router};
 
 /// What Claude Code shows as the name of the session.
 pub(super) const LEAD: &str = "Lead";
@@ -39,6 +39,7 @@ pub(super) fn options(
     let mut options: Vec<OsString> = Vec::new();
     let mut add = |all: &[&str]| options.extend(all.iter().map(OsString::from));
     let (model, prompt) = match what {
+        What::Lead { .. } if texts.router.is_some() => (&None, router::BEGIN),
         What::Lead { model, .. } => {
             add(&["--name", LEAD]);
             (model, BEGIN)
@@ -62,6 +63,9 @@ pub(super) fn options(
     }
     add(&["--permission-mode", "default", "--settings"]);
     options.push(settings.into());
+    if let Some(servers) = &texts.router {
+        options.extend(router::options(servers));
+    }
     if let Some(file) = &texts.file {
         options.push("--append-system-prompt-file".into());
         options.push(file.into());
@@ -81,7 +85,7 @@ mod tests {
     #[test]
     fn hooks_can_tell_these_prompts_from_those_of_the_human() {
         assert!(
-            [BEGIN, BEGIN_AGENT, WAKE]
+            [BEGIN, BEGIN_AGENT, WAKE, router::BEGIN]
                 .iter()
                 .all(|one| one.starts_with(OWN_PROMPT))
         );

@@ -2,6 +2,7 @@
 //! handlers, the `/murmur` skill and the plugin that installs them. All of it
 //! is a thin client of the daemon.
 
+mod arguments;
 mod context;
 mod error;
 mod form;
@@ -23,6 +24,7 @@ mod plugin;
 mod question;
 mod room_text;
 mod room_tools;
+mod router_tools;
 mod run_tools;
 mod seen;
 mod shown;
@@ -48,7 +50,7 @@ pub use how::Texts;
 pub use locate::{
     find_claude, find_thoroughly, is_plugin_installed, recent_folders, trusted_folders,
 };
-pub use mcp::{serve_mcp, serve_mcp_on};
+pub use mcp::{For, serve_mcp, serve_mcp_on};
 pub use plugin::{Claude, InstalledClaude, install_plugin, uninstall_plugin, write_plugin};
 pub use skill::{is_about_instance, run_skill};
 pub use typed::take_typed;

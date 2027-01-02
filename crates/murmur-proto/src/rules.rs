@@ -288,7 +288,11 @@ impl RouteAsk {
         match self {
             // Sending is a request of its own, with the PIN of that room.
             Self::Find { .. } | Self::Show => OPEN,
-            Self::Set { .. } => LOGIN,
+            // Their handlers let only the router or the Human do it.
+            Self::Chat { .. } | Self::Places { .. } | Self::HandOn { .. } => OPEN,
+            Self::Set { .. } | Self::Turn { .. } => LOGIN,
+            // In the name of the Human, as `Request::Send`.
+            Self::Say { .. } | Self::Elsewhere { .. } => LOGIN.waits(),
         }
     }
 }

@@ -8,11 +8,11 @@ use murmur_client::Client;
 use murmur_core::Address;
 use murmur_proto::{Delivery, Event, Hold, Item, Reply, Request, Sender, Sent, Status};
 use rmcp::schemars::{self, JsonSchema};
-use serde::{Deserialize, de::DeserializeOwned};
+use serde::Deserialize;
 use serde_json::{Map, Value};
 
 use crate::{
-    AgentError, Context,
+    AgentError, Context, For,
     context::{status, within},
     frame,
     history::{self, visible},
@@ -22,15 +22,13 @@ use crate::{
     text,
 };
 
+pub(crate) use crate::arguments::{NoArguments, parse};
+
 const LIMIT: Duration = Duration::from_secs(20);
 /// Files are read, hashed and possibly fetched from another machine.
 const FILE_LIMIT: Duration = Duration::from_secs(600);
 /// How far back a shortened file hash is looked up.
 const HASH_SEARCH: u16 = 500;
-
-#[derive(Debug, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct NoArguments {}
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -97,7 +95,7 @@ pub(crate) struct ActivityArguments {
 pub(crate) async fn call(
     context: &Context,
     refusals: &Refusals,
-    name: &str,
+    (whom, name): (For, &str),
     arguments: Map<String, Value>,
 ) -> Result<(String, Option<Client>), AgentError> {
     let session = instances::current_session(context).ok_or(AgentError::NoInstance);
@@ -112,6 +110,9 @@ pub(crate) async fn call(
             context,
             session: session?,
         };
+        if whom == For::Router {
+            return Ok((caller.for_router(name, arguments).await?, None));
+        }
         let answer = match name {
             "status" => {
                 let NoArguments {} = parse(arguments)?;
@@ -157,11 +158,6 @@ pub(crate) async fn call(
         Ok((answer?, None))
     })
     .await
-}
-
-fn parse<T: DeserializeOwned>(arguments: Map<String, Value>) -> Result<T, AgentError> {
-    serde_json::from_value(Value::Object(arguments))
-        .map_err(|error| AgentError::Arguments(error.to_string()))
 }
 
 pub(crate) struct Caller<'a> {

@@ -339,7 +339,7 @@ impl Loaded {
                 _ => None,
             })),
             Some(Asked::Router) => self.router.set(result.map(|reply| match reply {
-                Reply::Router { always_ask } => Some(always_ask),
+                Reply::Router { always_ask, .. } => Some(always_ask),
                 _ => None,
             })),
             Some(Asked::Sounds) => self.sounds.set(result.map(|reply| match reply {

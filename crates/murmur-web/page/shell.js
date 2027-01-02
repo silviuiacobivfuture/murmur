@@ -54,6 +54,7 @@ function loadFor(view) {
     loadDefaults();
     withScript(lazy, ({ loadRouting }) => loadRouting());
   }
+  if (view === 'Router') withScript(lazy, ({ loadRouterTalk }) => loadRouterTalk());
 }
 
 // Scripts of their own, which are loaded once somebody opens what is in them:
@@ -223,7 +224,7 @@ function goTo({ room, view, who }) {
 }
 
 // Whether one conversation or agent fills the view, so that it needs a way back.
-const isAlone = () => Boolean(state.view === 'Rooms' && state.opened) || ['Work', 'Task', 'Plane', 'Guide', 'Text', 'Search', 'Machine', 'Terminal', 'Shared'].includes(state.view) || (state.view === 'Messages' && !isSplit() && Boolean(talk.selected));
+const isAlone = () => Boolean(state.view === 'Rooms' && state.opened) || ['Work', 'Task', 'Plane', 'Guide', 'Text', 'Search', 'Machine', 'Terminal', 'Shared', 'Router'].includes(state.view) || (state.view === 'Messages' && !isSplit() && Boolean(talk.selected));
 
 function goBack() {
   if (state.view === 'Messages' && isAlone()) {

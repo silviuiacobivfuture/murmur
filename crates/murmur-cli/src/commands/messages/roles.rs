@@ -1,8 +1,9 @@
 //! Log lines about roles, phones, and what Claude Code asked.
 
-use murmur_proto::{Ask, Closed, DialogReply, Event, Item, LeadStep, Role, RoleEnd};
+use murmur_proto::{Ask, Closed, DialogReply, Event, Item, LeadStep, Role, RoleEnd, RouterStep};
 
 use super::{Names, short};
+use crate::text::clean;
 
 /// Empty for any other event.
 pub(super) fn summary(names: &Names, item: &Item) -> String {
@@ -51,6 +52,27 @@ pub(super) fn summary(names: &Names, item: &Item) -> String {
         },
         Event::LeadNotes(notes) => match notes.read() {
             Ok(notes) => format!("{}@{who} wrote notes for the next lead", notes.agent),
+            Err(_) => String::new(),
+        },
+        Event::RouterSet(set) => match set.read() {
+            Ok(set) if set.on => format!("{who} turned the router on"),
+            Ok(_) => format!("{who} turned the router off"),
+            Err(_) => String::new(),
+        },
+        Event::Routed(step) => match step.read() {
+            Ok(RouterStep::Handed(one)) => {
+                let by = if one.by_human { "You" } else { "The router" };
+                let note = match one.note.as_str() {
+                    "" => String::new(),
+                    note => format!(": {}", clean(note)),
+                };
+                let message = short(one.message);
+                format!(
+                    "{by} sent {message} to {} in {}{note}",
+                    one.to, one.room_name
+                )
+            }
+            Ok(RouterStep::Needed) => "a router is needed".into(),
             Err(_) => String::new(),
         },
         Event::LeadWait { .. } => {

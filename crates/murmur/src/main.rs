@@ -26,7 +26,7 @@ use std::{
 };
 
 use clap::{Arg, ArgAction, ArgMatches, Command};
-use murmur_agent::{Answer, Context, InstalledClaude};
+use murmur_agent::{Answer, Context, For, InstalledClaude};
 use murmur_cli::{Env, Extra, exit};
 use murmur_core::Diagnostic;
 use murmur_proto::Failure;
@@ -58,7 +58,7 @@ fn main() -> ExitCode {
             Some(ForClaude::Hook(event)) => {
                 ExitCode::from(finish(murmur_agent::run_hook(event, &context()).await).await)
             }
-            Some(ForClaude::Mcp) => ExitCode::from(ended(mcp().await)),
+            Some(ForClaude::Mcp(whom)) => ExitCode::from(ended(mcp(whom).await)),
             None => command(&arguments).await,
         }
     })
@@ -67,7 +67,7 @@ fn main() -> ExitCode {
 /// What Claude Code runs, at every step of every agent.
 enum ForClaude<'a> {
     Hook(&'a str),
-    Mcp,
+    Mcp(For),
 }
 
 /// These need nothing of the command line, whose preparation takes longer than
@@ -77,7 +77,10 @@ fn for_claude(arguments: &[String]) -> Option<ForClaude<'_>> {
         [_, hook, event] if hook == "hook" && !event.starts_with('-') => {
             Some(ForClaude::Hook(event))
         }
-        [_, mcp] if mcp == "mcp" => Some(ForClaude::Mcp),
+        [_, mcp] if mcp == "mcp" => Some(ForClaude::Mcp(For::Agents)),
+        [_, mcp, router] if mcp == "mcp" && router == "--router" => {
+            Some(ForClaude::Mcp(For::Router))
+        }
         _ => None,
     }
 }
@@ -214,7 +217,7 @@ fn extras() -> Vec<Extra> {
         extra(hidden("keys"), hotkeys::listener::run),
         extra(
             command("mcp", "Serve Claude Code over standard input and output"),
-            |_| mcp(),
+            |_| mcp(For::Agents),
         ),
         Extra::new(hidden("hook").arg(words.clone()), |matches| async move {
             let event = arguments(&matches).join(" ");
@@ -284,8 +287,8 @@ async fn finish(answer: Answer) -> u8 {
     code
 }
 
-async fn mcp() -> Outcome {
-    let served = murmur_agent::serve_mcp(context()).await;
+async fn mcp(whom: For) -> Outcome {
+    let served = murmur_agent::serve_mcp(context(), whom).await;
     served.map(|()| exit::OK).map_err(|error| error.failure())
 }
 

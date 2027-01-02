@@ -17,27 +17,29 @@ const MAX_CANDIDATES: usize = 100;
 const MAX_RECENT: usize = 6;
 const READ: usize = 60;
 
-pub(super) struct Candidate {
-    pub(super) place: RoutePlace,
-    pub(super) purpose: String,
-    pub(super) title: String,
-    pub(super) folder: String,
-    pub(super) activity: String,
-    pub(super) is_open: bool,
-    since: u64,
+pub(crate) struct Candidate {
+    pub(crate) place: RoutePlace,
+    pub(crate) purpose: String,
+    pub(crate) title: String,
+    pub(crate) folder: String,
+    pub(crate) activity: String,
+    pub(crate) is_open: bool,
+    /// What it does in its room.
+    pub(crate) role: String,
+    pub(crate) since: u64,
 }
 
 /// What the Human wrote to somebody a while ago.
-pub(super) struct Recent {
-    pub(super) room: String,
-    pub(super) to: String,
-    pub(super) minutes_ago: u64,
-    pub(super) text: String,
+pub(crate) struct Recent {
+    pub(crate) room: String,
+    pub(crate) to: String,
+    pub(crate) minutes_ago: u64,
+    pub(crate) text: String,
 }
 
 /// The Human's own agents in all rooms here: those that lead first, then the ones
 /// that did something last. Agents of other Humans are only written to by address.
-pub(super) fn all(house: &House) -> Vec<Candidate> {
+pub(crate) fn all(house: &House) -> Vec<Candidate> {
     let mut all = Vec::new();
     for room in in_use(house) {
         // One damaged room must not hide the others.
@@ -77,7 +79,10 @@ fn of_room(room: &str, status: &Status) -> Vec<Candidate> {
             let work = settings.agents.iter().find(|work| work.agent == to);
             let key = work.and_then(|work| work.project.as_ref());
             let project = settings.projects.iter().find(|one| Some(&one.key) == key);
+            let roles = work.iter().flat_map(|work| &work.roles);
+            let roles: Vec<_> = roles.map(|role| role.word()).collect();
             found.push(Candidate {
+                role: roles.join(", "),
                 purpose: settings.purpose.text.clone(),
                 title: agent.title.clone(),
                 folder: agent.folder.clone(),
@@ -99,7 +104,7 @@ fn of_room(room: &str, status: &Status) -> Vec<Candidate> {
 
 /// The last messages of the Human in any room, newest first. A new one often goes on
 /// with one of them.
-pub(super) fn recent(house: &House) -> Vec<Recent> {
+pub(crate) fn recent(house: &House) -> Vec<Recent> {
     let now = now();
     let mut found = Vec::new();
     for room in in_use(house) {

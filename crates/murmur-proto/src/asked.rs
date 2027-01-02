@@ -9,8 +9,8 @@ use crate::{Event, Order, Request};
 /// gets one it does not know can read nothing of the whole reply. 2 also knows
 /// the error codes of 0.4.0, see `Codes`, and what is new in its inbox. 3 also knows
 /// messages to subagents and texts for agents. 4 also knows `Activity::Sound`. 5 also
-/// knows rooms shared with another person.
-pub const READS: u16 = 5;
+/// knows rooms shared with another person. 6 also knows the router.
+pub const READS: u16 = 6;
 
 /// A request as it is sent.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -89,6 +89,7 @@ impl Event {
             Self::Context(_) | Self::Altered(_) => 3,
             Self::ToSubagent { .. } | Self::TakenBack { .. } => 3,
             Self::Shared { .. } | Self::GuestDid { .. } => 5,
+            Self::RouterSet(_) | Self::Routed(_) => 6,
         };
         since <= reads
     }

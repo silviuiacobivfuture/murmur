@@ -8,7 +8,7 @@ use murmur_engine::Engine;
 use serde::{Deserialize, Serialize};
 
 use super::tell::{address, hash};
-use crate::{DaemonError, hub::Hub};
+use crate::{DaemonError, hub::Hub, router};
 
 /// In the settings of the room, by Claude session.
 const TOLD: &str = "lead_told";
@@ -61,6 +61,13 @@ fn quoted(notes: &str) -> String {
 fn compare(engine: &Engine, me: &Address, before: &Told) -> (Option<String>, Told) {
     let lead = engine.lead();
     let leads = lead.as_ref() == Some(me);
+    if engine.has_router() {
+        if before.leads && lead.is_none() {
+            return (None, before.clone());
+        }
+        let told = Told { leads, notes: 0 };
+        return (router::news(engine, leads, before.leads), told);
+    }
     if !leads {
         let told = Told::default();
         let Some(lead) = lead.filter(|_| before.leads) else {
@@ -120,7 +127,7 @@ pub(super) fn news(engine: &Engine, session: &str, me: &Address) -> Option<(Stri
 }
 
 /// Notes what became different without being news.
-pub(super) fn note(hub: &Hub) -> Result<(), DaemonError> {
+pub(crate) fn note(hub: &Hub) -> Result<(), DaemonError> {
     hub.with(|active| {
         let engine = &active.engine;
         let before = load(engine);

@@ -95,3 +95,49 @@ async fn only_the_pin_of_the_page_changes_whether_it_always_asks() {
     let asked = Request::Route(RouteAsk::Set { always_ask: false });
     assert_eq!(setup.daemon.asked(), [asked]);
 }
+
+/// It sees all rooms, so a page that is locked neither reads nor writes there.
+#[tokio::test]
+async fn the_router_needs_the_pin_of_the_page_and_is_never_played_by_it() {
+    let setup = setup(0).await;
+    {
+        let mut world = setup.daemon.world.lock().unwrap();
+        world.pin = Some("1234".into());
+        world.status.pin_set = true;
+    }
+    let cookie = setup.pair().await;
+    let message = json!({"author": vec![1; 32], "sequence": 1});
+    let to = json!({"agent": "api", "machine": "station"});
+    let asks = [
+        json!({"ask": "turn", "on": true}),
+        json!({"ask": "chat", "limit": 10}),
+        json!({"ask": "places"}),
+        json!({"ask": "elsewhere", "message": message, "room": HOME, "to": to}),
+    ];
+    for ask in &asks {
+        let path = format!("/api/{HOME}/asks/route");
+        let locked = setup.post(&path, &cookie, &ask.to_string()).await;
+        assert!(locked.text().contains("control.locked"), "{ask}");
+    }
+    let say = json!({"text": "fix the search"}).to_string();
+    let path = format!("/api/{HOME}/say");
+    let locked = setup.post(&path, &cookie, &say).await;
+    assert!(locked.text().contains("control.locked"));
+    assert!(setup.daemon.asked().is_empty());
+
+    let unlock = json!({"pin": "1234"}).to_string();
+    let open = format!("/api/{HOME}/unlock");
+    assert_eq!(setup.post(&open, &cookie, &unlock).await.status, 204);
+    assert_eq!(setup.post(&path, &cookie, &say).await.status, 200);
+
+    // What only the router does, and a path of this machine in place of an upload.
+    let refused = [
+        json!({"ask": "hand_on", "claude_session": "s", "message": message, "room": HOME, "to": to, "note": "x"}),
+        json!({"ask": "say", "text": "x", "files": ["/etc/passwd"]}),
+    ];
+    for ask in refused {
+        let path = format!("/api/{HOME}/asks/route");
+        let answer = setup.post(&path, &cookie, &ask.to_string()).await;
+        assert!(answer.status >= 400, "{ask}: {}", answer.status);
+    }
+}

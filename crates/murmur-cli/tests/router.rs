@@ -6,7 +6,8 @@ mod common;
 
 use common::{World, label, refuse, status};
 use murmur_proto::{
-    Delivery, EntryId, Failure, Reply, Request, RouteAsk, RoutePlace, Routed, Sender, Sent,
+    Delivery, EntryId, Failure, Reply, Request, RouteAsk, RoutePlace, Routed, RouterInfo,
+    RouterState, Sender, Sent,
 };
 
 const TELL: [&str; 2] = ["tell", "the search is slow"];
@@ -39,7 +40,10 @@ fn router(sure: bool, failure: Option<Failure>) -> impl FnMut(&Request) -> Reply
             sure,
             failure: failure.clone(),
         }),
-        Request::Route(RouteAsk::Show) => Reply::Router { always_ask: true },
+        Request::Route(RouteAsk::Show) => Reply::Router {
+            always_ask: true,
+            router: RouterInfo::default(),
+        },
         Request::Send { to, .. } => Reply::Sent {
             messages: vec![Sent {
                 id: EntryId {
@@ -138,4 +142,77 @@ async fn the_setting_is_shown_and_changed() {
         let set = Request::Route(RouteAsk::Set { always_ask });
         assert_eq!(world.changes(), [set]);
     }
+}
+
+/// As `router`, with an agent that runs.
+fn running(always_ask: bool) -> impl FnMut(&Request) -> Reply + Send {
+    let mut others = router(true, None);
+    move |request| match request {
+        Request::Route(RouteAsk::Show | RouteAsk::Turn { .. }) => Reply::Router {
+            always_ask,
+            router: RouterInfo {
+                state: RouterState::Here,
+                agent: Some("router@desk".parse().unwrap()),
+                words: "router@desk is the router.".into(),
+                ..RouterInfo::default()
+            },
+        },
+        Request::Route(RouteAsk::Say { .. }) => Reply::Sent {
+            messages: vec![Sent {
+                id: EntryId {
+                    author: status().machines[0].id,
+                    sequence: 1,
+                },
+                to: "router@desk".parse().unwrap(),
+                state: Delivery::Delivered,
+            }],
+        },
+        other => others(other),
+    }
+}
+
+fn is_said(world: &World) -> bool {
+    let is_say = |one: &Request| matches!(one, Request::Route(RouteAsk::Say { .. }));
+    world.changes().iter().any(is_say)
+}
+
+#[tokio::test]
+async fn the_router_gets_the_message_if_one_runs() {
+    let mut world = World::new();
+    assert_eq!(world.run(&TELL, running(false)).await, 0);
+    assert!(is_said(&world) && sent(&world).is_none());
+    assert!(world.out.text().contains("The router has your message"));
+}
+
+#[tokio::test]
+async fn who_wants_to_see_the_address_first_sees_it() {
+    for (always, line) in [
+        (true, vec![TELL[0], TELL[1]]),
+        (false, vec![TELL[0], TELL[1], "--ask-each"]),
+        (false, vec![TELL[0], TELL[1], "--dry-run"]),
+    ] {
+        let mut world = World::new();
+        assert_eq!(world.run(&line, running(always)).await, 0);
+        assert!(!is_said(&world), "{line:?}");
+    }
+}
+
+#[tokio::test]
+async fn it_is_turned_on_and_off() {
+    for (word, on) in [("on", true), ("off", false)] {
+        let mut world = World::new();
+        assert_eq!(world.run(&["router", word], running(false)).await, 0);
+        let turn = Request::Route(RouteAsk::Turn { on });
+        assert_eq!(world.changes(), [turn]);
+        assert!(world.out.text().contains("router@desk is the router"));
+    }
+}
+
+#[tokio::test]
+async fn an_agent_cannot_send_a_message_elsewhere() {
+    let mut world = World::new();
+    world.env.inside_claude = true;
+    let line = ["router", "move", "3f9c2a-7", "api@desk"];
+    assert_ne!(world.run(&line, running(false)).await, 0);
+    assert!(world.changes().is_empty());
 }

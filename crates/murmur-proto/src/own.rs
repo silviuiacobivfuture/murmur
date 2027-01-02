@@ -8,7 +8,7 @@ use std::net::{IpAddr, SocketAddr};
 use murmur_core::{Label, MachineId};
 use serde::{Deserialize, Serialize};
 
-use crate::{Failure, LogRecord, LogWanted, Secret};
+use crate::{EntryId, Failure, HandOn, Handed, LogRecord, LogWanted, RouteTarget, Secret};
 
 /// Rooms of machines that are told to others at most.
 pub const MAX_OWN_MACHINES: usize = 64;
@@ -164,6 +164,12 @@ pub enum PeerOwn {
     Keep(Vec<LogRecord>),
     /// As `Log`, for an agent there. Refused if the Human turned that off. New after 0.8.0.
     AgentLog(LogWanted),
+    /// In the group: who can get a message in the rooms that you are in. New after 0.8.0.
+    Places,
+    /// In the group: bring a message of the Human to the router into a room that you are in.
+    HandOn(HandOn),
+    /// In the group: take the copy of a message back, if its agent does not have it yet.
+    TakeBack { room: String, entry: EntryId },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -179,6 +185,9 @@ pub enum PeerOwnAnswer {
     Done,
     Log(Vec<LogRecord>),
     Kept(u64),
+    Places(Vec<RouteTarget>),
+    Handed(Handed),
+    TakenBack(bool),
 }
 
 /// The password of the Human, their machines, and logging in.

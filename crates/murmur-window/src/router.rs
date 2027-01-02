@@ -13,6 +13,7 @@ use crate::{
     kit::Undo,
     overlays::{Overlay, router::Unaddressed},
     place::Spot,
+    router_talk::RouterTalk,
     text,
     views::talk::Draft,
 };
@@ -23,6 +24,11 @@ pub enum Routing {
     Find,
     Send(RoutePlace),
     AlwaysAsk(bool),
+    /// To the router, which finds who gets it.
+    Say,
+    Turn(bool),
+    /// Another agent gets a message that the router had.
+    Elsewhere(Address),
 }
 
 impl Routing {
@@ -34,6 +40,10 @@ impl Routing {
                 format!("The message to {to} was not sent. Your text is kept")
             }
             Self::AlwaysAsk(_) => "When murmur asks you is unchanged".into(),
+            Self::Say => "The router did not get your message. Your text is kept".into(),
+            Self::Turn(true) => "The router was not turned on".into(),
+            Self::Turn(false) => "The router was not turned off".into(),
+            Self::Elsewhere(to) => format!("{to} did not get the message"),
         }
     }
 
@@ -42,6 +52,10 @@ impl Routing {
             Self::Find | Self::Send(_) => String::new(),
             Self::AlwaysAsk(true) => "murmur always asks who gets a message".into(),
             Self::AlwaysAsk(false) => "murmur asks only when it is not sure".into(),
+            Self::Say => "The router has your message".into(),
+            Self::Turn(true) => "The router is on".into(),
+            Self::Turn(false) => "The router is off".into(),
+            Self::Elsewhere(to) => format!("{to} has the message now"),
         }
     }
 }
@@ -68,11 +82,22 @@ pub struct Router {
     pub failure: Option<Failure>,
     /// Where the last one went, for a moment.
     pub sent: Option<(Undo, Spot)>,
+    /// What the agent of that name and the Human wrote.
+    pub talk: RouterTalk,
 }
 
 impl Router {
     pub fn is_busy(&self) -> bool {
         self.looking || self.draft.sending
+    }
+
+    /// The next message begins. What was said to the router stays.
+    pub fn clear(&mut self) {
+        let talk = std::mem::take(&mut self.talk);
+        *self = Self {
+            talk,
+            ..Self::default()
+        };
     }
 
     /// Whether there is something that would be lost.
@@ -149,8 +174,20 @@ impl App {
         }
     }
 
-    /// Asks who gets it.
+    /// Gives it to the router if one runs, and asks who gets it if not.
     pub(crate) fn route(&mut self) {
+        let router = &self.router;
+        if router.is_busy() || router.draft.is_empty() {
+            return;
+        }
+        match self.takes_router() {
+            true => self.say_to_router(),
+            false => self.look_for_agent(),
+        }
+    }
+
+    /// The quick way, which needs no router.
+    pub(crate) fn look_for_agent(&mut self) {
         let router = &mut self.router;
         if router.is_busy() || router.draft.is_empty() {
             return;
@@ -196,7 +233,16 @@ impl App {
         match routing {
             Routing::Find => self.router.looking = false,
             Routing::Send(_) => self.router.draft.sending = false,
-            Routing::AlwaysAsk(_) => return Some(failure),
+            Routing::AlwaysAsk(_) | Routing::Turn(_) => return Some(failure),
+            Routing::Elsewhere(_) => return self.elsewhere_refused(failure),
+            Routing::Say => {
+                self.router.draft.sending = false;
+                // It went away meanwhile, so the quick way does it.
+                if failure.code == "route.away" {
+                    self.route_quickly();
+                    return None;
+                }
+            }
         }
         self.router.failure = Some(failure.clone());
         let is_shown = matches!(self.overlay, Some(Overlay::Router(_)));
@@ -220,6 +266,15 @@ impl App {
             Routing::AlwaysAsk(_) => {
                 self.loaded.want_router();
                 true
+            }
+            Routing::Say => {
+                self.said_to_router();
+                true
+            }
+            Routing::Turn(_) => true,
+            Routing::Elsewhere(to) => {
+                self.went_elsewhere(&to, &reply);
+                false
             }
         }
     }
@@ -247,7 +302,7 @@ impl App {
     }
 
     fn sent_to(&mut self, place: RoutePlace, reply: &Reply) {
-        self.router = Router::default();
+        self.router.clear();
         self.overlay
             .take_if(|open| matches!(open, Overlay::Router(_)));
         let to = named(&place.to, place.room_name.as_str());
@@ -269,7 +324,8 @@ impl App {
 
     /// The Human knows better who gets it, and goes on writing there.
     pub(crate) fn give_unaddressed(&mut self, to: Recipient) {
-        let draft = std::mem::take(&mut self.router).draft;
+        let draft = std::mem::take(&mut self.router.draft);
+        self.router.clear();
         self.talk.give(&to, draft);
         self.write_to(to);
     }

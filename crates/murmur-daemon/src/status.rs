@@ -10,7 +10,7 @@ use crate::{
     DaemonError, changes, clipboard, control, guard, guide,
     house::House,
     hub::{Active, Hub, is_removed, lock, now},
-    invite, log, main_role, nets, news, own, phones, plane, reach,
+    invite, log, main_role, nets, news, own, phones, plane, reach, router,
     shared::{self, MAX_AHEAD, POPUPS},
     sounds, start, takeover, tasks, upkeep, versions, web,
 };
@@ -52,6 +52,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         login: Some(own::info(house)),
         no_answers: hub.fleet.no_answers.of(hub),
         log_closed: log::is_closed(house),
+        router: router::info(hub),
         // What else is new in 0.4.0 is not there yet.
         ..Status::default()
     };

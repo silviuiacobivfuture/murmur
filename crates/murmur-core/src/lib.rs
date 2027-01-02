@@ -19,7 +19,7 @@ pub use command::{command_notes, command_problem, show_command};
 pub use error::{CoreError, Diagnostic, render};
 pub use name::{
     EVERYBODY, MAX_NAME, NameCheck, NameError, NameProblem, Named, RESERVED, check_name, free_name,
-    is_humans, is_murmurs, is_reserved, known_name, slug,
+    is_humans, is_murmurs, is_reserved, is_routers, known_name, slug,
 };
 pub use policy::{Line, Policy, PolicySource, Resolved, Verdict, resolve};
 pub use popups::Popups;

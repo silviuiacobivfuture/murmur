@@ -14,6 +14,7 @@ const SCRIPT: &str = concat!(
     include_str!("../page/more/guide.js"),
     include_str!("../page/more/route.js"),
     include_str!("../page/more/settings.js"),
+    include_str!("../page/more/router.js"),
     include_str!("../page/more/start.js"),
 );
 
@@ -26,7 +27,7 @@ mod tests {
     /// Apart from the limit of the page, since only those who open it load it.
     #[test]
     fn the_screens_stay_small() {
-        assert!(SERVED.len() < 32_000, "{} bytes", SERVED.len());
+        assert!(SERVED.len() < 48_000, "{} bytes", SERVED.len());
     }
 
     #[test]

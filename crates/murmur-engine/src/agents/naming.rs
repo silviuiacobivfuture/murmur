@@ -2,7 +2,9 @@
 
 use std::path::Path;
 
-use murmur_core::{Label, NameCheck, NameProblem, Named, is_humans, is_murmurs, is_reserved, slug};
+use murmur_core::{
+    Label, NameCheck, NameProblem, Named, is_humans, is_murmurs, is_reserved, is_routers, slug,
+};
 use murmur_proto::AgentStatus;
 
 use super::{Agent, Agents, one_line};
@@ -11,30 +13,46 @@ use crate::EngineError;
 const TITLE_CHARS: usize = 80;
 const NAME_CHARS: usize = 40;
 
+/// Which names of a role an agent may have.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct Kept {
+    leads: bool,
+    routes: bool,
+}
+
 /// Turns free text into something usable in an address, if any of it is. Only
-/// the lead gets the name of its role, and nobody that of murmur or the Human.
-pub(super) fn usable(text: &str, leads: bool) -> Option<String> {
+/// the lead or the router gets the name of its role, and nobody that of murmur or the
+/// Human.
+pub(super) fn usable(text: &str, kept: Kept) -> Option<String> {
     let mut name = slug(text);
     name.truncate(NAME_CHARS);
     name.truncate(name.trim_end_matches('-').len());
     let is_usable = !name.is_empty()
         && !is_murmurs(&name)
         && !is_humans(&name)
-        && (leads || !is_reserved(&name));
+        && (kept.leads || !is_reserved(&name))
+        && (kept.routes || !is_routers(&name));
     is_usable.then_some(name)
 }
 
 impl Agent {
     /// The name made from its title, else from its folder.
-    fn own_name(&self, leads: bool) -> String {
+    fn own_name(&self, kept: Kept) -> String {
         let folder = Path::new(&self.folder).file_name().unwrap_or_default();
         let folder = folder.to_string_lossy();
-        let name = usable(&self.title, leads).or_else(|| usable(&folder, leads));
+        let name = usable(&self.title, kept).or_else(|| usable(&folder, kept));
         name.unwrap_or_else(|| "agent".into())
     }
 }
 
 impl Agents {
+    pub(super) fn kept(&self, leads: bool) -> Kept {
+        Kept {
+            leads: leads && !self.routes,
+            routes: leads && self.routes,
+        }
+    }
+
     /// Follows the Claude session's own name. Returns whether it changed. Whichever
     /// name the Human gave last counts. So a title that comes after the conversation
     /// got the chosen name is a new name, and one from before is only an old title.
@@ -55,7 +73,7 @@ impl Agents {
         let was_given = agent.named_at_start || agent.given.as_ref() == Some(&agent.name);
         let is_kept = agent.chosen && !was_given;
         let is_kept = is_kept || agent.name.as_str() == title;
-        let name = match usable(&title, leads).filter(|_| !is_kept) {
+        let name = match usable(&title, self.kept(leads)).filter(|_| !is_kept) {
             Some(name) => Some(self.free_name(&name, session)?),
             None => None,
         };
@@ -143,13 +161,18 @@ impl Agents {
             .map(|(_, agent)| agent.name.clone())
             .collect();
         names.extend(held.map(|(name, _)| name.clone()));
-        let check = NameCheck::new(Named::Agent).taken(&names).leads(leads);
+        let Kept { leads, routes } = self.kept(leads);
+        let check = NameCheck::new(Named::Agent).taken(&names);
+        let check = check.leads(leads).routes(routes);
         let Err(mut error) = check.check(name.as_str()) else {
             return Ok(());
         };
-        // From before that name was kept for murmur or the Human.
+        // From before that name was kept.
         let has_it = |agent: &Agent| agent.name == *name;
-        let is_kept = matches!(error.problem, NameProblem::Murmurs | NameProblem::Humans);
+        let is_kept = matches!(
+            error.problem,
+            NameProblem::Murmurs | NameProblem::Humans | NameProblem::Routers
+        );
         if is_kept && self.by_session.get(session).is_some_and(has_it) {
             return Ok(());
         }
@@ -183,7 +206,8 @@ impl Agents {
                 name
             }
             None => {
-                let own = self.session(session)?.own_name(leads);
+                let kept = self.kept(leads);
+                let own = self.session(session)?.own_name(kept);
                 self.free_name(&own, session)?
             }
         };
@@ -199,8 +223,9 @@ impl Agents {
     /// Agents named like a lead, but for which `leads` says no.
     pub(crate) fn named_as_lead(&self, leads: impl Fn(&Label) -> bool) -> Vec<String> {
         let agents = self.by_session.iter();
-        let wrong =
-            agents.filter(|(_, agent)| is_reserved(agent.name.as_str()) && !leads(&agent.name));
+        // In a room, one can have the name of the router from before it was kept.
+        let is_role = |name: &str| is_reserved(name) || self.routes && is_routers(name);
+        let wrong = agents.filter(|(_, agent)| is_role(agent.name.as_str()) && !leads(&agent.name));
         wrong.map(|(session, _)| session.clone()).collect()
     }
 
@@ -211,8 +236,8 @@ impl Agents {
         let former = agent.former.iter().rev();
         let former = former
             .map(ToString::to_string)
-            .find(|name| !is_reserved(name));
-        let name = former.unwrap_or_else(|| agent.own_name(false));
+            .find(|name| !is_reserved(name) && !is_routers(name));
+        let name = former.unwrap_or_else(|| agent.own_name(Kept::default()));
         let name = self.free_name(&name, session)?;
         let agent = self.session(session)?;
         agent.chosen = false;

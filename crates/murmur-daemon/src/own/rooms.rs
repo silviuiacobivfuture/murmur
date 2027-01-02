@@ -177,6 +177,16 @@ fn there(group: &Hub, room: [u8; 16]) -> Result<Vec<MachineId>, DaemonError> {
     Ok(found.map(|one| one.machine).collect())
 }
 
+/// As `there`, for the ID as screens have it.
+pub(crate) fn machines_in(group: &Hub, room: &str) -> Result<Vec<MachineId>, DaemonError> {
+    let known = group.with(|active| known(&active.engine))?;
+    let mut rooms = known.iter().flat_map(|one| &one.rooms);
+    match rooms.find(|one| crate::house::hex(&one.id) == room) {
+        Some(room) => there(group, room.id),
+        None => Ok(Vec::new()),
+    }
+}
+
 /// Goes into rooms, now or once one of their machines is on.
 pub(super) async fn enter(
     house: &Arc<House>,

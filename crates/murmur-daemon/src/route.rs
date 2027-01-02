@@ -1,17 +1,21 @@
 //! Finds the agent for a message that the Human wrote without an address.
 //!
+//! This is the quick way. The other one is `router`, an agent that runs and can ask back.
+//!
 //! It only chooses. The client sends the Human's own words with `Request::Send`, in
 //! the room that was chosen and with the PIN of that one, so nothing here can write to
 //! an agent. `candidates` collects who can get a message, and `choice` asks Claude.
 
-mod candidates;
+pub(crate) mod candidates;
 mod choice;
 
 use murmur_proto::{Failure, MAX_PLACES, Reply, RouteAsk, Routed};
 use serde::{Deserialize, Serialize};
 
-use self::candidates::Candidate;
-use crate::{DaemonError, RouteError, house::House, profile::ROUTER, start::FindClaude};
+pub(crate) use self::candidates::Candidate;
+use crate::{
+    DaemonError, RouteError, clients::By, house::House, profile::ROUTER, router, start::FindClaude,
+};
 
 /// Any program here may ask, and each question costs something.
 pub(crate) const AT_ONCE: usize = 3;
@@ -23,16 +27,22 @@ struct Kept {
     always_ask: bool,
 }
 
-pub(crate) async fn handle(house: &House, ask: RouteAsk) -> Result<Reply, DaemonError> {
+pub(crate) async fn handle(house: &House, ask: RouteAsk, by: &By) -> Result<Reply, DaemonError> {
     match ask {
-        RouteAsk::Find { text, files } => find(house, &text, &files).await.map(Reply::Routed),
+        RouteAsk::Find { text, files } => {
+            let routed = find(house, &text, &files).await?;
+            router::need(house, by.is_agent);
+            Ok(Reply::Routed(routed))
+        }
         RouteAsk::Show => Ok(Reply::Router {
             always_ask: always_asks(house)?,
+            router: router::info(&house.first().hub),
         }),
         RouteAsk::Set { always_ask } => {
             house.profile()?.save(ROUTER, &Kept { always_ask })?;
             Ok(Reply::Done)
         }
+        ask => router::handle(house, ask, by.is_agent).await,
     }
 }
 

@@ -6,7 +6,7 @@ use std::time::{Duration, SystemTime};
 use murmur_client::ClientError;
 use murmur_core::{Address, Label, Policy, Popups, Recipient};
 use murmur_proto::{
-    EntryId, Failure, Guide, Refused, Reply, Request, Scope, Sender, Status, Template,
+    EntryId, Failure, Guide, Refused, Reply, Request, RouteAsk, Scope, Sender, Status, Template,
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
@@ -50,6 +50,15 @@ pub(crate) struct Send {
     /// Whether agents may write to each other about it without asking.
     #[serde(default)]
     together: bool,
+}
+
+/// For the router, which finds who gets it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Say {
+    text: String,
+    #[serde(default)]
+    files: Vec<UploadId>,
 }
 
 /// Uploads for the shared clipboard, or to be deleted.
@@ -216,6 +225,24 @@ pub(crate) async fn send(
         together: send.together,
     };
     match with_files(daemon, uploads, &request, &send.files).await? {
+        Reply::Sent { messages } => json(&messages),
+        _ => Err(unexpected()),
+    }
+}
+
+pub(crate) async fn say(
+    daemon: &Daemon,
+    uploads: &Uploads,
+    body: &[u8],
+    paired: &Paired,
+) -> Result<Response, WebError> {
+    let say: Say = parse(body)?;
+    let request = Request::Route(RouteAsk::Say {
+        text: say.text,
+        files: uploads.find(&say.files, paired)?,
+        reply_to: None,
+    });
+    match with_files(daemon, uploads, &request, &say.files).await? {
         Reply::Sent { messages } => json(&messages),
         _ => Err(unexpected()),
     }

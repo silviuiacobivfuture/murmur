@@ -205,6 +205,7 @@ function heard(update) {
       loadHistory();
       // It may be an answer.
       loadInbox();
+      if (state.view === 'Router') lazy.made?.loadRouterTalk();
       break;
     case 'approval_needed':
       say('A message needs your approval');

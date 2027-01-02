@@ -171,4 +171,20 @@ impl LeadLack {
             }
         }
     }
+
+    /// The same about the router, which is in no room.
+    pub fn of_router(&self) -> String {
+        match self {
+            Self::NoPin | Self::NotAllowed => Self::NotAllowed.words(),
+            Self::StartFailed(machine) => {
+                format!("It did not start on {machine}. Look there, and turn the router on again.")
+            }
+            Self::TooMany(count) => {
+                format!("murmur started {count} within one hour, so it waits. Look why they stop.")
+            }
+            Self::Busy => "The others are busy.".into(),
+            // There is never another one that could do it.
+            Self::NoAgent => String::new(),
+        }
+    }
 }

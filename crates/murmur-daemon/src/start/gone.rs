@@ -2,7 +2,7 @@
 
 use murmur_core::Address;
 use murmur_engine::{Engine, Lead};
-use murmur_proto::{AgentStatus, LeadGone, TurnEnd};
+use murmur_proto::{AgentInfo, AgentStatus, LastTurn, LeadGone, TurnEnd};
 use tokio::time::Instant;
 
 use crate::{
@@ -107,4 +107,11 @@ pub(super) fn why(
             (is_still && !waits()).then_some(LeadGone::Stuck)
         }
     })
+}
+
+/// Whether an agent runs and its account lets it.
+pub(super) fn can_lead(info: &AgentInfo, last: Option<&LastTurn>) -> bool {
+    let has_failed =
+        last.is_some_and(|last| matches!(last.end, TurnEnd::Error { .. } | TurnEnd::Interrupted));
+    info.status != AgentStatus::Offline && !has_failed
 }

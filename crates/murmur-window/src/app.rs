@@ -188,6 +188,7 @@ impl App {
                     && let Some(result) = self.work_answered(ctx, id, result)
                     && let Some(result) = self.board_answered(id, result)
                     && let Some(result) = self.seek_answered(id, result)
+                    && let Some(result) = self.router_answered(id, result)
                     && let Some(result) = self.machine_answered(id, result)
                     && let Some(result) = self.viewer_answered(ctx, id, result)
                     && let Some(result) = self.share_answered(id, result)
@@ -200,6 +201,7 @@ impl App {
                 self.room_gone(ctx, &failure);
                 continue;
             }
+            self.router.talk.heard(&update);
             let update = match self.apply(ctx, update) {
                 Some(update) => update,
                 None => continue,

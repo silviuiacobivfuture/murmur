@@ -1,6 +1,6 @@
 //! Who gets a message without an address. The test says who, as Claude would.
 
-use murmur_proto::{Failure, Reply, RouteAsk, RoutePlace, Routed};
+use murmur_proto::{Failure, Reply, RouteAsk, RoutePlace, Routed, RouterInfo, RouterState};
 
 use super::{
     data::label,
@@ -12,6 +12,7 @@ pub struct Router {
     pub always_ask: bool,
     pub unsure: bool,
     pub failure: Option<Failure>,
+    pub info: RouterInfo,
 }
 
 fn place(room: (&str, &str), to: &str, leads: bool, project: Option<&str>) -> RoutePlace {
@@ -29,6 +30,7 @@ pub fn answer(router: &mut Router, ask: &RouteAsk) -> Reply {
     match ask {
         RouteAsk::Show => Reply::Router {
             always_ask: router.always_ask,
+            router: router.info.clone(),
         },
         RouteAsk::Set { always_ask } => {
             router.always_ask = *always_ask;
@@ -47,5 +49,23 @@ pub fn answer(router: &mut Router, ask: &RouteAsk) -> Reply {
             sure: !router.always_ask && !router.unsure && router.failure.is_none(),
             failure: router.failure.clone(),
         }),
+        RouteAsk::Turn { on } => {
+            router.info.state = match on {
+                true => RouterState::Ready,
+                false => RouterState::Off,
+            };
+            Reply::Router {
+                always_ask: router.always_ask,
+                router: router.info.clone(),
+            }
+        }
+        RouteAsk::Say { .. } => Reply::Sent {
+            messages: Vec::new(),
+        },
+        RouteAsk::Chat { .. } => Reply::Items { items: Vec::new() },
+        RouteAsk::Places { .. } => Reply::RouteTargets {
+            targets: Vec::new(),
+        },
+        RouteAsk::HandOn { .. } | RouteAsk::Elsewhere { .. } => Reply::Done,
     }
 }

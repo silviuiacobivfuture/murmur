@@ -29,6 +29,7 @@ use crate::{
     phones::Phones,
     roles::Roles,
     room_log::RoomLog,
+    router::Router,
     share::Shares,
     steer::Chosen,
     time::Time,
@@ -64,6 +65,7 @@ pub struct Engine {
     pub(crate) names: Names,
     pub(crate) lead: Option<Chosen>,
     pub(crate) leads: Leads,
+    pub(crate) router: Router,
     pub(crate) roles: Roles,
     pub(crate) phones: Phones,
     pub(crate) dialogs: Dialogs,
@@ -138,6 +140,7 @@ impl Engine {
             names: Names::default(),
             lead: None,
             leads: Leads::default(),
+            router: Router::default(),
             roles: Roles::default(),
             phones: Phones::default(),
             dialogs: Dialogs::default(),
@@ -317,6 +320,7 @@ impl Engine {
                 | Event::UpdateAnswered { .. }
                 | Event::AgentNamed { .. }
                 | Event::LeadNotes(_)
+                | Event::RouterSet(_)
                 | Event::Task(_)
                 | Event::Context(_)
                 | Event::Altered(_)

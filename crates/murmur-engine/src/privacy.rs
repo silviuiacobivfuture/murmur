@@ -121,6 +121,8 @@ impl Engine {
             | Event::RoleClosed { .. }
             | Event::LeadWait { .. }
             | Event::LeadNotes(_)
+            | Event::RouterSet(_)
+            | Event::Routed(_)
             | Event::Phone { .. }
             | Event::PhonePass { .. }
             | Event::Dialog(_)

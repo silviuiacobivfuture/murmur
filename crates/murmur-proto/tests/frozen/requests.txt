@@ -150,6 +150,13 @@
 {"request":"route","ask":"find","text":"x","files":["a"]}
 {"request":"route","ask":"show"}
 {"request":"route","ask":"set","always_ask":true}
+{"request":"route","ask":"turn","on":true}
+{"request":"route","ask":"say","text":"x","files":["/a"],"reply_to":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3}}
+{"request":"route","ask":"chat","before":{"millis":1,"counter":2},"limit":3}
+{"request":"route","ask":"places"}
+{"request":"route","ask":"places","claude_session":"c"}
+{"request":"route","ask":"hand_on","claude_session":"c","message":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"room":"07","to":{"agent":"api","machine":"desk"},"note":"n"}
+{"request":"route","ask":"elsewhere","message":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"room":"07","to":{"agent":"api","machine":"desk"}}
 {"request":"context","ask":"show","of":"global"}
 {"request":"context","ask":"as_read","agent":{"agent":"api","machine":"desk"}}
 {"request":"context","ask":"set","from":"user","of":{"agent":{"agent":"api","machine":"desk"}},"text":"t","over":"v"}

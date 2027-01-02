@@ -72,6 +72,7 @@ pub mod room_ready;
 pub mod room_state;
 pub mod room_tasks;
 pub mod router;
+mod router_talk;
 pub mod seek;
 pub mod sending;
 pub mod settings;
@@ -155,6 +156,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             View::Search => seek::show(app, ui),
             View::Text => texts::show(app, ui),
             View::Shared => shared::show(app, ui),
+            View::Router => router_talk::show(app, ui),
         },
     });
 }

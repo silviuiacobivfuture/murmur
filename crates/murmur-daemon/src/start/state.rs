@@ -10,8 +10,7 @@ use std::{
 use murmur_core::{Label, MachineId};
 use murmur_engine::Engine;
 use murmur_proto::{
-    Area, EntryId, Failure, LeadGone, NewAgent, RoleFacts, Start, StartInfo, StartRun, StartStep,
-    Starts,
+    EntryId, Failure, LeadGone, NewAgent, RoleFacts, Start, StartInfo, StartRun, StartStep, Starts,
 };
 use tokio::{sync::Notify, time::Instant};
 
@@ -19,7 +18,7 @@ use super::{asleep, claude, desk::Desk, follow, known, watch, wishes::Wish};
 use crate::{
     DaemonError, StartError,
     hub::{lock, now},
-    human,
+    router,
 };
 
 /// Starts under way at once.
@@ -38,6 +37,9 @@ pub(crate) struct State {
     pub(super) look: Notify,
     /// Whether murmur knows how to start a Claude here.
     pub(super) able: Mutex<bool>,
+    /// Whether the Human allowed that murmur starts Claudes here, for any room. Kept, since
+    /// whoever asks for the router holds the lock of its hub.
+    pub(crate) for_router: Mutex<bool>,
     pub(super) folders: Mutex<BTreeMap<MachineId, Vec<String>>>,
     pub(super) seen: Mutex<BTreeMap<MachineId, watch::Seen>>,
     /// What follows when the lead of a room is gone.
@@ -151,7 +153,7 @@ impl State {
     /// What this machine tells about starting a lead for this room.
     pub(crate) fn describe(&self, engine: &Engine, facts: &mut RoleFacts) {
         // What cannot be read allows nothing.
-        let is_open = human::is_open(engine, Area::Starts).unwrap_or(false);
+        let is_open = router::may_start(self, engine).unwrap_or(false);
         facts.start_allowed = is_open && *lock(&self.able);
         facts.asks_permission = facts.start_allowed;
         facts.folders = lock(&self.folders)

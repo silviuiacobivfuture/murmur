@@ -107,6 +107,7 @@ const VIEWS_DRAWN = {
     Text: () => lateView(contextScript, 'contextView'),
     Plane: () => lateView(planeScript, 'view'),
     Search: () => lateView(seekScript, 'view'),
+    Router: () => lateView(lazy, 'routerView'),
     Messages: conversationsView,
     Clipboard: () => lateView(chat, 'clipboardView'),
     Transfers: () => lateView(chat, 'transfersView'),

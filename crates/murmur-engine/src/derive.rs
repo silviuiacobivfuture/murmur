@@ -27,6 +27,7 @@ use crate::{
     phones::Phones,
     roles::Roles,
     room_log::RoomLog,
+    router::Router,
     share::Shares,
     templates::Templates,
     versions::inside,
@@ -140,6 +141,7 @@ impl Engine {
     pub(crate) fn apply(&mut self, id: EntryId, at: Timestamp, event: &Event, received: u64) {
         let moment = (at, id.author, id.sequence);
         self.talks.learn(id, event);
+        self.learn_router(moment, event);
         match event {
             Event::Message(message) => {
                 let given_up = self.members.is_removed(message.machine);
@@ -278,18 +280,13 @@ impl Engine {
             | Event::ClipFiles(_)
             | Event::MachineRemoved { .. }
             | Event::MachineOf { .. }
+            // See `learn_router`.
+            | Event::RouterSet(_)
+            | Event::Routed(_)
             | Event::PolicySet { .. }
             | Event::AgentNamed { .. }
             | Event::Order { .. } => {}
         }
-    }
-
-    /// Whether a message arrived here but is no longer known. While the log is
-    /// read, it may only not have been read yet.
-    fn is_gone(&self, message: EntryId) -> bool {
-        self.read.is_none()
-            && !self.messages.is_known(message)
-            && self.versions.seen(message.author) >= message.sequence
     }
 
     /// Derives everything again if membership changed what counts.
@@ -346,6 +343,7 @@ impl Engine {
         self.names = Names::default();
         self.unsure.clear();
         self.leads = Leads::default();
+        self.router = Router::default();
         self.roles = Roles::default();
         self.phones = Phones::default();
         self.dialogs = Dialogs::default();

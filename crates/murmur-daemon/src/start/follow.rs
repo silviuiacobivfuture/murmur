@@ -6,13 +6,12 @@ use std::collections::BTreeMap;
 use murmur_core::MachineId;
 use murmur_engine::{Engine, Lead};
 use murmur_proto::{
-    AgentInfo, AgentRef, AgentStatus, EntryId, LastTurn, LeadGone, Leading, SeenGone, Start,
-    TaskState, TurnEnd,
+    AgentInfo, AgentRef, AgentStatus, EntryId, LeadGone, Leading, SeenGone, Start, TaskState,
 };
 use tokio::time::Instant;
 
 use super::{
-    gone::{Steady, is_on_net},
+    gone::{Steady, can_lead, is_on_net},
     rule::{Candidate, Claim, Machine, Own, Step, View},
     state::{Wanted, What},
     watch,
@@ -22,7 +21,7 @@ use crate::{
     house::House,
     hub::{Active, Hub, lock, now},
     main_role::{Reach, reach},
-    tasks,
+    own, tasks,
 };
 
 const HOUR_MILLIS: u64 = 60 * 60 * 1000;
@@ -136,6 +135,8 @@ pub(super) fn look(house: &House, hub: &Hub) -> Instant {
             .engine
             .last_lead()
             .filter(|_| active.engine.is_owners())
+            // Nobody follows a router that the Human turned off.
+            .filter(|_| !active.engine.has_router() || active.engine.is_router_on())
         {
             Some(lead) => {
                 let why = gone(house, hub, active, &lead, steady, &mut due);
@@ -160,8 +161,15 @@ pub(super) fn look(house: &House, hub: &Hub) -> Instant {
         if !agree(&lead, &others) {
             return Ok((has_changed, None));
         }
-        let view = view(house, hub, active, &lead, &why, &others)?;
-        Ok::<_, DaemonError>((has_changed, Some((lead, why, view.step()))))
+        let step = view(house, hub, active, &lead, &why, &others)?.step();
+        // A Claude costs something. So none starts before the Human wrote to the router.
+        let waits = active.engine.has_router() && !active.engine.is_router_needed();
+        let step = match step {
+            Step::Take(agent) => Step::Take(agent),
+            _ if waits => Step::Wait,
+            step => step,
+        };
+        Ok::<_, DaemonError>((has_changed, Some((lead, why, step))))
     });
     let done = looked.and_then(|(has_changed, step)| {
         let acted = match step {
@@ -198,7 +206,13 @@ fn gone(
     due: &mut Instant,
 ) -> Option<LeadGone> {
     let (since, why) = watch::gone(hub, &active.engine, lead)?;
-    let asks = since.max(steady?) + house.timing.lead_takes;
+    // Nobody was in the place of the router yet, so nobody can come back.
+    let is_empty = active.engine.has_router() && why == LeadGone::Left;
+    let takes = match is_empty {
+        true => house.timing.lead_settles,
+        false => house.timing.lead_takes,
+    };
+    let asks = since.max(steady?) + takes;
     if asks > Instant::now() {
         *due = (*due).min(asks);
         return None;
@@ -308,19 +322,13 @@ fn view(
         .map_or(Own::None, |one| one.own(lead.chosen, timing.lead_settles));
     Ok(View {
         own,
-        has_pin: guard::stored_pin(engine)?.1.is_some(),
+        // `router::note_start` looked for it.
+        has_pin: engine.has_router() || guard::stored_pin(engine)?.1.is_some(),
         recent: engine.lead_starts_since(now().saturating_sub(HOUR_MILLIS)),
         claims: claims.collect(),
         mine,
         machines,
     })
-}
-
-/// Whether an agent runs and its account lets it.
-fn can_lead(info: &AgentInfo, last: Option<&LastTurn>) -> bool {
-    let has_failed =
-        last.is_some_and(|last| matches!(last.end, TurnEnd::Error { .. } | TurnEnd::Interrupted));
-    info.status != AgentStatus::Offline && !has_failed
 }
 
 /// Does its step on this machine. Returns whether something changed.
@@ -332,7 +340,12 @@ fn act(hub: &Hub, lead: &Lead, why: LeadGone, step: Step) -> Result<bool, Daemon
     };
     let words = match &step {
         Step::Nobody(lacks) => {
-            let words: Vec<_> = lacks.iter().map(|lack| lack.words()).collect();
+            let of_router = own::is_group(hub);
+            let words = lacks.iter().map(|lack| match of_router {
+                true => lack.of_router(),
+                false => lack.words(),
+            });
+            let words: Vec<_> = words.filter(|words| !words.is_empty()).collect();
             Some((lead.chosen, words.join(" ")))
         }
         _ => None,
