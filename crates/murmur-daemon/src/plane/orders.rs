@@ -5,7 +5,7 @@ use std::{collections::BTreeMap, time::Duration};
 use murmur_core::MachineId;
 use murmur_proto::{AgentRef, EntryId, TaskAct, TaskEntry, TaskId};
 
-use super::port::Given;
+use super::{authors::Before, port::Given};
 
 /// What the log wants at the moment.
 #[derive(Debug, Clone, Default)]
@@ -26,6 +26,8 @@ pub(super) struct Orders {
     pub(super) others: Vec<MachineId>,
     /// The texts that a task has here: in the last list, and by the log.
     pub(super) texts: BTreeMap<TaskId, Vec<String>>,
+    /// The texts that the Human allowed. Empty if murmur has an account of its own.
+    pub(super) before: BTreeMap<TaskId, Before>,
     /// How many requests this machine may send in a minute.
     pub(super) share: usize,
 }

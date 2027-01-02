@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use crate::{
-    Changes, Comment, Created, Cycle, EstimatePoint, External, Id, Label, Member, Module,
+    Changes, Comment, Created, Cycle, EstimatePoint, External, History, Id, Label, Member, Module,
     NewModule, NewWorkItem, PlaneError, Project, Relation, RelationKind, Role, State, Watch,
     WorkItem, WorkItemChange, Written, changes, http::Http, v1,
 };
@@ -84,6 +84,11 @@ impl InProject {
     /// The comments on a work item, the oldest first.
     pub fn comments(&self, item: Id) -> Result<Vec<Comment>, PlaneError> {
         v1::comments::all(self, item)
+    }
+
+    /// The newest of what was done to a work item, without comments.
+    pub fn history(&self, item: Id) -> Result<History, PlaneError> {
+        v1::history::newest(self, item)
     }
 
     pub fn relations(&self, item: Id) -> Result<Vec<Relation>, PlaneError> {

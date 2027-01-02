@@ -1,6 +1,6 @@
 //! Writes down what somebody does to a task.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use murmur_core::{Label, MachineId, Timestamp};
 use murmur_proto::{
@@ -101,6 +101,13 @@ impl Engine {
             }
             engine.act_telling(by, act, None, sure, tell, now)
         })
+    }
+
+    /// The tasks whose text the Human allowed as it is now.
+    pub fn allowed_as_written(&self) -> BTreeSet<TaskId> {
+        let views = self.board.views().into_iter();
+        let allowed = views.filter(|view| view.fold.allowed.contains(&view.fold.seen));
+        allowed.map(|view| view.id).collect()
     }
 
     /// The Human wrote these tasks anew in Plane, before that is in the list. If

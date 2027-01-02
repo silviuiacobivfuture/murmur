@@ -10,6 +10,7 @@ use murmur_plane::{
     Change, External, NewWorkItem, PlaneError, Priority, RelationKind, Role, StateGroup,
     WorkItemChange,
 };
+use serde_json::json;
 
 fn external(id: &str) -> Option<External> {
     Some(External {
@@ -211,6 +212,33 @@ fn a_work_item_is_changed() {
         project.delete_item(item).unwrap_err().code(),
         "plane.not_found"
     );
+}
+
+#[test]
+fn the_history_tells_who_changed_a_text() {
+    let fake = Fake::start();
+    let item = {
+        let mut world = fake.world.lock().unwrap();
+        let item = world.add("A");
+        world.edit_as(12, item, "name", json!("B"));
+        world.edit_as(11, item, "description_html", json!("<p>one</p>"));
+        world.edit_as(11, item, "description_html", json!("<p>two</p>"));
+        world.edit_as(10, item, "labels", json!([]));
+        world.comment(item, "<p>said</p>");
+        item
+    };
+    let history = fake.project().history(item).unwrap();
+    assert!(history.is_whole);
+    let all: Vec<_> = history.acts.iter().collect();
+    assert_eq!(all.len(), 3, "a comment is none: {all:?}");
+    assert_eq!((all[0].field.as_str(), all[0].by), ("labels", Some(id(10))));
+    // Plane keeps the first of several, and the time of the last.
+    assert_eq!(
+        (all[1].value.as_str(), all[1].by),
+        ("<p>one</p>", Some(id(11)))
+    );
+    assert!(all[1].is_text() && all[1].at > all[2].at);
+    assert_eq!((all[2].value.as_str(), all[2].by), ("B", Some(id(12))));
 }
 
 #[test]

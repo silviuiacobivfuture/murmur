@@ -1,6 +1,6 @@
 //! Whose turn it is: whether this machine reads for all, and what it has to write.
 
-use std::time::Instant;
+use std::{collections::BTreeMap, time::Instant};
 
 use murmur_core::MachineId;
 use murmur_engine::Engine;
@@ -9,6 +9,7 @@ use murmur_proto::{AccountId, AgentStatus, EntryId, PlaneSeat};
 use super::{
     Live,
     asker::{Asker, Used},
+    authors::is_one,
     elect::{Elected, Seat, elect, is_there},
     kept::Link,
     orders::Orders,
@@ -81,6 +82,10 @@ impl Asker {
             let Link::Here(one, key) = link else {
                 return Ok::<_, DaemonError>((None, is_new));
             };
+            let before = match is_one(&key) {
+                true => port::before(engine, live.list.as_ref().map(|one| &one.list)),
+                false => BTreeMap::new(),
+            };
             let facts = Facts {
                 account: one.id.clone(),
                 used: (one.changed, key),
@@ -88,6 +93,7 @@ impl Asker {
                     reads: live.elected == Elected::Own,
                     own: Some(engine.id()),
                     others: self.writers(&live, &machines, timing),
+                    before,
                     ..orders(engine, &live)
                 },
                 is_busy: is_busy(engine),

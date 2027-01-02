@@ -61,6 +61,13 @@ pub(super) struct Known {
     pub(super) account: Option<Id>,
 }
 
+impl Known {
+    /// murmur works with the Human's own account, so Plane names them for both.
+    pub(super) fn is_one(&self) -> bool {
+        self.you.is_some() && self.you == self.account
+    }
+}
+
 pub(super) fn plane_id(id: Id) -> PlaneId {
     PlaneId(id.to_string())
 }
@@ -210,7 +217,14 @@ impl Shelf {
         let author = item.created_by;
         // By the ID: anybody can take any name. What murmur's account wrote is no
         // exception: the log knows what murmur made, and nobody should write else.
-        let is_own = author.is_some() && author == known.you;
+        // With one account for both, what murmur made is not the Human's own by that: it
+        // can be from an agent in another room.
+        let is_murmurs = || {
+            item.external
+                .as_ref()
+                .is_some_and(|of| of.source == "murmur")
+        };
+        let is_own = author.is_some() && author == known.you && !(known.is_one() && is_murmurs());
         let person = author.and_then(|id| lists.members.iter().find(|one| one.user.id == id));
         let module = self.modules.get(&item.id);
         let module = module.and_then(|id| lists.modules.iter().find(|one| one.id == *id));
