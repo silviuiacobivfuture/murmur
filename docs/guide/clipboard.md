@@ -225,6 +225,9 @@ Do these steps on both machines, because each one has its own keys:
    `murmur paste` on the other one. If one fails, it says why.
 4. Run `murmur doctor`. It checks the keys, the background service and the connection. `murmur fix`
    repairs what it can.
+5. No notification came? Run `murmur logs`. Each copy and paste says there how murmur told you. If
+   your system shows no notification, murmur uses a box of its own. The Inbox of your other machines
+   then says that this machine cannot show notifications.
 
 If the keys fail and the commands work, the problem is only in the keys. If the commands fail too,
 the keys are not the cause.
