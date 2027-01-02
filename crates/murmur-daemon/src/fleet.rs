@@ -25,8 +25,9 @@ use crate::{
     human,
     lines::Lines,
     log::{self, Journal},
-    machine, news, no_answer, own, plane, router, sounds, ssh, start, tasks, versions, vitals,
-    work,
+    machine, news, no_answer, own, plane,
+    profile::Profile,
+    router, sounds, ssh, start, tasks, versions, vitals, work,
 };
 
 /// Starts `murmur update` on this machine, outside the daemon, which it will
@@ -113,6 +114,13 @@ impl Fleet {
 
     pub(crate) fn belongs_to(&self, house: &Arc<House>) {
         let _ = self.house.set(Arc::downgrade(house));
+    }
+
+    /// What this machine kept, and not one of its rooms.
+    pub(crate) fn load(&self, profile: &Profile) {
+        self.news.load(profile);
+        self.control.load(profile);
+        self.starts.load(profile);
     }
 
     /// `None` while everything closes.

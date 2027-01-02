@@ -14,7 +14,7 @@ use crate::{
     text,
     theme::{self, Tone},
     top,
-    views::{dialogs, guide, lead, needs_look, offer, updates, waiting::is_answering},
+    views::{dialogs, guide, lead, needs_look, offer, told, updates, waiting::is_answering},
 };
 
 /// Between two cards.
@@ -114,7 +114,7 @@ fn is_starting(app: &App) -> bool {
 /// Whether a group has something besides its cards.
 fn has_beside(app: &App, section: Section) -> bool {
     match section {
-        Section::Change => offer::is_made(app) || needs_look::has_wishes(app),
+        Section::Change => offer::is_made(app) || told::is_due(app) || needs_look::has_wishes(app),
         Section::Murmur => is_starting(app) || updates::has_part(app) || needs_look::has_any(app),
         _ => false,
     }
@@ -124,6 +124,7 @@ fn has_beside(app: &App, section: Section) -> bool {
 fn beside(app: &mut App, ui: &mut Ui, section: Section) {
     match section {
         Section::Change => {
+            told::show(app, ui);
             offer::show(app, ui);
             needs_look::wishes(app, ui);
         }

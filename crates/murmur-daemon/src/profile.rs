@@ -41,6 +41,8 @@ pub(crate) const TRIAL: &str = "trial.json";
 pub(crate) const LATER: &str = "later.json";
 /// The Human was asked what their other machines may do on this one.
 pub(crate) const OFFERED: &str = "offered.json";
+/// The Human knows that the yes for starts also starts leads, see `start::told`.
+pub(crate) const STARTS_TOLD: &str = "starts_told.json";
 pub(crate) const PHONES: &str = "phones.json";
 /// Whether the web page is on here. Since there are main machines, the log says
 /// where it is (`main_role`), and this is for older versions.

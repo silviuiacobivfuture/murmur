@@ -78,7 +78,8 @@ You can let murmur start Claude on a machine. This is the widest permission in m
 started Claude has your rights on that computer.
 
 - It is off until you allow it, once for each machine. "New agent" offers this when you need it.
-- Each start needs the PIN. The machine that starts the agent checks it. An agent cannot start
+- If a room has no lead, murmur also starts one there by itself. This start does not need the PIN.
+- Each start by you needs the PIN. The machine that starts the agent checks it. An agent cannot start
   another agent.
 - Agents start only in folders that you allowed, or where your agents worked before. Every folder
   is a choice of its own.

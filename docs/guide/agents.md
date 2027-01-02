@@ -208,6 +208,13 @@ murmur agents start --on laptop --folder ~/code/shop --name api
 This permission also lets murmur start a new lead there, if the lead of a room is gone. See
 `murmur docs work`.
 
+Did you give this permission before murmur started leads? Then murmur tells you once after the
+update, on that machine. You find it in the Inbox, under Machines, and when you type `murmur`:
+
+- **Keep:** the permission stays as it is.
+- **Turn off:** no Claude starts on that machine any more, also not from your other machines. To
+  allow it again, run `murmur agents allow-start on`.
+
 murmur shows each step: the window is open, Claude runs, the agent joined. If it stops, murmur
 says why and what to do.
 

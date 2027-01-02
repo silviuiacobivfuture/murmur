@@ -1252,6 +1252,11 @@ is open on each machine. It does not tell the folders, since no proof was given.
 answer yet. The answer is in `offered.json`. A yes to `Permit` or `NotNow` writes it. Any program can say
 `NotNow`, which opens nothing.
 
+`Roles::tells_starts` is true once as well: a yes for starts counts here, and the Human did not read yet
+that it also starts a lead (`start/told.rs`). `starts_told.json` holds that they did. `StartAsk::Keep`, a
+new yes and a no write it, so a new machine never tells it. `Keep` needs the login, because an agent must
+not put this away. Each machine tells it only on its own screens.
+
 **Agents.** A Claude is added from afar only if the machine finds it itself. The title and the folder come
 from there, and not from the request. If not, somebody could name a folder and start agents in it later. If
 an agent changes its room, both rooms must have a yes.

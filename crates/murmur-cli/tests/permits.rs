@@ -7,7 +7,7 @@ mod common;
 use common::*;
 use murmur_proto::{
     Allowed, Area, ArrangeAsk, ControlAsk, ControlReply, Failure, Permit, Permits, Permitted,
-    Reply, Request, Secret, StartFolders,
+    Reply, Request, Secret, StartAsk, StartFolders,
 };
 
 /// The machine, the parts, the folders and the password of each wish.
@@ -238,6 +238,35 @@ async fn murmur_offers_it_once_and_not_now_is_an_answer() {
     let mut world = World::new();
     assert_eq!(world.run(&["status"], offering).await, 0);
     assert!(!world.changes().contains(&not_now));
+}
+
+#[tokio::test]
+async fn that_starts_now_bring_leads_too_is_told_to_the_human_only() {
+    let telling = |request: &Request| match request {
+        Request::Status => {
+            let mut status = status();
+            status.roles.tells_starts = true;
+            Reply::Status(status)
+        }
+        request => answer(request),
+    };
+    for (place, request) in [
+        ("1", Request::Start(StartAsk::Keep)),
+        ("2", Request::AllowStart { allowed: false }),
+    ] {
+        let mut world = World::new();
+        world.env.width = Some(80);
+        world.person(&[place]);
+        assert_eq!(world.run(&[], telling).await, 0, "{}", world.err.text());
+        assert!(world.err.text().contains("has no lead"));
+        assert_eq!(world.changes(), [request]);
+    }
+    // Inside Claude Code, nobody is asked.
+    let mut world = World::new();
+    world.env.inside_claude = true;
+    world.person(&["1"]);
+    assert_eq!(world.run(&[], telling).await, 0);
+    assert!(world.changes().is_empty());
 }
 
 #[tokio::test]

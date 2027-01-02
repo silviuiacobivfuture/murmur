@@ -5,7 +5,8 @@ use murmur_core::{Label, Named, check_name};
 use murmur_proto::Status;
 
 use super::{
-    Outcome, background, create, doctor, login, look, members, network, permits, room, welcome,
+    Outcome, background, create, doctor, leading, login, look, members, network, permits, room,
+    welcome,
 };
 use crate::{
     CliError, Env, args,
@@ -105,6 +106,7 @@ async fn steps(env: &mut Env, args: args::Setup) -> Outcome {
         status = daemon.status().await?;
     }
     if !args.yes.yes {
+        leading::tell_starts(env, &mut daemon, &status).await?;
         permits::offer(env, &mut daemon, &status).await?;
     }
     welcome::show(env, status)

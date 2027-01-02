@@ -375,6 +375,8 @@ impl StartAsk {
             | Self::Show { .. }
             | Self::Stop { .. }
             | Self::Answer { .. } => LOGIN.refused(),
+            // An agent must not put away what only the Human has to read.
+            Self::Keep => LOGIN,
             // It starts nothing.
             Self::Wish { .. } => OPEN.refused(),
             // By programs that murmur started, which know no PIN. All they can get is

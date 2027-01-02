@@ -9,7 +9,7 @@ function machinesView() {
   const reason = own.some((machine) => machine.online) && listNote();
   return [
     header('Machines', `${plural(all.length, 'machine', 'machines')}${away ? `, ${away} offline` : ''}`),
-    column('machines', WIDEST, reason, offerPart(), h('div', { key: 'own', class: 'rows' }, own.map(machineRow)), all.length === 1 && note(ALONE),
+    column('machines', WIDEST, reason, toldPart(), offerPart(), h('div', { key: 'own', class: 'rows' }, own.map(machineRow)), all.length === 1 && note(ALONE),
       others.length > 0 && section('others', 'Of others', null, h('div', { class: 'rows' }, others.map(machineRow))),
       section('versions', 'New versions', null, updateAll(), lookSettings())),
   ];

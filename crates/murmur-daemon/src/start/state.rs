@@ -3,7 +3,7 @@
 use std::{
     collections::{BTreeMap, HashMap},
     path::{Path, PathBuf},
-    sync::Mutex,
+    sync::{Mutex, atomic::AtomicBool},
     time::Duration,
 };
 
@@ -41,6 +41,8 @@ pub(crate) struct State {
     /// Whether the Human allowed that murmur starts Claudes here, for any room. Kept, since
     /// whoever asks for the router holds the lock of its hub.
     pub(crate) for_router: Mutex<bool>,
+    /// See `told`.
+    pub(super) told: AtomicBool,
     pub(super) folders: Mutex<BTreeMap<MachineId, Vec<String>>>,
     pub(super) seen: Mutex<BTreeMap<MachineId, watch::Seen>>,
     /// What follows when the lead of a room is gone.

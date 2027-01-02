@@ -24,6 +24,7 @@ mod rule;
 mod run;
 mod state;
 pub(crate) mod summary;
+mod told;
 mod watch;
 mod wishes;
 

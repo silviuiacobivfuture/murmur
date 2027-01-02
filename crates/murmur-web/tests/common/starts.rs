@@ -227,6 +227,10 @@ pub fn answer(starting: &mut Starting, status: &mut Status, request: &Request) -
             answered
         }
         StartAsk::Wish { .. } => StartReply::Begun { id: "w9".into() },
+        StartAsk::Keep => {
+            status.roles.tells_starts = false;
+            StartReply::Done
+        }
         _ => StartReply::Done,
     })
 }

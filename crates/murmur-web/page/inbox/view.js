@@ -53,7 +53,7 @@ function waitsView(entry, first, isTop) {
 
 // What a group has besides its cards: what can wait, and what leads to another place.
 function besideCards(id) {
-  if (id === 'change') return [state.status.offers_permits && latePart(machinesScript, 'offerPart'), linesPart('wishes', wishLines())];
+  if (id === 'change') return [rolesNow().tells_starts && latePart(machinesScript, 'toldPart'), state.status.offers_permits && latePart(machinesScript, 'offerPart'), linesPart('wishes', wishLines())];
   return id === 'murmur' ? [rolesNow().leading.state === 'starting' && leadCard(rolesNow()), updatesPart(), needsLook()] : [];
 }
 

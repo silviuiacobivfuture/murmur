@@ -342,3 +342,4 @@
 {"request":"route","ask":"tune","tune":{"model":"opus","effort":"high"}}
 {"request":"task","ask":"act","from":"user","act":{"act":"priority","task":"SHOP-12","priority":"urgent"},"sure":false}
 {"request":"task","ask":"plan","from":"user","task":{"known":"SHOP-12"},"plan":{"priority":"high"},"sure":false}
+{"request":"start","ask":"keep"}

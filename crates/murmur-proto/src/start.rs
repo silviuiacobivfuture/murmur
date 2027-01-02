@@ -104,6 +104,9 @@ pub enum StartAsk {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         password: Option<Secret>,
     },
+    /// The Human read that the yes for this machine also starts a lead, and keeps it. See
+    /// `Roles::tells_starts`.
+    Keep,
     /// `StartReply::Begun`. How it goes is in `Facts::starts` of that machine.
     New { machine: Label, agent: NewAgent },
     /// Opens one that is offline, in its old conversation and folder.
@@ -162,9 +165,11 @@ impl StartAsk {
             Self::Again { agent, .. } | Self::Show { agent } | Self::Stop { agent } => {
                 Some(&agent.machine)
             }
-            Self::Desktop { .. } | Self::Opened { .. } | Self::Take { .. } | Self::Ran { .. } => {
-                None
-            }
+            Self::Keep
+            | Self::Desktop { .. }
+            | Self::Opened { .. }
+            | Self::Take { .. }
+            | Self::Ran { .. } => None,
         }
     }
 }
@@ -358,7 +363,9 @@ pub fn start_terms(machine: &str, folders: &StartFolders) -> Vec<String> {
     vec![
         format!("Your other machines and your phone can start Claude on {machine}."),
         place,
-        "A started Claude has your rights on that computer. Each start needs the PIN.".into(),
+        format!("If a room has no lead, murmur starts one on {machine} by itself."),
+        "A started Claude has your rights on that computer. Each start by you needs the PIN."
+            .into(),
         "Claude Code still asks before it uses a tool, as your own settings say.".into(),
         "Each start uses your Claude account.".into(),
         "Other people in the room can only ask you for an agent.".into(),

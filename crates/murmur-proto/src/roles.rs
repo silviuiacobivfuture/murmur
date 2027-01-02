@@ -158,6 +158,10 @@ pub struct Roles {
     #[serde(rename = "home")]
     pub lead_on: Option<Holder>,
     pub leading: Leading,
+    /// The Human allowed starts on this machine before murmur also started leads there by
+    /// itself, and was not told yet. `StartAsk::Keep` or a new yes or no answers.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub tells_starts: bool,
     /// Why the present one leads, if murmur chose it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lead_change: Option<LeadChange>,

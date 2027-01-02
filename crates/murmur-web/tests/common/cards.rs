@@ -115,6 +115,7 @@ pub fn roles(status: &mut Status) {
         standing_in: None,
     };
     status.roles = Roles {
+        tells_starts: false,
         lead_change: None,
         main: Some(holder("station")),
         page_url: Some("http://station.example.ts.net:47801/".into()),
@@ -244,6 +245,7 @@ pub fn answer(request: &Request, status: &mut Status) {
             }
         }
         Request::AllowStart { allowed } => {
+            status.roles.tells_starts = false;
             let own = status.machines.iter_mut().filter(|machine| machine.is_this);
             for roles in own.filter_map(|own| own.facts.as_mut()?.roles.as_mut()) {
                 roles.start_allowed = *allowed;

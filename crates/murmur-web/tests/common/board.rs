@@ -332,6 +332,7 @@ pub fn play(scene: &str, status: &mut Status) -> bool {
         "notice" => notice(status),
         "afar" => {
             status.offers_permits = true;
+            status.roles.tells_starts = true;
             let change = |machine: &MachineInfo| WaitingChange {
                 id: "0a".into(),
                 machine: machine.name.clone(),
