@@ -301,7 +301,7 @@ impl Progress {
         let over = now.duration_since(first).as_secs_f64();
         let moved: u64 = self.moved.iter().map(|(_, bytes)| bytes).sum();
         // The first moment says too little.
-        (over >= 0.5).then(|| (moved as f64 / over) as u64)
+        (over >= 0.5).then_some((moved as f64 / over) as u64)
     }
 
     pub fn whole(&self, now: Instant) -> Whole {

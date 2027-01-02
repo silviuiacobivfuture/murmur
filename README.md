@@ -128,7 +128,7 @@ decides what happens.
 ## Install
 
 murmur works over [Tailscale](https://tailscale.com) or your own Headscale server. If a machine does
-not have Tailscale, setup offers to install it and asks which network to use.
+not have Tailscale, setup offers to install it and asks which network to use. It shows each command first.
 
 On Linux and macOS:
 
@@ -142,16 +142,17 @@ On Windows, in PowerShell:
 irm https://github.com/silviuiacobivfuture/murmur/releases/latest/download/install.ps1 | iex
 ```
 
-Setup starts by itself, explains each step, and creates a room. Answer with the arrow keys and Enter.
+Setup starts by itself and has three steps: this machine is on the net, your room and your password, and
+the first agent answers. Answer with the arrow keys and Enter.
 You choose one password for murmur. It is for all your machines and rooms. Then do the same on your
 other machines. They find each other, ask for the password once, and you choose the rooms.
 
 After the computer starts, murmur asks for the password once in each terminal and window where you do
 something. See [Your password](docs/guide/login.md).
 
-A list, "Set up your room", then leads you to a room that works: your other machines, agents, a lead and
-a worker, and your first message. It is in the Inbox in the window and on the page. In a terminal, run
-`murmur setup` again to continue.
+The window and the page show the same three steps. After the first answer, one list shows what you can
+add: your other machines, more agents, hotkeys, your phone and more. If you stop, run `murmur setup`
+again. It goes on at the same step.
 
 ## The first five minutes
 
@@ -388,7 +389,7 @@ murmur send design@annpc "Which colours should the new button have?" --room clie
 
 | Command | What it does |
 |---|---|
-| `murmur setup` | Sets up this machine: creates a room, or joins one. Later, it shows what is left to do |
+| `murmur setup` | Sets up this machine in three steps, up to the first answer of an agent. Later, it shows what you can add |
 | `murmur join` | Joins a room that another machine created |
 | `murmur room` | Shows all about the room: what is missing, its purpose, roles and projects |
 | `murmur room list` | Shows your rooms. `murmur room new` makes one more |

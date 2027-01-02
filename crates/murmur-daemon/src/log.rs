@@ -28,6 +28,7 @@ mod follow;
 mod life;
 mod open;
 mod read;
+mod setup;
 
 pub(crate) use self::{
     agents::{closed, heard, is_closed, require_open},

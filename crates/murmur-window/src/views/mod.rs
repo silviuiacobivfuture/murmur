@@ -139,16 +139,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             kit::loading(ui, "Connecting to the murmur daemon");
         }
         None => not_connected(app, ui),
-        Some(status) if status.room.is_none() => {
-            kit::empty(
-                ui,
-                icons::LAPTOP,
-                "This machine is not in a room yet",
-                "A room connects your machines and their agents. Create one, or join the one of \
-                 another machine.",
-            );
-            all_rooms::begin(app, ui);
-        }
+        Some(status) if status.room.is_none() => guide::without_room(app, ui),
         Some(_) => match app.view {
             View::Home => home::show(app, ui),
             View::Agents => overview::show(app, ui),

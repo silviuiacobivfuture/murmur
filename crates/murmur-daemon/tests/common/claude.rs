@@ -14,8 +14,8 @@ use murmur_daemon::{Starter, Timing};
 use murmur_proto::{AgentStatus, Leading, Reply, Request, Secret, Start, Status};
 use tokio::time::timeout;
 
-pub use super::pages::role_facts;
 use super::{Machine, PATIENCE, pair};
+pub use super::{asking::turn, pages::role_facts};
 
 pub const PIN: &str = "4071";
 /// The session that the stand-in starts, and its short ID.
@@ -179,18 +179,6 @@ pub fn start_on(name: &str, folder: Option<&Path>) -> Request {
 pub fn offline(session: &str) -> Request {
     Request::AgentOffline {
         claude_session: session.into(),
-    }
-}
-
-pub fn turn(session: &str, working: bool) -> Request {
-    Request::Turn {
-        claude_session: session.into(),
-        working,
-        by_user: false,
-        activity: Some("x".into()),
-        title: None,
-        answer: None,
-        end: None,
     }
 }
 

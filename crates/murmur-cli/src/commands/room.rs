@@ -276,10 +276,17 @@ pub async fn choose_machine(
         return Ok(check_name(Named::Machine, name)?);
     }
     let suggested = suggestion(env, taken).await;
+    if let (Some((name, source)), true) = (&suggested, env.has_plan() || !env.can_ask()) {
+        // Setup does not ask for what it can find out.
+        if env.has_plan() {
+            env.note(&format!("This machine gets the name {name}, {source}."));
+            env.note("`murmur machines rename` changes it.");
+        }
+        return Ok(name.clone());
+    }
+    let default = suggested.as_ref().map(|(name, _)| name);
     if env.can_ask() {
-        let example = suggested
-            .as_ref()
-            .map_or("laptop", |(name, _)| name.as_str());
+        let example = default.map_or("laptop", Label::as_str);
         env.concept(
             "Machine",
             &format!(
@@ -288,20 +295,14 @@ pub async fn choose_machine(
             ),
         );
         if let Some((_, source)) = &suggested {
-            env.note(&match env.draws() {
-                true => format!("The name below is {source}. You can change it, now or later."),
-                false => format!(
-                    "You can change the name later. Press Enter to use the name in brackets, \
-                     {source}."
-                ),
-            });
+            let how = match env.draws() {
+                true => "The name below is",
+                false => "Press Enter to use the name in brackets,",
+            };
+            env.note(&format!("{how} {source}. You can change it later."));
         }
     }
-    let default = suggested.map(|(name, _)| name);
-    if let (Some(name), false) = (&default, env.can_ask()) {
-        return Ok(name.clone());
-    }
-    let start = default.as_ref().map_or("", Label::as_str);
+    let start = default.map_or("", Label::as_str);
     let check = |text: &str| match rule.check(text) {
         Ok(_) => Ok(()),
         Err(error) => Err(Failure::from(&error)),

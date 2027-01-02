@@ -86,7 +86,7 @@ fn edit_buttons(app: &mut App, ui: &mut Ui, icon_only: bool) {
     }
 }
 
-/// Where this machine is in no room yet.
+/// Where this machine is in no room, and its daemon is too old to say what is next.
 pub fn begin(app: &mut App, ui: &mut Ui) {
     let blocked = app.model.blocked();
     ui.vertical_centered(|ui| {

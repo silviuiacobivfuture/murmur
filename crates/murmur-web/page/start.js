@@ -88,12 +88,7 @@ function currentView() {
       ? awayNotice() || failedView('Not connected', state.turnedOff ? TURNED_OFF : state.offline, retryNow)
       : waitFor('Connecting to the murmur daemon');
   }
-  if (!state.status.room) {
-    return empty('LAPTOP', 'This machine is not in a room yet',
-      'A room connects your machines and their agents. Create one, or join the one of another machine.',
-      line(button('Create a room', () => withScript(lazy, ({ roomEdit }) => openOverlay(roomEdit('create'))), { look: 'primary', blocked: whyNotManage() }), button('Join a room', () => withScript(lazy, ({ roomEdit }) => openOverlay(roomEdit('join'))), { blocked: whyNotManage() })),
-      acceptButton());
-  }
+  if (!state.status.room) return lateView(lazy, 'setupView');
   return VIEWS_DRAWN[state.view]();
 }
 

@@ -41,6 +41,11 @@ impl Client {
         self.program.clone().unwrap_or_else(find)
     }
 
+    /// The same as text, for a command that a person reads.
+    pub fn program_name(&self) -> String {
+        self.program().to_string_lossy().into_owned()
+    }
+
     pub(crate) fn command(&self, args: &[&str]) -> Command {
         let mut command = match &self.through {
             Some(helper) => {

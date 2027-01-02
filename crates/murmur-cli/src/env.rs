@@ -16,6 +16,7 @@ use crate::{
     CliError,
     ask::{Ask, ControllingTerminal, Terminal},
     check::{Host, Hotkeys},
+    commands::Program,
     json,
     look::{Look, Tone},
     service::{Service, System, Tools},
@@ -92,12 +93,16 @@ pub struct Env {
     /// Whether this is a graphical session of that kind.
     pub x11: bool,
     pub wayland: bool,
+    /// What only the program itself can do at the end of setup.
+    pub program: Option<Program>,
     /// Setup goes on after this command, which then says what to do next.
     pub more_follows: bool,
     /// The room that this command led to, for what follows.
     pub entered: Option<murmur_proto::Status>,
     /// How long to wait for the daemon after starting it.
     pub start_timeout: Duration,
+    /// How long setup waits until a person has brought this machine on its net.
+    pub net_patience: Duration,
     /// Where a longer conversation is, such as setup.
     pub talk: Talk,
 }
@@ -144,7 +149,7 @@ impl Env {
             system: Box::new(Tools),
             service: Service::current(),
             tailnet: murmur_tailnet::Client::default(),
-            tailscale: tailscale_program(),
+            tailscale: murmur_tailnet::Client::default().program_name(),
             claude: "claude".into(),
             editor: crate::editor::program(),
             has_plugin: true,
@@ -155,9 +160,12 @@ impl Env {
             host: host(),
             x11: set("DISPLAY") && !set("WAYLAND_DISPLAY"),
             wayland: set("WAYLAND_DISPLAY"),
+            program: None,
             more_follows: false,
             entered: None,
             start_timeout: Duration::from_secs(10),
+            // Somebody may have to ask an administrator meanwhile.
+            net_patience: Duration::from_secs(10 * 60),
             talk: Talk::default(),
         }
     }
@@ -360,12 +368,6 @@ fn many_colours() -> bool {
             .any(|name| term.contains(name))
         || !var("COLORTERM").is_empty()
         || var("TERM_PROGRAM") == "Apple_Terminal"
-}
-
-/// Where the client is now, which changes when setup installs it.
-pub fn tailscale_program() -> String {
-    let program = murmur_tailnet::Client::default().program();
-    program.to_string_lossy().into_owned()
 }
 
 #[cfg(test)]

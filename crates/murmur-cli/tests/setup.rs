@@ -45,13 +45,11 @@ fn enrolling(
 #[tokio::test]
 async fn a_first_machine_creates_a_room() {
     let mut world = World::new();
-    // The network, a new room, its name, the machine's name.
+    // A new room, its name, and the password twice. No PIN.
     world.person(&[
-        "",
         "3",
-        "",
         "Bad Name",
-        "tower",
+        "",
         "correct horse",
         "correct horse",
         "n",
@@ -63,7 +61,7 @@ async fn a_first_machine_creates_a_room() {
         world.changes(),
         [Request::CreateRoom {
             room: label("home"),
-            machine: label("tower"),
+            machine: label("hazel"),
             password: Some(Secret("correct horse".into())),
             another: false,
             pin: FirstPin::None,
@@ -71,21 +69,30 @@ async fn a_first_machine_creates_a_room() {
     );
     let shown = world.out.text() + &world.err.text();
     assert!(
-        shown.contains("docs@hazel")
+        shown.contains("gets the name hazel")
             && shown.contains("Recommended: no")
             && shown.contains("name.character")
     );
     assert!(shown.contains("in room home") && shown.contains("/murmur"));
     assert!(!shown.contains("correct horse"), "the password was shown");
     let prompts = world.prompts.lock().unwrap().join("|");
-    assert!(prompts.contains("Machine name [hazel]"), "{prompts}");
+    // What murmur can find out, it does not ask.
+    for asked in ["Machine name", "network"] {
+        assert!(!prompts.contains(asked), "{prompts}");
+    }
+    for (place, title) in murmur_proto::Step::FIRST.iter().enumerate() {
+        let heading = format!("Step {} of 3  {}", place + 1, title.title());
+        assert!(shown.contains(&heading), "{heading}: {shown}");
+    }
+    assert!(!shown.contains("of 4") && !shown.contains("of 5"));
+    assert_eq!(world.met(), ["on_net", "runs_already", "in_room"]);
 }
 
 /// The first machine serves the page by itself, which the Human should know.
 #[tokio::test]
 async fn a_failed_search_does_not_lead_into_a_second_room() {
     let mut world = World::new();
-    world.person(&["", "4"]);
+    world.person(&["4"]);
     let mut others = enrolling(vec![], vec![]);
     let reply = move |request: &Request| match request {
         Request::FindRooms => refuse("tailnet.unreadable"),
@@ -102,7 +109,7 @@ async fn a_failed_search_does_not_lead_into_a_second_room() {
 #[tokio::test]
 async fn without_a_room_nothing_is_created_unless_it_is_chosen() {
     let mut world = World::new();
-    world.person(&["", "", "1", "4"]);
+    world.person(&["", "1", "4"]);
     let code = world.run(&["setup"], enrolling(vec![], vec![])).await;
     assert_eq!(code, 4, "{}", world.err.text());
     assert!(world.changes().is_empty());
@@ -122,7 +129,7 @@ async fn without_a_room_nothing_is_created_unless_it_is_chosen() {
 async fn a_room_that_is_not_found_can_be_joined_by_address() {
     let mut world = World::new();
     world.env.port = 47_800;
-    world.person(&["", "2", "somewhere", "100.64.0.7", "", "right one", "n"]);
+    world.person(&["2", "somewhere", "100.64.0.7", "right one", "n"]);
     let code = world.run(&["setup"], enrolling(vec![], vec![])).await;
     assert_eq!(code, 0, "{}", world.err.text());
     assert!(world.err.text().contains("no machine of yours"));
@@ -133,7 +140,7 @@ async fn a_room_that_is_not_found_can_be_joined_by_address() {
 #[tokio::test]
 async fn a_second_machine_joins_and_can_retype_the_password() {
     let mut world = World::new();
-    world.person(&["", "9", "1", "", "wrong", "right one", "n"]);
+    world.person(&["9", "1", "wrong", "right one", "n"]);
     let rooms = vec![found(1, "home", "laptop", 1), found(1, "home", "tower", 2)];
     let reply = enrolling(rooms, vec!["pair.rejected"]);
     assert_eq!(
@@ -199,9 +206,10 @@ async fn rooms_with_the_same_name_are_never_confused() {
 #[tokio::test]
 async fn interrupting_changes_nothing_and_rerunning_is_safe() {
     let mut world = World::new();
-    world.person(&["", "3", "home", "", "^C"]);
+    world.person(&["3", "home", "^C"]);
     assert_eq!(world.run(&["setup"], enrolling(vec![], vec![])).await, 130);
     assert_eq!(world.changes(), []);
+    assert_eq!(world.met(), ["on_net", "runs_already", "stopped"]);
 
     let mut world = World::new();
     assert_eq!(world.run(&["setup"], daemon(status(), vec![])).await, 0);
@@ -269,17 +277,7 @@ async fn start(world: &mut World, reply: impl FnMut(&Request) -> Reply + Send + 
 #[tokio::test]
 async fn setup_starts_the_daemon_after_asking() {
     let mut world = World::new();
-    world.person(&[
-        "",
-        "y",
-        "3",
-        "",
-        "",
-        "long password",
-        "long password",
-        "n",
-        "n",
-    ]);
+    world.person(&["y", "3", "", "long password", "long password", "n", "n"]);
     let code = start(&mut world, enrolling(vec![], vec![])).await;
     assert_eq!(code, 0, "{}", world.err.text());
     assert_eq!(world.changes().len(), 1);
@@ -290,12 +288,12 @@ async fn setup_starts_the_daemon_after_asking() {
 #[tokio::test]
 async fn setup_of_a_stopped_murmur_only_starts_it() {
     let mut world = World::new();
-    world.person(&["", "y"]);
+    world.person(&["y"]);
     let code = start(&mut world, daemon(status(), vec![])).await;
     let shown = world.err.text();
     assert_eq!(code, 0, "{shown}");
     assert!(world.changes().is_empty());
-    assert!(shown.contains("Step 4 of 4"), "{shown}");
+    assert!(shown.contains("Step 3 of 3"), "{shown}");
     assert!(shown.contains("This machine is desk in the room home."));
 }
 

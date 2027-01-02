@@ -78,6 +78,7 @@ pub(crate) struct House {
     pub(crate) trying: AsyncMutex<()>,
     pub(crate) find_claude: Option<FindClaude>,
     pub(crate) find_tools: Option<guide::FindTools>,
+    pub(crate) found: Mutex<guide::Around>,
     /// `None` where nobody can look for a new version.
     pub(crate) news: Option<Checker>,
     pub(crate) page_state: page::State,
@@ -124,6 +125,7 @@ impl House {
             trying: AsyncMutex::default(),
             find_claude: config.find_claude.clone(),
             find_tools: config.find_tools.clone(),
+            found: Mutex::default(),
             news: config.news.clone(),
             page_state: page::State::default(),
             page: web::Kept::default(),
@@ -160,6 +162,7 @@ impl House {
         house.spawn(tasks::run(house.clone()));
         house.spawn(news::run(house.clone()));
         house.spawn(guide::run(house.clone()));
+        house.spawn(guide::watch(house.clone()));
         house.spawn(plane::run(house.clone()));
         house.spawn(contexts::spread::run(house.clone()));
         house.spawn(control::run_trial(house.clone()));

@@ -1,12 +1,18 @@
-//! A made-up Tailscale client that can be logged in to networks, and `sudo`.
+//! A made-up Tailscale client that can be signed in to networks, and `sudo`. What a person
+//! does to it happens while murmur waits.
 
-use std::{fs, io, path::Path};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 use murmur_cli::Ran;
 
 use super::{CONNECTED, World, healthy, ran, script};
 
 /// How the client begins.
+#[derive(Clone, Copy)]
 pub enum Start {
     Missing,
     /// Its state, such as "NeedsLogin", or "down" if its service is off.
@@ -25,9 +31,13 @@ case "$*" in
     esac ;;
   "debug prefs") echo "{\"ControlURL\":\"$(cat server)\"}" ;;
   "switch --list --json") echo '[{"id":"0ld1","selected":true},{"id":"c3d4"}]' ;;
-  "switch "*) echo Running > state; echo Success. ;;
+  "switch "*) cp before server; echo Running > state; echo Success. ;;
   up) echo Running > state ;;
-  login*) echo empty > state; . ./login ;;
+  login*)
+    cp server before
+    for part; do case $part in --login-server=*) echo "${part#*=}" > server ;; esac; done
+    echo empty > state
+    . ./login ;;
 esac"#;
 
 /// Prints an address, and is let in.
@@ -85,12 +95,28 @@ impl World {
         calls.map(str::to_owned).collect()
     }
 
+    /// What a person does a moment later, in another window.
+    pub fn meanwhile(&self, act: impl FnOnce(PathBuf) + Send + 'static) {
+        let folder = self.folder.path().to_owned();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(300));
+            act(folder);
+        });
+    }
+
     pub fn log(&self) -> String {
         self.commands.lock().unwrap().join("\n")
     }
 
     pub fn shown(&self) -> String {
         self.out.text() + &self.err.text()
+    }
+
+    /// The states that setup left for the log.
+    pub fn met(&self) -> Vec<String> {
+        let text = fs::read_to_string(self.env.data.join(murmur_proto::SETUP_LOG));
+        let text = text.unwrap_or_default();
+        text.lines().map(str::to_owned).collect()
     }
 }
 

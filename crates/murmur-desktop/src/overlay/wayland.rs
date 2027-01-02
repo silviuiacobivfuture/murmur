@@ -67,8 +67,10 @@ struct State {
     under: Option<WlSurface>,
     at: (f32, f32),
     /// Surface and place of each thing that happened. `None`: the pointer came or went.
-    happened: Vec<(Option<WlSurface>, Option<(f32, f32)>)>,
+    happened: Vec<Happened>,
 }
+
+type Happened = (Option<WlSurface>, Option<(f32, f32)>);
 
 pub(super) struct Wayland {
     queue: EventQueue<State>,

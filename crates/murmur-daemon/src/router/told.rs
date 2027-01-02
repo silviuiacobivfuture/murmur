@@ -173,7 +173,7 @@ fn present(hub: &Hub, engine: &Engine) -> Option<(Address, AgentStatus)> {
     };
     let agent = agents.into_iter().find(|agent| agent.name == lead.agent)?;
     let is_there = agent.status != AgentStatus::Offline;
-    Some((engine.lead()?, agent.status)).filter(|_| is_there)
+    is_there.then_some((engine.lead()?, agent.status))
 }
 
 fn why(engine: &Engine, agent: &Address) -> String {

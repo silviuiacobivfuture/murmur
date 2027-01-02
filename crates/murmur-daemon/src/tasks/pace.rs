@@ -67,8 +67,9 @@ fn wanted(
     let engine = &active.engine;
     let (id, key) = named(engine, project)?;
     let tasks = super::all(hub, active);
-    let held = all(active, &tasks).into_iter();
-    let held = held.filter(|one| one.project == key).next_back();
+    let held = all(active, &tasks)
+        .into_iter()
+        .rfind(|one| one.project == key);
     let mut pace = held.ok_or_else(|| {
         Refused::Pace(format!(
             "murmur checks nothing in {key}, so agents write and test there as they like"

@@ -1,11 +1,12 @@
-//! What `murmur setup` offers after the room works: the Claude Code plugin
-//! and the hotkeys. Both can be done later with their own commands.
+//! What only this program does in `murmur setup`: the plugin for Claude Code, before the
+//! first agent, and the hotkeys from the list at the end. Both have their own commands.
 
 use std::io::IsTerminal;
 
-use murmur_cli::{CliError, Env, Extras, Offer, Tone, last_page};
+use murmur_cli::{CliError, Env, Extras, Offer, Program, Tone};
 use murmur_desktop::hotkeys::{Action, Place};
-use murmur_proto::{Failure, Status};
+use murmur_proto::Failure;
+use tokio::task::block_in_place;
 
 use crate::{hotkeys, install_plugin, settings::Settings};
 
@@ -20,58 +21,56 @@ pub fn wanted(arguments: &[String]) -> bool {
         && std::io::stderr().is_terminal()
 }
 
-/// Whether the Human wants to go on.
-pub fn offer(env: &mut Env, status: &Status) -> bool {
+/// What the command line cannot do itself. See `murmur_cli::Env::program`.
+/// Both look at files and ask the desktop, which takes a moment.
+pub const PROGRAM: Program = Program {
+    extras: || block_in_place(extras),
+    hotkeys: |env| block_in_place(|| hotkeys(env)),
+};
+
+/// The last step: an agent needs the plugin. Whether the Human wants to go on.
+pub fn offer(env: &mut Env) -> bool {
     if env.has_plan() {
         env.step();
     }
-    let is_stopped = offers(env).is_err();
-    if is_stopped {
-        env.note(
-            "\nStopped. Your room is ready. The rest can follow at any time: `murmur plugin \
-             install` and `murmur hotkeys install`.",
-        );
+    // Without Claude Code, the list says so, and what to do.
+    let has_claude = murmur_agent::find_claude().is_some();
+    if !env.can_ask() || !has_claude || murmur_agent::is_plugin_installed() {
+        return true;
     }
-    let has_keys = hotkeys::are_installed();
-    let extras = Extras {
-        plugin: murmur_agent::is_plugin_installed(),
-        hotkey: has_keys.then(|| Settings::load().hotkeys.get(Action::Window).to_string()),
-    };
-    let page = last_page(&env.err_look(), status, &extras);
-    env.note(&format!("\n{page}"));
+    let is_stopped = offer_plugin(env).is_err();
+    if is_stopped {
+        env.note("\nStopped. Your room is ready. `murmur setup` goes on from here at any time.");
+    }
     !is_stopped
 }
 
+fn extras() -> Extras {
+    let has_keys = hotkeys::are_installed();
+    Extras {
+        plugin: murmur_agent::is_plugin_installed(),
+        hotkey: has_keys.then(|| Settings::load().hotkeys.get(Action::Window).to_string()),
+    }
+}
+
 /// Fails only if the Human stopped.
-fn offers(env: &mut Env) -> Result<(), CliError> {
-    if murmur_agent::is_plugin_installed() {
-        env.finished("Claude Code knows /murmur already.");
-    } else {
-        offer_plugin(env)?;
-    }
+fn hotkeys(env: &mut Env) -> Result<(), CliError> {
     if hotkeys::place() == Place::Nowhere {
+        env.note("This machine has no desktop, so there are no hotkeys.");
         return Ok(());
     }
-    if hotkeys::are_installed() {
-        env.finished("The hotkeys are set up already.");
-        return Ok(());
-    }
-    const ABOUT: &str = "Hotkeys share and paste between your machines from any program, and open \
-                         murmur's window. murmur sets them up in the way of your desktop, next to \
-                         your own ones.";
-    match env.has_plan() {
-        true => env.note(&format!("\n{ABOUT}")),
-        false => env.part("Hotkeys", ABOUT),
-    }
+    env.part(
+        "Hotkeys",
+        "Hotkeys share and paste between your machines from any program, and open murmur's \
+         window. murmur sets them up in the way of your desktop, next to your own ones.",
+    );
     env.weigh(
         &["Copy on one machine and paste on another without a terminal."],
         &["Four key combinations are taken. You see them, and can change them, first."],
         "yes. `murmur hotkeys remove` takes them out again.",
     );
-    if env.agree("Set up hotkeys?", true, "a terminal")? {
-        choose_hotkeys(env)?;
-    }
-    Ok(())
+    // It shows the keys, and asks before it takes them.
+    choose_hotkeys(env)
 }
 
 fn offer_plugin(env: &mut Env) -> Result<(), CliError> {
@@ -166,9 +165,7 @@ fn choose_hotkeys(env: &mut Env) -> Result<(), CliError> {
 
 fn later(env: &mut Env, failure: &Failure, command: &str) {
     env.warn(failure);
-    env.note(&format!(
-        "The rest of setup is done. Try this part again with `{command}`."
-    ));
+    env.note(&format!("Try this part again with `{command}`."));
 }
 
 #[cfg(test)]

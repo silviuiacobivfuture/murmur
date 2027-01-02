@@ -50,6 +50,7 @@ mod send;
 mod service;
 pub(crate) mod settings;
 mod setup;
+mod setup_log;
 mod sounds;
 mod ssh;
 mod starting;
@@ -86,7 +87,8 @@ pub use guide::lead as lead_on;
 pub use machines::update as update_machines;
 pub use status::begin;
 pub use versions::answer as answer_update;
-pub use welcome::{Extras, join_command, last_page};
+use welcome::join_command;
+pub use welcome::{Extras, Program};
 
 const NO_ROOM: &str = "This machine is not in a room yet. Run `murmur setup` to create \
                           or join one.";

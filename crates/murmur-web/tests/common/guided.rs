@@ -4,11 +4,15 @@
 use murmur_core::{Label, MachineId, Policy, PolicySource, Resolved};
 use murmur_proto::{
     AgentInfo, AgentStatus, ClaudeThere, Facts, GuideFacts, Lack, MachineInfo, RoomInfo,
-    RoomSettings, Status, Step, Tools, Work, WorkRole,
+    RoomSettings, SetupState, Status, Step, Tools, Work, WorkRole,
 };
 
 /// Each has one more than the one before.
 pub const STAGES: [&str; 5] = ["empty", "machines", "agents", "talk", "works"];
+
+/// A machine that is in no room: the first one of the Human, one of several, and one that
+/// is on no net.
+pub const WITHOUT_ROOM: [&str; 3] = ["first", "another", "no net"];
 
 fn label(text: &str) -> Label {
     text.parse().unwrap()
@@ -49,8 +53,35 @@ fn machine(id: u8, name: &str, claude: ClaudeThere, agents: &[&str]) -> MachineI
     }
 }
 
-/// Puts the room at one of `STAGES`.
+fn without_room(stage: &str, status: &mut Status) {
+    let net = match stage {
+        "no net" => SetupState::SignedOut,
+        _ => SetupState::OnNet,
+    };
+    *status = Status {
+        version: "0.6.0".into(),
+        web: status.web.take(),
+        phones: std::mem::take(&mut status.phones),
+        guide: Some(GuideFacts {
+            net: Some(net),
+            net_name: (stage != "no net").then(|| "ann.example".into()),
+            elsewhere: (stage == "another")
+                .then(|| label("laptop"))
+                .into_iter()
+                .collect(),
+            looked: stage != "no net",
+            ..GuideFacts::default()
+        }),
+        ..Status::default()
+    };
+}
+
+/// Puts the room at one of `STAGES`, or the machine at one of `WITHOUT_ROOM`.
 pub fn play(stage: &str, status: &mut Status) -> bool {
+    if WITHOUT_ROOM.contains(&stage) {
+        without_room(stage, status);
+        return true;
+    }
     let Some(at) = STAGES.iter().position(|one| *one == stage) else {
         return false;
     };
@@ -114,6 +145,8 @@ pub fn play(stage: &str, status: &mut Status) -> bool {
             talked: at > 3,
             hidden: false,
             skipped: Vec::<Step>::new(),
+            net: Some(SetupState::OnNet),
+            ..GuideFacts::default()
         }),
         ..Status::default()
     };

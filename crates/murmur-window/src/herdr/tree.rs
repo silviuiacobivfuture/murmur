@@ -74,6 +74,8 @@ pub struct Split {
     pub kids: Box<[Node; 2]>,
 }
 
+// There are a few panes at most, so the size does not matter.
+#[expect(clippy::large_enum_variant)]
 #[derive(Clone, Debug, PartialEq)]
 pub enum Node {
     Pane(Pane),

@@ -70,8 +70,8 @@ the bottom: Inbox, Chats, Tasks and Agents. "More" beside them opens the other f
 | **Clipboard** | What you copied. "Transfers" shows files that move now |
 | **Settings** | How this window or page, this machine and new rooms work, in six tabs. See below |
 
-- **Set up your room** is at the top of the Inbox until your room works. It shows what is done, what
-  is next, and one button for it. "Hide" removes it. "Open the list" in Settings shows it again.
+- **Set up your room** is at the top of the Inbox until an agent answered. A machine in no room shows it
+  too. It has three steps, and shows what is done, what is next, and one button for it. "Hide" removes it. "Open the list" in Settings shows it again.
 - **One line for what waits.** In all other views, one line at the top shows what is most urgent.
   "Answer" opens it. "2 more in the Inbox" says how many others wait, and opens the Inbox. On a phone,
   the number on the tab Inbox says that.

@@ -1,5 +1,5 @@
-// The list of what a new room still needs: every word of it comes from the server, and
-// each button leads to what is there for it anyway. `guide.rs` keeps `guide.json` true.
+// The three steps to the first answer, and what can be added later: every word of them
+// comes from the server, and each button leads to what is there for it anyway. `guide.rs` keeps `guide.json` true.
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -62,7 +62,7 @@ const run = (code) => vm.runInContext(code, context);
 run(listed('src/assets.rs'));
 // From here on, only what is on every screen is there.
 context.document.getElementById = (name) => (['overlay', 'menu', 'said'].includes(name) ? new Node() : null);
-for (const file of ['inbox', 'more', 'inside', 'machines', 'chat', 'extra', 'settings', 'share']) run(`(() => { ${listed(`src/${file}.rs`)} })()`);
+for (const file of ['inbox', 'more', 'inside', 'machines', 'agents', 'own', 'sheets', 'chat', 'extra', 'settings', 'share']) run(`(() => { ${listed(`src/${file}.rs`)} })()`);
 const settled = () => new Promise((ok) => { setTimeout(ok, 40); });
 const drawn = async () => {
   run("h('div', null, currentView())");
@@ -88,23 +88,45 @@ const press = async (node, name) => {
 };
 const guided = () => asked.filter(([name]) => name === 'asks/arrange').map(([, sent]) => sent);
 
+// In no room, there are the same three steps as in the terminal and the window.
+const inRoom = { room: status.room, rooms: status.rooms, machines: status.machines };
+Object.assign(status, { room: null, rooms: [], machines: [] });
+for (const name of ['first', 'another', 'no net']) {
+  const shown = (await at(name)).text;
+  assert.equal(GUIDES[name].steps.length, 3);
+  for (const { title, mark, why, state, lines, action, other } of GUIDES[name].steps) {
+    const now = mark === 'now' ? [why, state, action, other, ...lines.flatMap((line) => [line.text, line.copy])] : [];
+    for (const text of [title, ...now]) if (text) assert.ok(shown.includes(text), `${name}: ${text} in ${shown}`);
+  }
+  assert.ok(shown.includes('Accept an invitation'));
+}
+await press(await at('another'), 'Log in there');
+assert.equal(run('state.overlay.what'), 'find');
+await press(await at('first'), 'Create a room');
+assert.equal(run('state.overlay && state.overlay.kind'), 'room');
+// One that does not know the steps still offers a room.
+assert.ok((await at(null)).text.includes('Create a room'));
+Object.assign(status, inRoom);
+
 // The Inbox has the list, and only what is next has its controls.
 let node = await at('empty');
-assert.ok(node.text.includes('Set up your room') && node.text.includes('1 of 6 done'), node.text);
+assert.ok(node.text.includes('Set up your room') && node.text.includes('2 of 3 done'), node.text);
 for (const gone of ['Nothing waits for you', 'is not ready', 'No agent has joined yet']) assert.ok(!node.text.includes(gone), gone);
 const [next] = GUIDES.empty.steps.filter(({ mark }) => mark === 'now');
-assert.equal(next.step, 'machines');
+assert.equal(next.step, 'talk');
 for (const line of next.lines) assert.ok(node.text.includes(line.text) && (!line.copy || node.text.includes(line.copy)), line.text);
 assert.ok(!node.text.includes(GUIDES.empty.steps.find(({ step }) => step === 'roles').why));
-
-// What was skipped before stays skipped.
-await press(node, `Skip: ${next.title}`);
-assert.deepEqual(guided().pop(), { ask: 'set_guide', hidden: false, skipped: ['machines'] });
 await press(node, 'Hide');
 assert.deepEqual(guided().pop(), { ask: 'set_guide', hidden: true, skipped: [] });
 
+// What was skipped before stays skipped.
+const { title: machinesTitle } = GUIDES.empty.steps.find(({ step }) => step === 'machines');
+await press(await at('empty', 'Guide'), `Skip: ${machinesTitle}`);
+assert.deepEqual(guided().pop(), { ask: 'set_guide', hidden: false, skipped: ['machines'] });
+
 // Every word of every step is in the whole list.
 for (const [name, { steps }] of Object.entries(GUIDES)) {
+  if (steps.length === 3) continue;
   node = await at(name, 'Guide');
   for (const { title, why, state, lines, mark, action } of steps) {
     for (const text of [title, state, mark !== 'done' && why, action, ...lines.flatMap((line) => [line.text, line.copy])]) if (text) assert.ok(node.text.includes(text), `${name}: ${text}`);
@@ -112,8 +134,10 @@ for (const [name, { steps }] of Object.entries(GUIDES)) {
 }
 
 // The buttons.
-await press(await at('machines'), 'Add agents');
+await press(await at('machines'), 'Add an open Claude');
 assert.equal(run('state.overlay && state.overlay.kind'), 'members');
+await press(await at('machines'), 'Start my first agent');
+assert.equal(run('state.overlay && state.overlay.kind'), 'new-agent');
 await press(await at('empty', 'Guide'), 'Set a PIN');
 assert.equal(run('state.overlay.purpose'), 'set');
 await press(await at('machines', 'Guide'), 'Use Auto');
