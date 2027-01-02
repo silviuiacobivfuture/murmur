@@ -1146,8 +1146,8 @@ way for this, and not one for each setting: `Request::Control`, `Area::Control`,
 | Kind | What | What the Human shows | If the machine is away |
 |---|---|---|---|
 | Reads | Settings, storage, nets, checks | The PIN at the asking machine | Refused |
-| CanWait | Notifications, cursor badge, limits, router, version check, fast sending, move an agent | The PIN | Waits |
-| Now | Hotkeys, terminal, page on, defaults, new room, new name of a room, find and add Claudes, invitation, key of Plane | The PIN | Refused |
+| CanWait | Notifications, boxes and card on the screen, cursor badge, limits, router, version check, fast sending, move an agent | The PIN | Waits |
+| Now | Hotkeys, a sample on the screen, terminal, page on, defaults, new room, new name of a room, find and add Claudes, invitation, key of Plane | The PIN | Refused |
 | Cuts | Leave, page off, restart, repair, version before | The PIN, after a warning | Refused |
 | Tries | Another network | The PIN, after a warning | Refused |
 
@@ -1339,6 +1339,9 @@ receipt and resumable. Messages have priority over bulk data.
 The machine that gets a file can stop it and fetch it again (`Request::Transfers`). It then goes
 on where it stopped. A file that the Human stopped does not come by itself any more. The sender can
 stop its side, but only the receiver can try again.
+
+Files of one clip or message are one set. `Transfer.set` says how many files and bytes belong to it and
+what came before this file, so a window, the page and the card show the same progress.
 
 ## Storage limits
 
@@ -2029,10 +2032,33 @@ agent message is sent, arrives, fails or needs approval.
   `all`. It is hidden while a window is fullscreen or notifications are paused.
 - It uses no CPU when idle: no window exists and the pointer is not polled.
 
+## Boxes and the progress card
+
+`murmur desktop` also draws cards at a chosen place of the screen: murmur's own notification boxes, if
+the Human chose them, and the progress of files (`murmur-desktop/src/overlay/`). The settings are
+`ScreenSettings` in `settings.json`, changed with `LocalAsk::Screen`. `LocalAsk::TryScreen` shows a
+sample.
+
+| Where | How |
+|---|---|
+| X11 | Windows that the window manager does not manage, with an input shape as large as the cards |
+| Wayland with layer shell | A surface in the layer `Top` without keyboard |
+| Windows, macOS | A second process, `murmur cards`, which the desktop part starts and which ends with its stdin |
+| GNOME on Wayland | No layer shell. One notification of the system changes with the progress |
+
+- No card takes the keyboard. On Windows and macOS a click gives the focus back at once.
+- All surfaces belong to a process or a connection that ends with murmur, so none stays behind.
+- On X11, boxes go to the system notifications while a locker or another window fills the screen.
+  Elsewhere the desktop keeps the cards below the locked screen, and murmur does not know that it is
+  locked. On Wayland they are also below a fullscreen window.
+- A press in the first half second is ignored, since a box can appear under a pointer that moves.
+- Cards appear after 0.7 seconds of a transfer. A failure with its `why` appears at once and stays.
+- Only the desktop part draws. Other processes of murmur give it their words over its socket.
+
 ## Notifications
 
 Every event goes to the best channel that works, in this order: cursor badge,
-system notification, status bar item, then the next CLI command's output. A
+murmur's own box if the Human chose it, system notification, status bar item, then the next CLI command's output. A
 channel that fails is skipped and reported by `murmur doctor`. Approval requests
 always also use a system notification, and stay listed until answered. On Linux
 that notification closes after 15 seconds.
@@ -2187,6 +2213,7 @@ shares it with X11 programs instead, which murmur then is.
 | Hotkeys | yes | yes, see below | yes | yes |
 | Window | yes | yes | yes | yes |
 | Cursor badge | yes | no | no | no |
+| Own boxes, progress card | yes | with X11 or layer shell | yes | yes |
 
 Default hotkeys: `Ctrl+Alt+Shift` with `C` (share the clipboard), `+` (add files to it),
 `V` (paste what was copied last) and `M` (open or hide the window). Setup suggests the

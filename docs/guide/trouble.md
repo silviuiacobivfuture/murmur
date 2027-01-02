@@ -204,7 +204,10 @@ can set a new PIN. In the room of another person, only that person can do this.
 ## I see no notifications
 
 1. Run `murmur config`. If notifications are off, run `murmur config set notifications simple`.
-2. Run `murmur doctor`.
+2. Run `murmur notifications test`. It shows a sample of the boxes and of the progress card.
+3. If the sample does not come, the command says why. `murmur notifications style system` uses the
+   notifications of your desktop.
+4. Run `murmur doctor`.
 
 Requests always wait in `murmur approvals` too.
 

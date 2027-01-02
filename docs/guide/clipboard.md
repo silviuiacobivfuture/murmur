@@ -109,6 +109,8 @@ murmur sets up two sets of keys:
 | Ctrl+Alt+Shift with C, V, M, + | Always, but not during a stream: Moonlight takes them |
 | Super+Alt+Shift with C, V, M, + | During a stream, and at any other time |
 
+Both sets work at the same time. Setup and the settings say so too, if this machine has both.
+
 To use the keys on the computer that you stream:
 
 1. Open the settings of Moonlight, on the computer in front of you.

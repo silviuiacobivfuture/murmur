@@ -199,6 +199,9 @@ murmur config set update-check off
 murmur config set fast-sending on
 ```
 
+The look and the place of the notifications, and the card with the progress of files, have their own
+commands: `murmur notifications style`, `place`, `progress` and `test`.
+
 `murmur docs screens` tells you more about notifications.
 
 ### Faster sending (experimental)

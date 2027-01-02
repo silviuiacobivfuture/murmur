@@ -493,15 +493,17 @@ The settings have six tabs:
 
 | Tab | What is in it |
 |---|---|
-| **General** | The list of the first steps, this window, and the version |
-| **Notifications** | Pop-ups, what murmur tells you, sounds and quiet hours |
+| **General** | The list of the first steps, and how this window or page looks |
+| **Notifications** | What murmur tells you, pop-ups, their look and place, the progress of files, sounds and quiet hours |
 | **Access** | Your password, your machines, and the web page for a phone |
 | **Agents** | The text for all agents, messages without an address, and defaults for new rooms |
 | **Tasks** | How much murmur checks, and Plane |
-| **Advanced** | Faster sending |
+| **This machine** | Hotkeys, the version, and faster sending |
 
 **To find a setting,** type a word in "Find a setting", for example `volume`. Press Enter to open the
 first one in the list.
+
+Each part has one line that says what it is for, and if it counts on one machine or on all of them.
 
 What belongs to one room is on the page of the room. What belongs to one machine is on the page of
 the machine.
@@ -539,6 +541,68 @@ makes no pop-up, but you still see it in murmur. Some types make only a sound.
 
 murmur also makes a sound, on the machine that you used last. Each type has its own sound. See
 `murmur docs sounds`.
+
+### Boxes of your desktop, or of murmur
+
+Your desktop shows the notifications, in its own look. You can choose the boxes of murmur instead:
+
+```
+murmur notifications style murmur
+murmur notifications style system
+```
+
+The types, the buttons and the rules stay the same. In the window and on the page, open Settings,
+"Notifications", "Look of the boxes".
+
+- The boxes never take the keyboard from the program that you work in.
+- At most four boxes are on the screen. The others wait.
+- A box closes by itself: after 15 seconds for a question, and after 6 seconds for other news. It stays
+  while the pointer is on it.
+- On Linux with X11, murmur uses the notifications of your desktop while the screen is locked or a
+  program fills it. The rules of your desktop then count.
+- On other desktops, the boxes stay behind a locked screen. You can miss one there, but requests always
+  wait in the Inbox.
+- On Windows and macOS, murmur cannot see if you turned on "Do not disturb" or a focus. Its own boxes
+  appear also then. Choose `system` if you use that.
+
+### The progress of files
+
+While you copy, download or paste files, a small card shows each file and all of them together. It
+shows the speed and the time that is left. "Stop" ends the transfer.
+
+- The card appears only if the files need longer than a moment. It closes by itself when all is done.
+- If something stops, the card says why and what to do. It stays until you close it.
+- "Try again" goes on from the part that arrived.
+
+```
+murmur notifications progress off
+murmur notifications progress on
+```
+
+### Choose the place on the screen
+
+Open Settings, "Notifications", "Place on the screen". Click the place in the small picture of the
+screen. The boxes and the card each have their own place. "Test" shows a sample of both for a few
+seconds.
+
+```
+murmur notifications place boxes top-left
+murmur notifications place progress bottom --edge 40
+murmur notifications place boxes top-right --screen main
+murmur notifications test
+murmur notifications reset
+```
+
+- `--edge` is the distance from the edge of the screen.
+- `--screen pointer` uses the screen that you work on, and `--screen main` always the main one.
+- With `--on laptop`, each of these commands changes another machine.
+
+| Desktop | Card and boxes of murmur |
+|---|---|
+| Linux with X11, such as i3 | Yes |
+| Linux with Wayland: KDE, COSMIC, Sway, Hyprland | Yes |
+| GNOME with Wayland | No. One notification of the desktop shows the progress, and GNOME chooses its place |
+| macOS and Windows | Yes |
 
 ### The badge beside the pointer
 
