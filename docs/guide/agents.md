@@ -187,6 +187,8 @@ These things are in the menu with three dots, in the menu of a right click, and 
 | Usage | `/usage` | Shows the context, your plan and the cost |
 | Status | `/status` | Shows the model, effort, folder, version, account and MCP servers |
 | MCP servers | `/mcp` | Shows the MCP servers, and changes them |
+| CLAUDE.md | `/memory` | Shows the files with instructions, and changes them |
+| Skills | `/skills`, `/help` | Shows the skills and the commands |
 
 In a terminal:
 
@@ -266,9 +268,54 @@ murmur agents mcp api@laptop remove db
 - **On, off and "Connect again"** need a running agent. They wait until its turn is over.
 - **A server that you did not add,** such as one of a plugin, you can turn on and off here. You cannot
   change or remove it here.
+- **To add or change a server,** the machine of the agent needs Claude Code 2.1.327 or newer. If it is
+  older, murmur changes nothing and says so. Run `claude update` there, then try again.
+- **If murmur was started from inside a Claude,** Claude Code takes no server from it. Nothing changes.
+  Run `murmur service restart` on that machine, in a terminal outside of Claude Code.
 - **If Claude Code refuses a change,** murmur puts the old server back, and shows what Claude Code said.
 - **If the machine cannot be reached,** nothing changes. You keep what you typed.
 - Only you can do this. An agent cannot, and a person with whom you share a room cannot.
+
+## CLAUDE.md and the skills of an agent
+
+Claude Code reads files with instructions at its start. To read or change them, type `/memory` in the
+chat of an agent, or choose "CLAUDE.md" in the menu with three dots.
+
+| File | For whom |
+|---|---|
+| CLAUDE.md for all folders | Each Claude of yours on that machine |
+| CLAUDE.md of this folder | Everybody who has the project |
+| .claude/CLAUDE.md of this folder | Everybody who has the project |
+| CLAUDE.local.md of this folder | Only for you, in this folder |
+
+1. Press "Open", or "Write it" if there is no such file.
+2. Change the text, and press "Go on".
+3. Type your murmur password, and press "Save it".
+4. Restart the agent. The text counts from its next start.
+
+In a terminal:
+
+```
+murmur agents memory api@laptop
+murmur agents memory api@laptop project
+murmur agents memory api@laptop project --edit
+murmur agents memory api@laptop all --file my-rules.md
+```
+
+- **If you close the sheet,** your text stays until you close murmur or the page. murmur tells you that it
+  is not saved.
+- **If somebody changed the file meanwhile,** murmur does not write over it. Press "Show what is there now",
+  and put what you need of it into your text.
+- **If murmur cannot read a file,** because it is no text or longer than 256 kilobytes, it does not change it.
+
+To see the skills of an agent, type `/skills` or `/help`, or choose "Skills" in the menu. The list has your
+own skills, those of plugins and MCP servers, and the commands of Claude Code. Press "Use" to put one
+into the chat. There you can add words, and send it. In a terminal:
+
+```
+murmur agents skills api@laptop
+murmur agents run api@laptop /release
+```
 
 ## What others see
 

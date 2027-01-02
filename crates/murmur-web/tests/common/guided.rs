@@ -128,6 +128,7 @@ pub fn play(stage: &str, status: &mut Status) -> bool {
             is_own: true,
             is_shown: true,
             has_page: true,
+            has_plane: false,
             machines: machines.len(),
             online: machines.len(),
             waiting: 0,

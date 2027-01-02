@@ -1,7 +1,7 @@
 //! The MCP servers of an agent, as its Claude Code has them on that machine. `claude` is a
 //! stand-in that only notes what it gets.
 
-use std::{fs, path::PathBuf};
+use std::{ffi::OsString, fs, path::PathBuf};
 
 use murmur_client::Client;
 use murmur_daemon::Timing;
@@ -25,7 +25,16 @@ pub struct Shop {
 impl Shop {
     /// An agent in a folder of a machine whose Claude Code has some servers.
     pub async fn open(machine: &mut Machine, session: &str) -> Self {
-        let claude = Claude::install(machine, Timing::default()).await;
+        Self::open_around(machine, session, Vec::new()).await
+    }
+
+    /// The same, with what of a Claude is around the daemon.
+    pub async fn open_around(
+        machine: &mut Machine,
+        session: &str,
+        around: Vec<(&'static str, OsString)>,
+    ) -> Self {
+        let claude = Claude::install_around(machine, Timing::default(), around).await;
         let folder = machine.folder.path().join("shop");
         fs::create_dir_all(&folder).unwrap();
         let key = folder.to_str().unwrap();
@@ -221,6 +230,27 @@ async fn a_mistake_keeps_the_server_of_before_and_shows_no_key() {
             .unwrap()
             .contains(KEY)
     );
+}
+
+/// It would read the sign for its input as the server, when the old one is gone already.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_older_claude_code_is_refused_before_anything_changes() {
+    let (mut a, _b) = pair().await;
+    let shop = Shop::open(&mut a, "s1").await;
+    for (said, named) in [("2.1.326 (Claude Code)", "2.1.326"), ("what?", "version")] {
+        shop.claude.set("version", said);
+        for password in [None, Some(Some(PASSWORD))] {
+            let asked = change("one@alpha", put("db", true), password);
+            let refused = a.ask(asked).await.unwrap_err().failure();
+            assert_eq!(refused.code, "parts.old");
+            assert!(refused.message.contains(named), "{}", refused.message);
+            assert!(refused.fix.contains("claude update"));
+        }
+    }
+    assert!(shop.claude.calls("mcp").is_empty());
+    shop.claude.set("version", "2.1.327 (Claude Code)");
+    let yes = change("one@alpha", put("db", true), Some(Some(PASSWORD)));
+    a.ask(yes).await.unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread")]

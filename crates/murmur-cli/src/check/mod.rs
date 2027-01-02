@@ -38,6 +38,8 @@ pub enum Repair {
     Firewall,
     EnableService,
     RestartService,
+    /// Runs the steps of the last update that did not work.
+    MoveOn,
     /// Adds murmur to Claude Code.
     Plugin,
     /// Sets the hotkeys up on this desktop.
@@ -46,6 +48,31 @@ pub enum Repair {
     ReloadI3,
     /// Installs the client, starts it, or signs it in. Each explains itself and asks.
     Tailscale,
+}
+
+impl Repair {
+    /// What the Human is asked before it. `None` if it asks for itself.
+    pub fn question(self) -> Option<&'static str> {
+        Some(match self {
+            Self::AllowIncoming => "Let other machines connect (tailscale set --shields-up=false)?",
+            Self::Firewall => {
+                "Let murmur, and nothing else, through this Mac's firewall? macOS asks for your \
+                 password, which murmur does not see."
+            }
+            Self::MoveOn => "Run the steps of the last update that did not work?",
+            Self::Plugin => {
+                "Add murmur to Claude Code, so that a session can join with /murmur (murmur \
+                 plugin install)?"
+            }
+            Self::Hotkeys => {
+                "Set up the keys to copy and paste between machines (murmur hotkeys install)?"
+            }
+            Self::ReloadI3 => "Have i3 load the keys of murmur (i3-msg reload)?",
+            Self::EnableService => "Start murmur now and at every login (murmur service enable)?",
+            Self::RestartService => "Restart murmur (murmur service restart)?",
+            Self::Tailscale => return None,
+        })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

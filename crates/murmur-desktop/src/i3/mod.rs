@@ -4,6 +4,7 @@
 //! `config.d`, a marked `include` line is added at its end, after a backup.
 //! [`remove`] takes out exactly what was added. Including files needs i3 4.20.
 
+mod edited;
 mod loaded;
 mod parse;
 
@@ -16,11 +17,13 @@ use crate::{
     DesktopError, files,
     hotkeys::{Action, Combo, Hotkeys},
 };
+pub use edited::is_edited;
 pub use loaded::{belongs_to, is_loaded};
 pub use parse::{Binding, Folders};
 
 /// First line of the generated file. It marks the file as murmur's.
 const MARK: &str = "# Written by murmur, which replaces changes made here.";
+const KEPT: &str = "# An update keeps your changes. `murmur hotkeys install` replaces them.";
 const FOLDER_MARK: &str = "# murmur also created this folder.";
 const BLOCK_START: &str = "\n# >>> added by murmur\n";
 const BLOCK_END: &str = "# <<< added by murmur\n";
@@ -143,7 +146,7 @@ fn render(setup: &Setup) -> Result<String, DesktopError> {
         }
         Ok(command.trim_end().to_owned())
     };
-    let mut text = format!("{MARK}\n# To remove it, run `murmur hotkeys remove`.\n\n");
+    let mut text = format!("{MARK}\n{KEPT}\n# To remove it, run `murmur hotkeys remove`.\n\n");
     for (action, combo) in setup.hotkeys.all() {
         let combo = combo.for_i3();
         let command = command(action.arguments())?;

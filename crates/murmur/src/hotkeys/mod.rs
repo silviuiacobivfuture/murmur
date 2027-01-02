@@ -2,6 +2,7 @@
 //! the desktop that runs here.
 
 mod afar;
+mod edited;
 #[cfg(target_os = "linux")]
 pub(crate) mod entry;
 mod health;

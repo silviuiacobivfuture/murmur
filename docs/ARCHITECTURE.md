@@ -1306,8 +1306,14 @@ never get it. In the code this is `drive`.
 - **MCP servers** (`drive/parts.rs`, `murmur-proto/src/claude`). `DriveAsk::Parts` puts together the files of
   Claude Code and what its module says: the files know the command, the Claude knows the state. To add
   or remove a server, the daemon starts `claude mcp add-json` or `claude mcp remove` in the folder of
-  the agent. The JSON goes to its input, because other programs can see arguments. On and off and a
+  the agent. The JSON goes to its input, because other programs can see arguments. Claude Code reads it there
+  from 2.1.327 on, so the daemon looks at the version before it changes anything. On and off and a
   new connection are the command `/mcp` in the running Claude.
+  - **Inside a Claude.** Claude Code takes no server from its input in a session, because its own question
+    would not show it. murmur does not step around that. `claude mcp` gets the variables of the session
+    if the daemon has them (`Starter::around`). Then the daemon refuses before it takes the old server
+    out (`parts.inside`). A daemon that runs as a service has none of them. New agents never get them,
+    because they are no part of that session.
   - **Keys.** They stay in the files of Claude Code. An answer has only the names of variables and
     headers. In arguments and addresses a key stands as `•••`. Who changes a server sends `Kept`, and
     the daemon puts the old value back in. No key is in the log.
@@ -1315,6 +1321,13 @@ never get it. In the code this is `drive`.
     the password too, each time. From another machine, `ControlAsk::Do` proves the password, and it
     does not go further. Agents and guests are refused. An agent of another person has no list.
   - **If Claude Code refuses a change,** the daemon puts the old server back.
+- **`CLAUDE.md`** (`drive/parts/memory.rs`). There are four files, by name (`MemoryFile`), so nobody can ask
+  for another path. Links are followed, and the answer shows where a file really is. `PutMemory` has
+  the mark of the text that the Human saw. If the file has another mark now, nothing is written
+  (`parts.outdated`). murmur writes a new file beside it and renames that. To save needs the password.
+  The text is in no log.
+- **Skills** are the commands that the Claude lists (`AgentCommand::source`). The screen puts one into the
+  chat and never runs it.
 - **New agents of a room** start with a setting of the room, which the newest stamp decides. It needs
   the login. The router has a setting on each machine.
 
@@ -1648,7 +1661,27 @@ Every error has the same form in the CLI, MCP, UI and `--json`:
 - Stored data has a format number. A version that does not know it changes nothing
   and says so. A version that raises it must convert older data.
 - Peers use the newest protocol both know, so machines can be updated one at a
-  time. If they share none, the error names the machine that must be updated.
+  time. If they share none, the error names the machine that must be updated. 0.9 has the
+  protocol of 0.8: an entry that a machine cannot read stays in its log as it is, and messages
+  that would end a connection go only to a machine with the same version.
+- **Moving on.** All that is outside of the program follows in `crates/murmur/src/moving_on`:
+  service file, desktop part, keys, plugin. An older murmur that installs a new one runs only
+  the two commands that it knows, `hotkeys refresh` and `plugin install`. So the new daemon and
+  the new desktop part run `murmur moving-on` as well. One murmur does it at a time
+  (`moving-on.lock`). Each step looks first, so that it can run again after a cut, and each is
+  written into `moving-on.json` when it is done. The time of the program file is in there too: after
+  a rollback and another update, the same version begins anew.
+- **What the Human changed stays.** `hotkeys/edited.rs` and `i3/edited.rs` know all lines that
+  any version wrote, and the service files had the same form in all versions. Anything else is
+  a change of the Human. If murmur itself was cut while it wrote, `keys_begun` says so.
+- **The old desktop part.** i3 starts it, so it would go on until the next login. The new daemon
+  finds the process that holds `desktop.lock`, ends only that one, and starts its own with the
+  desktop of the old one (`companion/older.rs`). From 0.9 on, the desktop part becomes the new
+  program itself. What was pasted last is held by `murmur hold`, a process of its own. Before
+  systemd restarts the service, these leave it, since systemd would end them.
+- **Who knows of it.** The daemon reads `moving-on.json` and puts it into `Facts::moved`, for the
+  own machines only. It counts itself which Claudes and windows of before still run. A new stored
+  file fails a test until `moving_on/stored.rs` says what an update does with it.
 - A window, `murmur desktop` or the tools of a running Claude can be older than the
   daemon for a while. Each request says which events its program knows (`READS`), and
   the history leaves out the others, but its pages stay full. 0.2.1 says nothing and
@@ -3004,8 +3037,8 @@ commands then add a line to it and do nothing else. So one test covers the whole
 on every desktop, and a test that was killed ends by itself.
 
 Older versions set up Ctrl+Alt+Shift, Super+Alt+Shift or both (`Hotkeys::are_old`).
-`murmur hotkeys refresh` changes exactly these to the usual set after an update. If one of the new
+`murmur hotkeys refresh`, one of the steps after an update (see "Updates"), changes exactly these to the
+usual set. Lines that the Human edited stay. If one of the new
 keys is taken, the old set stays whole. `is_settled` in `hotkeys-update.json` then keeps later
-updates from doing it again, so the old keys can be a choice. The desktop part runs that once for each
-installed version, since an update from an older version or another machine may have no
-desktop. What became of it is in `hotkeys-update.json`, for `murmur update` and `doctor`.
+updates from doing it again, so the old keys can be a choice. `keys_settled` in `moving-on.json` says the
+same, since 0.8 does not keep the other one. What became of it is in `hotkeys-update.json`, for `murmur update` and `doctor`.

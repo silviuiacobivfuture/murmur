@@ -69,12 +69,14 @@ impl Menu {
 }
 
 /// The same as the commands of these names in Claude Code.
-fn driven() -> [([&'static str; 3], Does); 5] {
+fn driven() -> [([&'static str; 3], Does); 7] {
     let compact = "A summary takes the place of its conversation (/compact).";
     let fresh = "It forgets this one and keeps its name, tasks and notes (/clear).";
     let usage = "Its context, your plan and the cost (/usage).";
     let status = "Its model, folder, account and MCP servers (/status).";
     let servers = "What gives it more tools (/mcp).";
+    let memory = "The files that tell it how to work (/memory).";
+    let skills = "What it can do on a word of yours (/skills).";
     [
         (
             [icons::ARROWS_DOWN_UP, "Compact", compact],
@@ -95,6 +97,14 @@ fn driven() -> [([&'static str; 3], Does); 5] {
         (
             [icons::WRENCH, "MCP servers", servers],
             Does::Show(ClaudeScreen::Servers),
+        ),
+        (
+            [icons::FILE, "CLAUDE.md", memory],
+            Does::Show(ClaudeScreen::Memory),
+        ),
+        (
+            [icons::LIGHTNING, "Skills", skills],
+            Does::Show(ClaudeScreen::Skills),
         ),
     ]
 }

@@ -3,7 +3,9 @@
 use murmur_core::{Label, Named, check_name};
 use murmur_proto::{MachineInfo, Reply, Request, Status, Update};
 
-use super::{NO_ROOM, Outcome, backup, finish, gauges, password, permits, settings, versions};
+use super::{
+    NO_ROOM, Outcome, backup, finish, gauges, moved, password, permits, settings, versions,
+};
 use crate::{
     Env,
     args::Machines,
@@ -36,7 +38,7 @@ pub async fn run(env: &mut Env, command: Option<Machines>) -> Outcome {
                     let title = look.heading(&versions::title(differ));
                     text += &format!("\n{title}{}", versions::view(&look, differ));
                 }
-                text
+                text + &moved::view(&look, &status)
             };
             env.print(&text)?;
             Ok(exit::OK)
@@ -115,7 +117,8 @@ pub async fn update(env: &mut Env, machines: &[String]) -> Outcome {
             }
         });
     }
-    lines.push("Follow it with `murmur machines`.".into());
+    lines.push("Each machine then brings the rest in order by itself: its keys, the plugin of Claude Code and \
+         what runs on its desktop. `murmur machines` shows how it goes and what waits for you.".into());
     env.print(&lines.join("\n"))?;
     Ok(exit::OK)
 }

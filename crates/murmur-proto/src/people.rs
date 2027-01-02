@@ -20,6 +20,9 @@ pub struct RoomInfo {
     /// Whether the page belongs to it, whose PIN then protects the page.
     #[serde(default)]
     pub has_page: bool,
+    /// Whether its tasks are in Plane. To go back to a version before 0.9 ends that.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub has_plane: bool,
     pub machines: usize,
     pub online: usize,
     /// Approvals and questions that wait for this Human.

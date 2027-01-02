@@ -30,7 +30,11 @@ pub fn panel_of(seat: &Seat, command: &str, words: &str) -> Option<ClaudeScreen>
     let screen = ClaudeScreen::of_command(command)?;
     let is_panel = matches!(
         screen,
-        ClaudeScreen::Usage | ClaudeScreen::Status | ClaudeScreen::Servers
+        ClaudeScreen::Usage
+            | ClaudeScreen::Status
+            | ClaudeScreen::Servers
+            | ClaudeScreen::Memory
+            | ClaudeScreen::Skills
     );
     (seat.shared.is_none() && is_panel && words.trim().is_empty()).then_some(screen)
 }
@@ -167,6 +171,8 @@ mod tests {
         assert_eq!(panel_of(&own, "cost", " "), usage);
         assert_eq!(panel_of(&own, "status", ""), Some(ClaudeScreen::Status));
         assert_eq!(panel_of(&own, "mcp", ""), Some(ClaudeScreen::Servers));
+        assert_eq!(panel_of(&own, "memory", ""), Some(ClaudeScreen::Memory));
+        assert_eq!(panel_of(&own, "help", ""), Some(ClaudeScreen::Skills));
         for (command, words) in [
             ("usage", "x"),
             ("clear", ""),

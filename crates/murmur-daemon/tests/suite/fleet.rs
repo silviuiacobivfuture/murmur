@@ -3,14 +3,16 @@
 use std::{sync::atomic::Ordering, time::Duration};
 
 use murmur_core::Popups;
+use murmur_daemon::MovingRecord;
 use murmur_proto::{
-    Facts, Failure, Greeting, MachineInfo, PeerMessage, Reply, Request, Secret, Status, Update,
+    Facts, Failure, Greeting, MachineInfo, MovedStep, PeerMessage, Reply, Request, Secret, Status,
+    StepState, Update, UpdateStep,
 };
 use tokio::time::timeout;
 
 use crate::common::{
     Machine, all_online, pair,
-    raw::{Raw, hear, hello_as},
+    raw::{Raw, hear, hello_as, say},
 };
 
 fn facts(status: &Status, name: &str) -> Option<Facts> {
@@ -186,4 +188,61 @@ async fn each_desktop_has_its_own_notifications() {
     b.resume().await;
     assert_eq!(b.status().await.popups, Popups::Off);
     assert_eq!(a.status().await.popups, Popups::Simple);
+}
+
+/// Each machine says what the last update left. A file from another version says nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn every_machine_shows_what_an_update_did_on_the_others() {
+    let (a, b) = pair().await;
+    let folder = b.folder.path().join("data");
+    let mut record = MovingRecord::default();
+    record.moved.version = "0.0.1".into();
+    let old = MovedStep::new(UpdateStep::Plugin, StepState::Failed, "of another version");
+    record.set(UpdateStep::Plugin, Some(old));
+    record.write(&folder).unwrap();
+    record.moved.version = env!("CARGO_PKG_VERSION").into();
+    let now = MovedStep::new(UpdateStep::Plugin, StepState::Failed, "the plugin is old");
+    record.set(UpdateStep::Plugin, Some(now));
+    record.write(&folder).unwrap();
+    let said = |s: &Status| {
+        let moved = facts(s, "beta").and_then(|facts| facts.moved);
+        moved.is_some_and(|moved| moved.in_short().as_deref() == Some("the plugin is old"))
+    };
+    a.until("what beta did", said).await;
+    b.until("its own", said).await;
+}
+
+/// 0.8.1 has the protocol of 0.9, and would end the connection over these. Then no update
+/// could be asked for from here.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_machine_with_0_8_gets_only_messages_that_it_can_read() {
+    let (a, mut b) = pair().await;
+    b.stop().await;
+    a.until("beta offline", |s| !all_online(2)(s)).await;
+    let raw = Raw::instead_of(&b);
+    let address = a.addresses.lock().unwrap()[0];
+    let peer = raw.connect(&a, address).await;
+    let own = Greeting {
+        oldest: 1,
+        newest: murmur_proto::PROTOCOL,
+    };
+    let (mut send, mut receive) = hello_as(&peer, own).await;
+    let facts = r#"{"version":"0.8.1","subagents":{},"restartable":[]}"#;
+    say(&mut send, &PeerMessage::Facts(facts.into())).await;
+    a.until("the other version", |s| s.versions.is_some()).await;
+    a.ask(update(&["beta"])).await.unwrap();
+    let mut entries = false;
+    let listen = async {
+        loop {
+            let message: PeerMessage = hear(&mut receive).await.unwrap();
+            entries |= matches!(message, PeerMessage::Entries(_));
+            let is_new = matches!(
+                message,
+                PeerMessage::Signs(_) | PeerMessage::Accounts(_) | PeerMessage::Secret(_)
+            );
+            assert!(!is_new, "{message:?}");
+        }
+    };
+    let _ = timeout(Duration::from_secs(3), listen).await;
+    assert!(entries, "the order to update arrives");
 }

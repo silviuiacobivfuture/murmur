@@ -9,7 +9,9 @@ mod companion;
 mod hotkeys;
 mod launch;
 mod local;
+mod moving_on;
 mod page;
+mod plugin;
 mod settings;
 mod spread;
 mod started;
@@ -21,12 +23,11 @@ mod window;
 
 use std::{
     io::Write,
-    path::PathBuf,
     process::{Command as Process, ExitCode, Stdio},
 };
 
 use clap::{Arg, ArgAction, ArgMatches, Command};
-use murmur_agent::{Answer, Context, For, InstalledClaude};
+use murmur_agent::{Answer, Context, For};
 use murmur_cli::{Env, Extra, exit};
 use murmur_core::Diagnostic;
 use murmur_proto::Failure;
@@ -217,7 +218,7 @@ fn extras() -> Vec<Extra> {
         ),
         extra(hotkeys::command(), hotkeys::run),
         extra(settings::command(), settings::run),
-        extra(plugin_command(), plugin),
+        extra(plugin::command(), plugin::run),
         extra(update::command(), update::run),
         extra(uninstall::command(), uninstall::run),
         extra(launch::command(), launch::run),
@@ -245,6 +246,7 @@ fn extras() -> Vec<Extra> {
             clip::hold,
         ),
         extra(hidden("keys"), hotkeys::listener::run),
+        extra(moving_on::command(), moving_on::run),
         extra(
             command("mcp", "Serve Claude Code over standard input and output"),
             |_| mcp(For::Agents),
@@ -332,38 +334,6 @@ async fn version(matches: ArgMatches) -> Outcome {
         env.print(&format!("murmur {version}"))
     };
     shown.map(|()| exit::OK).map_err(|error| failure(&error))
-}
-
-fn plugin_command() -> Command {
-    Command::new("plugin")
-        .about("Add murmur to Claude Code, or take it out")
-        .subcommand_required(true)
-        .arg_required_else_help(true)
-        .subcommand(Command::new("install").about("Install or update the Claude Code plugin"))
-        .subcommand(Command::new("remove").about("Remove the Claude Code plugin"))
-}
-
-async fn plugin(matches: ArgMatches) -> Outcome {
-    let done = if matches.subcommand_name() == Some("install") {
-        install_plugin()?
-    } else {
-        murmur_agent::uninstall_plugin(&InstalledClaude).map_err(|error| error.failure())?;
-        "Removed from Claude Code."
-    };
-    println!("{done}");
-    Ok(exit::OK)
-}
-
-fn plugin_folder() -> PathBuf {
-    murmur_cli::data_folder().join("plugin")
-}
-
-fn install_plugin() -> Result<&'static str, Failure> {
-    let folder = plugin_folder();
-    let program = std::env::current_exe().unwrap_or_else(|_| "murmur".into());
-    murmur_agent::install_plugin(&InstalledClaude, &folder, &program)
-        .map_err(|error| error.failure())?;
-    Ok("Installed. Start a new Claude Code session and run /murmur in it.")
 }
 
 /// Starts this program again, in the background and without a terminal.

@@ -38,6 +38,12 @@ pub const HOOKS_NOTE: &str = "murmur can only show them. Claude Code turns hooks
 /// Above the list of servers.
 pub const SERVERS_NOTE: &str = "An MCP server gives an agent more tools. It is a program that \
      runs on that machine, or a service that gets what the agent sends to it.";
+/// Above the list of `CLAUDE.md` files.
+pub const MEMORY_NOTE: &str =
+    "Claude Code reads these files at its start. They tell it how you want it to work.";
+/// Above the list of skills and commands.
+pub const SKILLS_NOTE: &str =
+    "These are the ones that the agent has now. Choose one to put it into the chat.";
 /// For a server that wants a login with a browser.
 pub const LOGIN_NOTE: &str = "It wants a login in a browser. Run this in a terminal on that \
      machine, then connect it again:";

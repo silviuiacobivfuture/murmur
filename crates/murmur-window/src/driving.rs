@@ -13,8 +13,8 @@ use std::{
 use eframe::egui::Context;
 use murmur_core::{Address, Recipient};
 use murmur_proto::{
-    AgentState, CommandRun, DriveAsk, DriveReply, Failure, GuestAnswer, GuestAsk, Reply, Request,
-    ShareAsk, ShareReply, Tune, Tuned,
+    AgentState, CommandRun, DriveAsk, DriveReply, Failure, GuestAnswer, GuestAsk, MemoryFile,
+    Reply, Request, ShareAsk, ShareReply, Tune, Tuned,
 };
 
 pub use self::{
@@ -70,6 +70,9 @@ pub struct Driving {
     pub marked: Marked,
     /// Waits until the conversation of this agent is known.
     later: Option<(Seat, Later)>,
+    /// What is written for a `CLAUDE.md` and not saved yet, and the mark of the file that it
+    /// was written for.
+    pub texts: HashMap<(Address, MemoryFile), (String, Option<String>)>,
     /// How many sheets asked something.
     count: u64,
 }

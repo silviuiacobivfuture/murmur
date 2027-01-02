@@ -80,6 +80,7 @@ type Answers = Box<dyn FnMut(&str) -> io::Result<Ran> + Send>;
 pub struct FakeSystem {
     pub log: Arc<Mutex<Vec<String>>>,
     pub answers: Answers,
+    pub holders: Vec<u32>,
 }
 
 impl System for FakeSystem {
@@ -87,6 +88,10 @@ impl System for FakeSystem {
         let line = format!("{program} {}", args.join(" "));
         self.log.lock().unwrap().push(line.clone());
         (self.answers)(&line)
+    }
+
+    fn holders(&mut self) -> Vec<u32> {
+        self.holders.clone()
     }
 }
 
@@ -124,6 +129,8 @@ pub struct World {
     pub commands: Arc<Mutex<Vec<String>>>,
     pub prompts: Arc<Mutex<Vec<String>>>,
     pub requests: Arc<Mutex<Vec<Request>>>,
+    /// What keeps the clipboard below the service, for the next `system`.
+    pub holders: Vec<u32>,
 }
 
 impl World {
@@ -159,6 +166,7 @@ impl World {
             system: Box::new(FakeSystem {
                 log: Arc::clone(&commands),
                 answers: Box::new(healthy),
+                holders: Vec::new(),
             }),
             service: Service {
                 manager: Manager::Systemd,
@@ -199,6 +207,7 @@ impl World {
             commands,
             prompts: Arc::default(),
             requests: Arc::default(),
+            holders: Vec::new(),
         }
     }
 
@@ -225,6 +234,7 @@ impl World {
         self.env.system = Box::new(FakeSystem {
             log: Arc::clone(&self.commands),
             answers: Box::new(answers),
+            holders: self.holders.clone(),
         });
     }
 
@@ -273,6 +283,7 @@ impl World {
                         murmur_proto::DriveAsk::Look { .. }
                             | murmur_proto::DriveAsk::Room
                             | murmur_proto::DriveAsk::Parts { .. }
+                            | murmur_proto::DriveAsk::Memory { .. }
                             | murmur_proto::DriveAsk::ReadServer { .. }
                     )
                     | Request::Route(RouteAsk::Find { .. } | RouteAsk::Show)

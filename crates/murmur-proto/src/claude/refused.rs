@@ -31,6 +31,13 @@ pub enum ClaudeRefused {
     /// Somebody changed it since it was read.
     Outdated(String),
     TooLarge(String),
+    /// This Claude Code cannot take a server without showing its keys. With its version, or
+    /// nothing if it is not known.
+    Old(String),
+    /// The daemon was started from inside a Claude, where Claude Code takes no server.
+    Inside,
+    /// The old server is gone, and the new one is not there either.
+    Lost(String),
     /// What Claude Code said, without keys.
     Failed(String),
 }
@@ -55,6 +62,9 @@ impl Diagnostic for ClaudeRefused {
             Self::Unwritable(..) => "parts.unwritable",
             Self::Outdated(_) => "parts.outdated",
             Self::TooLarge(_) => "parts.too_large",
+            Self::Old(_) => "parts.old",
+            Self::Inside => "parts.inside",
+            Self::Lost(_) => "parts.lost",
             Self::Failed(_) => "parts.failed",
         }
     }
@@ -86,6 +96,15 @@ impl Diagnostic for ClaudeRefused {
             Self::Unreadable(_) => "it is no JSON that murmur can read, so a change could break it",
             Self::Outdated(_) => "somebody changed it since you opened it",
             Self::TooLarge(_) => "there is a limit of 256 kilobytes",
+            Self::Old(_) => {
+                "murmur gives the keys of a server to Claude Code so that no other program sees \
+                 them. Claude Code can do that from 2.1.327 on"
+            }
+            Self::Inside => {
+                "murmur was started there from inside a Claude. Claude Code takes no server in a \
+                 session, because its own question would not show it"
+            }
+            Self::Lost(_) => "Claude Code refused the new one, and then the old one too",
             Self::Failed(_) => "Claude Code gave no reason",
         }
         .into()
@@ -115,6 +134,12 @@ impl Diagnostic for ClaudeRefused {
             Self::Unwritable(..) => "correct who can write to this file on that machine",
             Self::Outdated(_) => "open it again, and put your change into it",
             Self::TooLarge(_) => "make it shorter",
+            Self::Old(_) => "run `claude update` on that machine, then try again",
+            Self::Inside => {
+                "run `murmur service restart` on that machine, in a terminal outside of Claude Code. \
+                 Then try again"
+            }
+            Self::Lost(_) => "add the server again, with its keys",
             Self::Failed(_) => "correct what it says, then try again",
         }
         .into()
@@ -141,6 +166,12 @@ impl std::fmt::Display for ClaudeRefused {
             Self::Unwritable(file, _) => write!(f, "murmur cannot write {file}"),
             Self::Outdated(file) => write!(f, "{file} is another one now"),
             Self::TooLarge(file) => write!(f, "{file} is too large"),
+            Self::Old(version) if version.is_empty() => {
+                f.write_str("murmur cannot read the version of Claude Code on that machine")
+            }
+            Self::Old(version) => write!(f, "Claude Code {version} is too old for this"),
+            Self::Inside => f.write_str("Claude Code takes no server from murmur there now"),
+            Self::Lost(name) => write!(f, "the server {name} is removed, and not saved again"),
             Self::Failed(_) => f.write_str("Claude Code did not make the change"),
         }
     }

@@ -118,7 +118,11 @@ pub fn versions(app: &mut App, ui: &mut Ui, room: &str, versions: &Versions) {
         })
         .collect();
     let blocked = app.model.blocked();
-    match kit::versions(ui, &list, target, blocked) {
+    let chosen = kit::versions(ui, &list, target, blocked);
+    if let Some(lead) = versions.about_lead() {
+        kit::note(ui, lead);
+    }
+    match chosen {
         None => {}
         Some(Chosen::All) => install(app, room, None),
         Some(Chosen::Later) => answer(app, room, target, UpdateAnswer::Later, false),

@@ -7,8 +7,8 @@ use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
 use crate::{
-    EndedSubagent, EntryId, Failure, LimitFacts, OwnFacts, PageFacts, Release, RoleFacts, Starts,
-    Subagent, TaskId, Tools, Tune, TurnEnd, UsedFacts, Warning,
+    EndedSubagent, EntryId, Failure, LimitFacts, Moved, OwnFacts, PageFacts, Release, RoleFacts,
+    Starts, Subagent, TaskId, Tools, Tune, TurnEnd, UsedFacts, Warning,
 };
 
 /// What a machine tells about itself. Fields may be added at any time, and kinds to
@@ -106,6 +106,9 @@ pub struct Facts {
     /// It shows what people write to each other. `false` for 0.8.0 and older.
     #[serde(skip_serializing_if = "crate::room::is_false")]
     pub people: bool,
+    /// What it did after the last update, and what waits. Only for own machines.
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "readable")]
+    pub moved: Option<Moved>,
 }
 
 /// What a list shows of an agent. `DriveAsk::Look` has the rest.

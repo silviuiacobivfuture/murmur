@@ -33,7 +33,7 @@ function draftOf({ kind, command, args, url, env, headers }) {
 // The machine reads it, so that the page and the other screens understand the same.
 async function readPasted(sheet) {
   const { form } = sheet;
-  const reply = await askServers(sheet, { ask: 'read_server', text: form.paste });
+  const reply = await askParts(sheet, { ask: 'read_server', text: form.paste });
   if (!reply) return;
   const { name, scope, server } = reply;
   const filled = (values) => Object.entries(values || {}).map(([key, value]) => ({ name: key, value: value.typed ?? (value.named ? `~!${value.named}` : ''), isKept: false }));
@@ -60,7 +60,7 @@ function serverForm(sheet) {
   const { form, waiting } = sheet;
   const isProgram = form.kind === 'stdio';
   const missing = !form.name.trim() ? 'Give it a name first' : isProgram ? !form.command.trim() && 'Type its command first' : !form.url.trim() && 'Type its address first';
-  const save = () => changeServer(sheet, { put_server: { name: form.name.trim(), scope: form.scope, server: draftOf(form), ...(form.was && { replaces: true }) } });
+  const save = () => changePart(sheet, { put_server: { name: form.name.trim(), scope: form.scope, server: draftOf(form), ...(form.was && { replaces: true }) } });
   const text = (key, label, hint, help) => checkedField(`server-${key}-field`, label, form[key], (value) => { form[key] = value; }, { hint, help });
   const busy = waiting && 'murmur waits for the machine of the agent';
   return [

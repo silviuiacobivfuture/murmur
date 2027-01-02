@@ -118,6 +118,7 @@ pub(super) fn state(service: &Service, system: &mut dyn System) -> Result<Servic
             enabled: false,
             running: false,
             outdated: false,
+            edited: false,
             detail: MISSING.into(),
         });
     }
@@ -135,6 +136,8 @@ pub(super) fn state(service: &Service, system: &mut dyn System) -> Result<Servic
             .and_then(|(_, rest)| rest.split_once("</LogonTrigger>"))
             .is_some_and(|(trigger, _)| !trigger.contains("<Enabled>false</Enabled>")),
         running,
+        // murmur registers it again only if it is missing.
+        edited: false,
         outdated: !ran
             .stdout
             .contains(&format!("<Command>{program}</Command>")),

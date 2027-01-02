@@ -1,7 +1,9 @@
 //! A stand-in for Claude Code and systemd that only notes how it was called.
 //! The tests do themselves what its hooks would do.
 
-use std::{fs, os::unix::fs::PermissionsExt, path::PathBuf, sync::Arc, time::Duration};
+use std::{
+    ffi::OsString, fs, os::unix::fs::PermissionsExt, path::PathBuf, sync::Arc, time::Duration,
+};
 
 use murmur_client::{Client, ClientError};
 use murmur_daemon::{Starter, Timing};
@@ -24,7 +26,13 @@ case "$1" in
   auth) [ ! -e "$here/logged-out" ] ;;
   agents) cat "$here/sessions" ;;
   stop) ;;
+  --version)
+    if [ -e "$here/version" ]; then cat "$here/version"; else echo "2.1.358 (Claude Code)"; fi ;;
   mcp)
+    if [ -n "$CLAUDECODE" ] && [ "$4" = - ]; then
+      echo "Reading the JSON from stdin is refused inside a Claude Code session" >&2; exit 1
+    fi
+    echo "$CLAUDECODE" > "$here/around"
     pwd > "$here/folder"
     if [ "$2" = add-json ]; then
       cat >> "$here/servers"
@@ -63,6 +71,15 @@ pub struct Claude {
 impl Claude {
     /// Lets a machine start Claudes from now on.
     pub async fn install(machine: &mut Machine, timing: Timing) -> Self {
+        Self::install_around(machine, timing, Vec::new()).await
+    }
+
+    /// The same, with what of a Claude is around the daemon.
+    pub async fn install_around(
+        machine: &mut Machine,
+        timing: Timing,
+        around: Vec<(&'static str, OsString)>,
+    ) -> Self {
         let folder = machine.folder.path().join("bin");
         fs::create_dir_all(&folder).unwrap();
         for (name, content) in [("claude", CLAUDE), ("systemd-run", SYSTEMD_RUN)] {
@@ -83,6 +100,7 @@ impl Claude {
             has_plugin: Arc::new(move || !plugin.exists()),
             trusted: Arc::new(move || vec![trusted.clone()]),
             recent: Arc::new(move || vec![recent.clone()]),
+            around,
             home: Some(machine.folder.path().to_owned()),
             murmur: "/opt/murmur".into(),
             background: true,

@@ -47,6 +47,7 @@ mod local;
 mod log;
 mod machine;
 mod messages;
+mod moving;
 mod net;
 mod net_list;
 mod net_move;
@@ -134,9 +135,9 @@ pub use change::{
 pub use claude::{
     ClaudeChange, ClaudeHook, ClaudeParts, ClaudePlugin, ClaudeRefused, ClaudeRule, ClaudeScope,
     ClaudeScreen, HOOKS_NOTE, KEY_MASK, LOGIN_NOTE, LivePart, LiveParts, MAX_LISTED, MAX_MEMORY,
-    MAX_SERVER_PARTS, McpDraft, McpKind, McpServer, McpShown, McpState, McpValue, MemoryFile,
-    MemoryInfo, NEXT_START, PluginState, RuleKind, SAVED_KEY, SERVERS_NOTE, hide_keys,
-    login_command, read_server, tools_key,
+    MAX_SERVER_PARTS, MEMORY_NOTE, McpDraft, McpKind, McpServer, McpShown, McpState, McpValue,
+    MemoryFile, MemoryInfo, NEXT_START, PluginState, RuleKind, SAVED_KEY, SERVERS_NOTE,
+    SKILLS_NOTE, hide_keys, login_command, read_server, tools_key,
 };
 pub use claudes::{ElsewhereAgent, FoundClaude};
 pub use clip::ClipAsk;
@@ -227,6 +228,7 @@ pub use machine::{
     SwapPlace,
 };
 pub use messages::MessageAsk;
+pub use moving::{Moved, MovedStep, StepButton, StepState, UpdateStep, is_before_0_9, plane_ends};
 pub use net::{FoundNet, NetChange, NetId, NetInfo, Nets};
 pub use net_list::{
     GuestNet, MAX_SIGNED_IN, NEVER_ACTIVE, NetCondition, NetLine, NetList, NetMachine, NetsRoom,

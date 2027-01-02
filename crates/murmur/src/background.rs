@@ -47,9 +47,11 @@ pub async fn run(matches: ArgMatches) -> Outcome {
         }),
     };
     murmur_daemon::note_failures(&config.folder);
+    let moving = tokio::spawn(crate::moving_on::keep(desktop));
     let desktop = tokio::spawn(keep_companion());
     let result = murmur_daemon::run(config, stopped()).await;
     desktop.abort();
+    moving.abort();
     result.map(|()| exit::OK).map_err(|error| failure(&error))
 }
 
@@ -90,8 +92,13 @@ async fn stopped() {
 
 /// Runs the desktop part beside the daemon where there is a desktop.
 async fn keep_companion() {
+    // What one from before the update knew, which i3 started. systemd may not know it.
+    let mut taken = None;
     loop {
-        let Some(desktop) = desktop().await else {
+        if let Some(known) = companion::older::take_place().await {
+            taken = Some(known);
+        }
+        let Some(desktop) = desktop().await.or_else(|| taken.clone()) else {
             // Nobody may have logged in yet, or it is a server.
             if !is_service() {
                 return;
@@ -154,16 +161,18 @@ async fn desktop() -> Option<Vec<(String, String)>> {
     is_there.then_some(found)
 }
 
+/// What a program has to know to use a desktop.
+pub(crate) const WANTED: [&str; 6] = [
+    "DISPLAY",
+    "WAYLAND_DISPLAY",
+    "XAUTHORITY",
+    "XDG_CURRENT_DESKTOP",
+    "XDG_SESSION_TYPE",
+    "I3SOCK",
+];
+
 /// The part of systemd's environment that is about the desktop.
 fn shown(environment: &str) -> Vec<(String, String)> {
-    const WANTED: [&str; 6] = [
-        "DISPLAY",
-        "WAYLAND_DISPLAY",
-        "XAUTHORITY",
-        "XDG_CURRENT_DESKTOP",
-        "XDG_SESSION_TYPE",
-        "I3SOCK",
-    ];
     let lines = environment.lines().filter_map(|line| line.split_once('='));
     lines
         // Those with unusual characters are quoted for a shell. None of these is.

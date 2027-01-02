@@ -6,7 +6,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use super::{Action, Combo, Hotkeys};
+use super::{Action, Combo, Hotkeys, Sets, edited::differs};
 use crate::{DesktopError, files, i3::Changes};
 
 const FILE: &str = "cosmic/com.system76.CosmicSettings.Shortcuts/v1/custom";
@@ -48,14 +48,31 @@ fn entries(text: &str) -> Option<Vec<&str>> {
 
 /// COSMIC's settings keep the command, but not comments.
 fn is_ours(entry: &str) -> bool {
-    let command = entry.rsplit_once("Spawn(").map(|(_, command)| command);
-    let command = command.map(|command| command.trim_end_matches([')', '"', ' ']));
-    command.is_some_and(|command| {
-        command.contains("murmur")
-            && Action::ALL
-                .iter()
-                .any(|action| command.ends_with(action.arguments()))
-    })
+    action(entry).is_some()
+}
+
+/// What one of murmur's own does.
+fn action(entry: &str) -> Option<Action> {
+    let (_, command) = entry.rsplit_once("Spawn(")?;
+    let command = command.trim_end_matches([')', '"', ' ']);
+    let mut all = Action::ALL
+        .into_iter()
+        .filter(|_| command.contains("murmur"));
+    all.find(|action| command.ends_with(action.arguments()))
+}
+
+/// Whether the Human changed them in the settings of COSMIC, see `hotkeys::edited`.
+pub fn is_edited(config: &Path, sets: &Sets) -> Result<bool, DesktopError> {
+    let path = file(config);
+    let text = read(&path)?;
+    let all = entries(&text).ok_or_else(|| unreadable(&path))?;
+    let ours = all
+        .iter()
+        .filter_map(|entry| Some((action(entry)?, combination(entry))));
+    let ours: Vec<_> = ours.collect();
+    Ok(differs(&ours, sets, |combo| {
+        combination(&combo.for_cosmic())
+    }))
 }
 
 /// The parts of a key combination, in any order and spacing.
@@ -212,11 +229,18 @@ mod tests {
         let text = fs::read_to_string(&path).unwrap();
         assert_eq!(entries(&text).unwrap().len(), 6);
         assert!(text.contains(
-            r#"(modifiers: [Ctrl, Alt, Shift], key: "c", description: Some("murmur: share what you copied")): Spawn("/home/ann/.local/bin/murmur copy --notify"),"#
+            r#"(modifiers: [Ctrl, Alt, Super], key: "c", description: Some("murmur: share what you copied")): Spawn("/home/ann/.local/bin/murmur copy --notify"),"#
         ));
         // Doing it again changes nothing.
         let again = install(config.path(), &Hotkeys::default(), program).unwrap();
         assert_eq!(again, Changes::default());
+
+        // A key that the Human changed there is theirs.
+        let sets = Hotkeys::default().written(&[]);
+        assert!(!is_edited(config.path(), &sets).unwrap());
+        fs::write(&path, text.replace("key: \"v\"", "key: \"F9\"")).unwrap();
+        assert!(is_edited(config.path(), &sets).unwrap());
+        fs::write(&path, &text).unwrap();
 
         remove(config.path()).unwrap();
         let left = fs::read_to_string(&path).unwrap();
@@ -230,7 +254,7 @@ mod tests {
         let path = file(config.path());
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         let program = Path::new("/bin/murmur");
-        let mine = r#"{ (key: "V", modifiers: [Shift,Alt,Ctrl]): Spawn("x"), }"#;
+        let mine = r#"{ (key: "V", modifiers: [Super,Alt,Ctrl]): Spawn("x"), }"#;
         for (text, taken) in [(mine, true), ("[1, 2]", false), ("{ (a: \"b) }", false)] {
             fs::write(&path, text).unwrap();
             let error = install(config.path(), &Hotkeys::default(), program).unwrap_err();

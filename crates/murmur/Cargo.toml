@@ -25,5 +25,8 @@ serde_json.workspace = true
 tempfile = "3"
 tokio = { workspace = true, features = ["io-util", "macros", "process", "rt-multi-thread", "signal", "sync", "time"] }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+rustix = { version = "1", default-features = false, features = ["process", "std"] }
+
 [lints]
 workspace = true

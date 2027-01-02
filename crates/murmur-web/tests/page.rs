@@ -71,6 +71,11 @@ fn what_people_ask_each_other_for_is_text_and_a_yes_needs_the_password() {
 }
 
 #[test]
+fn a_machine_says_what_an_update_did_and_what_waits() {
+    run("tests/moved.mjs");
+}
+
+#[test]
 fn limits_say_what_stops_and_money_is_an_estimate() {
     run("tests/limits.mjs");
 }
