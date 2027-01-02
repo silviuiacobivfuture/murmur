@@ -215,7 +215,8 @@ class Field:
                        "--disable-search-engine-choice-screen", "--password-store=basic",
                        "--use-mock-keychain", f"--user-data-dir={profile}", f"--app={url}"]
             if not (WINDOWS or MAC):
-                command += ["--no-sandbox", "--ozone-platform-hint=auto"]
+                shown = "wayland" if os.environ.get("WAYLAND_DISPLAY") else "x11"
+                command += ["--no-sandbox", f"--ozone-platform={shown}"]
         process = start(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         until("the page has the focus", lambda: self.get(page, "ready"), 60)
         time.sleep(0.5)
