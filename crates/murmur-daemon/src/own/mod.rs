@@ -171,7 +171,8 @@ pub(crate) fn is_place(hub: &Hub) -> bool {
     place.is_some_and(|place| std::ptr::eq(Arc::as_ptr(&place), hub))
 }
 
-/// Whether this hub is the group of the Human's machines.
+/// Whether this hub is the group of the Human's machines. It looks into the hub, so who holds
+/// its engine asks `is_place`: there it is in a room, and the lock would wait for itself.
 pub(crate) fn is_group(hub: &Hub) -> bool {
     let house = hub.fleet.house();
     let group = house.and_then(|house| house.own.group());

@@ -175,7 +175,7 @@ pub(crate) fn leading(house: &House, hub: &Hub, active: &Active) -> Leading {
 
 /// A room that never had a lead. It says so only if murmur can do nothing about it.
 fn empty(hub: &Hub, engine: &Engine) -> Leading {
-    if !engine.is_owners() || own::is_group(hub) {
+    if !engine.is_owners() || own::is_place(hub) {
         return Leading::None;
     }
     let starting = facts(hub, engine)
