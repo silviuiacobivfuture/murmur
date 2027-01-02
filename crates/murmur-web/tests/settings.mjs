@@ -23,6 +23,7 @@ class Node {
 }
 let focused = null;
 const asked = [];
+const windowsAsked = [];
 const sound = { on: true, chosen: {}, quiet: null, not_in_front: false, paused_until: 0 };
 const ROOM = 'a'.repeat(32);
 const status = {
@@ -43,7 +44,10 @@ const there = {
 const sent = [];
 const answers = {
   status: () => ({ now: Date.now(), phone: 'phone', unlocked: true, here: false, problems: [], status }), history: () => [], inbox: () => ({ items: [], more: false }),
-  'asks/defaults': () => ({ reply: 'defaults', password: false, pin: false }), 'asks/route': () => ({ reply: 'router', always_ask: false }),
+  'asks/defaults': (body) => {
+    if (body.ask === 'windows') windowsAsked.push(body);
+    return { reply: 'defaults', password: false, pin: false };
+  }, 'asks/route': () => ({ reply: 'router', always_ask: false }),
   'asks/control': (body) => {
     if (body.ask !== 'look') sent.push(body);
     return body.ask === 'look' ? there : { result: 'done', answer: { reply: 'local', text: '' } };
@@ -105,7 +109,7 @@ run("openView('Settings')");
 await drawn();
 const TABS = [
   ['general', 'General', ['First steps', 'This page']], ['notifications', 'Notifications', ['What murmur tells you', 'Pop-ups', 'Look of the boxes', 'Place on the screen', 'Progress of files', 'Sounds', 'When it is quiet']],
-  ['access', 'Access', ['Password and machines', 'Nets', 'Web page']], ['agents', 'Agents', ['Text for all agents', 'Messages without an address', 'The log of murmur', 'Defaults for new rooms']],
+  ['access', 'Access', ['Password and machines', 'Nets', 'Web page']], ['agents', 'Agents', ['Text for all agents', 'New agents', 'Messages without an address', 'The log of murmur', 'Defaults for new rooms']],
   ['tasks', 'Tasks', ['Tasks and Plane']], ['advanced', 'This machine', ['Hotkeys', 'Version', 'Faster sending', 'Backup']],
 ];
 assert.deepEqual(tree.find(({ attributes }) => attributes.role === 'tab').map((one) => one.text.trim()), TABS.map(([, title]) => title));
@@ -118,6 +122,18 @@ for (const [id, title, parts] of TABS) {
   assert.equal(tree.find(({ attributes }) => attributes.class === 'small soft part-about').length, parts.length);
   textOf[title] = tree.text;
 }
+
+// For all machines at once, with what happens on this one.
+byId('tab-agents').onclick();
+await drawn();
+assert.match(tree.text, /On desk, a window opens\. You can watch the agent and type to it\./);
+byId('start-windows').onchange({ target: { checked: false } });
+await settled();
+assert.deepEqual(windowsAsked, [{ ask: 'windows', shown: false, everywhere: true }]);
+status.start_windows = { all: false, own: true, no_window: true, no_background: false };
+context.given = answers.status();
+run('applyStatus(given)');
+assert.match((await drawn()).text, /desk has a choice of its own[^]*No window can open on desk now/);
 
 // The arrows go round, and the keyboard stays on the tabs. The tab is kept.
 byId('tab-advanced').onclick();
@@ -135,7 +151,7 @@ await drawn();
 assert.deepEqual(chosen(), ['Notifications']);
 
 // Old links lead to the right tab, and the keyboard goes on from there.
-for (const [part, tab] of Object.entries({ guide: 'General', version: 'This machine', sending: 'This machine', hotkeys: 'This machine', boxes: 'Notifications', place: 'Notifications', progress: 'Notifications', news: 'Notifications', sounds: 'Notifications', quiet: 'Notifications', page: 'General', password: 'Access', popups: 'Notifications', web: 'Access', texts: 'Agents', plane: 'Tasks', router: 'Agents', defaults: 'Agents' })) {
+for (const [part, tab] of Object.entries({ guide: 'General', version: 'This machine', sending: 'This machine', hotkeys: 'This machine', boxes: 'Notifications', place: 'Notifications', progress: 'Notifications', news: 'Notifications', sounds: 'Notifications', quiet: 'Notifications', page: 'General', password: 'Access', popups: 'Notifications', web: 'Access', texts: 'Agents', starts: 'Agents', plane: 'Tasks', router: 'Agents', defaults: 'Agents' })) {
   run(`openSettings('${part}')`);
   await drawn();
   assert.deepEqual([chosen(), focused], [[tab], `title-${part}`], part);

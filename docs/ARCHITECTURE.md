@@ -733,6 +733,10 @@ new lead, an agent that comes back, and a window for one in the background go th
   is no lack: the sheet asks for it.
 - A request goes over the link to that machine and never into the log. So nothing starts later,
   when nobody expects it. If the machine is off, the Human learns that at once.
+- A window or none: `NewAgent::window` is what was said for this one agent. Without it, `start/windows.rs`
+  decides on the machine where it starts, and nothing else does. The choice for all machines is
+  shared through `Facts` of the group (`start_windows`, the newest wins), and a machine can keep one
+  of its own. `StartWindows` in `murmur-proto` has both, what the machine can do, and the words.
 - `Facts::starts` tells all own machines how far each start is: asked, opened, running, joined.
   One that stops keeps its step and has a `failure`. A `hint` tells what the Human can do
   meanwhile, such as trust the folder. Screens need nothing else.
@@ -2828,6 +2832,9 @@ The screen in the window is `crates/murmur-window/src/viewer`, with the same par
 - Every action shows its result: queued, received, awaiting approval, delivered,
   rejected or expired. Nothing fails silently.
 - Everything works from the keyboard, and state is never shown by colour alone.
+- Each agent has one of 8 colours. `give_hues` in `murmur-proto` chooses its number from the name, and
+  whoever joined later takes the next free one. The daemon puts it into the status, so that all
+  screens agree. `theme.rs` and `style/theme.css` have the colours. The sign still says whose it is.
 
 - There is one window. A second launch asks it to come to the front, or with `--toggle`
   to hide, through a local socket of its own. On Wayland no program can raise itself, so

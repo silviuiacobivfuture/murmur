@@ -338,7 +338,7 @@ pub fn machine_menu(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
         entries.push(Entry {
             glyph: icons::TRASH,
             name: "Remove from the room",
-            about: "It can join again with your murmur password.",
+            about: joins_again(machine),
             blocked: machine.is_this.then_some(own).or(blocked),
         });
     }
@@ -377,12 +377,20 @@ pub fn dismiss(machine: &MachineInfo, agent: &Name) -> Confirm {
     )
 }
 
+fn joins_again(machine: &MachineInfo) -> &'static str {
+    match machine.is_foreign {
+        true => "It can join again with an invitation.",
+        false => "It can join again with your murmur password.",
+    }
+}
+
 fn remove_machine(machine: &MachineInfo) -> Confirm {
     Confirm::act(
         format!("Remove {} from the room?", machine.name),
-        "This cannot be undone. The machine can join again with your murmur password. It keeps what it \
-         already received, but gets nothing new."
-            .into(),
+        format!(
+            "This cannot be undone. {} It keeps what it already received, but gets nothing new.",
+            joins_again(machine)
+        ),
         "Remove machine",
         Action::RemoveMachine(machine.name.clone()),
         Request::RemoveMachine {

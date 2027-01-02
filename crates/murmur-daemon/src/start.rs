@@ -27,6 +27,7 @@ mod state;
 pub(crate) mod summary;
 mod told;
 mod watch;
+pub(crate) mod windows;
 mod wishes;
 
 use std::{path::Path, sync::Arc};

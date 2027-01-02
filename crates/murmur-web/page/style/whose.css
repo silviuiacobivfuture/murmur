@@ -6,6 +6,15 @@
 .of-shared { --who: var(--shared); }
 .of-group { --who: var(--text); }
 .of-gone { --who: var(--soft); }
+/* One agent: the sign stays that of its kind, and the colour is its own. */
+.hue-0 { --who: var(--hue-0); }
+.hue-1 { --who: var(--hue-1); }
+.hue-2 { --who: var(--hue-2); }
+.hue-3 { --who: var(--hue-3); }
+.hue-4 { --who: var(--hue-4); }
+.hue-5 { --who: var(--hue-5); }
+.hue-6 { --who: var(--hue-6); }
+.hue-7 { --who: var(--hue-7); }
 .who-sign, .who-name { color: var(--who); }
 /* A list: a mark at the left edge. */
 .row.whose::before { content: ""; position: absolute; left: 1px; top: 12px; bottom: 12px; width: 3px; border-radius: 2px; background: var(--who); }

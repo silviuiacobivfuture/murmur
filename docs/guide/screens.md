@@ -150,14 +150,19 @@ Red pictures need the most care. The words beside the picture say the same.
 
 ## What the colours mean
 
-The sign and the colour of a name tell you whose an agent is. They are the same everywhere: in
-Chats, in messages, in the Inbox and in the work of an agent. The help (F1) shows them too.
+The sign beside a name tells you whose an agent is. The colour tells you which agent it is. Each
+agent has one of 8 colours on its name, its sign and the edge of its messages. Its colour is the
+same on all machines and on your phone. With more than 8 agents in a room, some have the same colour.
+
+The signs are the same everywhere: in Chats, in messages, in the Inbox and in the work of an agent.
+The help (F1) shows them too.
 
 | Sign | Colour | Who |
 |---|---|---|
-| Crown | Gold | The lead. The lead of another person also has the sign and the name of that person |
-| Robot | Teal | Your other agents |
-| Person | Pink | Agents of other people, with the name of the person beside them |
+| Crown | Its own | The lead. The lead of another person also has the sign and the name of that person |
+| Robot | Its own | Your other agents |
+| Person | Its own | Agents of other people, with the name of the person beside them |
+| Person | Pink | Another person |
 | Person | Blue | You. Your own messages are at the right |
 | Person with a check | Violet | A room of somebody else that you may use for a time |
 

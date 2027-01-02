@@ -69,6 +69,18 @@ const WISH_STATES = {
   refused: ['X', 'Refused', 'bad'], lent: ['CHECK_CIRCLE', 'Lent', 'good'], over: ['CLOCK', 'The time is over', 'plain'], ended: ['LOCK', 'Ended', 'plain'],
 };
 
+// The same question as for the access of a person, see `endAccess`.
+const endsLent = (wish, room, end) => askChange({
+  title: wish.is_yours ? `End your use of ${wish.agent}?` : `End the access of ${personOf(wish.person)} to ${wish.agent}?`, yes: 'End access now', isDanger: true,
+  effects: { title: 'It counts at once:', lines: [
+    wish.is_yours ? `You cannot write to ${wish.agent} any more` : `${personOf(wish.person)} cannot write to ${wish.agent} any more`,
+    'What was read or sent cannot be taken back',
+    'Work that an agent began goes on. To stop it, stop the agent',
+    'To have it again, ask for it again',
+  ] },
+  run: () => act(wishAct('end-wish', { ask: 'end', wish: wish.id }, wish, room, end)),
+});
+
 function wishLine(wish) {
   const who = personOf(wish.person);
   const room = here.id || '';
@@ -92,7 +104,7 @@ function wishLine(wish) {
       isWaiting && button('Choose an agent', () => openOverlay(lending(wish, room)), { look: 'primary', blocked: blocked() }),
       isWaiting && button('Say no', () => openOverlay(refusing(wish, room)), { blocked: blocked() }),
       lent && button('Open', () => openShared(lent.key, wish.agent), { look: 'primary', 'aria-label': `Open ${wish.agent}` }),
-      isOpen && !isWaiting && button(wish.state === 'waits' ? 'Take back' : 'End', () => act(wishAct('end-wish', { ask: 'end', wish: wish.id }, wish, room, end)), { blocked: blocked() })));
+      isOpen && !isWaiting && button(wish.state === 'waits' ? 'Take back' : 'End', () => (wish.state === 'lent' ? openOverlay(endsLent(wish, room, end)) : act(wishAct('end-wish', { ask: 'end', wish: wish.id }, wish, room, end))), { blocked: blocked() })));
 }
 
 const FIRST_WISHES = 5;

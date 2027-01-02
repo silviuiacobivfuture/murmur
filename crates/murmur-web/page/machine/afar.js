@@ -82,6 +82,8 @@ const AFAR_TEXTS = [({ machine }) => `Nothing was changed on ${machine}`, afarDo
 Object.assign(CARD_TEXTS, { afar: AFAR_TEXTS, 'afar-typed': AFAR_TEXTS });
 
 const ON_OFF = [[true, null, 'On'], [false, null, 'Off']];
+const startWindowsLine = (machine, now, set, choose) => choose('windows', START_WINDOWS, aboutWindows(now, machine.name), [[null, null, now.all ? 'As all: on' : 'As all: off'], [true, null, 'On'], [false, null, 'Off']], now.own ?? null,
+  (shown) => set({ request: 'defaults', ask: 'windows', shown }, 'Setting changed'));
 const SHOWN_PIN = { password: 'password', pin: 'PIN' };
 const PERMIT_STATES = { yes: ['Forbid', 'Allowed'], paused: ['Allow again', 'Paused, because the PIN of the room changed'], no: ['Allow', 'Not allowed'] };
 
@@ -122,6 +124,7 @@ function afarPart(machine) {
     !maySet(machine) && note('You see its settings. To change one, allow your other machines first.'),
     choose('popups', 'Notifications', POPUP_WORDS[now.popups], [['simple', null, 'Simple'], ['buttons', null, 'With buttons'], ['off', null, 'Off']], now.popups, (popups) => set({ request: 'set_popups', popups }, 'Notifications changed')),
     choose('look', 'Look for new versions', 'It asks GitHub once a day which version is the newest.', ON_OFF, now.update_check, (enabled) => set({ request: 'updates', ask: 'look', enabled }, 'Setting changed')),
+    startWindowsLine(machine, now.start_windows || USUAL_WINDOWS, set, choose),
     choose('ask', 'Always show me who gets it', 'For a message without an address. Off: only if murmur is not sure.', ON_OFF, now.always_ask, (always_ask) => set({ request: 'route', ask: 'set', always_ask }, 'Setting changed')),
     latePart(driveScript, 'routerTune', `router-${machine.name}`, now.router, (body) => set({ request: 'route', ...body }, 'The router there uses another model or effort')),
     choose('fast', 'Faster sending', 'Better on poor connections, and not proven yet.', ON_OFF, now.fast_sending, (enabled) => set({ request: 'set_fast_sending', enabled }, 'Setting changed')),
@@ -227,7 +230,7 @@ function netLines({ nets }, edit, press) {
     })];
 }
 
-const WAITS_FOR = { set_popups: 'Notifications', set_limits: 'What it keeps', set_file_limits: 'Space for files', set_fast_sending: 'Faster sending', updates: 'Look for new versions', route: 'Messages without an address', arrange: 'An agent moves to another room' };
+const WAITS_FOR = { set_popups: 'Notifications', set_limits: 'What it keeps', set_file_limits: 'Space for files', set_fast_sending: 'Faster sending', updates: 'Look for new versions', defaults: START_WINDOWS, route: 'Messages without an address', arrange: 'An agent moves to another room' };
 const WAITS_LOCAL = { screen: 'Boxes and card on its screen', terminal: 'Program for new agents' };
 const waitsFor = ({ request, ask }) => (request === 'local' ? WAITS_LOCAL[ask] || 'Badge beside the pointer' : WAITS_FOR[request] || 'A change');
 // What the machine gets once it is back.

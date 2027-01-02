@@ -86,6 +86,8 @@ pub enum Action {
     LookForUpdates(bool),
     CheckUpdates,
     AgentsReadLog(bool),
+    /// Whether new agents get a window, on all machines.
+    StartWindows(bool),
     Net(NetChange),
     Revoke(Label),
     /// Which machine serves the page, and which devices are signed in there.

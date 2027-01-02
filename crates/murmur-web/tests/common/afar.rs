@@ -34,6 +34,7 @@ fn fresh(name: &Label, open: impl Fn(Area) -> Allowed) -> MachineSettings {
         popups: Popups::Simple,
         fast_sending: false,
         update_check: true,
+        start_windows: Default::default(),
         always_ask: false,
         router: Default::default(),
         storage: Storage {
@@ -151,6 +152,9 @@ pub fn answer(
                 Request::Route(RouteAsk::Tune { tune }) => now.router = tune.clone(),
                 Request::SetLimits { limits } => now.storage.limits = *limits,
                 Request::SetFileLimits { limits } => now.storage.files = *limits,
+                Request::Defaults(DefaultsAsk::Windows { shown, .. }) => {
+                    now.start_windows.own = *shown;
+                }
                 Request::Defaults(DefaultsAsk::Password { new, .. }) => {
                     now.default_password = new.is_some();
                 }

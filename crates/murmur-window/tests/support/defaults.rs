@@ -19,6 +19,7 @@ impl Kept {
                     pin: self.pin.is_some(),
                 };
             }
+            DefaultsAsk::Windows { .. } => return Reply::Done,
             DefaultsAsk::Password { new, current } => (&mut self.password, new, current),
             DefaultsAsk::Pin { new, current } => (&mut self.pin, new, current),
         };

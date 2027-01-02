@@ -148,6 +148,9 @@ impl NewAgent {
     }
 
     fn placed(&mut self, place: StartPlace) {
+        if !self.chose_window {
+            self.window = place.usual_window.unwrap_or(true);
+        }
         self.window = self.window && place.no_window.is_none();
         // For a lead, murmur's own folder is enough.
         if self.folder.is_none() && self.leads.is_none() {
@@ -176,7 +179,7 @@ impl NewAgent {
             project: self.project.clone(),
             model: tune.model,
             effort: tune.effort,
-            window: self.window,
+            window: Some(self.window),
             lead: self.leads.is_some(),
         };
         let machine = self.machine.clone();

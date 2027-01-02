@@ -11,7 +11,10 @@ use murmur_proto::{
 };
 use tokio::task::block_in_place;
 
-use super::claude::{Runner, own_folder};
+use super::{
+    claude::{Runner, own_folder},
+    windows,
+};
 use crate::{
     DaemonError, RoleError, StartError, Starter,
     house::House,
@@ -278,6 +281,7 @@ pub(super) async fn look(
         no_window: window.as_ref().err().map(Failure::from),
         terminal: window.ok(),
         background: starter.background,
+        usual_window: Some(windows::shows(house, hub)),
         missing: missing.as_ref().map(Failure::from),
         home: starter
             .home

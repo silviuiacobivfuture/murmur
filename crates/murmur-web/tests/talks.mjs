@@ -182,6 +182,13 @@ const lookIs = (...given) => run(`(({ of, icon, person }) => [of, icon, person].
 assert.equal(lookIs('docs@desk'), 'lead CROWN ');
 assert.equal(lookIs('web@desk'), 'own ROBOT ');
 assert.equal(lookIs('shopper@paulpc'), 'guest USER bo');
+// Each agent has the colour that the daemon gave it, and keeps the sign of its kind.
+const paintOf = (who) => run(`lookOf(${JSON.stringify(who)}).paint`);
+assert.doesNotMatch(paintOf('docs@desk'), /hue-/);
+status.machines[0].agents.forEach((agent, index) => { agent.hue = index; });
+assert.match(paintOf('docs@desk'), /^whose of-lead hue-\d$/);
+assert.notEqual(paintOf('docs@desk').slice(-1), paintOf('web@desk').slice(-1));
+status.machines[0].agents.forEach((agent) => { delete agent.hue; });
 assert.equal(lookIs(null), 'me USER ');
 assert.equal(lookIs(null, 'bo'), 'guest USER bo');
 assert.equal(lookIs('@all'), 'group USERS_THREE ');

@@ -22,6 +22,6 @@ mod tests {
 
     #[test]
     fn it_stays_small() {
-        assert!(SERVED.len() < 16_000, "{} bytes", SERVED.len());
+        assert!(SERVED.len() < 18_000, "{} bytes", SERVED.len());
     }
 }

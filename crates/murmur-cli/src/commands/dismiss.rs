@@ -118,7 +118,6 @@ async fn start(env: &mut Env, daemon: &mut Daemon, status: &Status) -> Outcome {
     let machine = this_machine(status).cloned();
     let machine = machine.ok_or(CliError::UnexpectedReply)?;
     let agent = NewAgent {
-        window: true,
         lead: true,
         ..NewAgent::default()
     };

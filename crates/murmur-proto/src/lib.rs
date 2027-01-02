@@ -32,6 +32,7 @@ mod guide;
 mod held;
 mod help;
 mod holds;
+mod hue;
 mod inbox;
 mod invitation;
 mod item;
@@ -84,6 +85,7 @@ mod ssh;
 mod ssh_problem;
 mod start;
 mod start_here;
+mod start_windows;
 mod storage;
 mod subagents;
 mod talk;
@@ -183,6 +185,7 @@ pub use help::{
     HELP_SECONDS, HelpAsk, HelpText, HelpTurn, MAX_HELP_TURNS, MAX_HELP_WISH, PeerHelp,
 };
 pub use holds::Hold;
+pub use hue::{HUES, give_hues};
 pub use inbox::{INBOX_ITEMS, InboxItem, MAX_READ, Waiting};
 pub use invitation::{InvalidInvitation, Invitation};
 pub use item::Item;
@@ -302,6 +305,7 @@ pub use start::{
     WishAnswer, start_terms,
 };
 pub use start_here::{ADD_CLAUDE, NEW_AGENT, StartLack};
+pub use start_windows::{START_WINDOWS, StartWindows};
 pub use storage::{FileLimits, Limits, Picture, Storage};
 pub use subagents::{
     EndedSubagent, MAX_SUBAGENT_TEXT, NamedSubagent, SUBAGENT_LINE, Subagent, SubagentAsk,

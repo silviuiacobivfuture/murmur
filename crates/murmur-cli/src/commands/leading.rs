@@ -131,7 +131,11 @@ async fn choose(env: &mut Env, daemon: &mut Daemon, status: &Status, args: Lead)
             env,
             daemon,
             status,
-            (machine, args.folder, !args.no_window),
+            (
+                machine,
+                args.folder,
+                starting::way(args.window, args.no_window),
+            ),
             args.yes.yes,
         )
         .await;
@@ -152,7 +156,7 @@ async fn start(
     env: &mut Env,
     daemon: &mut Daemon,
     status: &Status,
-    (machine, folder, window): (Label, Option<PathBuf>, bool),
+    (machine, folder, window): (Label, Option<PathBuf>, Option<bool>),
     yes: bool,
 ) -> Outcome {
     if let (Leading::Here, Some(agent)) = (&status.roles.leading, &status.lead) {

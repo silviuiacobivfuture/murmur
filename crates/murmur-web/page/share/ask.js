@@ -111,7 +111,7 @@ function agentActs(one, { agent, machine, who }) {
       help: (name) => `Others then write to ${name}@${machine}.`, save: (name) => act(ask({ rename: { agent: agent.name, name } }, `Rename ${who}`, `Renamed ${who} to ${name}`)),
     })) },
     { name: 'Change the policy', about: 'What messages of other agents may do.', icon: 'HAND_PALM', blocked: why, run: () => openOverlay(policySheet(one, { agent, machine, who }, ask)) },
-    { name: 'Remove from the room', about: asksFor('remove_agent') ? first : 'Its Claude keeps running.', icon: 'TRASH', blocked: why, run: () => openOverlay(askFirst(`Remove ${who} from the room?`, `${asksFor('remove_agent') ? `${first} Then it` : 'It'} leaves the room. Its Claude keeps running.`, asksFor('remove_agent') ? `Ask ${owner}` : 'Remove', remove)) },
+    { name: 'Remove from the room', about: asksFor('remove_agent') ? first : 'Its Claude keeps running.', icon: 'TRASH', blocked: why, run: () => openOverlay(askFirst(`Remove ${who} from the room?`, `${asksFor('remove_agent') ? `${first} Then it` : 'It'} leaves the room. Its Claude keeps running.`, asksFor('remove_agent') ? 'Ask the owner' : 'Remove', remove)) },
   ];
 }
 

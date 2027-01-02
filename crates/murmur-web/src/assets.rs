@@ -42,6 +42,7 @@ const SCRIPT: &str = concat!(
     include_str!("../page/names.js"),
     include_str!("../page/who.js"),
     include_str!("../page/whose.js"),
+    include_str!("../page/start-windows.js"),
     include_str!("../page/threads.js"),
     include_str!("../page/outbox.js"),
     include_str!("../page/action.js"),

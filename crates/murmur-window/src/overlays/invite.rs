@@ -28,6 +28,8 @@ pub struct Invite {
     waiting: bool,
     focused: bool,
     made: Option<Made>,
+    /// What was open when the code came, which comes back.
+    under: Option<Box<super::Overlay>>,
 }
 
 struct Made {
@@ -48,6 +50,7 @@ impl Invite {
             waiting: false,
             focused: false,
             made: None,
+            under: None,
         }
     }
 
@@ -55,6 +58,24 @@ impl Invite {
         Self {
             is_human: false,
             ..Self::human(None)
+        }
+    }
+
+    /// The code of an invitation whose dialog was closed, above what is open now.
+    pub fn above(open: Option<super::Overlay>) -> Self {
+        Self {
+            under: open.map(Box::new),
+            ..Self::machine()
+        }
+    }
+
+    pub fn close(self, app: &mut App) {
+        app.overlay = self.under.map(|under| *under);
+    }
+
+    pub fn renamed(&mut self, renames: &crate::names::Renames) {
+        if let Some(under) = &mut self.under {
+            under.renamed(renames);
         }
     }
 

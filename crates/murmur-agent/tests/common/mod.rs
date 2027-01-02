@@ -392,5 +392,7 @@ pub fn agent(name: &str) -> AgentInfo {
         folder: "/work".into(),
         activity: "Earlier work".into(),
         since: 0,
+        joined: 0,
+        hue: None,
     }
 }

@@ -33,7 +33,7 @@ pub fn new() -> StartAsk {
     StartAsk::New {
         machine: beta(),
         agent: NewAgent {
-            window: false,
+            window: Some(false),
             ..NewAgent::default()
         },
     }
@@ -187,7 +187,7 @@ async fn nothing_starts_or_ends_without_a_proof_of_the_pin() {
         PeerAsked::Start(new()),
         PeerAsked::Start(StartAsk::Again {
             agent: agent.clone(),
-            window: false,
+            window: Some(false),
         }),
         PeerAsked::Start(StartAsk::Show {
             agent: agent.clone(),

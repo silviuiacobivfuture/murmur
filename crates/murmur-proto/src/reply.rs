@@ -334,6 +334,8 @@ pub struct Status {
     /// Agents of the Human may not read the log of murmur.
     #[serde(default, skip_serializing_if = "is_false")]
     pub log_closed: bool,
+    #[serde(default, skip_serializing_if = "StartWindows::is_default")]
+    pub start_windows: StartWindows,
     /// The one agent of the Human that is in no room.
     #[serde(default, skip_serializing_if = "crate::router::is_off")]
     pub router: RouterInfo,

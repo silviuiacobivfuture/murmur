@@ -292,6 +292,14 @@ pub enum DefaultsAsk {
         new: Option<Secret>,
         current: Option<Secret>,
     },
+    /// Whether new agents get a terminal window, see `StartWindows`.
+    Windows {
+        /// `None` is the usual one: a window, and for one machine as for all.
+        shown: Option<bool>,
+        /// For all machines of the Human. Otherwise only for this one.
+        #[serde(default, skip_serializing_if = "is_false")]
+        everywhere: bool,
+    },
 }
 
 /// Murmur as an app on phones, which needs https.

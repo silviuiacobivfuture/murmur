@@ -228,7 +228,7 @@ impl App {
         true
     }
 
-    pub(crate) fn start_again(&mut self, agent: Address, window: bool) {
+    pub(crate) fn start_again(&mut self, agent: Address, window: Option<bool>) {
         let ask = StartAsk::Again {
             agent: agent.clone(),
             window,

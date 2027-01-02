@@ -325,6 +325,7 @@ pub fn defaults(kept: &mut (Option<Secret>, Option<Secret>), ask: &DefaultsAsk) 
                 pin: kept.1.is_some(),
             };
         }
+        DefaultsAsk::Windows { .. } => return Reply::Done,
         DefaultsAsk::Password { new, current } => (&mut kept.0, new, current),
         DefaultsAsk::Pin { new, current } => (&mut kept.1, new, current),
     };

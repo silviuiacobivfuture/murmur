@@ -110,7 +110,7 @@ async fn the_first_agent_starts_in_a_folder_after_a_yes() {
                 id: "1a".into(),
                 name: Some(common::label("api")),
                 lead: false,
-                window: agent.window,
+                window: agent.window.unwrap_or(true),
                 folder: agent.folder.clone().unwrap(),
                 step: StartStep::Joined,
                 since: common::NOW,
@@ -151,7 +151,7 @@ async fn the_first_agent_starts_in_a_folder_after_a_yes() {
     let changes = world.changes();
     let starts = changes.iter().filter(|one| {
         matches!(one, Request::Start(StartAsk::New { agent, .. })
-            if agent.folder.as_ref() == Some(&folder) && agent.window)
+            if agent.folder.as_ref() == Some(&folder) && agent.window.is_none())
     });
     assert_eq!(starts.count(), 2, "{changes:?}");
     assert!(changes.iter().any(|one| {

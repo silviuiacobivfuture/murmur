@@ -224,6 +224,12 @@ says why and what to do.
   there, or type its path. Without `--folder`, the agent works in murmur's own folder.
 - **More:** `--role worker`, `--project SHOP` and `--model opus`. Each is optional.
 - **Without a window:** `--no-window`. This works only on Linux with systemd.
+- **With a window:** `--window`. You need it only if you turned the windows off.
+
+To turn the windows off for all new agents, open Settings, Agents, and clear "Show a terminal window
+for new agents". The command is `murmur config set agent-windows off`. One machine can differ: set it
+on the page of that machine, or add `--on laptop`. "New agent" begins with this choice, and you can
+still change it for one agent.
 
 Good to know:
 

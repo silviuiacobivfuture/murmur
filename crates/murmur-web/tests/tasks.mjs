@@ -496,6 +496,7 @@ write(proposed, 'proposal-1a2b3c4d', 'We have it already.');
 press(drawn('extra.made.list()'), 'Refuse it');
 await settled();
 assert.deepEqual(sent().map(([, body]) => body.act), [{ act: 'judge', proposal: '1a2b3c4d', verdict: 'refused', note: 'We have it already.' }]);
+assert.ok(find(drawn('extra.made.list()'), 'Join it with a task that is there'), 'one that is there already can take it');
 show({ proposals: [] });
 assert.doesNotMatch(drawn('extra.made.list()').text, /Proposed by agents/);
 

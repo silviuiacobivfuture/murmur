@@ -111,7 +111,7 @@ async fn every_agent_that_the_human_starts_gets_the_texts_too() {
     .await;
     let again = Request::Start(StartAsk::Again {
         agent: api(),
-        window: true,
+        window: Some(true),
     });
     let id = begin(&a, again).await;
     desktop.opens(&b, false, None).await;

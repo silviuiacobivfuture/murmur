@@ -180,6 +180,7 @@ impl NewAgent {
                 };
                 if choice(ui, one) {
                     self.window = window;
+                    self.chose_window = true;
                 }
             }
         });

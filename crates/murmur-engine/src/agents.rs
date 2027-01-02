@@ -56,6 +56,9 @@ pub(crate) struct Agent {
     /// When it was last enabled.
     #[serde(default)]
     enabled: u64,
+    /// When it joined the room. 0 if an older version did not note it.
+    #[serde(default)]
+    joined: u64,
     #[serde(skip, default = "offline")]
     pub(crate) status: AgentStatus,
     #[serde(skip)]
@@ -182,6 +185,7 @@ impl Agents {
                 policy: self.recall(session),
                 folder: String::new(),
                 enabled: now,
+                joined: now,
                 status: AgentStatus::Offline,
                 activity: String::new(),
                 since: now,
@@ -315,6 +319,8 @@ impl Agents {
                 folder: agent.folder.clone(),
                 activity: agent.activity.clone(),
                 since: agent.since,
+                joined: agent.joined,
+                hue: None,
             })
             .collect();
         list.sort_by(|a, b| a.name.cmp(&b.name));

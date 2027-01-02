@@ -42,6 +42,7 @@ const DARK: Palette = Palette {
     guest: rgb(0xf09ac8),
     lead: rgb(0xf7ec5a),
     shared: rgb(0xc4a5f7),
+    agents: crate::theme::AGENTS_DARK,
     tool: rgb(0xa9afbd),
 };
 
@@ -68,6 +69,7 @@ const LIGHT: Palette = Palette {
     guest: rgb(0xa32a6d),
     lead: rgb(0x504600),
     shared: rgb(0x6b2fc0),
+    agents: crate::theme::AGENTS_LIGHT,
     tool: rgb(0x4b4f5e),
 };
 

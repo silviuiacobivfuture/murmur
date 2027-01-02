@@ -11,7 +11,7 @@ use crate::{
     hub::Hub,
     nets, phones, route,
     shared::{self, POPUPS},
-    upkeep, web,
+    start, upkeep, web,
 };
 
 /// About `room`. `shared` is the one through which somebody asks.
@@ -39,6 +39,7 @@ pub(super) async fn settings(
         popups: popups.map_or_else(Popups::default, |(_, popups)| popups),
         fast_sending: upkeep::is_fast(house),
         update_check: !hub.fleet.news.is_off(),
+        start_windows: start::windows::now_here(house, hub),
         always_ask,
         router,
         storage: upkeep::storage(hub)?,

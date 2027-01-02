@@ -64,7 +64,10 @@ pub struct Lead {
     /// [default: murmur's own]
     #[arg(long, value_name = "FOLDER", conflicts_with_all = ["agent", "wait", "on"], requires = "start")]
     pub folder: Option<PathBuf>,
-    /// With --start: run it in the background instead of in a window
+    /// With --start: open a window for it, whatever `murmur config` says
+    #[arg(long, conflicts_with_all = ["agent", "wait", "on", "no_window"], requires = "start")]
+    pub window: bool,
+    /// With --start: run it in the background, whatever `murmur config` says
     #[arg(long, conflicts_with_all = ["agent", "wait", "on"], requires = "start")]
     pub no_window: bool,
     /// Ask no more about the one that is gone until it was back

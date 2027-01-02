@@ -3,9 +3,9 @@
 Object.assign(CARD_TEXTS, {
   judge: [() => 'The proposal still waits', ({ said }) => said],
 });
-const judge = ({ key }, verdict, said, note = '') => act({
+const judge = ({ key }, verdict, said, note = '', task = null) => act({
   kind: 'judge', path: 'asks/task', said, judged: key,
-  body: { ask: 'act', from: 'user', act: { act: 'judge', proposal: key, verdict, note }, sure: true },
+  body: { ask: 'act', from: 'user', act: { act: 'judge', proposal: key, verdict, note, ...(task && { task }) }, sure: true },
 });
 
 function proposalLine(one) {
@@ -21,6 +21,10 @@ function proposalLine(one) {
     if (await judge(one, 'refused', 'Refused the proposal', board.whyNot.trim()) && board.proposal === key) board.proposal = null;
     draw();
   };
+  // Those that are open, except the one whose text it wants to change.
+  const others = openTasks().filter((task) => task.key !== about).map((task) => [task.key, task.key, plainLine(task.title, 80)]);
+  const join = () => menuButton(`join-${key}`, 'Join it with a task that is there', 'Join', others, null,
+    (task) => judge(one, 'joined', `Joined with ${task}`, '', task), reason || (others.length ? null : 'There is no open task'));
   return h('div', { key: `proposal ${key}`, class: 'lines proposal' },
     h('p', { class: 'line wraps' }, icon('CHAT_TEXT', 18, 'agent'), h('span', { class: 'medium' }, plainLine(title, 100))),
     h('p', { class: 'line wraps small soft' }, by ? agentName(at(by), { kind: 'small soft' }) : 'An agent that left',
@@ -30,7 +34,7 @@ function proposalLine(one) {
     h('div', { class: 'line wraps' },
       isOpen ? button('Refuse it', send, { icon: 'X', blocked: reason || ((board.whyNot || '').trim() ? null : 'Write it first') })
         : button(about ? 'Change the task' : 'Add it as a task', () => judge(one, about ? 'changed' : 'added', about ? 'Changed' : 'Added the task'), { icon: 'CHECK', look: 'primary', blocked: reason }),
-      button(isOpen ? 'Not now' : 'Refuse', refuse, { blocked: isGoing ? reason : null })));
+      button(isOpen ? 'Not now' : 'Refuse', refuse, { blocked: isGoing ? reason : null }), !isOpen && join()));
 }
 
 function proposalsSection(project) {
