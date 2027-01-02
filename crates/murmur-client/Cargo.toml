@@ -21,7 +21,7 @@ rustix = { version = "1", default-features = false, features = ["process", "std"
 # Which process is at the other end of a pipe, which tokio does not tell.
 interprocess = "2.4.11"
 winsafe = { version = "0.0.29", features = ["kernel"] }
-windows-sys = { version = "0.61", features = [
+windows-sys = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_Security_Authorization",
     "Win32_System_Threading",
