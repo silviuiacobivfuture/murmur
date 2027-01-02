@@ -121,8 +121,8 @@ mod tests {
                 2,
             )
             .unwrap();
-        for n in 2..8 {
-            assert_eq!(hue(&mut agents, &format!("a{n}")), given[n], "a{n}");
+        for (n, own) in given.iter().enumerate().take(8).skip(2) {
+            assert_eq!(hue(&mut agents, &format!("a{n}")), *own, "a{n}");
         }
     }
 
