@@ -73,7 +73,6 @@ fn sheets(shots: &Shots, stage: &mut Stage, end: &str) {
             "The invitation you received",
             "accept",
         ),
-        ("Replace: Key of Plane", "Paste the key here", "key"),
     ] {
         stage.reach(name);
         stage.wait_for(title);

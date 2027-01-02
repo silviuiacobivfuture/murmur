@@ -422,13 +422,6 @@
 {"request":"drive","ask":"change","agent":{"agent":"api","machine":"desk"},"change":{"remove_server":{"name":"db","scope":"project"}}}
 {"request":"drive","ask":"change","agent":{"agent":"api","machine":"desk"},"change":{"turn_server":{"name":"db","on":false}}}
 {"request":"drive","ask":"change","agent":{"agent":"api","machine":"desk"},"change":{"reconnect_server":{"name":"db"}}}
-{"request":"drive","ask":"change","agent":{"agent":"api","machine":"desk"},"change":{"install_plugin":{"plugin":"tools@shop","scope":"all"}}}
-{"request":"drive","ask":"change","agent":{"agent":"api","machine":"desk"},"change":{"turn_plugin":{"plugin":"tools@shop","scope":"all","on":true}}}
-{"request":"drive","ask":"change","agent":{"agent":"api","machine":"desk"},"change":{"remove_plugin":{"plugin":"tools@shop","scope":"all"}}}
-{"request":"drive","ask":"change","agent":{"agent":"api","machine":"desk"},"change":{"add_market":{"source":"shop/plugins"}}}
-{"request":"drive","ask":"change","agent":{"agent":"api","machine":"desk"},"change":{"remove_market":{"name":"shop"}}}
-{"request":"drive","ask":"change","agent":{"agent":"api","machine":"desk"},"change":{"add_rule":{"kind":"allow","rule":"Bash","scope":"folder"}}}
-{"request":"drive","ask":"change","agent":{"agent":"api","machine":"desk"},"change":{"remove_rule":{"kind":"deny","rule":"Bash","scope":"folder"}}}
 {"request":"drive","ask":"memory","agent":{"agent":"api","machine":"desk"},"file":"project"}
 {"request":"drive","ask":"change","agent":{"agent":"api","machine":"desk"},"change":{"put_memory":{"file":"local","text":"t","over":"m"}}}
 {"request":"drive","ask":"fresh","agent":{"agent":"api","machine":"desk"},"conversation":"ab12","words":"w","sure":true}

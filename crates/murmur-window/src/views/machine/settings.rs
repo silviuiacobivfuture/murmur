@@ -193,7 +193,7 @@ fn words(ui: &mut Ui, name: &str, about: &str) {
 }
 
 /// The room for one short button on a phone.
-const BUTTON: f32 = 100.0;
+const BUTTON: f32 = 116.0;
 
 /// A setting with a short button at the right.
 pub(in crate::views) fn row<T>(

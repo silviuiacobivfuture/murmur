@@ -197,39 +197,6 @@ fn rooms(shots: &Shots) {
         stage.ctrl(Key::Num6);
         shots.save(&mut stage, &format!("{name}-of-ann-conversations"));
     }
-    let mut stage = open(Some(people::shared()), LARGE);
-    stage.ctrl(Key::Num6);
-    stage.click("Code reviewer, reviewer@desk");
-    shots.save(&mut stage, "rooms-message-of-bob");
-    for (size, name) in [((1120.0, 1900.0), "rooms"), (SMALL, "rooms-small")] {
-        let mut stage = open(Some(people::shared()), size);
-        stage.ctrl(Key::Num9);
-        shots.save(&mut stage, &format!("{name}-settings"));
-        for (button, dialog) in [
-            ("Invite somebody", "invite"),
-            ("Accept an invitation", "accept"),
-        ] {
-            stage.window.get_by_label(button).scroll_to_me();
-            stage.settle();
-            shots.save(&mut stage, &format!("{name}-before-{dialog}"));
-            stage.click(button);
-            shots.save(&mut stage, &format!("{name}-{dialog}"));
-            stage.key(Key::Escape);
-        }
-    }
-    let mut stage = open(Some(people::shared()), (1120.0, 1900.0));
-    stage.ctrl(Key::Num9);
-    stage.click("Invite somebody");
-    stage.write("erin");
-    stage.key(Key::Tab);
-    stage.write(data::PASSWORD);
-    stage.key(Key::Enter);
-    shots.save(&mut stage, "rooms-code");
-    stage.key(Key::Escape);
-    stage.click_on("Choose a room, 1 waiting in others");
-    choose(&mut stage, "office");
-    stage.wait_for("not yours");
-    shots.save(&mut stage, "rooms-of-ann-settings");
 }
 
 /// The settings with two trusted nets, and the question before switching.
