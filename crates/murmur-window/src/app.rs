@@ -29,6 +29,7 @@ use crate::{
     names::Renames,
     notices::Notices,
     overlays::Overlay,
+    persons::Persons,
     place::{Place, Spot},
     prefs::Prefs,
     reads::Reads,
@@ -89,6 +90,7 @@ pub struct App {
     pub(crate) board: Board,
     pub(crate) seek: Seek,
     pub(crate) shares: Shares,
+    pub(crate) persons: Persons,
     pub(crate) texts: Texts,
     pub(crate) herdr: Herdr,
     pub(crate) drag: Drag,
@@ -119,12 +121,18 @@ impl App {
         let talk = place.open(&mut elsewhere);
         let router = kept.map(Router::load).unwrap_or_default();
         let texts = kept.map(Texts::take).unwrap_or_default();
+        let persons = kept.map(Persons::take).unwrap_or_default();
         let room = place.room.clone();
         let given = Given::new(kept);
         let drafts = elsewhere.values().chain([&talk]);
         let drafts = drafts.flat_map(|talk| talk.drafts.values());
-        let drafts = drafts.chain([&router.draft]);
-        given.clean(drafts.flat_map(|draft| draft.files.clone()).collect());
+        let others = persons.drafts.values().chain([&router.draft]);
+        given.clean(
+            drafts
+                .chain(others)
+                .flat_map(|draft| draft.files.clone())
+                .collect(),
+        );
         crate::viewer::clean(crate::viewer::folder(kept));
         Ok(Self {
             link: Link::start(&options, room.clone(), ctx.clone())?,
@@ -141,6 +149,7 @@ impl App {
                 View::Task => View::Tasks,
                 View::Machine => View::Machines,
                 View::Shared => View::Rooms,
+                View::Person => View::Messages,
                 view => view,
             },
             trail: Vec::new(),
@@ -166,6 +175,7 @@ impl App {
             board: Board::default(),
             seek: Seek::default(),
             shares: Shares::default(),
+            persons,
             texts,
             herdr: Herdr::default(),
             drag: Drag::default(),
@@ -201,6 +211,7 @@ impl App {
                     && let Some(result) = self.viewer_answered(ctx, id, result)
                     && let Some(result) = self.share_answered(id, result)
                     && let Some(result) = self.driving_answered(id, result)
+                    && let Some(result) = self.person_answered(id, result)
                 {
                     self.answered(id, result);
                 }
@@ -231,6 +242,7 @@ impl App {
             self.note_visit();
             cards::settle(self);
             self.share_is_stale();
+            self.persons.stale();
         }
         self.guard_work();
         self.open_waited();
@@ -306,6 +318,7 @@ impl App {
         self.tend_board();
         self.tend_machines(ui.ctx());
         self.tend_shares(ui.ctx());
+        self.tend_persons(ui.ctx());
         shell::show(self, ui);
         if self.view != before {
             marks::forget(ui.ctx());

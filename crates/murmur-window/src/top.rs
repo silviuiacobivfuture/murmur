@@ -215,6 +215,12 @@ pub fn title(app: &App, entry: &InboxItem) -> String {
             (None, Some(human)) => format!("{human} proposes a text for one of your agents"),
             (None, None) => "One of your agents proposes a text".into(),
         },
+        Waiting::Wish { wish } => {
+            let who = crate::share::words::person(wish.person.as_ref());
+            format!("{who} asks you for an agent")
+        }
+        Waiting::Knock { knock } => format!("{} on your net asks you", knock.name),
+        Waiting::NetAnswer { .. } => "Somebody on your net answered".into(),
         Waiting::Versions { versions } => updates::title(versions),
         Waiting::Update { notice } => format!("murmur {} is there", notice.release.version),
         Waiting::Answer { .. } | Waiting::Role { .. } => String::new(),

@@ -3,6 +3,7 @@
 pub mod afar;
 mod agents;
 mod approvals;
+mod around;
 mod background;
 mod backup;
 mod changes;
@@ -35,6 +36,7 @@ mod on_screen;
 mod overview;
 mod password;
 mod permits;
+mod person;
 mod pin;
 mod plane;
 mod policy;
@@ -119,6 +121,8 @@ pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
             there::set(env, args.on.on.clone()).await?;
             apart(move || humans::accept(env, args)).await
         }
+        Command::Around(args) => apart(move || around::run(env, args)).await,
+        Command::Person { command } => apart(move || person::run(env, command)).await,
         Command::Humans { command } => apart(move || humans::run(env, command)).await,
         Command::Status { live: true } => apart(move || watch::run(env)).await,
         Command::Status { live: false } => apart(move || status::run(env)).await,

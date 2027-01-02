@@ -1,12 +1,12 @@
 //! Asks for the PIN as the real daemon does.
 
 use murmur_proto::{
-    DefaultsAsk, DriveAsk, Failure, LoginAsk, Reply, Request, RouteAsk, Secret, ShareAsk, SshAsk,
-    StartAsk, TaskAsk,
+    DefaultsAsk, DriveAsk, Failure, LoginAsk, PeopleAsk, Reply, Request, RouteAsk, Secret,
+    ShareAsk, SshAsk, StartAsk, TaskAsk,
 };
 
 use super::{
-    World, answer, nets, share,
+    World, answer, nets, persons, share,
     starts::{self, sounds},
 };
 
@@ -77,6 +77,15 @@ pub fn guard(request: &Request, world: &mut World, is_first: bool, unlocked: &mu
                 _ => share::answer(ask, world),
             }
         }
+        Request::People(ask) => {
+            world.asked.push(request.clone());
+            if let PeopleAsk::Write { files, .. } = ask
+                && let Some(reply) = super::take(world, files)
+            {
+                return reply;
+            }
+            persons::answer(&mut world.persons, &mut world.status, ask)
+        }
         Request::Status
         | Request::History { .. }
         | Request::Storage
@@ -127,6 +136,7 @@ pub fn changes(request: &Request) -> bool {
             | Request::Select { .. }
             | Request::Work(_)
             | Request::Block(_)
+            | Request::People(PeopleAsk::Talk { .. })
             | Request::Share(ShareAsk::Show | ShareAsk::Done { .. })
             | Request::Machine(_)
             | Request::Ssh(SshAsk::Look { .. } | SshAsk::Terminal { .. })

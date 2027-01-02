@@ -56,6 +56,9 @@ impl App {
         if let Action::Send(to) | Action::Reword(to) = &action {
             self.talk.sending(to);
         }
+        if let Action::Meet(meeting) = &action {
+            self.met(meeting, true, false);
+        }
         let pending = Pending {
             action,
             room,

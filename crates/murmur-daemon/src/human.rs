@@ -13,6 +13,7 @@ mod borrowed;
 mod far;
 mod guests;
 mod password;
+mod people;
 mod share;
 mod unheard;
 mod yes;
@@ -27,6 +28,7 @@ pub(crate) use self::{
     far::{Unheard, allow_there, answer, ask, forbid_there},
     guests::start_again,
     password::{keep_password, proven, proven_for},
+    people::{is_outdated, people},
     share::share,
     yes::{allow, forbid, is_open, is_paused, pin_changed, require},
 };

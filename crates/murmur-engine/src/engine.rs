@@ -15,11 +15,14 @@ use crate::{
     arrange::Arranged,
     board::Board,
     bound::Bound,
+    chats::Chats,
     contexts::Contexts,
     conversation::Talks,
     dialogs::Dialogs,
     history::History,
+    knock::Knocks,
     leads::Leads,
+    lend::Lends,
     log::Pending,
     log::id_of,
     members::Members,
@@ -78,6 +81,9 @@ pub struct Engine {
     pub(crate) answers: Answers,
     pub(crate) arranged: Arranged,
     pub(crate) shares: Shares,
+    pub(crate) chats: Chats,
+    pub(crate) lends: Lends,
+    pub(crate) knocks: Knocks,
     pub(crate) templates: crate::templates::Templates,
     pub(crate) contexts: Contexts,
     pub(crate) board: Board,
@@ -152,6 +158,9 @@ impl Engine {
             answers: Answers::default(),
             arranged: Arranged::default(),
             shares: Shares::default(),
+            chats: Chats::default(),
+            lends: Lends::default(),
+            knocks: Knocks::default(),
             templates: crate::templates::Templates::default(),
             contexts: Contexts::default(),
             board: Board::default(),
@@ -326,6 +335,9 @@ impl Engine {
                 | Event::Altered(_)
                 | Event::Shared { .. }
                 | Event::GuestDid { .. }
+                // Agents read the history too. See `chats`.
+                | Event::Personal { .. }
+                | Event::Bond { .. }
                 | Event::Later { .. }
         ) {
             return None;

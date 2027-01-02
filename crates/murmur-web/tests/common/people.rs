@@ -45,6 +45,7 @@ fn human(name: &str, is_owner: bool, machines: &[&str]) -> HumanInfo {
         is_owner,
         is_you: name == "dan",
         machines: machines.iter().map(|name| label(name)).collect(),
+        chat: None,
     }
 }
 

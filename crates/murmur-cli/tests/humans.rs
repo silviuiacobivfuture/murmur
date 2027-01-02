@@ -15,6 +15,7 @@ fn human(name: Option<&str>, is_owner: bool, is_you: bool, machines: &[&str]) ->
         is_owner,
         is_you,
         machines: machines.iter().map(|name| label(name)).collect(),
+        chat: None,
     }
 }
 

@@ -138,6 +138,8 @@ function conversationList() {
     (!isPhone() || talk.filter || all.length > 12) && field('conversation-filter', 'Find by name', talk.filter, (value) => { talk.filter = value; }, { icon: 'MAGNIFYING_GLASS' }),
     !talk.filter && routerPart(),
     sharedPart('sharedRows'),
+    // Somebody else is in the room.
+    humans().length > 1 && latePart(personScript, 'personRows'),
     missing && !isAmongRemoved && explainMissing(missing),
     all.length > 0 && longList('conversations', heightOfTalk, all, conversationRow),
   ];

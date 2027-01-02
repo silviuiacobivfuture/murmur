@@ -65,8 +65,8 @@ impl App {
     /// Messages that are not sent yet, in any room.
     pub(crate) fn unsent(&self) -> usize {
         let elsewhere = self.elsewhere.values().map(Talk::unsent);
-        let unaddressed = usize::from(self.router.is_unsent());
-        self.talk.unsent() + elsewhere.sum::<usize>() + unaddressed + self.shares.unsent()
+        let others = usize::from(self.router.is_unsent()) + self.persons.unsent();
+        self.talk.unsent() + elsewhere.sum::<usize>() + others + self.shares.unsent()
     }
 
     /// Keeps unsent messages for the next time the window opens.
@@ -76,6 +76,7 @@ impl App {
             drafts::keep(preferences, self.elsewhere.iter().chain(shown));
             self.router.keep(preferences);
             self.texts.keep(preferences);
+            self.persons.keep(preferences);
         }
     }
 
@@ -94,6 +95,7 @@ impl App {
         self.talk.drafts.clear();
         self.router.draft = Draft::default();
         self.shares.forget_texts();
+        self.persons.drafts.clear();
         for talk in self.elsewhere.values_mut() {
             talk.drafts.clear();
         }

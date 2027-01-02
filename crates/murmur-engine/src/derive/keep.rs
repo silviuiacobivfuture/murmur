@@ -45,6 +45,7 @@ impl Engine {
             | Event::Reason { message, .. } => {
                 self.history.add_about(*message, id, weight);
             }
+            Event::Personal { to, note } => self.keep_note(id, *to, note, weight),
             Event::Routed(step) => match step.read() {
                 Ok(RouterStep::Handed(handed)) => {
                     self.history.add_about(handed.message, id, weight);

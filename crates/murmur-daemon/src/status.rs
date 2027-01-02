@@ -3,14 +3,15 @@
 use murmur_core::Popups;
 use murmur_net::NetError;
 use murmur_proto::{
-    AgentStatus, Facts, Failure, HumanInfo, MachineInfo, Refused, Roles, RoomSettings, Status, Task,
+    AgentStatus, Facts, Failure, HumanInfo, MachineInfo, PersonChat, Refused, Roles, RoomSettings,
+    Status, Task,
 };
 
 use crate::{
-    DaemonError, changes, clipboard, control, guard, guide,
+    DaemonError, around, changes, clipboard, control, guard, guide,
     house::House,
     hub::{Active, Hub, is_removed, lock, now},
-    invite, log, nets, news, own, page, phones, plane, reach, router,
+    human, invite, log, nets, news, own, page, phones, plane, reach, router,
     shared::{self, MAX_AHEAD, POPUPS},
     sounds, start, tasks, upkeep, versions,
 };
@@ -129,15 +130,21 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         };
         let own = engine.human_of(engine.id());
         let humans = engine.humans().into_iter();
+        let mut chats = engine.person_chats(now());
         status.humans = humans
             .map(|(human, machines)| HumanInfo {
                 name: engine.human_name(human),
                 is_owner: human.is_none(),
                 is_you: human == own,
                 machines,
+                chat: chats.remove(&human).map(|chat| PersonChat {
+                    is_outdated: human::is_outdated(hub, engine, human),
+                    ..chat
+                }),
             })
             .collect();
         status.invitations = invite::list(active);
+        status.near = around::times(house, active);
         status.lead = engine.lead();
         status.versions = versions::table(hub, engine);
         status.update = news::notice(hub, engine);

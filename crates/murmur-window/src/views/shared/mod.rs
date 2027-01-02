@@ -3,7 +3,7 @@
 
 mod acts;
 mod cards;
-mod chat;
+pub(in crate::views) mod chat;
 mod kept;
 pub mod keys;
 pub mod owner;

@@ -4,6 +4,7 @@ pub mod agent_about;
 pub mod agent_acts;
 pub mod all_rooms;
 pub mod approvals;
+mod around;
 pub mod backup;
 pub mod begin;
 pub mod cards;
@@ -56,6 +57,7 @@ mod own;
 pub mod painted;
 pub mod pasted;
 pub mod pasting;
+pub mod persons;
 pub mod phone_reach;
 pub mod places;
 pub mod plane;
@@ -108,6 +110,7 @@ pub mod way;
 pub mod ways;
 mod who_leads;
 pub mod why;
+pub mod wishes;
 pub mod work;
 pub mod work_entry;
 pub mod work_lines;
@@ -166,6 +169,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             View::Text => texts::show(app, ui),
             View::Shared => shared::show(app, ui),
             View::Router => router_talk::show(app, ui),
+            View::Person => persons::show(app, ui),
         },
     });
 }

@@ -1,8 +1,11 @@
 // What waits in a borrowed room, as the guest sees it: with buttons if they may answer, and
 // with who decides if they may not. Each card says for whom it is.
 
-const mayAnswer = (one) => levelAt(one.level) >= levelAt('answer');
-const mayWrite = (one) => one.level === 'full';
+// With `who`, for that agent: one that was lent has a level of its own.
+const levelFor = (one, who) => ((who && agentsOfShared(one).find((found) => found.who === who)?.agent.loan) || one.level);
+const mayAnswer = (one, who = null) => levelAt(levelFor(one, who)) >= levelAt('answer');
+const mayWrite = (one, who = null) => levelFor(one, who) === 'full';
+const agentOfItem = (kind, item) => (kind === 'approval' ? receiverIn(messageOf(item)) : kind === 'dialog' ? dialogFrom(item) : askerOf(item));
 
 // With a word, so that nobody takes it for their own and the colour is not needed.
 const forWhom = (one) => h('p', { key: 'for whom', class: 'shared-tag' }, sign(14), h('span', null, `For ${personOf(one.human)}, room ${one.room_name}`));
@@ -36,10 +39,10 @@ function approvalShared(one, entry) {
     cardTitle(...SIGNS.message, titleOfShared('approval', item, one), `From ${writerShared(one, item, message)} · ${when(item.timestamp.millis)}`),
     messageSaid(idOf(item.id), message.text), filesShared(one, message),
     reasonLines(item),
-    mayAnswer(one) && h('div', { key: 'answer', class: 'line' },
+    mayAnswer(one, receiverIn(message)) && h('div', { key: 'answer', class: 'line' },
       button('Allow', () => decideShared(one, entry, true), { icon: 'CHECK', look: 'primary', blocked: reason, 'data-answer': 'yes' }),
       button('Deny', () => decideShared(one, entry, false), { icon: 'X', look: 'danger', blocked: reason, 'data-answer': 'no' })),
-    mayAnswer(one) && note(`If you allow it, ${receiverIn(message)} gets it and works on it on ${machine}.`),
+    mayAnswer(one, receiverIn(message)) && note(`If you allow it, ${receiverIn(message)} gets it and works on it on ${machine}.`),
   ];
 }
 
@@ -55,7 +58,7 @@ function questionShared(one, entry) {
   const { text, why, options } = item.event.question;
   const reason = itemBusy(one, item);
   const title = cardTitle(...SIGNS.question, titleOfShared('question', item, one), when(item.timestamp.millis));
-  if (!mayAnswer(one)) {
+  if (!mayAnswer(one, askerOf(item))) {
     return [title, h('p', { key: 'text', class: 'text' }, text), reasonLine('Why', why),
       options.length > 0 && h('p', { key: 'options', class: 'small soft wrapped' }, `Answers to choose from: ${options.map((option) => oneLine(option, 200)).join(' · ')}`)];
   }
@@ -98,13 +101,14 @@ function sharedCard(one, entry) {
   const { kind, item } = entry;
   const id = idOf(item.id);
   const isDialog = kind === 'dialog';
+  const mine = mayAnswer(one, agentOfItem(kind, item));
   return h('div', {
-    key: `shared ${id}`, id: `card ${id}`, class: `waits shared-card ${isDialog && mayAnswer(one) ? '' : 'plain-card'}`, role: 'group', tabindex: 0, 'data-item': '',
+    key: `shared ${id}`, id: `card ${id}`, class: `waits shared-card ${isDialog && mine ? '' : 'plain-card'}`, role: 'group', tabindex: 0, 'data-item': '',
     'aria-label': `For ${personOf(one.human)}, room ${one.room_name}: ${titleOfShared(kind, item, one)}`, onkeydown: cardKey,
   }, forWhom(one),
-  isDialog && mayAnswer(one) ? dialogCard(item, one.key)
+  isDialog && mine ? dialogCard(item, one.key)
     : h('div', { key: 'about', class: 'block' }, isDialog ? dialogRead(one, item) : kind === 'question' ? questionShared(one, entry) : approvalShared(one, entry)),
-  !mayAnswer(one) && decides(one));
+  !mine && decides(one));
 }
 
 // A letter only goes to a button, and Enter then presses it. So no single key lets

@@ -21,7 +21,7 @@ use crate::{
     unlocked::{Unlocked, ask, connect},
 };
 
-const PATIENCE: Duration = Duration::from_secs(20);
+pub(crate) const PATIENCE: Duration = Duration::from_secs(20);
 /// The computer may have to connect to another network.
 const SWITCHING: Duration = Duration::from_secs(50);
 
@@ -252,7 +252,12 @@ impl Owners {
 
     /// The same with the murmur password, which the daemon checks. It counts for this
     /// request only, so both go on a connection of their own.
-    pub async fn with_password<T>(&self, daemon: &Daemon, body: &[u8]) -> Result<Response, WebError>
+    pub async fn with_password<T>(
+        &self,
+        daemon: &Daemon,
+        body: &[u8],
+        patience: Duration,
+    ) -> Result<Response, WebError>
     where
         T: serde::de::DeserializeOwned + Into<(Request, Option<Secret>)>,
     {
@@ -263,7 +268,7 @@ impl Owners {
             let typed = Request::Login(LoginAsk::In { password, once });
             ask(&mut client, &typed, PATIENCE).await?;
         }
-        match ask(&mut client, &request, PATIENCE).await? {
+        match ask(&mut client, &request, patience).await? {
             Reply::Done => Ok(done()),
             _ => Err(unexpected()),
         }

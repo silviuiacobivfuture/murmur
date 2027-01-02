@@ -8,11 +8,11 @@ mod frozen_wire;
 use std::collections::BTreeSet;
 
 use murmur_proto::{
-    AppAsk, ArrangeAsk, Asked, BackupAsk, BackupReply, Change, ChangeAsk, ContextAsk, ContextEvent,
-    ControlAsk, DefaultsAsk, DriveAsk, Event, Facts, FindAsk, Invitation, LocalAsk, LoginAsk,
-    MessageAsk, OldChange, Packed, PageAsk, PlaneAsk, Reply, Request, RoomAsk, RoomPatch, RouteAsk,
-    ShareAsk, SoundAsk, SshAsk, StartAsk, SubagentAsk, TaskAct, TaskAsk, TransferAsk, UpdateAsk,
-    decode, encode,
+    AppAsk, AroundAsk, ArrangeAsk, Asked, BackupAsk, BackupReply, Change, ChangeAsk, ContextAsk,
+    ContextEvent, ControlAsk, DefaultsAsk, DriveAsk, Event, Facts, FindAsk, Invitation, LocalAsk,
+    LoginAsk, MessageAsk, OldChange, Packed, PageAsk, PeopleAsk, PlaneAsk, Reply, Request, RoomAsk,
+    RoomPatch, RouteAsk, ShareAsk, SoundAsk, SshAsk, StartAsk, SubagentAsk, TaskAct, TaskAsk,
+    TransferAsk, UpdateAsk, decode, encode,
 };
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
@@ -124,6 +124,8 @@ fn what_is_packed_into_entries_keeps_its_json() {
             Event::Context(ContextEvent::Answered { answer, .. }) => check(answer),
             Event::Shared { share, .. } => share.iter().for_each(check),
             Event::GuestDid { act, .. } => check(act),
+            Event::Personal { note, .. } => check(note),
+            Event::Bond { bond, .. } => check(bond),
             Event::Task(act) => {
                 check(act);
                 let act: Value = serde_json::from_str(act.as_str()).unwrap();
@@ -160,6 +162,12 @@ fn every_kind_in_a_group_of_requests_has_a_line() {
     assert_eq!(kinds::<DefaultsAsk>(unknown), asks("defaults"));
     assert_eq!(kinds::<RouteAsk>(unknown), asks("route"));
     assert_eq!(kinds::<ShareAsk>(unknown), asks("share"));
+    assert_eq!(kinds::<PeopleAsk>(unknown), asks("people"));
+    let around = values(lines).filter(|line| line["ask"] == "around");
+    let around: BTreeSet<_> = around
+        .map(|line| line["around"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(kinds::<AroundAsk>(r#"{"around":"?"}"#), around);
     assert_eq!(kinds::<SoundAsk>(unknown), asks("sounds"));
     assert_eq!(kinds::<ContextAsk>(unknown), asks("context"));
     assert_eq!(kinds::<AppAsk>(unknown), asks("app"));

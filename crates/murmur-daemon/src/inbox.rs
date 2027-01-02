@@ -11,7 +11,9 @@ use murmur_proto::{
 };
 
 use crate::{
-    DaemonError, changes, contexts,
+    DaemonError, around, changes,
+    clients::By,
+    contexts,
     house::{House, hex},
     hub::{Active, Hub, is_removed, now},
     news, start, tasks, versions,
@@ -45,6 +47,8 @@ pub(crate) fn open(house: &House, hub: &Hub, active: &Active) -> Vec<Since> {
         .chain(items(engine.dialogs(), |item| Waiting::Dialog { item }))
         .chain(tasks::waiting(hub, active))
         .chain(contexts::waiting(engine))
+        .chain(wishes(engine))
+        .chain(around::answers(house, &active.enrolment.room))
         .chain(leaderless(start::leading(house, hub, active)))
         .chain(updates(hub, engine))
         .collect();
@@ -53,6 +57,14 @@ pub(crate) fn open(house: &House, hub: &Hub, active: &Active) -> Vec<Since> {
     open.extend(changes.map(|change| (change.at, Waiting::Change { change })));
     open.sort_by_key(|(since, _)| *since);
     open
+}
+
+/// What other people ask for.
+fn wishes(engine: &Engine) -> impl Iterator<Item = Since> {
+    let all = engine.wishes_waiting(now()).into_iter();
+    let knocks = engine.knocks_waiting(now()).into_iter();
+    all.map(|wish| (wish.at, Waiting::Wish { wish }))
+        .chain(knocks.map(|knock| (knock.at, Waiting::Knock { knock })))
 }
 
 /// One entry about the versions of all machines, before everything else, since
@@ -75,6 +87,14 @@ fn updates(hub: &Hub, engine: &Engine) -> Vec<Since> {
         found.push((since, Waiting::Versions { versions }));
     }
     found
+}
+
+/// Between people, and nothing for agents.
+fn is_private(what: &Waiting) -> bool {
+    matches!(
+        what,
+        Waiting::Wish { .. } | Waiting::Knock { .. } | Waiting::NetAnswer { .. }
+    )
 }
 
 /// Whether the Human still has to do something about it.
@@ -134,8 +154,9 @@ pub(crate) fn elsewhere(house: &House, hub: &Hub) -> Vec<Pile> {
 
 /// Answers `Request::Inbox`: what blocks an agent first, then answers that were
 /// not read, each oldest first, and at most `INBOX_ITEMS`.
-/// `reads` is what the client knows, see `Asked`.
-pub(crate) fn list(house: &House, reads: u16) -> Result<Reply, DaemonError> {
+/// `By::reads` is what the client knows, see `Asked`. What people ask each other is not for
+/// agents, and a program that did not show who it is learns only that it waits.
+pub(crate) fn list(house: &House, by: &By) -> Result<Reply, DaemonError> {
     let (mut blocking, mut answers) = (Vec::new(), Vec::new());
     for room in house.rooms() {
         let hub = &room.hub;
@@ -152,7 +173,25 @@ pub(crate) fn list(house: &House, reads: u16) -> Result<Reply, DaemonError> {
                 (since, item)
             };
             let mut open = open(house, hub, active);
-            open.retain(|(_, what)| what.is_known_to(reads) && !is_repeated(what, &blocking));
+            open.retain(|(_, what)| {
+                let is_private = is_private(what);
+                what.is_known_to(by.reads)
+                    && !(is_private && by.is_agent)
+                    && !is_repeated(what, &blocking)
+            });
+            if !(by.is_page || by.is_in || by.gave_pin) {
+                for (_, what) in &mut open {
+                    match what {
+                        Waiting::Wish { wish } => wish.why.clear(),
+                        Waiting::Knock { knock } => knock.why.clear(),
+                        Waiting::NetAnswer { asked } => {
+                            asked.why.clear();
+                            asked.answer.clear();
+                        }
+                        _ => {}
+                    }
+                }
+            }
             blocking.extend(open.into_iter().map(place));
             let unread = active.engine.unread_answers(now()).into_iter();
             let unread = unread.map(|item| {

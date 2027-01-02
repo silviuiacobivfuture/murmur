@@ -36,10 +36,14 @@ pub(super) async fn answer(
         }
         GuestAsk::Drive { agent } => {
             let may = hub.with(|active| {
-                Ok::<_, DaemonError>(active.engine.guest_may_drive(peer.id, now()))
+                Ok::<_, DaemonError>(active.engine.guest_may_drive(peer.id, &agent, now()))
             })?;
             return Ok(match may {
-                Ok(_) => GuestAnswer::Drive(Box::new(drive::look(hub, &agent, Who::Guest(None))?)),
+                Ok(since) => {
+                    let mut state = drive::look(hub, &agent, Who::Guest(None))?;
+                    state.runs.retain(|run| run.at >= since);
+                    GuestAnswer::Drive(Box::new(state))
+                }
                 Err(refusal) => GuestAnswer::Refused(refusal),
             });
         }

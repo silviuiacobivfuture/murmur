@@ -143,6 +143,7 @@ Each request in the Inbox has a small picture, so you see what it is before you 
 | A cross | Plane did not take a change |
 | A crown or a circle of arrows | The lead is away, or murmur has different versions |
 | A clipboard | A proposal for a text |
+| A person | Somebody asks for one of your agents, or to come into a room |
 
 Red pictures need the most care. The words beside the picture say the same.
 

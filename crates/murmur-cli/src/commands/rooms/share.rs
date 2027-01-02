@@ -180,10 +180,15 @@ fn meaning(
     trusted: &[Danger],
 ) -> String {
     let names: Vec<_> = machines.iter().map(Label::as_str).collect();
-    let mut lines = vec![format!(
+    let first = format!(
         "{with} can read all messages, questions and answers of your agents on {}.",
         names.join(", ")
-    )];
+    );
+    limits(first, level, millis, trusted)
+}
+
+pub fn limits(first: String, level: ShareLevel, millis: Option<u64>, trusted: &[Danger]) -> String {
+    let mut lines = vec![first];
     lines.push(match level {
         ShareLevel::View => "They can only look. They cannot answer or write.".into(),
         ShareLevel::Answer => {

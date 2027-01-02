@@ -6,13 +6,14 @@ const SECTIONS = [
   ['claude', 'ROBOT', 'agent', 'Claude asks you', 'Claude asks', 'Questions of your agents. Choose an answer or write one.'],
   ['permission', 'SHIELD_CHECK', 'warn', 'Permissions', 'Permissions', 'An agent wants to use a tool once. Without an answer, murmur denies it after 10 minutes.'],
   ['between', 'ARROWS_LEFT_RIGHT', 'plain', 'Between agents', 'Between agents', 'Messages from one agent to another. They go on only if you allow them.'],
+  ['people', 'USER_CHECK', 'guest', 'From people', 'People', 'What another person asks you for. You decide.'],
   ['change', 'CHECK_SQUARE', 'plain', 'Changes and tasks', 'Changes', 'What somebody wants to change, and tasks that need you.'],
   ['murmur', 'GEAR', 'plain', 'From murmur', 'murmur', 'What murmur itself needs from you.'],
 ];
 
 function sectionOf({ what: { kind, item } }) {
   if (kind === 'dialog') return askOf(item).permission ? 'permission' : 'claude';
-  return { question: 'claude', approval: 'between', versions: 'murmur', leaderless: 'murmur' }[kind] || 'change';
+  return { question: 'claude', approval: 'between', versions: 'murmur', leaderless: 'murmur', wish: 'people', knock: 'people', net_answer: 'people' }[kind] || 'change';
 }
 
 // On which machine it is, or null if it is about the whole room.

@@ -230,6 +230,8 @@ impl Engine {
             engine.tell_altered(now)?;
             engine.board.turn_over(&engine.versions);
             engine.route_arrivals(now)?;
+            engine.confirm_notes(now)?;
+            engine.pin_loans(now)?;
             Ok(added)
         })
     }

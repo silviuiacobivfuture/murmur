@@ -9,6 +9,7 @@ use crate::{
     outbox::Change,
     overlays::{Overlay, invite::Invite, login, permit, pin},
     people,
+    persons::Meeting,
     views::cards,
 };
 
@@ -55,6 +56,19 @@ impl App {
     pub(crate) fn refused(&mut self, room: Option<&str>, action: &Action, mut failure: Failure) {
         match action {
             Action::Send(to) => self.talk.sent(to, false),
+            Action::Meet(Meeting::Wish(_)) => {
+                let Some(rest) = self.wish_refused(failure) else {
+                    return;
+                };
+                failure = rest;
+            }
+            Action::Meet(Meeting::Near(_)) => {
+                let Some(rest) = self.near_refused(failure) else {
+                    return;
+                };
+                failure = rest;
+            }
+            Action::Meet(meeting) => self.met(meeting, false, false),
             Action::Reword(to) => {
                 self.talk.sent(to, false);
                 if failure.code == "message.arrived" {
@@ -196,6 +210,17 @@ impl App {
         match action {
             Action::Plane(_) => self.loaded.want_accounts(),
             Action::Send(to) => self.talk.sent(&to, true),
+            Action::Meet(Meeting::Wish(wishing)) => {
+                if !self.wished(&wishing) {
+                    return;
+                }
+            }
+            Action::Meet(Meeting::Near(near)) => {
+                if !self.near_done(&near) {
+                    return;
+                }
+            }
+            Action::Meet(meeting) => self.met(&meeting, false, true),
             Action::Reword(to) => self.talk.stop_edit(&to),
             Action::Answer(question, ..) => {
                 let key = key(question);

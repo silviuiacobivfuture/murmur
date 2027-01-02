@@ -37,10 +37,12 @@ impl Engine {
             // Nobody closes those of a machine that left.
             let members = &engine.members;
             let (history, releases) = (&engine.history, &engine.releases);
+            let chats = &engine.chats;
             let tasks = engine.board.kept(now, |id| history.is_old(id, now));
             let mut excess = history.excess(engine.retention, short_of, now, |id| {
                 messages.is_open(id)
                     || releases.is_needed(id)
+                    || chats.is_needed(id)
                     || tasks.needed.contains(&id)
                     || leads.is_needed(id)
                     || (dialogs.is_open(id) && members.contains(id.author))
@@ -57,6 +59,7 @@ impl Engine {
                     engine.talks.forget(*id);
                     engine.answers.forget(*id);
                     engine.bound.forget(*id);
+                    engine.chats.forget(*id);
                 }
                 let gone = gone.into_iter().map(|id| (id.author, id.sequence));
                 engine.pending.shorten.extend(gone);

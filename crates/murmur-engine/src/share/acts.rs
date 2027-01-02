@@ -17,10 +17,24 @@ fn without_folder(mut error: EngineError) -> EngineError {
 }
 
 impl Engine {
-    /// Whether a guest may see and use the commands of the agents here.
-    pub fn guest_may_drive(&self, asker: MachineId, now: u64) -> Result<Human, ShareRefusal> {
-        let (guest, share) = self.guest_share(asker, now)?;
-        share.may_drive(self.id(), now).map(|()| guest)
+    /// Whether a guest may see and use the commands of this agent here: by their access to
+    /// the machine, or because it was lent to them. Returns since when they may see what ran.
+    pub fn guest_may_drive(
+        &self,
+        asker: MachineId,
+        agent: &Label,
+        now: u64,
+    ) -> Result<u64, ShareRefusal> {
+        let shared = self.guest_share(asker, now);
+        let shared = shared.and_then(|(_, share)| share.may_drive(self.id(), now).map(|()| 0));
+        shared.or_else(|refusal| {
+            let agent = self.agents.present_name(agent);
+            let mut lent = self.lent_to(asker, now).into_iter();
+            lent.find(|lent| Some(&lent.agent) == agent.as_ref())
+                .filter(|lent| lent.share.may_drive(self.id(), now).is_ok())
+                .map(|lent| lent.since)
+                .ok_or(refusal)
+        })
     }
 
     /// Does for a guest what only changes the room: all but starting and stopping, which

@@ -10,9 +10,10 @@ pub use delivery::Delivery;
 pub use order::Order;
 
 use crate::{
-    AgentRef, Altered, Author, Change, Closed, ContextEvent, Dialog, DialogReply, GuestAct,
-    LeadNotes, LeadStep, NamedSubagent, NetId, Packed, PhoneId, Role, RoleEnd, RoomPatch,
-    RouterSet, RouterStep, Settled, Share, Talk, TaskEntry, TeamPatch, Template, UpdateAnswer,
+    AgentRef, Altered, Attachment, Author, Change, Closed, ContextEvent, Dialog, DialogReply,
+    GuestAct, LeadNotes, LeadStep, NamedSubagent, NetId, Packed, PersonBond, PersonNote, PhoneId,
+    Role, RoleEnd, RoomPatch, RouterSet, RouterStep, Settled, Share, Talk, TaskEntry, TeamPatch,
+    Template, UpdateAnswer,
 };
 
 /// After this many messages between agents without a Human, one must approve.
@@ -38,25 +39,6 @@ pub struct HumanId(pub MachineId);
 pub enum Sender {
     User,
     Agent(Label),
-}
-
-/// A file, identified by the BLAKE3 hash of its contents.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Attachment {
-    pub hash: [u8; 32],
-    pub size: u64,
-    /// A display name chosen by the sender. Never use it as a path.
-    pub name: String,
-    pub media_type: String,
-}
-
-impl Attachment {
-    /// The type of a folder, whose contents are a tar archive.
-    pub const FOLDER: &str = "application/x-murmur-folder";
-
-    pub fn is_folder(&self) -> bool {
-        self.media_type == Self::FOLDER
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -394,6 +376,19 @@ pub enum Event {
     LeadNotes(Packed<LeadNotes>),
     RouterSet(Packed<RouterSet>),
     Routed(Packed<RouterStep>),
+    /// Machines with murmur 0.8.0 keep and pass on this and the next, without effect.
+    ///
+    /// Between two people, and never for an agent.
+    Personal {
+        /// `None` is the owner of the room. Whoever writes it also gets it.
+        to: Option<HumanId>,
+        note: Packed<PersonNote>,
+    },
+    /// As `Personal`, but it is kept for good.
+    Bond {
+        to: Option<HumanId>,
+        bond: Packed<PersonBond>,
+    },
 }
 
 #[cfg(test)]

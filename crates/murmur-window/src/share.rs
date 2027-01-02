@@ -3,6 +3,7 @@
 
 mod ask;
 mod guest;
+mod loans;
 mod rooms;
 mod texts;
 pub mod words;
@@ -236,6 +237,10 @@ impl Shares {
                         self.moved = Some(Instant::now());
                     }
                     one.is_read = before.is_read && before.is_ended() && one.is_ended();
+                    // Of a machine that is away, nobody says what may be done there.
+                    if one.how == How::Away && !told.got.iter().any(|got| got.human == one.human) {
+                        one.level = before.level;
+                    }
                     let before = Arc::unwrap_or_clone(before);
                     (one.older, one.titles) = (before.older, before.titles);
                 }

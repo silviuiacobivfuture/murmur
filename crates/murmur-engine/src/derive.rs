@@ -1,5 +1,6 @@
 //! Keeps everything that follows from the log right while entries arrive.
 
+mod fresh;
 mod keep;
 mod room;
 mod whose;
@@ -11,25 +12,10 @@ use murmur_proto::{EntryId, Event, decode};
 
 use crate::{
     Engine, EngineError,
-    answers::Answers,
-    arrange::Arranged,
-    bound::Bound,
-    contexts::Contexts,
-    conversation::Talks,
-    dialogs::{Dialogs, Here},
-    history::{Bucket, History, Weight},
-    leads::Leads,
+    dialogs::Here,
+    history::{Bucket, Weight},
     log::id_of,
     members::Members,
-    messages::Messages,
-    nets::Nets,
-    people::Names,
-    phones::Phones,
-    roles::Roles,
-    room_log::RoomLog,
-    router::Router,
-    share::Shares,
-    templates::Templates,
     versions::inside,
 };
 
@@ -271,6 +257,8 @@ impl Engine {
                 let is_own = self.is_own_word(id.author);
                 self.shares.did((id, at, is_own), *who, act, *entry);
             }
+            Event::Personal { to, note } => self.learn_note(id, at, *to, note),
+            Event::Bond { to, bond } => self.learn_bond(id, moment, *to, bond),
             Event::Altered(altered) => {
                 self.note_altered(id.author, at.millis.min(received), altered);
             }
@@ -337,28 +325,7 @@ impl Engine {
     /// out that it has to be read again, this ends at once within the first
     /// `spare` entries. Later the rest is read too, to learn all in one go.
     fn scan(&mut self, spare: u64) -> Result<u64, EngineError> {
-        self.members.clear_names();
-        self.room_log = RoomLog::default();
-        self.nets = Nets::default();
-        self.names = Names::default();
-        self.unsure.clear();
-        self.leads = Leads::default();
-        self.router = Router::default();
-        self.roles = Roles::default();
-        self.phones = Phones::default();
-        self.dialogs = Dialogs::default();
-        self.messages = Messages::reading();
-        self.history = History::default();
-        self.talks = Talks::default();
-        self.answers = Answers::default();
-        self.arranged = Arranged::default();
-        self.shares = Shares::default();
-        self.templates = Templates::default();
-        self.contexts = Contexts::default();
-        self.bound = Bound::default();
-        self.releases.begin();
-        self.board.clear();
-        self.read = Some(VersionVector::default());
+        self.start_over();
         let mut count = 0;
         let nothing = VersionVector::default();
         let mut left: Vec<_> = self.versions.missing_from(&nothing).collect();

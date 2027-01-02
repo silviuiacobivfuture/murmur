@@ -90,6 +90,9 @@ pub struct Facts {
     /// With what new agents of the room start, and when that was set.
     #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "readable")]
     pub start_tune: Option<(u64, Tune)>,
+    /// It shows what people write to each other. `false` for 0.8.0 and older.
+    #[serde(skip_serializing_if = "crate::room::is_false")]
+    pub people: bool,
 }
 
 /// What a list shows of an agent. `DriveAsk::Look` has the rest.

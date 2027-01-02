@@ -329,10 +329,9 @@ pub enum Request {
         #[serde(default)]
         key: String,
     },
-    /// By the page only: lets a phone in where the page may move.
+    /// By the page only: lets a phone in where the page may move. It keeps what it `held`.
     PhonePasses {
         phone: PhoneId,
-        /// The marks of the passes that the phone has, which it can keep.
         #[serde(default)]
         held: Vec<String>,
     },
@@ -393,4 +392,5 @@ pub enum Request {
     Drive(DriveAsk),
     Page(PageAsk),
     Backup(BackupAsk),
+    People(PeopleAsk),
 }

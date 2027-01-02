@@ -21,7 +21,7 @@ use crate::{
 };
 
 /// How high the field grows, and how large the sign before the text is.
-const TALLEST: f32 = 180.0;
+pub const TALLEST: f32 = 180.0;
 const SIGN: f32 = 18.0;
 
 pub fn show(app: &mut App, ui: &mut Ui, one: &Arc<Borrowed>, who: &Address) {
@@ -30,14 +30,14 @@ pub fn show(app: &mut App, ui: &mut Ui, one: &Arc<Borrowed>, who: &Address) {
     let doing = found.map_or_else(|| "Not there now".into(), doing);
     let about = format!("Agent of {owner} · {doing}");
     head(app, ui, &who.to_string(), &about, |app, ui| {
-        if let Some(agent) = found.filter(|_| one.may_write()) {
+        if let Some(agent) = found.filter(|_| one.may_write_to(who)) {
             acts::menu(app, ui, one, agent, who);
         }
     });
     sign_line(ui, one);
-    kit::foot(ui, "composer", |ui| match one.may_write() {
+    kit::foot(ui, "composer", |ui| match one.may_write_to(who) {
         true => write(app, ui, one, who, found.is_some()),
-        false => closed(ui, one),
+        false => closed(ui, one, who),
     });
     ScrollArea::vertical()
         .id_salt(("shared with", &one.key, who))
@@ -62,7 +62,7 @@ fn messages(app: &mut App, ui: &mut Ui, one: &Arc<Borrowed>, who: &Address) {
     for item in all.iter().rev() {
         said::line(app, ui, one, item, Some(who));
     }
-    if is_there && one.may_write() {
+    if is_there && one.may_write_to(who) {
         let seat = acts::seat(one, who);
         let runs = app.driving.state(&seat).map(|state| state.runs.clone());
         for run in runs.iter().flatten() {
@@ -87,9 +87,9 @@ fn messages(app: &mut App, ui: &mut Ui, one: &Arc<Borrowed>, who: &Address) {
 }
 
 /// Why nothing can be written.
-fn closed(ui: &mut Ui, one: &Borrowed) {
+fn closed(ui: &mut Ui, one: &Borrowed, who: &Address) {
     let owner = one.owner();
-    let words = match one.may_answer() {
+    let words = match one.may_answer_for(who) {
         true => {
             format!("Only {owner} can write to this agent. You can answer its questions.")
         }
@@ -205,18 +205,18 @@ fn write(app: &mut App, ui: &mut Ui, one: &Borrowed, who: &Address, is_there: bo
     }
 }
 
-struct Field<'a> {
-    id: Id,
-    hint: &'a str,
-    name: &'a str,
-    whose: Whose,
-    enabled: bool,
+pub struct Field<'a> {
+    pub id: Id,
+    pub hint: &'a str,
+    pub name: &'a str,
+    pub whose: Whose,
+    pub enabled: bool,
 }
 
 impl Field<'_> {
     /// Returns whether the text is another one now. While it is being sent it stays as it is,
     /// but the keys stay here: who writes on afterwards needs no click.
-    fn show(&self, ui: &mut Ui, typed: &mut String, rows: usize) -> bool {
+    pub fn show(&self, ui: &mut Ui, typed: &mut String, rows: usize) -> bool {
         let p = Palette::of(ui);
         let margin = Margin {
             left: SIGN as i8 + 8,

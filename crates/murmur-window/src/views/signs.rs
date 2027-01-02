@@ -33,11 +33,13 @@ pub enum Sign {
     Lead,
     Versions,
     Text,
+    /// Somebody asks for an agent, or to come into a room.
+    Person,
 }
 
 impl Sign {
     #[cfg(test)]
-    const ALL: [Self; 18] = [
+    const ALL: [Self; 19] = [
         Self::Claude,
         Self::Question,
         Self::Command,
@@ -56,6 +58,7 @@ impl Sign {
         Self::Lead,
         Self::Versions,
         Self::Text,
+        Self::Person,
     ];
 
     pub fn of(waiting: &Waiting) -> Self {
@@ -74,6 +77,9 @@ impl Sign {
                 Self::Versions
             }
             Waiting::Context { .. } => Self::Text,
+            Waiting::Wish { .. } | Waiting::Knock { .. } | Waiting::NetAnswer { .. } => {
+                Self::Person
+            }
         }
     }
 
@@ -129,6 +135,7 @@ impl Sign {
             Self::Lead => (icons::CROWN, Tone::Warn),
             Self::Versions => (icons::ARROWS_CLOCKWISE, Tone::Accent),
             Self::Text => (icons::CLIPBOARD_TEXT, Tone::Accent),
+            Self::Person => (icons::USER, Tone::Guest),
         }
     }
 
@@ -185,6 +192,7 @@ mod tests {
             ("lead", "CROWN"),
             ("versions", "ARROWS_CLOCKWISE"),
             ("text", "CLIPBOARD_TEXT"),
+            ("person", "USER"),
         ]) {
             let tone = format!("{:?}", sign.look().1).to_lowercase();
             let line = format!("{}: ['{}', '{tone}']", name.0, name.1);

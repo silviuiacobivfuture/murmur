@@ -23,6 +23,7 @@ async fn a_room_is_shown_in_full() {
         is_owner: true,
         is_you: true,
         machines: vec![label("desk")],
+        chat: None,
     }];
     let text = shown(state).await;
     let mut at = 0;

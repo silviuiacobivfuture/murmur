@@ -169,7 +169,7 @@ fn public(key: &str) -> Option<Vec<u8>> {
 pub(super) async fn names(network: &Network) -> Option<Status> {
     match network {
         Network::Tailnet { client, .. } => client.status().await.ok(),
-        Network::Fixed(_) | Network::FixedNet(..) => None,
+        Network::Fixed(_) | Network::FixedNet(..) | Network::Near(..) => None,
     }
 }
 
@@ -204,6 +204,7 @@ mod tests {
                 node(None, "100.64.0.4"),
             ],
             tailnet: String::new(),
+            users: std::collections::HashMap::new(),
         };
         for (address, name) in [
             ("100.64.0.1", Some("desk.tail1.ts.net")),

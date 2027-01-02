@@ -4,8 +4,10 @@
 //! - `wire`: machine to machine, encoded with postcard.
 //! - `request`, `reply`: CLI, MCP server, hooks and window to the daemon, encoded as JSON.
 
+mod around;
 mod asked;
 mod asks;
+mod attachment;
 mod backup;
 mod backup_words;
 mod change;
@@ -31,6 +33,7 @@ mod inbox;
 mod invitation;
 mod item;
 mod leading;
+mod lend;
 mod level;
 mod local;
 mod log;
@@ -46,7 +49,9 @@ mod packed;
 mod page;
 mod paste;
 mod people;
+mod people_ask;
 mod permit;
+mod person;
 mod plan;
 mod plane;
 mod plane_rules;
@@ -89,10 +94,16 @@ mod warnings;
 mod wire;
 mod work;
 
+pub use around::{
+    AGENT_KNOCK_MILLIS, ALL_KNOCKS_A_DAY, AroundAsk, AroundReply, BlockedSource, KNOCK_MILLIS,
+    KNOCKS_A_DAY, Knock, KnockInfo, KnockWant, MAX_ROOM_ABOUT, NetAnswer, NetAsked, NetPerson,
+    NetQuestion, NetRoom, NetState, NetTimes, OPEN_KNOCKS,
+};
 pub use asked::{Asked, READS};
 pub use asks::{
     AppAsk, ArrangeAsk, ChangeAsk, DefaultsAsk, FirstPin, PlaneAsk, RoomAsk, TaskAsk, UpdateAsk,
 };
+pub use attachment::Attachment;
 pub use backup::{
     AutoBackup, BACKUP_ENDING, BACKUP_LATE_MILLIS, BACKUP_PART, BackupAgent, BackupAsk, BackupFile,
     BackupHas, BackupMade, BackupPiece, BackupReply, BackupRoom, BackupState, LostPreview,
@@ -134,8 +145,7 @@ pub use drive::{
     TuneOf, Tunes, Typed, Usable, typed, usable,
 };
 pub use event::{
-    Answer, Attachment, Delivery, EntryId, Event, HumanId, MAX_HOPS, Message, Order, Question,
-    Reason, Sender,
+    Answer, Delivery, EntryId, Event, HumanId, MAX_HOPS, Message, Order, Question, Reason, Sender,
 };
 pub use facts::{ChosenAgent, Facts, LastTurn, Tuned, Update};
 pub use failure::Failure;
@@ -162,6 +172,7 @@ pub use item::Item;
 pub use leading::{
     LeadChange, LeadGone, LeadLack, LeadNotes, LeadStep, MAX_LEAD_NOTES, ShownNotes,
 };
+pub use lend::{LendAnswer, Loan, OPEN_WISHES, WISH_MILLIS, WISHES_A_DAY, WishInfo, WishState};
 pub use level::{Check, FlowCheck, FlowRules, Level, Preset, ProjectLevel, ProjectLevels};
 pub use local::{
     AtLogin, LocalAsk, LocalCheck, LocalKey, LocalKeys, LocalPlace, LocalReply, MAX_KEY_TEST,
@@ -197,7 +208,9 @@ pub use page::{
 };
 pub use paste::{PasteInfo, PasteState, Pasted};
 pub use people::{HumanInfo, InvitationInfo, RoomAgent, RoomBrief, RoomInfo, RoomMachine};
+pub use people_ask::{PERSON_LINES, PeopleAsk, PeopleReply};
 pub use permit::{Permit, Permits, Permitted, permit_terms};
+pub use person::{PersonBond, PersonChat, PersonLine, PersonNote, PersonState};
 pub use plan::{
     LOOSE_TASKS, MAX_AFTER, MAX_GOAL_TASKS, MAX_TASK_QUESTIONS, Planned, Risk, TaskAnswer,
     TaskPlace, TaskPlan, TaskQuestion,

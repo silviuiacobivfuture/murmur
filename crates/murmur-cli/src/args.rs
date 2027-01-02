@@ -1,6 +1,7 @@
 //! The command line. To add a command: add a variant to `Command`, a function
 //! in `commands`, its line in `commands::run` and its name in `help::GROUPS`.
 
+mod around;
 mod aside;
 mod backup;
 mod context;
@@ -14,6 +15,7 @@ mod logs;
 mod machines;
 mod on;
 mod on_screen;
+mod person;
 mod plane;
 mod roles;
 mod room;
@@ -30,6 +32,7 @@ use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
 
+pub use around::*;
 pub use aside::*;
 pub use backup::*;
 pub use context::{CONTEXT, Context, Text as ContextText, Which};
@@ -43,6 +46,7 @@ pub use logs::*;
 pub use machines::*;
 pub use on::On;
 pub use on_screen::OnScreen;
+pub use person::*;
 pub use plane::*;
 pub use roles::*;
 pub use room::*;
@@ -125,6 +129,15 @@ pub enum Command {
         #[command(subcommand)]
         command: Option<Humans>,
     },
+    /// Write to another person in the room, and not to an agent
+    #[command(after_help = PERSON)]
+    Person {
+        #[command(subcommand)]
+        command: Person,
+    },
+    /// Find people and rooms on your net, and ask to join or for an agent
+    #[command(after_help = AROUND)]
+    Around(Around),
     /// Show the room, its machines and what needs your attention
     Status {
         /// Keep it on the screen, move through it and answer what waits

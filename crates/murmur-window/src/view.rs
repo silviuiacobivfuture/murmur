@@ -45,6 +45,8 @@ pub enum View {
     Shared,
     /// The chat with the one agent that is in no room, reached through the chats.
     Router,
+    /// The chat with another person, reached through the chats.
+    Person,
 }
 
 impl View {
@@ -110,6 +112,7 @@ impl View {
             Self::Text => "Text for agents",
             Self::Shared => "Shared room",
             Self::Router => "Router",
+            Self::Person => "Chat with a person",
         }
     }
 
@@ -136,6 +139,7 @@ impl View {
             Self::Router => Self::Messages,
             Self::Machine => Self::Machines,
             Self::Shared => Self::Rooms,
+            Self::Person => Self::Messages,
             Self::Transfers => Self::Clipboard,
             Self::Plane | Self::Text => Self::Settings,
             Self::Guide | Self::Search => Self::Home,
@@ -170,6 +174,7 @@ impl View {
             Self::Text => icons::FILE,
             Self::Shared => icons::USER_CHECK,
             Self::Router => icons::TREE_STRUCTURE,
+            Self::Person => icons::USER,
         }
     }
 }

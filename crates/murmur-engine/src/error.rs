@@ -51,6 +51,20 @@ pub enum EngineError {
     /// Access is for somebody else who is in the room.
     NoSuchGuest,
     UnknownHuman(Label),
+    /// A message to oneself.
+    OwnHuman,
+    /// This Human takes nothing from them, so they cannot talk.
+    PersonBlocked(Label),
+    /// Why an agent is wanted is missing or too long.
+    WishReason,
+    /// Too many wishes to this person.
+    TooManyWishes(Label),
+    /// Answered, taken back or expired.
+    WishOver,
+    /// The same for a request from the net.
+    KnockOver,
+    /// Too many of these, or they are not wanted.
+    KnockBusy,
     /// A request that is not open, or not any more.
     RequestEnded,
     PhoneRemoved,
@@ -127,6 +141,12 @@ impl fmt::Display for EngineError {
             Self::NotYours(name) => write!(f, "{name} belongs to another Human"),
             Self::OwnerOnly => f.write_str("this room belongs to another Human"),
             Self::UnknownHuman(name) => write!(f, "nobody called {name} was invited here"),
+            Self::OwnHuman => f.write_str("this person is you"),
+            Self::PersonBlocked(name) => write!(f, "you blocked {name}"),
+            Self::WishReason => f.write_str("the reason is missing or too long"),
+            Self::TooManyWishes(name) => write!(f, "you asked {name} too often"),
+            Self::WishOver | Self::KnockOver => f.write_str("this request is over"),
+            Self::KnockBusy => f.write_str("no more requests are taken now"),
             Self::NoSuchGuest => {
                 f.write_str("only another person in this room can get access to it")
             }
@@ -175,6 +195,13 @@ impl Diagnostic for EngineError {
             Self::TooManyHumans => "human.too_many",
             Self::UnknownHuman(_) => "human.unknown",
             Self::RequestEnded => "request.ended",
+            Self::OwnHuman => "person.is_you",
+            Self::PersonBlocked(_) => "person.you_blocked",
+            Self::WishReason => "wish.reason",
+            Self::TooManyWishes(_) => "wish.too_many",
+            Self::WishOver => "wish.over",
+            Self::KnockOver => "around.over",
+            Self::KnockBusy => "around.busy",
             Self::PhoneRemoved => "phone.removed",
             Self::Internal => "engine.internal",
         }
@@ -213,6 +240,14 @@ impl Diagnostic for EngineError {
             Self::NoSuchGuest => "your own machines have full access already",
             Self::TooManyHumans => "the limit is 64",
             Self::UnknownHuman(_) => "they never joined, or have another name by now",
+            Self::OwnHuman => "this is for other people in the room",
+            Self::PersonBlocked(_) => "while it is so, you get nothing from them, also no answer",
+            Self::WishReason => "the other person decides by it; it can have 500 characters",
+            Self::TooManyWishes(_) => "3 requests can wait for one person, and 10 in a day",
+            Self::WishOver | Self::KnockOver => {
+                "it was answered, taken back or nobody answered in time"
+            }
+            Self::KnockBusy => "too many wait, or the other person wants none",
             Self::RequestEnded => "it was answered, withdrawn or replaced",
             Self::PhoneRemoved => "removing a phone is final",
             Self::Internal => "this is a bug in murmur",
@@ -256,6 +291,13 @@ impl Diagnostic for EngineError {
             Self::NoSuchGuest => "invite them first: `murmur invite NAME`",
             Self::TooManyHumans => "create another room for the others",
             Self::RequestEnded => "look at what is open now",
+            Self::OwnHuman => "run `murmur humans` to see the others",
+            Self::PersonBlocked(name) => return format!("run `murmur person unblock {name}`"),
+            Self::WishReason => "say in one or two sentences what the agent is for",
+            Self::TooManyWishes(_) => "wait for an answer, or write to them",
+            Self::WishOver => "run `murmur person requests` to see what is open",
+            Self::KnockOver => "run `murmur around requests` to see what is open",
+            Self::KnockBusy => "try again tomorrow, or ask the person in another way",
             Self::PhoneRemoved => "pair it again with a new code",
             Self::Internal => "please report it with the output of `murmur doctor`",
         }

@@ -88,6 +88,8 @@ pub enum Tone {
     Bad,
     /// An agent works now.
     Agent,
+    /// It comes from another person.
+    Guest,
 }
 
 /// Who did something. Not the same as a tone, which says how it is going. The
@@ -180,6 +182,7 @@ impl Palette {
             Tone::Warn => self.warn,
             Tone::Bad => self.bad,
             Tone::Agent => self.agent,
+            Tone::Guest => self.guest,
         }
     }
 

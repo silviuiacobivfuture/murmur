@@ -1231,6 +1231,67 @@ murmur accept
 Each person decides about messages to their own agents. To choose what the others call you, run
 `murmur humans name bob`.
 
+### Write to a colleague
+
+I want to ask a person something myself, so that no agent is between us.
+
+```
+murmur person write ann "Can we ship today?"
+murmur person read ann
+```
+
+In the window and on the page, open Chats and choose the person under "People". No agent sees this
+chat. If Ann is offline, your message arrives later by itself.
+
+### Ask a colleague for an agent
+
+I need an agent that knows the project of a colleague. I say what it is for, and they decide.
+
+```
+murmur person ask-agent ann --why "Check my plan for the shop"
+murmur person requests
+```
+
+Ann sees the request in the Inbox and lends one agent:
+
+```
+murmur person lend 3f9a2c-5 api --level full --for 2h
+```
+
+Then I work with it. Both of us can end it:
+
+```
+murmur person agent 3f9a2c-5 "Please look at plan.md"
+murmur person end 3f9a2c-5
+```
+
+### Join the room of a colleague on my net
+
+My colleague shows their room on our net. I find it and ask to join:
+
+```
+murmur around
+murmur around ask-join garden --why "I do the tests" --as ann
+```
+
+They read my reason in the Inbox and say yes. Then I enter the room, without a code:
+
+```
+murmur around requests
+murmur around enter 3f9a2c
+```
+
+### Let people on my net ask me
+
+I choose what others see. Each request comes to my Inbox, and I decide:
+
+```
+murmur around find-me on --as ann
+murmur around show-room on --room client-work
+murmur around accept 3f9a2c
+murmur around refuse 7b21d0 --block
+```
+
 ### Remove a person
 
 I want to end the work with somebody, so that they get nothing new.

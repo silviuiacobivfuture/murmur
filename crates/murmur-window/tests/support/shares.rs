@@ -200,6 +200,7 @@ fn agent(name: &str, status: AgentStatus, activity: &str) -> GuestAgent {
         status,
         activity: activity.into(),
         since: now() - 12 * MINUTE,
+        loan: None,
     }
 }
 

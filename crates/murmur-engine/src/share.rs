@@ -72,12 +72,21 @@ impl Engine {
 
     /// Whether a guest sees a message here that brings this file.
     pub(crate) fn guest_may_have(&self, hash: &[u8; 32], reader: MachineId, now: u64) -> bool {
-        self.guest_share(reader, now).is_ok()
+        let lent = self.lent_to(reader, now);
+        let has_lent = |id: EntryId| {
+            let shown = self.store.shown(id.author, id.sequence).ok().flatten();
+            let item = shown.and_then(|shown| self.item(&shown));
+            item.is_some_and(|item| self.is_of_lent(&item, &lent))
+        };
+        let has_all = self.guest_share(reader, now).is_ok();
+        (has_all || !lent.is_empty())
             && self.history.mentions(hash).any(|id| {
                 // Whoever only names a file in a message of their own gets nothing by it.
                 let is_here = self.messages.receiver(id) == Some(self.id());
                 let is_by_agent = id.author == self.id() && self.messages.is_from_agent(id);
-                self.is_same_human(id.author) && (is_here || is_by_agent)
+                self.is_same_human(id.author)
+                    && (is_here || is_by_agent)
+                    && (has_all || has_lent(id))
             })
     }
 
@@ -124,12 +133,25 @@ impl Engine {
         before: Option<Timestamp>,
         now: u64,
     ) -> Result<Result<GuestView, ShareRefusal>, EngineError> {
-        let (_, share) = match self.guest_share(asker, now) {
-            Ok(found) => found,
-            Err(refusal) => return Ok(Err(refusal)),
+        let lent = self.lent_to(asker, now);
+        let share = match self.guest_share(asker, now) {
+            Ok((_, share)) => Some(share),
+            Err(refusal) if lent.is_empty() => return Ok(Err(refusal)),
+            Err(_) => None,
         };
+        // Without access to the machine, only what is lent is there.
+        let is_seen = |item: &Item| share.is_some() || self.is_of_lent(item, &lent);
         let here = self.id();
-        let agents = self.agents().into_iter().map(|agent| GuestAgent {
+        let agents = self.agents().into_iter();
+        let agents = agents
+            .filter(|agent| share.is_some() || lent.iter().any(|lent| lent.agent == agent.name));
+        let agents = agents.map(|agent| GuestAgent {
+            loan: lent
+                .iter()
+                .filter(|lent| lent.agent == agent.name)
+                .map(|lent| lent.share.level)
+                .max()
+                .filter(|level| share.is_none_or(|share| *level > share.level)),
             name: agent.name,
             title: agent.title,
             status: agent.status,
@@ -137,11 +159,13 @@ impl Engine {
             since: agent.since,
         });
         let written_here = |mut items: Vec<Item>| {
-            items.retain(|item| item.id.author == here);
+            items.retain(|item| item.id.author == here && is_seen(item));
             items
         };
         let mut approvals = self.approvals();
-        approvals.retain(|item| matches!(&item.event, Event::Message(one) if one.machine == here));
+        approvals.retain(|item| {
+            matches!(&item.event, Event::Message(one) if one.machine == here) && is_seen(item)
+        });
         let is_shown = |item: &Item| match &item.event {
             Event::Message(message) => {
                 message.machine == here
@@ -152,14 +176,35 @@ impl Engine {
         };
         Ok(Ok(GuestView {
             machine: self.members.name(here).ok_or(EngineError::Internal)?,
-            level: share.level,
-            until: share.until,
+            level: share.map_or_else(
+                // Each agent says its own.
+                || {
+                    lent.iter()
+                        .map(|lent| lent.share.level)
+                        .max()
+                        .unwrap_or_default()
+                },
+                |share| share.level,
+            ),
+            until: match share {
+                Some(share) => share.until,
+                None => lent
+                    .iter()
+                    .map(|lent| lent.share.until)
+                    .max_by_key(|until| until.unwrap_or(u64::MAX))
+                    .flatten(),
+            },
             now,
             agents: agents.collect(),
             approvals,
             questions: written_here(self.questions()),
             dialogs: written_here(self.dialogs()),
-            history: self.history_of(before, GUEST_PAGE, |_| true, is_shown)?,
+            history: self.history_of(
+                before,
+                GUEST_PAGE,
+                |_| true,
+                |item| is_shown(item) && is_seen(item),
+            )?,
         }))
     }
 
@@ -170,7 +215,37 @@ impl Engine {
         act: &GuestAct,
         now: u64,
     ) -> Result<(Human, ShareVerdict), ShareRefusal> {
-        let (guest, share) = self.guest_share(asker, now)?;
+        let shared = self.guest_share(asker, now).and_then(|(guest, share)| {
+            let verdict = self.verdict_of(guest, share, act, now)?;
+            Ok((guest, verdict))
+        });
+        if matches!(shared, Ok((_, ShareVerdict::Allowed))) {
+            return shared;
+        }
+        // An agent that was lent can allow more than the access to its machine.
+        let Some(agent) = self.agent_of_act(act) else {
+            return shared;
+        };
+        let lent = self.lent_to(asker, now).into_iter();
+        let mut lent = lent.filter(|lent| lent.agent == agent).map(|lent| {
+            let guest = self.human_of(asker);
+            let verdict = self.verdict_of(guest, &lent.share, act, now)?;
+            Ok((guest, verdict))
+        });
+        match lent.next() {
+            Some(Ok(found)) => Ok(found),
+            Some(Err(refusal)) => shared.map_err(|_| refusal),
+            None => shared,
+        }
+    }
+
+    fn verdict_of(
+        &self,
+        guest: Human,
+        share: &Share,
+        act: &GuestAct,
+        now: u64,
+    ) -> Result<ShareVerdict, ShareRefusal> {
         let verdict = share.may_act(act, self.is_looser(act), self.id(), now)?;
         // Below full access nobody writes to an agent, also not by a message of their own
         // that they then allow.
@@ -183,7 +258,7 @@ impl Engine {
         {
             return Err(ShareRefusal::Level(ShareLevel::Full));
         }
-        Ok((guest, verdict))
+        Ok(verdict)
     }
 
     /// Whether messages would reach the agent with fewer questions than now.
@@ -269,7 +344,7 @@ impl Engine {
         let is_full = |share: &Share| {
             share.level == ShareLevel::Full && share.may_look(self.id(), now).is_ok()
         };
-        if !share.is_some_and(is_full) {
+        if !share.is_some_and(is_full) && !self.is_lent_fully(agent, who, now) {
             return Err(EngineError::NoSuchGuest);
         }
         // The name can have gone to another one since the question.

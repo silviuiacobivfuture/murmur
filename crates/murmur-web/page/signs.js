@@ -22,6 +22,8 @@ const SIGNS = {
   lead: ['CROWN', 'warn'],
   versions: ['ARROWS_CLOCKWISE', 'accent'],
   text: ['CLIPBOARD_TEXT', 'accent'],
+  // Somebody asks for an agent, or to come into a room.
+  person: ['USER', 'guest'],
 };
 const TOOL_SIGNS = { Bash: 'command', Write: 'file', Edit: 'file', WebFetch: 'web', WebSearch: 'web' };
 const signOfAsk = ({ permission }) => (!permission ? 'claude' : Object.hasOwn(TOOL_SIGNS, permission.tool) ? TOOL_SIGNS[permission.tool] : 'tool');
@@ -33,7 +35,7 @@ function signOf(what) {
   if (kind === 'dialog') return signOfAsk(askOf(item));
   if (kind === 'change') return signOfChange(what.change);
   if (kind === 'task') return signOfTask(what);
-  return { approval: 'message', answer: 'message', leaderless: 'lead', update: 'versions', context: 'text' }[kind] || kind;
+  return { approval: 'message', answer: 'message', leaderless: 'lead', update: 'versions', context: 'text', wish: 'person', knock: 'person', net_answer: 'person' }[kind] || kind;
 }
 
 // An icon on a field in its colour. The words beside it say the same.

@@ -120,20 +120,20 @@ function agentView(one, who) {
   const found = agentsOfShared(one).find((other) => other.who === who);
   const machine = address(who).machine;
   const owner = personOf(one.human);
-  const items = itemsOf(one).filter(({ kind, item }) => (kind === 'approval' ? receiverIn(messageOf(item)) : kind === 'dialog' ? dialogFrom(item) : askerOf(item)) === who);
+  const items = itemsOf(one).filter(({ kind, item }) => agentOfItem(kind, item) === who);
   const seen = found && look('agent', found.agent.status);
   const about = found ? [lasting(seen.word, found.agent.since), oneLine(found.agent.activity, 120)].filter(Boolean).join(' · ') : 'Not there now';
   return h('div', { key: `shared with ${who}`, class: 'fills' },
-    sharedHead(who, `Agent of ${owner} · ${about}`, found && mayWrite(one) && actionMenu('shared-menu', `More for ${who}`, [{ name: 'Model and effort', about: 'Which model it uses, and how hard it thinks.', icon: 'LIGHTNING', blocked: notNow(one, machine), run: () => withScript(driveScript, ({ openTune }) => openTune(seatIn(one, found))) }, ...agentActs(one, found)])),
+    sharedHead(who, `Agent of ${owner} · ${about}`, found && mayWrite(one, who) && actionMenu('shared-menu', `More for ${who}`, [{ name: 'Model and effort', about: 'Which model it uses, and how hard it thinks.', icon: 'LIGHTNING', blocked: notNow(one, machine), run: () => withScript(driveScript, ({ openTune }) => openTune(seatIn(one, found))) }, ...agentActs(one, found)])),
     signLine(one),
     h('div', { key: 'messages', id: 'messages', class: 'scroll edge messages', tabindex: 0, 'data-shared': who, 'aria-label': `Messages of ${who}` },
       found && olderLine(one, machine, null),
       saidIn(one, who).reverse().map((entry) => saidLine(one, entry, who)),
-      found && mayWrite(one) && driveScript.made && driveScript.made.sharedRuns(seatIn(one, found)),
+      found && mayWrite(one, who) && driveScript.made && driveScript.made.sharedRuns(seatIn(one, found)),
       awayLines_(one), !found && one.is === 'open' && !isAwayMachine(one, machine) && note(`${who} is not there any more. It has another name now, or it left the room.`),
       keptTexts(one), ownersYes(one), items.map((entry) => sharedCard(one, entry))),
-    mayWrite(one) ? writeLine(one, found || { agent: { name: address(who).agent }, machine, who }, Boolean(found))
-      : h('p', { key: 'foot', class: 'well shared-foot' }, mayAnswer(one) ? `Only ${owner} can write to this agent. You can answer its questions.` : `You can only view. ${owner} writes, answers and decides.`));
+    mayWrite(one, who) ? writeLine(one, found || { agent: { name: address(who).agent }, machine, who }, Boolean(found))
+      : h('p', { key: 'foot', class: 'well shared-foot' }, mayAnswer(one, who) ? `Only ${owner} can write to this agent. You can answer its questions.` : `You can only view. ${owner} writes, answers and decides.`));
 }
 const isAwayMachine = (one, name) => one.machines.some(({ machine, is }) => machine === name && is !== 'open');
 

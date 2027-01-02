@@ -45,6 +45,15 @@ impl Engine {
         Some(name.clone())
     }
 
+    /// By the name that this machine shows for them, which is never that of two.
+    pub fn human_named(&self, name: &Label) -> Result<Option<HumanId>, EngineError> {
+        let humans = self.humans().into_iter().map(|(human, _)| human);
+        let mut found = humans.filter(|human| self.human_name(*human).as_ref() == Some(name));
+        found
+            .next()
+            .ok_or_else(|| EngineError::UnknownHuman(name.clone()))
+    }
+
     /// Whether this machine belongs to the Human who owns the room.
     pub fn is_owners(&self) -> bool {
         self.members.is_owners(self.id())

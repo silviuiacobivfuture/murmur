@@ -80,7 +80,7 @@ impl TrustWord {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ShareTime(pub Option<u64>);
 
-fn time(text: &str) -> Result<ShareTime, String> {
+pub(super) fn time(text: &str) -> Result<ShareTime, String> {
     if text == "until-ended" {
         return Ok(ShareTime(None));
     }

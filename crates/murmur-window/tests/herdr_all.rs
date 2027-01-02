@@ -58,10 +58,11 @@ fn others() -> Vec<View> {
         | View::Search
         | View::Text
         | View::Shared
+        | View::Person
         | View::Router => false,
     };
     assert!(View::ALL.into_iter().all(is_listed));
-    // The work and a machine are opened with whom they are about, and a task and a
+    // The work and a machine are opened with whom they are about. A task, a person and a
     // borrowed room go back to their list without one.
     vec![
         View::More,

@@ -3,7 +3,7 @@
 use murmur_core::{Address, Label, MachineId, Policy};
 use serde::{Deserialize, Serialize};
 
-use crate::AgentStatus;
+use crate::{AgentStatus, PersonChat};
 
 /// One of the rooms that a machine is in.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -95,6 +95,9 @@ pub struct HumanInfo {
     /// Whether it is the Human of this machine.
     pub is_you: bool,
     pub machines: Vec<Label>,
+    /// With this Human. `None` for themselves, and from a daemon with 0.8.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chat: Option<PersonChat>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

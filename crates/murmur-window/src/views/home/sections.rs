@@ -16,6 +16,7 @@ pub enum Section {
     Claude,
     Permission,
     Between,
+    People,
     Change,
     Murmur,
 }
@@ -31,10 +32,11 @@ pub struct About {
 }
 
 impl Section {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Claude,
         Self::Permission,
         Self::Between,
+        Self::People,
         Self::Change,
         Self::Murmur,
     ];
@@ -47,6 +49,9 @@ impl Section {
             Kind::Other => match entry.what {
                 Waiting::Versions { .. } | Waiting::Update { .. } | Waiting::Leaderless { .. } => {
                     Self::Murmur
+                }
+                Waiting::Wish { .. } | Waiting::Knock { .. } | Waiting::NetAnswer { .. } => {
+                    Self::People
                 }
                 _ => Self::Change,
             },
@@ -76,6 +81,13 @@ impl Section {
                 "Between agents",
                 "Between agents",
                 "Messages from one agent to another. They go on only if you allow them.",
+            ),
+            Self::People => (
+                icons::USER_CHECK,
+                Tone::Plain,
+                "From people",
+                "People",
+                "What another person asks you for. You decide.",
             ),
             Self::Change => (
                 icons::CHECK_SQUARE,

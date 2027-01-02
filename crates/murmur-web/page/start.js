@@ -120,6 +120,7 @@ const VIEWS_DRAWN = {
     Terminal: () => lateView(terminalScript, 'terminalView'),
     More: moreView,
     Guide: () => lateView(lazy, 'guideView'),
+    Person: () => lateView(personScript, 'personView'),
     Shared: () => lateView(shareScript, 'sharedView'),
 };
 

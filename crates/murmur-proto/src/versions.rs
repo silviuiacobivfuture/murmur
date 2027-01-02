@@ -75,6 +75,9 @@ impl Event {
             // An end of access must never wait. To use it, a request has to pass first.
             | Self::Shared { .. }
             | Self::GuestDid { .. }
+            // Two people write to each other, whatever version either has.
+            | Self::Personal { .. }
+            | Self::Bond { .. }
             | Self::RoleClosed { .. }
             | Self::DialogClosed { .. }
             // The Human can always say no.

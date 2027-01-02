@@ -1,0 +1,12 @@
+/* Chats with people. The colour is that of other people everywhere, and a word and a sign
+   always stand beside it. */
+
+.person-rows { display: flex; flex-direction: column; flex: none; margin-right: var(--pad); }
+.conversations > .person-rows { margin-right: 0; }
+.person-line {
+  flex: none; display: flex; align-items: flex-start; gap: var(--s2); margin-right: var(--pad); padding: 7px 12px; border-radius: var(--r1);
+  background: color-mix(in srgb, var(--guest) 12%, var(--page)); color: var(--guest); font-size: .8125rem; font-weight: 560; line-height: 1.4;
+}
+.person-line > .icon { flex: none; margin-top: 2px; }
+.person-talk > .messages > * { flex: none; }
+.person-foot { flex: none; margin: 0 var(--pad) 16px 0; padding: 14px 16px; }

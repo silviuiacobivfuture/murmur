@@ -153,6 +153,7 @@ fn human(name: &str, you: &str, machines: &[&str]) -> HumanInfo {
         is_owner: name == "ann",
         is_you: name == you,
         machines: machines.iter().map(|name| label(name)).collect(),
+        chat: None,
     }
 }
 
@@ -211,6 +212,7 @@ fn agent(name: &str, title: &str, is_working: bool, activity: &str) -> GuestAgen
         },
         activity: activity.into(),
         since: data::now() - 12 * MINUTE,
+        loan: None,
     }
 }
 

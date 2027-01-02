@@ -27,7 +27,7 @@ use crate::{
     messages,
     owner::{self, Owners},
     passes::{self, Book},
-    people,
+    people, persons,
     phones::{Paired, Phones},
     respond::{self, Response},
     roles, rooms,
@@ -221,12 +221,17 @@ impl Context {
             "/api/again" => messages::write::<messages::Again>(daemon, body).await,
             "/api/tell" => messages::write::<messages::Tell>(daemon, body).await,
             "/api/transfer" => messages::write::<messages::Transfer>(daemon, body).await,
+            "/api/person" => persons::write(daemon, uploads, body, paired).await,
             "/api/share" => api::share(daemon, uploads, body, paired).await,
             "/api/discard" => api::discard(uploads, body, paired),
             "/api/unlock" => owners.unlock(daemon, body, paired).await,
             "/api/lock" => owners.lock(daemon, body, paired),
             "/api/pin" => owners.set_pin(daemon, body, paired).await,
-            "/api/remove" => owners.with_password::<owner::Remove>(daemon, body).await,
+            "/api/remove" => {
+                owners
+                    .with_password::<owner::Remove>(daemon, body, owner::PATIENCE)
+                    .await
+            }
             "/api/revoke" => owners.forward::<owner::Revoke>(daemon, body).await,
             "/api/web" => {
                 let wish = signin::Wish::of(body, paired)?;
@@ -245,7 +250,7 @@ impl Context {
             "/api/name" => owners.forward::<people::NameHuman>(daemon, body).await,
             "/api/exclude" => {
                 owners
-                    .with_password::<people::RemoveHuman>(daemon, body)
+                    .with_password::<people::RemoveHuman>(daemon, body, owner::PATIENCE)
                     .await
             }
             "/api/dialog" => roles::answer_dialog(owners, daemon, body).await,
@@ -355,7 +360,7 @@ fn is_known(path: &str) -> bool {
         "restart", "update", "popups", "paste", "sending", "invite", "uninvite", "name", "exclude",
         "accept", "dialog", "read", "work", "block", "about", "wait", "claude", "start", "allow",
         "passes", "create", "join", "find", "leave", "password", "key", "takeback", "again",
-        "tell", "transfer", "template",
+        "tell", "transfer", "template", "person",
     ];
     let Some(name) = path.strip_prefix("/api/") else {
         return false;

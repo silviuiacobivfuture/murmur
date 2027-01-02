@@ -1,3 +1,4 @@
+mod around;
 mod backup;
 mod control;
 mod defaults;
@@ -27,9 +28,9 @@ use murmur_tailnet::TailnetError;
 use murmur_web::WebError;
 
 pub use self::{
-    backup::BackupError, control::ControlError, defaults::DefaultsError, drive::DriveError,
-    help::HelpError, machine::MachineError, own::OwnError, page::PageError, role::RoleError,
-    route::RouteError, sound::SoundError, start::StartError, work::WorkError,
+    around::AroundError, backup::BackupError, control::ControlError, defaults::DefaultsError,
+    drive::DriveError, help::HelpError, machine::MachineError, own::OwnError, page::PageError,
+    role::RoleError, route::RouteError, sound::SoundError, start::StartError, work::WorkError,
 };
 use crate::{ClipboardError, InvitationError, LoginError, plane::PlaneProblem};
 
@@ -76,6 +77,7 @@ pub enum DaemonError {
     Ssh(SshProblem),
     Proof(ProofProblem),
     Dialog(DialogError),
+    Around(AroundError),
     Work(WorkError),
     Machine(MachineError),
     Refused(Refused),
@@ -161,6 +163,7 @@ wrap!(
     Ssh(SshProblem),
     Proof(ProofProblem),
     Dialog(DialogError),
+    Around(AroundError),
     Work(WorkError),
     Machine(MachineError),
     Refused(Refused),
@@ -261,12 +264,10 @@ impl DaemonError {
                 return ("room.unknown", message, why.into(), fix);
             }
             Self::AmbiguousRoom(typed) => {
-                return (
-                    "room.ambiguous",
-                    format!("this machine is in several rooms called {typed}"),
-                    "different Humans can give their rooms the same name".into(),
-                    "use the beginning of the ID, as shown by `murmur room list`",
-                );
+                let message = format!("this machine is in several rooms called {typed}");
+                let why = "different Humans can give their rooms the same name";
+                let fix = "use the beginning of the ID, as shown by `murmur room list`";
+                return ("room.ambiguous", message, why.into(), fix);
             }
             Self::AgentElsewhere(name) => {
                 let message = format!("this agent is in the room {name}");

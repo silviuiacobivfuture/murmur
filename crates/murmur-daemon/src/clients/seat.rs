@@ -220,6 +220,9 @@ fn needs_author(request: &Request) -> bool {
             | Request::Backup(_)
             // What others share is only for the Human.
             | Request::Share(_)
+            | Request::People(_)
+            // It has what other people ask for.
+            | Request::Inbox
             // To check less needs the Human.
             | Request::Task(TaskAsk::Levels { .. })
     );

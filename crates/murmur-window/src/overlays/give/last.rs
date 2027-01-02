@@ -64,7 +64,8 @@ impl Give {
 
     /// Returns whether Enter goes on from here. In the first field it goes to the next one.
     pub(super) fn last(&mut self, app: &mut App, ui: &mut Ui) -> bool {
-        self.explain(ui);
+        let (title, lines) = self.warning();
+        explain(ui, self.is_serious(), title, lines);
         self.reach(app, ui);
         let mut focus = std::mem::take(&mut self.focus);
         let mut goes_on = true;
@@ -113,35 +114,6 @@ impl Give {
         goes_on
     }
 
-    fn explain(&self, ui: &mut Ui) {
-        let p = Palette::of(ui);
-        let (title, lines) = self.warning();
-        let is_grave = self.is_serious();
-        let (color, fill) = match is_grave {
-            true => (p.bad, p.card.lerp_to_gamma(p.bad, GRAVE)),
-            false => (p.text, p.raised),
-        };
-        Frame::new()
-            .fill(fill)
-            .corner_radius(CornerRadius::same(theme::RADIUS))
-            .inner_margin(Margin::symmetric(16, 14))
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.spacing_mut().item_spacing.y = 6.0;
-                kit::line(ui, 22.0, |ui| {
-                    match is_grave {
-                        true => kit::icon_in(ui, icons::WARNING, theme::ICON_LIST, color),
-                        false => kit::icon_in(ui, icons::USER_CHECK, theme::ICON_LIST, p.shared),
-                    };
-                    kit::text_in(ui, title, theme::bold(theme::BODY), color);
-                });
-                for line in lines {
-                    let line = RichText::new(line).font(theme::regular(theme::BODY));
-                    ui.add(Label::new(line.color(color)).wrap());
-                }
-            });
-    }
-
     /// The machines and folders that they get at.
     fn reach(&self, app: &App, ui: &mut Ui) {
         ui.vertical(|ui| {
@@ -172,14 +144,42 @@ impl Give {
     }
 }
 
-fn has_password(app: &App) -> bool {
+/// What can happen, in red if it is a high risk.
+pub fn explain(ui: &mut Ui, is_grave: bool, title: &str, lines: Vec<String>) {
+    let p = Palette::of(ui);
+    let (color, fill) = match is_grave {
+        true => (p.bad, p.card.lerp_to_gamma(p.bad, GRAVE)),
+        false => (p.text, p.raised),
+    };
+    Frame::new()
+        .fill(fill)
+        .corner_radius(CornerRadius::same(theme::RADIUS))
+        .inner_margin(Margin::symmetric(16, 14))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = 6.0;
+            kit::line(ui, 22.0, |ui| {
+                match is_grave {
+                    true => kit::icon_in(ui, icons::WARNING, theme::ICON_LIST, color),
+                    false => kit::icon_in(ui, icons::USER_CHECK, theme::ICON_LIST, p.shared),
+                };
+                kit::text_in(ui, title, theme::bold(theme::BODY), color);
+            });
+            for line in lines {
+                let line = RichText::new(line).font(theme::regular(theme::BODY));
+                ui.add(Label::new(line.color(color)).wrap());
+            }
+        });
+}
+
+pub fn has_password(app: &App) -> bool {
     let status = app.model.status.as_ref();
     let login = status.and_then(|status| status.login.as_ref());
     login.is_none_or(|login| login.has_password)
 }
 
 /// What is known is said in plain words, and the rest as the daemon says it.
-fn refusal(ui: &mut Ui, failure: &Failure, name: &str, machine: &str) {
+pub fn refusal(ui: &mut Ui, failure: &Failure, name: &str, machine: &str) {
     let Some(known) = words::not_given(failure, name, machine) else {
         return failure_lines(ui, failure);
     };

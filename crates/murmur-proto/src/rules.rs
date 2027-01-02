@@ -4,10 +4,11 @@
 
 mod agents;
 mod machines;
+mod people;
 
 use crate::{
     ArrangeAsk, ChangeAsk, ContextAsk, DefaultsAsk, DialogReply, PageAsk, Passage, PlaneAsk,
-    Request, RoomAsk, Sender, ShareAsk, SoundAsk, StartAsk, TaskAsk,
+    Request, RoomAsk, Sender, SoundAsk, StartAsk, TaskAsk,
 };
 
 /// What a client has to show first.
@@ -200,6 +201,7 @@ impl Request {
             Self::Share(ask) => ask.rule(),
             Self::Drive(ask) => ask.rule(),
             Self::Page(ask) => ask.rule(),
+            Self::People(ask) => ask.rule(),
         }
     }
 }
@@ -318,19 +320,6 @@ impl ContextAsk {
             | Self::Subagents { .. }
             // It costs something, and can read a folder.
             | Self::Help(_) => LOGIN,
-        }
-    }
-}
-
-impl ShareAsk {
-    fn rule(&self) -> Rule {
-        match self {
-            // Reading, as in `Request::History`: also what others share with this Human.
-            Self::Show | Self::Done { .. } => OPEN,
-            Self::Give { .. } => rule(Needs::Password),
-            // Like a no, which is always possible.
-            Self::End { .. } => OPEN,
-            Self::Guest { .. } => LOGIN.refused(),
         }
     }
 }

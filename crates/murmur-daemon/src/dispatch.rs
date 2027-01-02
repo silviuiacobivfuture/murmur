@@ -54,7 +54,7 @@ pub(crate) async fn handle(
             answers,
         } => dialogs::done(hub, &claude_session, &ask, &answers)?,
         Request::AnswerDialog { dialog, reply } => dialogs::answer(hub, dialog, reply)?,
-        Request::Inbox => return inbox::list(house, by.reads),
+        Request::Inbox => return inbox::list(house, by),
         Request::MarkRead { answers } => inbox::mark(hub, &answers)?,
         Request::Transcript {
             claude_session,

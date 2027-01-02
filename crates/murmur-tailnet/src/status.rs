@@ -75,6 +75,14 @@ struct Raw {
     peers: Option<HashMap<String, Node>>,
     #[serde(rename = "CurrentTailnet")]
     tailnet: Option<Tailnet>,
+    #[serde(rename = "User", default)]
+    users: Option<HashMap<String, User>>,
+}
+
+#[derive(Deserialize)]
+struct User {
+    #[serde(rename = "LoginName", default)]
+    login: String,
 }
 
 #[derive(Deserialize)]
@@ -89,6 +97,8 @@ pub struct Status {
     pub peers: Vec<Node>,
     /// The network's name, as in `Profile`. Empty if the client gives none.
     pub tailnet: String,
+    /// The accounts of the network, by the number in `Node::owner`.
+    pub users: HashMap<u64, String>,
 }
 
 impl Status {
@@ -106,10 +116,13 @@ impl Status {
         let mut peers: Vec<_> = raw.peers.unwrap_or_default().into_values().collect();
         peers.sort_by(|a, b| (&a.hostname, &a.addresses).cmp(&(&b.hostname, &b.addresses)));
         let tailnet = raw.tailnet.map(|it| it.name).unwrap_or_default();
+        let users = raw.users.unwrap_or_default().into_iter();
+        let users = users.filter_map(|(id, user)| Some((id.parse().ok()?, user.login)));
         Ok(Self {
             this,
             peers,
             tailnet,
+            users: users.filter(|(_, login)| !login.is_empty()).collect(),
         })
     }
 
@@ -125,6 +138,25 @@ impl Status {
                 && !peer.addresses.is_empty()
                 && matches!(peer.os.as_str(), "linux" | "macOS" | "windows")
         })
+    }
+}
+
+impl Status {
+    /// Online computers of other people.
+    pub fn neighbours(&self) -> impl Iterator<Item = &Node> {
+        let own: Vec<_> = self.candidates().collect();
+        self.peers.iter().filter(move |peer| {
+            peer.online
+                && !own.contains(peer)
+                && (peer.owner != self.this.owner || !peer.tags.is_empty())
+                && matches!(peer.os.as_str(), "linux" | "macOS" | "windows")
+        })
+    }
+
+    /// Whose it is. A tagged one belongs to nobody.
+    pub fn account(&self, node: &Node) -> Option<&str> {
+        let login = self.users.get(&node.owner).filter(|_| node.tags.is_empty());
+        login.map(String::as_str)
     }
 }
 
@@ -170,6 +202,19 @@ mod tests {
         let status = status("null");
         let names: Vec<_> = status.candidates().map(|n| n.hostname.as_str()).collect();
         assert_eq!(names, ["mac", "mine"]);
+    }
+
+    #[test]
+    fn computers_of_others_are_neighbours_with_their_account() {
+        let mut status = status("null");
+        status.users.insert(12, "ann@example.com".into());
+        status.users.insert(11, "bo@example.com".into());
+        let found: Vec<_> = status
+            .neighbours()
+            .map(|node| (node.hostname.as_str(), status.account(node)))
+            .collect();
+        let expected = [("stranger", Some("ann@example.com")), ("tagged", None)];
+        assert_eq!(found, expected);
     }
 
     #[test]

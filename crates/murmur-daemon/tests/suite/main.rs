@@ -7,6 +7,7 @@ mod common;
 
 #[cfg(unix)]
 mod always_lead;
+mod around;
 mod backup;
 mod backup_attacks;
 mod backup_lost;
@@ -61,6 +62,7 @@ mod login_typed;
 mod machine;
 mod news;
 // Its stand-in for Tailscale is a shell script.
+mod lend;
 #[cfg(unix)]
 mod nets;
 mod old_clients;
@@ -75,6 +77,7 @@ mod page_room;
 mod page_sign_in;
 mod page_sign_in_attacks;
 mod page_update;
+mod people;
 mod phones;
 mod projects;
 #[cfg(unix)]

@@ -31,11 +31,9 @@ function waitingCard({ room, what }, first) {
   if (kind === 'change') return changeCard(what.change, room);
   if (kind === 'task') return taskCard(what, room);
   if (kind === 'versions') return versionsCard(what.versions, room);
-  if (kind === 'context') return block({ key: keyOf({ room, what }) }, cardTitle(...SIGNS.text, contextTitle(what.proposal), ''), what.proposal.why && note(`Why: ${oneLine(what.proposal.why, 200)}`),
-    line(button('Look at it', () => {
-      if (room !== here.id) switchRoom(room);
-      withScript(contextScript, ({ openProposal }) => openProposal(what.proposal));
-    }, { blocked: whyNotGo(room) })));
+  if (kind === 'context') return latePart(contextScript, 'proposalCard', what.proposal, room);
+  if (kind === 'wish') return latePart(shareScript, 'wishCard', what.wish, room);
+  if (what.knock || what.asked) return latePart(shareScript, 'netCard', what, room);
   // Of another room only this much is known.
   return leadCard(room === here.id ? rolesNow() : { leading: { state: 'away', agent, since } }, room);
 }
@@ -51,6 +49,9 @@ function titleOfWaiting({ room, what }) {
     case 'task': return taskTitle(what);
     case 'versions': return versionsTitle(what.versions);
     case 'context': return contextTitle(what.proposal);
+    case 'knock': return `${clean(what.knock.name)} on your net asks you`;
+    case 'net_answer': return 'Somebody on your net answered';
+    case 'wish': return `${clean(what.wish.person)} asks you for an agent`;
     default: return `The lead ${nameIn(at(agent), room)} is away`;
   }
 }

@@ -9,7 +9,7 @@ use murmur_proto::{HostMessage, HumanId, JoinerMessage, decode, encode};
 use quinn::{RecvStream, SendStream};
 
 use crate::{
-    DaemonError,
+    DaemonError, around,
     door::{self, Guest},
     house::House,
     hub::{Hub, now},
@@ -67,6 +67,14 @@ async fn answer(
         JoinerMessage::DescribeOwn => {
             let found = own::found_here(house, guest.own);
             say(send, &found.unwrap_or(HostMessage::Nothing)).await
+        }
+        JoinerMessage::Net(question) => {
+            let asker = (peer.id, peer.connection.remote_address());
+            say(
+                send,
+                &around::answer(house, asker, guest.own, &question).await,
+            )
+            .await
         }
         JoinerMessage::Join { request } => {
             admit(hub, peer, guest, (&request, By::Password), send, receive).await

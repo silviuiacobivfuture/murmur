@@ -5,9 +5,10 @@
 use std::time::Duration;
 
 use murmur_proto::{
-    ArrangeAsk, BackupAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, DriveAsk, FindAsk,
-    HELP_SECONDS, LogAsk, LoginAsk, PlaneAsk, Reply, Request, RoomAsk, RouteAsk, Secret, Sender,
-    ShareAsk, SoundAsk, SshAsk, StartAsk, SubagentAsk, TaskAsk, UpdateAsk,
+    AroundAsk, ArrangeAsk, BackupAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, DriveAsk,
+    FindAsk, HELP_SECONDS, LogAsk, LoginAsk, PeopleAsk, PlaneAsk, Reply, Request, RoomAsk,
+    RouteAsk, Secret, Sender, ShareAsk, SoundAsk, SshAsk, StartAsk, SubagentAsk, TaskAsk,
+    UpdateAsk,
 };
 use serde::{Deserialize, de::DeserializeOwned};
 
@@ -33,7 +34,7 @@ const AFAR: Duration = Duration::from_secs(75);
 const BACKING: Duration = Duration::from_secs(30 * 60);
 
 /// The paths below `/api/asks/`.
-pub(crate) const GROUPS: [&str; 20] = [
+pub(crate) const GROUPS: [&str; 21] = [
     "room",
     "change",
     "task",
@@ -54,20 +55,27 @@ pub(crate) const GROUPS: [&str; 20] = [
     "log",
     "drive",
     "backup",
+    "people",
 ];
 
 /// Access for another person, with the murmur password that was typed for it.
 #[derive(Deserialize)]
-struct Given {
+struct Given<T> {
     #[serde(flatten)]
-    ask: ShareAsk,
+    ask: T,
     #[serde(default)]
     password: Option<Secret>,
 }
 
-impl From<Given> for (Request, Option<Secret>) {
-    fn from(Given { ask, password }: Given) -> Self {
+impl From<Given<ShareAsk>> for (Request, Option<Secret>) {
+    fn from(Given { ask, password }: Given<ShareAsk>) -> Self {
         (Request::Share(ask), password)
+    }
+}
+
+impl From<Given<PeopleAsk>> for (Request, Option<Secret>) {
+    fn from(Given { ask, password }: Given<PeopleAsk>) -> Self {
+        (Request::People(ask), password)
     }
 }
 
@@ -88,6 +96,8 @@ fn read<T: DeserializeOwned>(body: &[u8], group: fn(T) -> Request) -> Result<Req
             | StartAsk::Take { .. }
             | StartAsk::Ran { .. },
         )
+        // It names files of the computer. `/api/person` takes uploads.
+        | Request::People(PeopleAsk::Write { .. })
         // They need a program with a key, or are for an agent.
         | Request::Subagents(SubagentAsk::Take { .. } | SubagentAsk::Stop { .. })
         | Request::Drive(
@@ -149,6 +159,7 @@ pub(crate) async fn handle(
         "ssh" => read::<SshAsk>(body, Request::Ssh),
         "subagents" => read::<SubagentAsk>(body, Request::Subagents),
         "drive" => read::<DriveAsk>(body, Request::Drive),
+        "people" => read::<PeopleAsk>(body, Request::People),
         "share" => read::<ShareAsk>(body, Request::Share),
         "sounds" => read::<SoundAsk>(body, Request::Sounds),
         "find" => read::<FindAsk>(body, Request::Find),
@@ -167,7 +178,20 @@ pub(crate) async fn handle(
         checked.await?;
     }
     if matches!(request, Request::Share(ShareAsk::Give { .. })) {
-        return owners.with_password::<Given>(daemon, body).await;
+        return owners
+            .with_password::<Given<ShareAsk>>(daemon, body, AFAR)
+            .await;
+    }
+    if matches!(
+        request,
+        Request::People(
+            PeopleAsk::Lend { .. }
+                | PeopleAsk::Around(AroundAsk::Yes { .. } | AroundAsk::AskAgent { .. })
+        )
+    ) {
+        return owners
+            .with_password::<Given<PeopleAsk>>(daemon, body, AFAR)
+            .await;
     }
     let reply = match &request {
         // It takes long, and needs no PIN. On a connection of its own it holds up nothing.
@@ -190,6 +214,7 @@ pub(crate) async fn handle(
         | Request::Ssh(_)
         | Request::Subagents(_)
         | Request::Drive(_)
+        | Request::People(PeopleAsk::Around(_))
         | Request::Share(ShareAsk::Guest { .. }) => {
             owners.ask_within(daemon, &request, AFAR).await?
         }
@@ -233,6 +258,7 @@ pub(crate) async fn handle(
         | Reply::Sounds(_)
         | Reply::Share(_)
         | Reply::Drive(_)
+        | Reply::People(_)
         | Reply::Terminal(_)
         | Reply::Found(_)
         | Reply::Reaches { .. }

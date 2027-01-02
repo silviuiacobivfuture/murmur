@@ -2319,6 +2319,84 @@ Claude and those of others go into the editor or count only after the Human pres
 - **Versions.** Older ones do not know whose machine is whose. An invitation needs every
   machine of the room to be new enough, and afterwards older ones are turned away.
 
+### Chats between people
+
+Two people of a room write to each other with `Event::Personal`, which names the person it is for
+(`None` is the owner). Its content is `PersonNote`: what was said, or a mark up to which entry of each
+author a person has everything (`Got`) or looked at it (`Read`). The marks come from the machines of
+the receiver, so "delivered" means that one of them has it, and not that it was sent.
+
+- **Who gets it.** `privacy::sight_of` gives the entry only to the machines of both people. Everybody
+  else gets the sealed entry without its body, and a machine passes on only what it can read, so no
+  third person can hand it on. Files follow the same rule (`may_fetch`).
+- **Agents.** `Engine::item` returns nothing for these entries. So no history, search, inbox, tool or
+  hook has them. `person_page` is the only way to them, and `human/people.rs` refuses each request of
+  an agent, besides the rule table. The status has counts and times, but no word of a chat. The list
+  of transfers calls their files "a file between people".
+- **Names.** The author of an entry is the machine that signed it, and its Human follows from the
+  membership. Nobody can write or mark something as read in the name of somebody else.
+- **Block.** `Event::Bond` is between the machines of one Human. After `PersonBond::Blocked`, they
+  show nothing newer of that person, fetch none of its files, make no sound and send no marks. The
+  other side is not told. After the end of the block, the marks and the messages come at once.
+- **Other versions.** Each machine says in its facts whether it knows these chats. A murmur before
+  that keeps the entries and shows them after its update. It cannot pass them on to other people's
+  machines, because it withholds what it cannot read.
+
+The page loads the chats as a script of their own (`page/persons/`), and the window has them in
+`persons.rs` and `views/persons.rs`. Messages with files go over `/api/person`, which takes uploads
+and never paths.
+
+### Agents that people lend each other
+
+A wish for an agent, its answer and its end are `Event::Bond` too: `PersonBond::AgentAsked`,
+`Answered` and `Ended`. So only the two people have them, and they stay as long as the room.
+`lend.rs` keeps them as they come and judges them when somebody asks, so their order never matters.
+
+- **What counts.** Only the person who was asked can answer, and only to the one who asked. The answer
+  carries the mark of the wish that was on the screen, as `Settled` does. An answer to a wish that is
+  not there, or that has other words, counts for nothing.
+- **Two answers.** A no wins over a yes, and an end over a yes. Of two yeses the first one counts. So
+  two machines that say yes at once lend one agent, and an old yes cannot come back after an end.
+- **Which agent.** The machine of the agent notes which Claude session it lent (`pin_loans`). Another
+  session that gets the name later is not lent. A new name of the same agent changes nothing.
+- **What they can do.** `lend/access.rs` gives the same kinds of access as `share.rs`, and
+  `guest_verdict` looks at both. Without access to the machine, the guest sees only the lent agents and
+  only messages with them since that moment.
+- **Limits.** 3 wishes wait for one person, and 10 come in a day. The sender checks this, and the
+  receiver too, because a changed murmur can send more. A wish ends after 7 days.
+- **Who can do it.** `PeopleAsk::Lend` needs the password each time. Agents can do nothing of this:
+  `human/people.rs` refuses them, their inbox leaves wishes out, and a program that did not log in gets
+  no reason.
+- **Block and remove.** Blocking a person ends all loans with them. Who left the room has none.
+
+### People on the same net
+
+`murmur-proto/src/around.rs` has the questions, `murmur-daemon/src/around/` both sides, and
+`murmur-engine/src/knock.rs` what an owner got. Two people who share no room have no log together.
+So the question goes over the connection that `murmur login` uses, before anybody is in a room
+(`JoinerMessage::Net`, `HostMessage::Net`).
+
+- **What is shown.** Nothing at first. The name is a setting of the machine (`around.json`), and the
+  room has one of its own (`PersonBond::RoomShown`). A machine that shows nothing answers as one that
+  does not know the question.
+- **Who asks.** The name in a request is what somebody typed. So the card also shows the source: the
+  account that the net names for the address, or the address. Limits and blocks count by source.
+- **A request.** `Knocked` is a bond to the own person, so only the own machines have it, on all of
+  them. It holds the key of the machine that asked. The first yes counts, and a no wins over it.
+- **The yes to join.** The machine that was asked makes one invitation, once, and gives it only to the
+  key that asked. It is bound to the name that was on the card, and ends after 1 day. The asker asks
+  again every 20 seconds while a request waits, and then enters the room only when the person says so.
+- **The wish for an agent.** It carries an invitation to the room of the asker. On a yes, the machine
+  of the owner enters that room, and the wish of the section above is written there. The agent and the
+  access are chosen there, so a yes alone gives nothing.
+- **What is refused.** An invitation that would make a machine one of the other person's (`is_own`) is
+  refused on both sides. An answer counts only for a request in `around.json`, from the machine that
+  was asked. A name that is in the room already is refused, so nobody can look like somebody else.
+- **Limits.** 3 open requests and 10 a day for one source, 30 a day for a room. A request to join ends
+  after 7 days, and one for an agent after 1 day. Who is blocked hears the same as at the limit.
+- **Agents.** `AroundAsk` is for people only (`rules.rs`). The yes needs the password each time, and so
+  does the wish for an agent, since both give out an invitation.
+
 ## Cursor badge
 
 On X11 with i3, a small badge appears beside the pointer when a clip, file or

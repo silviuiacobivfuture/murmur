@@ -69,6 +69,7 @@ pub fn only_reads(request: &Request) -> bool {
             Request::Status
                 | Request::History { .. }
                 | Request::Inbox
+                | Request::People(murmur_proto::PeopleAsk::Talk { .. })
                 | Request::Select { .. }
                 | Request::Work(_)
                 | Request::Block(_)

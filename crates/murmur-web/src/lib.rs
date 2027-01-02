@@ -18,7 +18,7 @@
 //! - `visits`: which devices got here, for those that cannot connect.
 //! - `hub`, `hubs`: one subscription to each room, shared by all open pages.
 //! - `passes`: how a phone gets from the page of one machine to another.
-//! - `people`: other Humans in a room.
+//! - `people`, `persons`: other Humans in a room, and chats with them.
 //! - `roles`: roles, dialogs, the inbox, and what agents did.
 //! - `log`: the screen of the log, and for which open page the password was given.
 //! - `unlocked`: for which phone and room the PIN was given.
@@ -60,6 +60,7 @@ mod own;
 mod owner;
 mod passes;
 mod people;
+mod persons;
 mod phones;
 mod pictures;
 mod plane;

@@ -149,6 +149,7 @@ impl Count {
                 0 => (app.inbox.new_answers().len(), "new", false),
                 waiting => (waiting, "waiting", true),
             },
+            View::Messages => (app.persons_unread(), "new", false),
             View::Clipboard | View::More => (app.model.active_transfers(), "moving", false),
             _ => (0, "", false),
         };

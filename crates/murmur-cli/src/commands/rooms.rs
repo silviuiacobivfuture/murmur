@@ -9,6 +9,7 @@ mod work;
 use murmur_core::{Label, Named, check_name};
 use murmur_proto::{ArrangeAsk, Change, Reply, Request, RoomInfo, Status};
 
+pub(super) use share::limits;
 pub use show::{agents_in, tasks};
 pub use work::{project_ref, role, unlock};
 

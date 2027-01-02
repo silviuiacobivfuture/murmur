@@ -144,6 +144,26 @@ page never: login passes
 page sign_in: proof passes
 pair_phone: login passes
 paste: nothing refused
+people around around="ask_agent": password passes
+people around around="ask_join": login passes
+people around around="back": login passes
+people around around="enter": login passes
+people around around="find_me": login passes
+people around around="look": login passes
+people around around="mine": login passes
+people around around="no": login passes
+people around around="show_room": login passes
+people around around="unblock": login passes
+people around around="yes": password passes
+people ask_agent: login passes
+people block: login passes
+people end: nothing passes
+people lend: password passes
+people refuse: login passes
+people seen: login passes
+people talk: login passes
+people wishes: login passes
+people write: login passes
 phone_passes: proof passes
 plane accounts: nothing passes
 plane check: login passes

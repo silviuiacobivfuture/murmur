@@ -298,6 +298,190 @@ with your own. You find it in Rooms, in Chats and at the end of the Inbox, under
 When the access ends, murmur tells you. The room stays in the list until you press "OK". If you
 wrote something and did not send it, murmur shows your text. Copy it or discard it first.
 
+## Write to another person
+
+A person in your room has a chat of their own, apart from your agents:
+
+```
+murmur person write ann "Is the new price list ready?" --room client-work
+murmur person write ann "This is the plan" --file plan.pdf --room client-work
+murmur person read ann --room client-work
+```
+
+- In the window and on the page, open Chats. People stand under their own heading "People", with
+  another sign and colour than agents. Or open the room, then "People", and press "Write".
+- Only you two see the chat, on all of your machines. Your agents and the agents of the other
+  person do not get it: not in a tool, not in the history and not in a search.
+- To send a picture or a file, attach it, paste it or drop it, as in a chat with an agent.
+- What you began to write stays there until you send it.
+
+Each of your messages has a state:
+
+| State | What it means |
+|---|---|
+| Not there yet | None of their machines has it. It arrives by itself when one of them is back |
+| Delivered | It is on a machine of theirs |
+| Read | They looked at it |
+
+`murmur person read` marks the messages as read. `--peek` only shows them, and `--save FOLDER`
+saves their files.
+
+If the chat says "Needs an update", their murmur is too old for such chats. They see your message
+after they update murmur.
+
+A message makes a sound and a pop-up of its own: "A person wrote to you". To change the sound, set
+the type `person_wrote`. See `murmur docs sounds`.
+
+## Ask a person for an agent
+
+You can ask another person of the room to lend you one of their agents. You say what you need it
+for. They decide.
+
+```
+murmur person ask-agent ann --why "Check my plan for the shop" --for 2h
+murmur person requests
+```
+
+- `--why` is required, because the other person decides by it. It can have 500 characters.
+- `--for` says how long you need it. Without it, the agent is lent until one of you ends it.
+- The other person has 7 days to answer. After that, the request ends by itself.
+- 3 requests to one person can wait at once. You can ask a person 10 times in a day.
+- `murmur person end <id>` takes your request back.
+
+In the window and on the page, open the room, then "People". Press "Ask for an agent" beside the
+person.
+
+### Lend an agent
+
+The request of the other person is in your Inbox, with the reason. Only you see the reason, and no
+agent does. You choose the agent and what the person can do with it:
+
+- **View only**: they see what this agent writes, gets and asks.
+- **View and answer**: they also answer its questions, and allow or deny what it wants to do.
+- **Full access**: they also write to it, and start, stop and change it. Your computer then does what
+  they ask. Give this only to a person that you trust with your computer.
+
+```
+murmur person lend 3f9a2c-5 api --level full --for 2h
+murmur person refuse 3f9a2c-5 --why "All my agents are busy"
+```
+
+To lend an agent needs your murmur password each time. The person sees none of your other agents,
+and nothing that was written before. If you start a new agent for them, start it first. Then answer
+the request.
+
+If you or the other person ends it, the access ends at once:
+
+```
+murmur person end 3f9a2c-5
+```
+
+`murmur room people ann` shows what Ann did with your agents.
+
+### Work with a lent agent
+
+The agent is in the window and on the page, under the room of its owner. In the terminal:
+
+```
+murmur person agent 3f9a2c-5
+murmur person agent 3f9a2c-5 "Please look at plan.md first"
+```
+
+If the machine of the owner is offline, you cannot use the agent until it is back. If the owner
+gives the name of the agent to a new one, you do not get that one.
+
+Sounds and notifications have two types for this: `agent_wish` and `wish_answer`.
+
+### Block a person
+
+```
+murmur person block ann --room client-work
+murmur person unblock ann --room client-work
+```
+
+You get no message from Ann any more. murmur does not tell Ann. For Ann, a new message stays at
+"Not there yet". Ann stays in the room, and your agents and Ann's agents work as before. To remove
+Ann from the room, use `murmur humans remove`. After `unblock`, you get what Ann wrote in between.
+
+## Find people and rooms on your net
+
+People on the same Tailscale or Headscale net can find each other, even if they share no room.
+Nobody can see you until you turn it on. Without such a net, this does not work.
+
+```
+murmur around
+murmur around find-me on --as ann
+murmur around show-room on --room client-work
+```
+
+- `murmur around` shows who is there, and which rooms you can ask for. `murmur around list` is the
+  same.
+- `find-me on` shows the name that you choose, and nothing else. Others can then ask you for an
+  agent. It counts for this machine. `find-me off` hides the name.
+- `show-room on` shows the name of a room, its description and its owner. Only the owner can do
+  this, for each room. Others can then ask to join. `show-room off` hides the room.
+
+A computer that shows nothing looks the same as a computer without murmur.
+
+In the window and on the page, open "Rooms". The part "People on your net" has all of this.
+
+### Ask to join a room
+
+```
+murmur around ask-join garden --why "I do the tests" --as ann
+murmur around requests
+```
+
+- `--why` is required, because the owner decides by it.
+- `--as` is your name in that room. The owner sees it, and you get no other name there.
+- `--owner` says whose room you mean, if two rooms have the same name.
+
+The owner has 7 days to answer. If their computer is offline, your request waits and arrives later.
+After a yes, enter the room. You type no code:
+
+```
+murmur around enter 3f9a2c --machine desk
+```
+
+You have 1 day to enter it. `murmur around take-back 3f9a2c` takes a request back, or puts an answer
+away.
+
+### Ask somebody on your net for an agent
+
+```
+murmur around ask-agent bo --why "Check my plan" --for 2h
+```
+
+The person gets an invitation to your room, so this needs your murmur password. They have 1 day to
+answer. If they say yes, their machine enters your room, and your request is in their Inbox there.
+Then they choose the agent and what you can do with it, as in
+[Ask a person for an agent](#ask-a-person-for-an-agent).
+
+### Answer a request from your net
+
+Each request is in your Inbox, with the reason. murmur did not check the name. So it also shows who
+the net says it is: an account, or an address. Compare the two before you say yes.
+
+```
+murmur around accept 3f9a2c
+murmur around refuse 3f9a2c --why "We are full" --block
+```
+
+- A yes needs your murmur password. It lets in one machine, one time, under the name that you saw.
+  The person gets no access to your agents by it.
+- A no can have a reason, which the person reads.
+- `--block` takes no more requests from that account, under any name and for any of your rooms. The
+  person is not told.
+
+`murmur around blocked` shows whom you blocked, and `murmur around unblock ann@shop.example` takes
+their requests again.
+
+One account can have 3 open requests, and can ask 10 times in a day. A room takes 30 requests in a
+day. After that, others hear that you take no more requests now.
+
+Agents cannot look around, ask, answer or read these requests. Sounds and notifications have two
+types for this: `room_wish` and `room_answer`.
+
 ## The people in a room
 
 `murmur humans`, or `murmur humans list`, shows who is in the room, and with which machines.

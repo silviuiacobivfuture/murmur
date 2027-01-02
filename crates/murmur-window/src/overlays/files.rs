@@ -6,7 +6,7 @@ use std::{
 };
 
 use eframe::egui::{self, Id, Key, Modifiers, ScrollArea, Ui};
-use murmur_core::Recipient;
+use murmur_core::{Label, Recipient};
 use murmur_proto::Request;
 
 use super::{Next, Overlay, arrows, focus_once, template_file::TemplateFile};
@@ -26,6 +26,8 @@ const MAX_ENTRIES: usize = 10_000;
 
 enum Purpose {
     Attach(Recipient),
+    /// To the message for another person.
+    Person(Label),
     /// To the message without an address.
     Unaddressed,
     /// On the clipboard of the room.
@@ -59,6 +61,11 @@ impl FilePicker {
     pub fn attach(to: Recipient, ctx: &egui::Context) -> Self {
         let home = std::env::home_dir().unwrap_or_else(|| PathBuf::from("/"));
         Self::new(Purpose::Attach(to), home, ctx)
+    }
+
+    pub fn person(to: Label, ctx: &egui::Context) -> Self {
+        let home = std::env::home_dir().unwrap_or_else(|| PathBuf::from("/"));
+        Self::new(Purpose::Person(to), home, ctx)
     }
 
     pub fn unaddressed(ctx: &egui::Context) -> Self {
@@ -129,6 +136,10 @@ impl FilePicker {
         let (title, hint) = match &self.purpose {
             Purpose::Attach(to) => (
                 format!("Attach files for {}", app.model.words_of(to)),
+                "Type a name, or a path that starts with / or ~",
+            ),
+            Purpose::Person(to) => (
+                format!("Attach files for {to}"),
                 "Type a name, or a path that starts with / or ~",
             ),
             Purpose::Unaddressed => (
@@ -307,6 +318,7 @@ impl FilePicker {
             } else {
                 match &self.purpose {
                     Purpose::Attach(to) => app.attach(to.clone(), vec![path]),
+                    Purpose::Person(to) => app.attach_person(to.clone(), vec![path]),
                     Purpose::Unaddressed => app.write_unaddressed(vec![path], ""),
                     Purpose::Share => {
                         let files = vec![path];
@@ -322,7 +334,7 @@ impl FilePicker {
             }
         }
         let hint = match self.purpose {
-            Purpose::Attach(_) | Purpose::Unaddressed => {
+            Purpose::Attach(_) | Purpose::Person(_) | Purpose::Unaddressed => {
                 "Enter opens a folder or attaches a file. You can also drop files here."
             }
             Purpose::Share => "Every machine in the room can then save it.",

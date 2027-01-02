@@ -2,14 +2,16 @@
 
 use std::{net::SocketAddr, path::PathBuf};
 
-use murmur_core::{Address, Label, MachineId, Popups, Resolved, Verdict};
+use murmur_core::{Address, Label, MachineId, Popups, Verdict};
 use serde::{Deserialize, Deserializer, Serialize, de::IgnoredAny};
 
 use crate::{room::is_false, *};
 
 mod activity;
+mod agent;
 
 pub use activity::Activity;
+pub use agent::{AgentInfo, AgentStatus};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "reply", rename_all = "snake_case")]
@@ -199,6 +201,8 @@ pub enum Reply {
     Drive(DriveReply),
     LogLook(LogLook),
     Backup(BackupReply),
+    /// Answers `People`.
+    People(PeopleReply),
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -323,6 +327,8 @@ pub struct Status {
     /// The one agent of the Human that is in no room.
     #[serde(default, skip_serializing_if = "crate::router::is_off")]
     pub router: RouterInfo,
+    #[serde(default, skip_serializing_if = "NetTimes::is_empty")]
+    pub near: NetTimes,
 }
 
 fn ignored<'de, D: Deserializer<'de>>(old: D) -> Result<[(); 0], D::Error> {
@@ -368,32 +374,6 @@ pub struct MachineInfo {
     /// Belongs to another Human, who alone decides about it.
     #[serde(default)]
     pub is_foreign: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum AgentStatus {
-    /// Waiting for messages.
-    Idle,
-    /// In the middle of a turn.
-    Working,
-    /// Its Claude instance stopped responding. Its inbox is kept.
-    Offline,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct AgentInfo {
-    /// Used in addresses.
-    pub name: Label,
-    /// The Claude session's own name, for display. May be empty.
-    pub title: String,
-    pub status: AgentStatus,
-    pub policy: Resolved,
-    pub folder: String,
-    /// What it is working on, or the outcome of its last turn.
-    pub activity: String,
-    /// When `status` last changed, in Unix milliseconds.
-    pub since: u64,
 }
 
 #[cfg(test)]

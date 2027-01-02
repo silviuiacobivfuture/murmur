@@ -382,6 +382,7 @@ pub(crate) async fn handle(
         Request::Drive(ask) => return drive::handle(house, room, ask, by).await,
         Request::Control(ask) => return control::handle(house, room, ask, by).await,
         Request::Local(ask) => control::local(house, ask).await?,
+        Request::People(ask) => return human::people(house, room, ask, &by).await,
         Request::Share(ask) => human::share(hub, ask, &by).await?,
         Request::Backup(ask) => return backup::handle(house, ask, &by).await,
         Request::Log(ask) => log::reply(house, ask, &by).await?,

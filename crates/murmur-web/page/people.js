@@ -28,6 +28,7 @@ const ofHuman = (name) => (name ? ` of ${name}` : '');
 const theirs = (machine) => (machine.is_foreign ? `It belongs to ${otherOf(machine)}, who alone decides about it` : null);
 const humanBadge = (machine) => machine.is_foreign && badge('USER', otherOf(machine), 'guest', theirs(machine));
 
+const humans = () => (state.status && state.status.humans) || [];
 const rooms = () => (state.status && state.status.rooms) || [];
 const shownIn = (status) => ((status && status.rooms) || []).find((room) => room.is_shown);
 const roomCalled = (id) => (rooms().find((room) => room.id === id) || { name: 'another room' }).name;

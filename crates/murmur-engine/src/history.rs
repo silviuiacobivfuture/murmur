@@ -11,7 +11,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use murmur_core::{Label, MachineId};
-use murmur_proto::{Attachment, EntryId};
+use murmur_proto::{Attachment, EntryId, HumanId};
 use murmur_store::Hash;
 use serde::{Deserialize, Serialize};
 
@@ -56,6 +56,9 @@ pub(crate) enum Bucket {
     Session(String),
     Agent(MachineId, Label),
     Clips,
+    /// What one machine wrote to one person, and not to an agent. So nobody can push out
+    /// what others wrote.
+    Person(MachineId, Option<HumanId>),
     /// Written by a newer version of murmur.
     Unknown,
 }
@@ -267,7 +270,10 @@ impl History {
         let mut cuts = BTreeMap::new();
         let mut idle: Vec<(&Bucket, &BTreeSet<Place>)> = Vec::new();
         for (bucket, places) in &self.buckets {
-            let is_recipient = matches!(bucket, Bucket::Session(_) | Bucket::Agent(..));
+            let is_recipient = matches!(
+                bucket,
+                Bucket::Session(_) | Bucket::Agent(..) | Bucket::Person(..)
+            );
             let limit = if is_recipient {
                 limits.messages
             } else {

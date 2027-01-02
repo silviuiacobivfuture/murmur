@@ -13,6 +13,7 @@ const pressedAlt = (event) => event.altKey && !event.ctrlKey && !event.metaKey &
 const isPlain = (event) => !event.altKey && !event.ctrlKey && !event.metaKey;
 
 const isIn = (...views) => () => views.includes(state.view);
+const isOthers = isIn('Shared', 'Person');
 const inTalk = () => state.view === 'Messages' && Boolean(talk.selected);
 const onMarked = (what) => Boolean(chat.made) && chat.made.withMarked(what);
 const withAgent = () => ['Work', 'Messages'].includes(state.view) && openedWith();
@@ -42,7 +43,7 @@ const KEYS = [
   [HERE, '1–9', 'At a question of Claude: choose', asksHere(['dialog'])],
   [HERE, 'enter', 'Answer the marked card, or add a note', asksHere(['approval', 'question', 'dialog']), () => writeInMarked()],
   [HERE, 'a d', 'In a shared room: go to Allow, or to Deny', isIn('Shared')],
-  [HERE, 'w', 'Write', () => withAgent() || state.view === 'Shared', () => (state.view !== 'Shared' && cannotWrite(openedWith())) || focusOn('composer')],
+  [HERE, 'w', 'Write', () => withAgent() || isOthers(), () => (!isOthers() && cannotWrite(openedWith())) || focusOn('composer')],
   [HERE, 'r', 'Reply to the marked message, or the last one', inTalk, () => onMarked('reply')],
   [HERE, 'y', 'Copy it', inTalk, () => onMarked('copy')],
   [HERE, 'e', 'Change it, while it waits or after it failed', inTalk, () => onMarked('edit')],

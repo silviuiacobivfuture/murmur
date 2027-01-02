@@ -13,7 +13,7 @@ use super::{
     agent_acts, composer, find_here,
     joining::{self, Missing},
     map::WaitingAgents,
-    messages, other_side, router_talk, shared,
+    messages, other_side, persons, router_talk, shared,
     subagents::One,
     tuning,
 };
@@ -58,7 +58,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
 }
 
 /// The list, and what is open in it.
-fn beside(app: &mut App, ui: &mut Ui, open: impl FnOnce(&mut App, &mut Ui)) {
+pub(super) fn beside(app: &mut App, ui: &mut Ui, open: impl FnOnce(&mut App, &mut Ui)) {
     let gap = if theme::is_narrow(ui.ctx()) {
         16.0
     } else {
@@ -178,6 +178,7 @@ fn list(app: &mut App, ui: &mut Ui, split: bool) {
         router_talk::part(app, ui);
     }
     shared::places::rows(app, ui, false);
+    persons::rows(app, ui);
     let has_removed = all.iter().any(|line| matches!(line, Line::Removed(_)));
     let missing = joining::missing(&app.model, &app.talk.filter, &listed(app));
     // What was looked for may be among the removed ones.

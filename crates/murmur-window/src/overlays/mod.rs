@@ -4,6 +4,7 @@ pub mod accept;
 mod address;
 pub mod afar;
 mod afar_words;
+pub mod around;
 pub mod ask_first;
 mod back;
 pub mod backup;
@@ -48,6 +49,7 @@ pub mod task_plan;
 mod task_times;
 pub mod template_file;
 pub mod tune;
+pub mod wish;
 
 use eframe::egui::{
     self, Align2, Color32, CornerRadius, Frame, Id, Key, Margin, Modal, Stroke, Ui, Vec2,
@@ -87,6 +89,10 @@ pub enum Overlay {
     Move(Box<moving::MoveSheet>),
     /// A room, to another person.
     Give(Box<give::Give>),
+    /// An agent that people ask each other for.
+    Wish(Box<wish::WishSheet>),
+    /// People on the net, who share no room.
+    Around(Box<around::AroundSheet>),
     /// An agent of somebody else.
     GuestEdit(Box<guest_edit::GuestEdit>),
     Default(defaults::DefaultEdit),
@@ -152,6 +158,8 @@ impl Overlay {
                 | Self::Permit(_)
                 | Self::Move(_)
                 | Self::Give(_)
+                | Self::Wish(_)
+                | Self::Around(_)
                 | Self::Net(_)
                 | Self::Invite(_)
                 | Self::Accept(_)
@@ -332,6 +340,8 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Members(members) => members.show(app, ui),
         Overlay::Move(sheet) => sheet.show(app, ui),
         Overlay::Give(sheet) => sheet.show(app, ui),
+        Overlay::Wish(sheet) => sheet.show(app, ui),
+        Overlay::Around(sheet) => sheet.show(app, ui),
         Overlay::GuestEdit(edit) => edit.show(app, ui),
         Overlay::Default(edit) => edit.show(app, ui),
         Overlay::Change(sheet) => sheet.show(app, ui),
