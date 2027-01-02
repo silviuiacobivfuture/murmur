@@ -61,8 +61,7 @@ fn top(stage: &Stage, text: &str) -> f32 {
 
 #[test]
 fn what_waits_is_in_groups_and_claude_is_first() {
-    let mut stage = Stage::new(Some(full()), (1280.0, 5_000.0));
-    stage.click_on("Show ");
+    let stage = Stage::new(Some(full()), (1280.0, 5_000.0));
     let abouts = [
         "Choose an answer or write one.",
         "murmur denies it after 10 minutes.",

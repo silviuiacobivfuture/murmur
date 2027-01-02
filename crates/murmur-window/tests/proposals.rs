@@ -42,7 +42,7 @@ fn a_proposal_can_be_joined_with_a_task_that_is_there() {
     let task = tasks.find(|task| task.state.is_open()).unwrap().clone();
     let mut stage = Stage::new(Some(state), SIZE);
     stage.view("Tasks");
-    choose(&mut stage, "Join it with a task that is there", &task.title);
+    choose(&mut stage, "Join it with a task that is there", &task.key);
     let joined = TaskAct::Judge {
         proposal: "1a2b3c4d".into(),
         verdict: Judged::Joined,

@@ -130,7 +130,7 @@ fn disconnecting_says_what_stays() {
     let mut all = stage.window.get_all_by_label("Disconnect");
     all.next_back().unwrap().click();
     drop(all);
-    stage.wait_for("Plane is disconnected");
+    stage.wait_for("shop is disconnected");
     let account = Some(AccountId("a1".into()));
     let ask = PlaneAsk::Disconnect { account };
     assert_eq!(last(&stage), Some(Request::Plane(ask)));
@@ -205,9 +205,8 @@ fn the_projects_of_a_room_are_chosen() {
     shows(&stage, &["an agent works in it"]);
     stage.reach("Save");
     let asked = stage.seen().into_iter().find_map(|one| match one {
-        Request::Change(ChangeAsk::Ask {
+        Request::Change(ChangeAsk::Preview {
             change: Change::Projects { projects },
-            ..
         }) => Some(projects),
         _ => None,
     });

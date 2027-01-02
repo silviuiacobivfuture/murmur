@@ -10,7 +10,7 @@ use murmur_proto::{
 };
 use support::{
     State, board, data,
-    look::{SIZE, choose, enabled, hides, last, shows},
+    look::{SIZE, choose, enabled, hides, last, reads, shows},
     stage::Stage,
 };
 
@@ -60,7 +60,9 @@ fn tasks_are_off_until_plane_is_connected() {
     shows(&stage, &["Tasks and Plane", "Off until you connect it"]);
     stage.open_plane();
     shows(&stage, &["Where is your Plane?", "Make a key"]);
-    let asked = |request: &Request| matches!(request, Request::Plane(_) | Request::Task(_));
+    let asked = |request: &Request| {
+        matches!(request, Request::Plane(_) | Request::Task(_)) && !reads(request)
+    };
     assert!(
         !stage.seen().iter().any(asked),
         "nothing goes out by itself"
@@ -177,8 +179,7 @@ fn a_new_task_goes_to_the_chosen_agent_with_one_press() {
         stage.write(text);
     }
     choose(&mut stage, "Project: Choose", "SHOP");
-    stage.click("Who does it?: The lead decides");
-    stage.click_on(&format!("{}", worker.agent));
+    stage.pick("Who does it?", "API refactor");
     stage.click("Create the task");
     stage.wait_for("and gave it to");
     let [TaskAct::New { later: false, .. }, TaskAct::Give { to, .. }] = &acts(&stage)[..] else {

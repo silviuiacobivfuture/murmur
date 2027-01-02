@@ -5,8 +5,8 @@ use std::time::Duration;
 use eframe::egui::{Key, accesskit::Role as Kind};
 use egui_kittest::kittest::{NodeT, Queryable};
 use murmur_proto::{
-    BackupAsk, DefaultsAsk, DriveAsk, LoginAsk, PlaneAsk, Request, RoomAsk, RouteAsk, SoundAsk,
-    SshAsk,
+    AroundAsk, BackupAsk, DefaultsAsk, DriveAsk, LoginAsk, PeopleAsk, PlaneAsk, Request, RoomAsk,
+    RouteAsk, SoundAsk, SshAsk,
 };
 
 use super::{State, stage::Stage};
@@ -26,7 +26,11 @@ pub fn listed(state: State) -> Stage {
 
 pub fn shows(stage: &Stage, texts: &[&str]) {
     for text in texts {
-        assert!(stage.shows(text), "{text:?} is missing");
+        assert!(
+            stage.shows(text),
+            "{text:?} is missing, only {:?}",
+            stage.names("")
+        );
     }
 }
 
@@ -65,6 +69,11 @@ pub fn reads(request: &Request) -> bool {
             | Request::Plane(PlaneAsk::Accounts | PlaneAsk::Projects { .. })
             | Request::Login(LoginAsk::Rooms | LoginAsk::Nets | LoginAsk::NetPreview { .. })
             | Request::Backup(BackupAsk::Show)
+            | Request::People(
+                PeopleAsk::Talk { .. }
+                    | PeopleAsk::Wishes
+                    | PeopleAsk::Around(AroundAsk::Look | AroundAsk::Mine)
+            )
     )
 }
 

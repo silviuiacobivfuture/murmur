@@ -15,7 +15,8 @@ use crate::{
     kit::{self, Button, Field},
     machines::afar::Change,
     manage::Kept,
-    text, theme,
+    text,
+    theme::{self, Tone},
 };
 
 const GB: f64 = 1e9;
@@ -50,6 +51,8 @@ pub struct AfarEdit {
     failure: Option<Failure>,
     waiting: bool,
     focused: bool,
+    /// Something was typed, so what is still wrong is said.
+    typed: bool,
 }
 
 /// The fields whose earlier texts must be forgotten.
@@ -89,6 +92,7 @@ impl AfarEdit {
             failure: None,
             waiting: false,
             focused: false,
+            typed: false,
         }
     }
 
@@ -259,6 +263,7 @@ impl AfarEdit {
             let field = Field::new(("afar", index), label);
             let field = if *is_secret { field.secret() } else { field };
             let field = field.show(ui, value);
+            self.typed |= field.changed();
             if index == 0 {
                 focus_once(&mut self.focused, &field);
             }
@@ -268,6 +273,10 @@ impl AfarEdit {
         }
         let ready = self.ready();
         let missing = ready.as_ref().err().map(String::as_str);
+        // Said where it is typed, since a button that is off says it only to a pointer.
+        if let Some(missing) = missing.filter(|_| self.typed) {
+            kit::text(ui, missing, theme::regular(theme::SMALL), Some(Tone::Warn));
+        }
         let missing = self.waiting.then_some("Asking the machine").or(missing);
         let blocked = app.model.blocked().or(missing);
         ui.add_space(4.0);

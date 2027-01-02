@@ -188,7 +188,7 @@ pub const VIEWS: &[Stop] = &[
     }),
     stop("plane-key", full, |stage| {
         machine(stage, "desk");
-        stage.reach("Replace: Key of Plane");
+        stage.reach("Open Plane");
     }),
     stop("room-edit", full, |stage| room(stage, "Edit Purpose")),
     stop("shared-room", borrowed, |stage| {

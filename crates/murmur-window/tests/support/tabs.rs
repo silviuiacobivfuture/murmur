@@ -18,6 +18,13 @@ impl Stage {
         self.settle();
     }
 
+    /// Chooses a part of the open view, and not the view that has the same name.
+    pub fn part(&mut self, name: &str) {
+        let part = Role::RadioButton;
+        self.window.get_by_role_and_label(part, name).click();
+        self.settle();
+    }
+
     /// Shows Plane, which the settings lead to.
     pub fn open_plane(&mut self) {
         self.setting("Tasks");
@@ -33,5 +40,23 @@ impl Stage {
             .get_by_role_and_label(Role::Button, word)
             .click();
         self.settle();
+    }
+}
+
+impl Stage {
+    pub fn focused_name(&self) -> String {
+        use egui_kittest::kittest::{By, NodeT, Queryable};
+        let all = self
+            .window
+            .query_all(By::new().predicate(|node| node.is_focused()));
+        all.map(|node| {
+            format!(
+                "{:?} {:?}",
+                node.accesskit_node().role(),
+                node.accesskit_node().label()
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("; ")
     }
 }

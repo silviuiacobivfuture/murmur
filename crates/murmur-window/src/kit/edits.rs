@@ -132,6 +132,12 @@ impl<'a> Checked<'a> {
     }
 }
 
+/// Puts the focus into the field of `Checked` with this ID, which is drawn next.
+pub fn focus_checked(ui: &Ui, id: impl std::hash::Hash + std::fmt::Debug) {
+    let id = Id::unique(("field", Id::unique(("checked", id))));
+    ui.memory_mut(|memory| memory.request_focus(id));
+}
+
 /// Small text that may take several lines, in the soft colour if it has no tone.
 fn about(ui: &mut Ui, words: &str, tone: Option<Tone>) -> Response {
     let color = Palette::of(ui).tone(tone.unwrap_or(Tone::Plain));

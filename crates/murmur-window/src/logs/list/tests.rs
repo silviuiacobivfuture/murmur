@@ -115,7 +115,8 @@ fn new_ones_wait_while_somebody_reads() {
 fn a_gap_is_never_hidden() {
     let many = || {
         let all = (500..600).map(|number| record(number, number)).collect();
-        vec![log("desk", all, 0)]
+        // Each answer names every machine, also one that is still away.
+        vec![log("desk", all, 0), away("laptop")]
     };
     let mut list = List::default();
     list.take(

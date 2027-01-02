@@ -47,6 +47,8 @@ impl Answered {
                     | Waiting::Update { .. }
                     | Waiting::Versions { .. }
                     | Waiting::Leaderless { .. }
+                    | Waiting::Limit { .. }
+                    | Waiting::Rule { .. }
             );
             if is_answer && !left.contains(&key) {
                 let said = self.mine.remove(&key);

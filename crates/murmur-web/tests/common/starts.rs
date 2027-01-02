@@ -112,8 +112,9 @@ fn place(starting: &Starting, machine: &Label) -> StartPlace {
         recent: vec![
             folder("projects/shop", true, true),
             folder("projects/shop-api", true, true),
-            folder("projects/coffee-site", false, true),
+            // The forms show the first three.
             folder("notes", true, false),
+            folder("projects/coffee-site", false, true),
         ],
     }
 }

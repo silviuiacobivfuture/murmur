@@ -268,7 +268,8 @@ pub(super) fn write(
         app.talk.names = None;
     }
     response.widget_info(|| WidgetInfo::labeled(Role::MultilineTextInput, true, hint));
-    if app.talk.focus && app.overlay.is_none() {
+    // While it is being sent, the field cannot have the keys.
+    if app.talk.focus && app.overlay.is_none() && !draft.sending {
         app.talk.focus = false;
         response.request_focus();
         if draft.edit.is_some() {
@@ -311,7 +312,11 @@ pub fn place_cursor(ui: &Ui, id: Id, cursor: usize) {
     let at = CCursorRange::one(CCursor::new(cursor));
     state.cursor.set_char_range(Some(at));
     state.store(ui.ctx(), id);
-    ui.memory_mut(|memory| memory.request_focus(id));
+    ui.memory_mut(|memory| {
+        // Tab chose a name for this field, and does not also lead out of it.
+        memory.move_focus(egui::FocusDirection::None);
+        memory.request_focus(id);
+    });
 }
 
 /// Sends a message if it can be sent, and keeps what is written until it was.

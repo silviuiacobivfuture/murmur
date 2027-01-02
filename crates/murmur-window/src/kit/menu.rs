@@ -33,6 +33,7 @@ pub(super) fn entry(
     glyph: Option<&str>,
     [name, about]: [&str; 2],
 ) -> bool {
+    let said = about;
     let p = Palette::of(ui);
     let width = ui.available_width();
     let left = 10.0 + theme::ICON + 8.0;
@@ -60,6 +61,10 @@ pub(super) fn entry(
         Role::MenuItemRadio => WidgetInfo::selected(role, enabled, selected, name),
         _ => WidgetInfo::labeled(role, enabled, name),
     });
+    if !said.is_empty() {
+        ui.ctx()
+            .accesskit_node_builder(response.id, |node| node.set_description(said));
+    }
     let fill = match (selected, enabled && response.hovered()) {
         (true, _) => p.selected,
         (false, true) => p.selected.gamma_multiply(0.65),

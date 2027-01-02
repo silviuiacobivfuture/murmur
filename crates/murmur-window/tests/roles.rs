@@ -104,7 +104,7 @@ fn the_lead_is_not_removed_and_not_moved() {
     let mut stage = Stage::new(Some(state), SIZE);
     stage.about("api-refactor@desk");
     stage.click("More for api-refactor@desk");
-    shows(&stage, &["a room always has one"]);
+    assert!(stage.describes("a room always has one"));
     for name in ["Remove from the room", "Move to another room"] {
         let all = stage.window.query_all_by_label_contains(name);
         for one in all {
@@ -176,6 +176,7 @@ fn the_page_moves_in_one_step_and_a_machine_can_be_left_out() {
 #[test]
 fn it_is_said_why_no_machine_serves_the_page() {
     let mut state = cards::quiet();
+    state.status.web = None;
     let page = state.status.roles.page.as_mut().unwrap();
     (page.machine, page.is_here) = (None, false);
     for one in &mut page.machines {
