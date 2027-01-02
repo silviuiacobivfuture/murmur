@@ -52,6 +52,8 @@ pub struct Starting {
     pub refuse: Option<Failure>,
     /// The first yes from another machine needs the password.
     pub password: bool,
+    /// A machine that is not allowed yet does not say its folders.
+    pub is_silent: bool,
     pub sounds: sounds::Sounds,
     pub drive: drive::Driving,
     begun: u32,
@@ -79,6 +81,12 @@ fn folder(path: &str, trusted: bool, allowed: bool) -> StartFolder {
 }
 
 fn place(starting: &Starting, machine: &Label) -> StartPlace {
+    if starting.is_silent && !starting.allowed.contains(machine) {
+        return StartPlace {
+            terms: start_terms(machine.as_str(), &StartFolders::default()),
+            ..StartPlace::default()
+        };
+    }
     let any = StartFolders {
         any: true,
         ..StartFolders::default()

@@ -287,11 +287,16 @@ are the meaning of the colours, and the keys that you can use at that place.
 
 Press "New agent" in "Agents", or type it in the search with Ctrl+K. This works from your phone too.
 
-1. Choose the machine. If it does not let murmur start agents yet, press "Allow it". The same yes
-   can also open its settings and SSH, see `murmur docs afar`.
+1. Choose the machine.
 2. Choose the folder: a recent one, another one, or a new one.
 3. Look at the name. Roles, project, model and effort are optional.
 4. Press "Start agent". murmur first says what will happen.
+
+If the machine or the folder is not allowed yet, the form says what your yes opens. The button is then
+"Allow and start". Another machine can ask for your murmur password.
+
+Another machine that you did not allow yet does not show its folders. Then press "Allow it" first. The
+same yes can also open its settings and SSH, see `murmur docs afar`.
 
 murmur then shows each step until the agent is in the room. If it stops, you see why, and what to
 do. You can close this, and find the start again in "Agents".

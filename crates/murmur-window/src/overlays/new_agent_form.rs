@@ -5,6 +5,7 @@ use murmur_proto::{MachineInfo, ProjectRef, StartFolder, StartPlace, WorkRole};
 
 use super::{
     new_agent::NewAgent,
+    new_agent_allow::Allow,
     new_agent_asks::{base_name, sentence},
 };
 use crate::{
@@ -49,6 +50,9 @@ impl NewAgent {
                 checked_line(ui, &line);
             }
         });
+        if self.needs_yes() {
+            self.yes_part(ui, machine);
+        }
         if self.wish.is_none() {
             kit::note(
                 ui,
@@ -71,7 +75,7 @@ impl NewAgent {
                     path: path.clone(),
                     name: base_name(path).to_owned(),
                     trusted: true,
-                    allowed: true,
+                    allowed: self.allow.folder.is_none(),
                 };
                 known.insert(0, more.unwrap_or(new));
             }
@@ -130,7 +134,10 @@ impl NewAgent {
         });
         if pressed {
             match folder {
-                Some(one) if !one.allowed => self.allow_folder(one.path.clone()),
+                Some(one) if !one.allowed => {
+                    self.choose(app, Some(one.path.clone()), false);
+                    self.allow = Allow::of(Some(one.path.clone()));
+                }
                 one => self.choose(app, one.map(|one| one.path.clone()), false),
             }
         }

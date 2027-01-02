@@ -1,5 +1,6 @@
-// Starts a new agent on any machine: where, in which folder and as what. A machine that
-// does not allow it yet offers the yes right here, and one of another Human a wish.
+// Starts a new agent on any machine: where, in which folder and as what. What is not
+// allowed yet is said below the folder, and one press allows it and starts. A machine of
+// another Human gets a wish.
 //
 // The sheet keeps all that was typed until the agent is there, also after a refusal.
 
@@ -12,8 +13,9 @@ const newAgent = (more = {}) => ({
   // What there is on the machine, why that is not known, and whether it is asked for now.
   place: null, failure: null, isBusy: false,
   folder: null, create: false, name: '', isNamed: false, roles: [], project: null, tune: {}, window: true, isMore: false,
-  // The wish that this answers, the list of folders, what is to be allowed, and what began.
-  wish: null, list: null, made: '', allow: null, begun: null, why: '', isAsked: false,
+  // The wish that this answers, the list of folders, the folder that is not allowed yet, the
+  // yes for it, and what began.
+  wish: null, list: null, made: '', adds: null, yes: newYes(), begun: null, why: '', isAsked: false,
   view: newAgentView, ...more,
 });
 Object.assign(OVERLAY_WIDTHS, { 'new-agent': 500 });
@@ -60,7 +62,7 @@ function isOpenNow(sheet) {
 // What there is to choose on the machine.
 async function lookAt(sheet) {
   const machine = machineOf(sheet);
-  Object.assign(sheet, { place: null, list: null, allow: null, failure: null });
+  Object.assign(sheet, { place: null, list: null, yes: newYes(), failure: null });
   if (!machine || machine.is_foreign || !machine.online || !state.status.pin_set) {
     draw();
     return;
@@ -70,7 +72,7 @@ async function lookAt(sheet) {
   // Another machine was chosen meanwhile.
   if (!place || sheet.machine !== name) return;
   Object.assign(sheet, { place, window: sheet.window && !place.no_window });
-  if (place.allowed && !place.is_paused && !sheet.folder) {
+  if (isShown(place) && !sheet.folder) {
     const first = place.recent.find(({ allowed }) => allowed);
     if (first) chooseFolder(sheet, first.path);
   }
@@ -79,7 +81,7 @@ async function lookAt(sheet) {
 
 function chooseMachine(sheet, name) {
   if (sheet.machine === name) return;
-  Object.assign(sheet, { machine: name, folder: null, create: false, window: true, isAsked: false });
+  Object.assign(sheet, { machine: name, folder: null, create: false, adds: null, window: true, isAsked: false });
   if (!sheet.isNamed) sheet.name = '';
   if (isLocked()) draw();
   else lookAt(sheet);
@@ -87,8 +89,9 @@ function chooseMachine(sheet, name) {
 
 const takenOn = (sheet) => (machineOf(sheet) || { agents: [] }).agents.map(({ name }) => name);
 
-function chooseFolder(sheet, path, create = false) {
-  Object.assign(sheet, { folder: path, create, list: null, made: '' });
+// `adds` is the folder that has to be allowed for it, if one has.
+function chooseFolder(sheet, path, create = false, adds = null) {
+  Object.assign(sheet, { folder: path, create, adds, list: null, made: '' });
   const base = toLabel(baseName(path || 'agent'));
   // A name that somebody typed stays.
   if (!sheet.isNamed) sheet.name = checkName('agent', base, { taken: takenOn(sheet) }).free || base;
@@ -127,7 +130,10 @@ function newAgentView(sheet) {
         machines().map((one) => [one.name, one.name, aboutMachine(one), machineIcon(one.name)]), machine.name, (name) => chooseMachine(sheet, name), sheet.wish ? 'They asked for this machine' : null)),
       body),
     sheet.failure && h('div', { key: 'failure', role: 'alert', class: 'lines' }, failureLines(sheet.failure),
-      sheet.failure.code === 'start.folder' && sheet.folder && line(button('Allow this folder', () => beginAllow(sheet, sheet.folder), { icon: 'CHECK' }))),
+      sheet.failure.code === 'start.folder' && sheet.folder && !sheet.adds && !sheet.create && line(button('Allow this folder', () => {
+        sheet.failure = null;
+        chooseFolder(sheet, sheet.folder, sheet.create, sheet.folder);
+      }, { icon: 'CHECK' }))),
     h('div', { key: 'end', class: 'line ends' }, button(sheet.isAsked ? 'Close' : 'Cancel', closeOverlay, { id: 'confirm-cancel' }),
       main && button(main.label, main.run, { id: 'start-main', look: 'primary', blocked: blocked() || main.why })),
   ];
@@ -158,16 +164,19 @@ function sheetParts(sheet, machine) {
   if (!place) {
     return sheet.isBusy ? [stateNote('HOURGLASS', `Looking at ${machine.name}`, 'This usually takes a moment.'), null] : [null, { label: 'Try again', run: () => lookAt(sheet) }];
   }
-  if (!place.allowed || place.is_paused) {
+  // Without a proof that counts there, it does not say which folders it has.
+  if (isClosed(place) && !isShown(place)) {
     const { name } = machine;
     return [place.is_paused
       ? stateNote('HAND_PALM', `${name} waits for your yes again`, 'You allowed it before, and the PIN changed since.')
       : stateNote('HAND_PALM', `${name} does not start agents yet`, 'One yes is enough. murmur shows first what it opens.'),
     { label: 'Allow it', run: () => openPermit(name, 'starts', () => lookAt(sheet)) }];
   }
-  if (sheet.allow) return allowParts(sheet, machine);
   if (place.missing) return [h('div', { key: 'missing', class: 'lines' }, failureLines(place.missing)), { label: 'Try again', run: () => lookAt(sheet) }];
-  return [formParts(sheet, machine), { label: sheet.isBusy ? 'Starting' : 'Start agent', run: () => startIt(sheet), why: whyNotStart(sheet) }];
+  const asks = needsYes(sheet);
+  return [formParts(sheet, machine), {
+    label: sheet.isBusy ? 'Starting' : asks ? 'Allow and start' : 'Start agent', run: () => (asks ? allowIt(sheet) : startIt(sheet)), why: whyNotStart(sheet),
+  }];
 }
 
 const stateNote = (glyph, title, about) => h('div', { key: title, class: 'line top state-note' }, icon(glyph, 20), h('div', { class: 'lines grow' }, h('p', { class: 'medium' }, title), note(about)));
@@ -177,7 +186,7 @@ const nameProblem = (sheet) => wrongName('agent', sheet.name, { taken: takenOn(s
 function whyNotStart(sheet) {
   if (sheet.isBusy) return 'It is starting';
   const wrong = nameProblem(sheet);
-  return wrong ? wrong.what : null;
+  return wrong ? wrong.what : needsYes(sheet) && sheet.yes.asks && !sheet.yes.password ? 'Type your murmur password' : null;
 }
 
 function formParts(sheet, machine) {
@@ -190,6 +199,7 @@ function formParts(sheet, machine) {
     windowPart(sheet, machine),
     moreFold(sheet),
     h('ul', { key: 'happens', class: 'plain-list happens', 'aria-label': 'What happens then' }, whatHappens(sheet, machine).map((text) => h('li', { key: text, class: 'line top' }, icon('CHECK', 16), note(text)))),
+    needsYes(sheet) && yesPart(sheet, machine),
     !sheet.wish && note('Or type /murmur in a Claude that is open already. It then joins this room.'),
   ];
 }
@@ -197,7 +207,7 @@ function formParts(sheet, machine) {
 function folderPart(sheet, place) {
   const known = place.recent.slice(0, 3);
   const isOther = sheet.folder && !known.some(({ path }) => path === sheet.folder);
-  const all = isOther ? [{ path: sheet.folder, name: baseName(sheet.folder), allowed: true, trusted: true }, ...known.slice(0, 2)] : known;
+  const all = isOther ? [{ path: sheet.folder, name: baseName(sheet.folder), allowed: !sheet.adds, trusted: true }, ...known.slice(0, 2)] : known;
   return h('div', { key: 'folder', class: 'lines', role: 'radiogroup', 'aria-label': 'Folder' }, word('Folder', 'medium'),
     all.map((folder) => folderRow(sheet, folder, sheet.create && folder.path === sheet.folder)),
     folderRow(sheet, { path: null, name: 'No project', allowed: true, trusted: true }, false),
@@ -209,7 +219,7 @@ function folderRow(sheet, { path, name, allowed, trusted }, isNew) {
   const about = path === null ? "murmur's own folder. Enough for questions." : homely(sheet, path);
   const more = (isNew && 'murmur makes it') || (!allowed && 'Not allowed yet') || (!trusted && 'Claude asks there if you trust it');
   return row({ key: `folder ${path}`, height: null, bleed: true, role: 'radio', 'aria-checked': String(isOn), class: `row bleed folder ${isOn ? 'is-on' : ''}` },
-    () => (allowed ? chooseFolder(sheet, path) : beginAllow(sheet, path)),
+    () => chooseFolder(sheet, path, false, allowed ? null : path),
     icon(isOn ? 'CHECK_CIRCLE' : 'FOLDER', 20, isOn ? 'accent' : 'plain'),
     h('span', { class: 'lines grow' }, word(oneLine(name, 80), 'medium'), h('span', { class: 'small soft cut' }, oneLine(about, 200)), more && h('span', { class: `small ${allowed ? 'soft' : 'warn'}` }, more)));
 }

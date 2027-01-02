@@ -8,6 +8,7 @@ use murmur_proto::{
 
 use super::{
     new_agent::{Does, Main, NewAgent},
+    new_agent_allow::Allow,
     new_agent_goes::Begun,
     task_fields,
 };
@@ -32,6 +33,7 @@ impl NewAgent {
 
     pub(super) fn choose(&mut self, app: &App, folder: Option<String>, create: bool) {
         self.folder = folder;
+        self.allow = Allow::default();
         self.create = create;
         self.list = None;
         self.propose_name(app);
@@ -63,7 +65,7 @@ impl NewAgent {
     }
 
     pub fn asks_secret(&self) -> bool {
-        self.allow.is_some()
+        self.allow.asks_secret()
     }
 
     pub fn refused(&mut self, failure: Failure) {
@@ -73,8 +75,8 @@ impl NewAgent {
         if failure.code == control::LOCKED && matches!(waited, Some(Starting::Look(_))) {
             return;
         }
-        if let Some(allow) = &mut self.allow {
-            allow.refused(&failure.code);
+        if matches!(waited, Some(Starting::Allow(_))) {
+            self.allow.refused(&failure.code);
         }
         self.failure = Some(failure);
     }
@@ -89,13 +91,7 @@ impl NewAgent {
                 debug_assert_eq!(folder, self.machine);
                 self.listed(list);
             }
-            (Some(Starting::Allow(_)), _) => {
-                // The folder that it was for is chosen once the machine said it.
-                if let Some(folder) = self.allow.take().map(|allow| allow.folder) {
-                    self.choose(app, Some(folder), false);
-                }
-                self.place = None;
-            }
+            (Some(Starting::Allow(_)), _) => self.allowed(app),
             (Some(Starting::New(machine)), Some(StartReply::Begun { id })) => {
                 self.begun = Some(Begun::new(machine, id, None));
                 self.wish = None;
@@ -207,6 +203,18 @@ impl NewAgent {
             why: self.why.trim().to_owned(),
         };
         self.send(app, Starting::Wish(owner.unwrap_or_default()), ask);
+    }
+}
+
+/// What a machine is, for the choice of one.
+pub(super) fn about(machine: &MachineInfo) -> String {
+    if let Some(owner) = people::other(machine) {
+        return format!("It belongs to {owner}. You can ask for an agent.");
+    }
+    match (machine.online, machine.is_this) {
+        (false, _) => "It is off or cannot be reached.".into(),
+        (_, true) => "This machine.".into(),
+        _ => "Yours.".into(),
     }
 }
 
