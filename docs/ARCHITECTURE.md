@@ -1406,9 +1406,9 @@ of the Human's own, and keeps the same hash in any case.
 
 ### Rooms with many entries
 
-The state in memory holds no text of entries. What a request shows is read from the disk, and only
-that. These lists say where it is, all of them derived from the log in `take` and corrected in
-`clean`, and nowhere else:
+The state in memory has the texts of what is open, and not those of the history. What a request shows
+of that is read from the disk, and only that. These lists say where it is, all of them derived from the
+log in `take` and corrected in `clean`, and nowhere else:
 
 - `index.rs` is for the search and the history of decisions. Each entry with a text has a few bits for
   the letters that follow each other in it. A search compares these bits, and then decrypts only the
@@ -1643,6 +1643,23 @@ stop its side, but only the receiver can try again.
 
 Files of one clip or message are one set. `Transfer.set` says how many files and bytes belong to it and
 what came before this file, so a window, the page and the card show the same progress.
+
+A file of 8 MiB or more comes from up to four machines at once (`files/receive.rs`), if more of them
+have it. The request is the one for a download that goes on: the file from some place on. So there
+is no other message for this, and the receiver says when it has enough (`ENOUGH`), which is no failure
+on any screen. `files/plan.rs` decides who sends what:
+
+- The first machine that has the file begins with all that is missing. Each other one that says it has
+  it takes the later half of the part that would take longest. A part that is over in less than a
+  second is not shared.
+- A machine that sends nothing for 5 seconds loses its part to another one. If there is no other one,
+  the limit is two minutes, as for a small file.
+- What was not sent goes back and comes first.
+
+Chunks are written where they belong, so an unfinished file can have holes. A hole is known by its
+zeros, where a chunk has a random nonce. So a restart asks only for what is missing. The hash is over
+the whole file and is checked at the end. If it is wrong, all of it is deleted and each machine is
+tried alone.
 
 ## Storage limits
 

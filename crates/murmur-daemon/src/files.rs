@@ -1,6 +1,8 @@
 //! Moves attachments between machines, and deletes what is not needed.
 
+mod plan;
 mod progress;
+mod receive;
 mod serve;
 mod stop;
 
@@ -14,24 +16,19 @@ use std::{
 
 use murmur_core::MachineId;
 use murmur_engine::{EngineError, MAX_FILES, read_event};
-use murmur_net::{NetError, Peer};
-use murmur_proto::{
-    Attachment, Direction, Event, FileAnswer, FileRequest, PeerAsk, WORK_PROTOCOL, WireEntry,
-};
-use murmur_store::{Blobs, CHUNK, Hash, StoreError, folder_size};
-use quinn::RecvStream;
-use tokio::{task::block_in_place, time::timeout};
+use murmur_proto::{Attachment, Event, WireEntry};
+use murmur_store::{Blobs, Hash, StoreError, folder_size};
+use tokio::task::block_in_place;
 
-use self::progress::Progress;
+use self::receive::download;
 pub(crate) use self::{
     serve::answer_requests,
     stop::{Stops, again, cancel},
 };
 use crate::{
     DaemonError,
-    host::{hear, say},
     hub::{Hub, lock, now},
-    link, upkeep, versions,
+    upkeep,
 };
 
 const RECENT: usize = 200;
@@ -277,99 +274,6 @@ pub(crate) async fn fetch(hub: &Arc<Hub>, file: &Attachment) -> Result<(), Daemo
     let keep = needed(hub)?;
     let _space = block_in_place(|| blobs.reserve(&file.hash, file.size, &keep))?;
     download(hub, &blobs, file).await
-}
-
-async fn download(hub: &Hub, blobs: &Blobs, file: &Attachment) -> Result<(), DaemonError> {
-    let peers: Vec<_> = lock(&hub.links).values().map(|l| l.peer.clone()).collect();
-    let mut outcome = DaemonError::FileUnavailable;
-    // Files are work, so they wait together with it.
-    let peers = peers.into_iter();
-    for peer in peers.filter(|peer| versions::may_work(hub, peer.id)) {
-        let mut result = fetch_from(hub, blobs, &peer, file).await;
-        if let Err(DaemonError::Store(StoreError::Damaged(_))) = result {
-            // The part from an earlier attempt was bad. It is gone now.
-            result = fetch_from(hub, blobs, &peer, file).await;
-        }
-        match result {
-            Ok(()) => return Ok(()),
-            Err(DaemonError::FileUnavailable) => {}
-            Err(DaemonError::Cancelled) => return result,
-            Err(error) => outcome = error,
-        }
-    }
-    Err(outcome)
-}
-
-async fn fetch_from(
-    hub: &Hub,
-    blobs: &Blobs,
-    peer: &Peer,
-    file: &Attachment,
-) -> Result<(), DaemonError> {
-    // What a stream begins with depends on it.
-    let protocol = link::protocol(hub, peer).await?;
-    let (mut send, mut receive) = peer.connection.open_bi().await.map_err(NetError::from)?;
-    let mut partial = block_in_place(|| blobs.receive(&file.hash))?;
-    if partial.offset() > file.size {
-        partial.discard();
-        partial = blobs.receive(&file.hash)?;
-    }
-    let request = FileRequest {
-        hash: file.hash,
-        offset: partial.offset(),
-    };
-    if protocol >= WORK_PROTOCOL {
-        say(&mut send, &PeerAsk::File(request.clone())).await?;
-    } else {
-        say(&mut send, &request).await?;
-    }
-    let answer = timeout(STALLED, hear::<FileAnswer>(&mut receive)).await;
-    if !matches!(answer, Ok(Ok(FileAnswer::Follows))) {
-        if partial.offset() == 0 {
-            partial.discard();
-        }
-        return match answer {
-            Ok(Err(error)) => Err(error),
-            _ => Err(DaemonError::FileUnavailable),
-        };
-    }
-    let mut progress = Progress::new(hub, peer, file, Direction::Receiving, request.offset);
-    let id = progress.id();
-    let copy = async {
-        let mut buffer = vec![0; CHUNK];
-        let mut left = file.size - request.offset;
-        while left > 0 {
-            let length = left.min(CHUNK as u64) as usize;
-            let chunk = &mut buffer[..length];
-            read_exact(&mut receive, chunk).await?;
-            block_in_place(|| partial.push(chunk))?;
-            left -= length as u64;
-            progress.add(length);
-        }
-        Ok::<_, DaemonError>(())
-    };
-    let result = tokio::select! {
-        result = copy => result,
-        () = hub.stops.asked(id) => Err(DaemonError::Cancelled),
-    };
-    if let Err(error) = result {
-        progress.stopped(file, &error);
-        return Err(error);
-    }
-    if let Err(error) = block_in_place(|| blobs.finish(&file.hash, partial)) {
-        let error = DaemonError::from(error);
-        progress.stopped(file, &error);
-        return Err(error);
-    }
-    progress.finish();
-    Ok(())
-}
-
-async fn read_exact(receive: &mut RecvStream, buffer: &mut [u8]) -> Result<(), DaemonError> {
-    let Ok(result) = timeout(STALLED, receive.read_exact(buffer)).await else {
-        return Err(NetError::Lost("the file stopped arriving".into()).into());
-    };
-    Ok(result.map_err(|error| NetError::Lost(error.to_string()))?)
 }
 
 /// Looks a file up in the shared history.

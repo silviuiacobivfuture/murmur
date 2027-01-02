@@ -189,6 +189,9 @@ murmur transfers
 `--limit 50`. `murmur transfers` shows what moves now. When you save a file, murmur never
 replaces one that is already there.
 
+If several machines have a large file, each of them sends a part of it. If one of them is slow, the
+others send more. You do nothing for this.
+
 If a file did not arrive, "Transfers" shows it. Press "Try again" to continue where it stopped, or
 "Stop" while it moves. Only the machine that gets a file can try again.
 

@@ -7,7 +7,7 @@ use chacha20poly1305::{
 
 use crate::StoreError;
 
-const NONCE_LEN: usize = 24;
+pub(crate) const NONCE_LEN: usize = 24;
 const TAG_LEN: usize = 16;
 
 pub(crate) struct Sealer(XChaCha20Poly1305);
