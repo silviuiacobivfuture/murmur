@@ -92,7 +92,12 @@ async fn plane_says_which_agent_did_each_step_although_it_names_the_human_for_al
     };
     let told = timeout(PATIENCE, is_told).await;
     let all = stories(&fake);
-    told.unwrap_or_else(|_| panic!("it does not say the end: {all:#?}"));
+    if told.is_err() {
+        let show = Request::Task(TaskAsk::Show { task: key.clone() });
+        let (here, there) = (a.status().await.tasks, b.status().await.tasks);
+        let task = a.ask(show).await;
+        panic!("it does not say the end: {all:#?}\n{here:#?}\n{there:#?}\n{task:#?}");
+    }
     assert_eq!(all.len(), 1, "one comment for all steps: {all:#?}");
     let text = text_of(&all[0]);
     assert_eq!(

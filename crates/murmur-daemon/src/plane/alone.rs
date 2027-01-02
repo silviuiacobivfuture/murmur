@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use murmur_plane::{Board, BoardError, Id, PlaneError};
+use murmur_plane::{Board, BoardError, Id, PlaneError, WorkItem};
 use murmur_proto::{Failure, TaskAct};
 
 use super::{
@@ -111,6 +111,23 @@ impl Desk {
             shelf.listed = Some(Instant::now());
             shelf.trouble = None;
         }
+        Ok(())
+    }
+
+    /// Reads the states and labels again if the work item has one that is not known: another
+    /// own machine made it a moment ago, and without it a task in review looks as if in work.
+    pub(super) fn knows_marks(&mut self, project: Id, item: &WorkItem) -> Result<(), BoardError> {
+        let shelf = self.shelves.get_mut(&project);
+        let Some(lists) = shelf.and_then(|shelf| shelf.lists.as_mut()) else {
+            return Ok(());
+        };
+        let has_state = |id| lists.states.iter().any(|state| state.id == id);
+        let has_label = |id: &Id| lists.labels.iter().any(|label| label.id == *id);
+        if item.state.is_none_or(has_state) && item.labels.iter().all(has_label) {
+            return Ok(());
+        }
+        let now = self.board.lists(&self.board.about(project)?, false)?;
+        (lists.states, lists.labels) = (now.states, now.labels);
         Ok(())
     }
 }

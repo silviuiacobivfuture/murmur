@@ -357,13 +357,14 @@ impl Desk {
                     found
                 }
             };
+            self.knows_marks(project, &expected)?;
             let change = match self.change(project, &expected, entry, later, orders) {
                 // Another own machine may have moved it since the last look.
                 Err(Stop::Refused(why)) if is_known => {
                     let now = self.board.item(project, item)?;
-                    if now.updated == expected.updated {
-                        return Err(Stop::Refused(why));
-                    }
+                    (now.updated != expected.updated)
+                        .then_some(())
+                        .ok_or(Stop::Refused(why))?;
                     let is_text = texts.is_some_and(|texts| self.is_by_others(&now, texts));
                     self.is_newer(project, now);
                     if is_text && depends {
@@ -394,7 +395,6 @@ impl Desk {
                 Err(error) => return Err(error.into()),
             }
         }
-        // Somebody writes all the time. It goes on with the next look.
         Err(Stop::Plane(PlaneError::RateLimit { seconds: 5 }))
     }
 }
