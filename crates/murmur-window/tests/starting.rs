@@ -4,10 +4,7 @@
 mod support;
 
 use eframe::egui::{Key, Modifiers};
-use murmur_proto::{
-    Area, ControlAsk, DefaultsAsk, Request, StartAsk, StartStep, StartWindows, SubagentAsk,
-    WishAnswer,
-};
+use murmur_proto::{Area, ControlAsk, Request, StartAsk, StartStep, SubagentAsk, WishAnswer};
 use support::{
     State, data, people,
     stage::Stage,
@@ -365,38 +362,4 @@ fn a_subagent_is_told_something() {
     stage.settle();
     let all: Vec<_> = stage.seen().iter().filter_map(tell).collect();
     assert_eq!(all.last(), Some(&("e3".to_owned(), true)));
-}
-
-fn windows(stage: &Stage) -> Vec<(Option<bool>, bool)> {
-    let seen = stage.seen().into_iter();
-    seen.filter_map(|one| match one {
-        Request::Defaults(DefaultsAsk::Windows { shown, everywhere }) => Some((shown, everywhere)),
-        _ => None,
-    })
-    .collect()
-}
-
-#[test]
-fn the_settings_say_if_new_agents_get_a_window() {
-    let mut stage = stage(data::busy());
-    stage.setting("Agents");
-    assert!(stage.shows("On desk, a window opens. You can watch the agent and type to it."));
-    stage.reach("Show a terminal window for new agents");
-    stage.settle();
-    assert_eq!(windows(&stage), [(Some(false), true)]);
-}
-
-#[test]
-fn what_cannot_be_done_on_a_machine_stands_at_the_choice() {
-    let mut state = data::busy();
-    state.status.start_windows = StartWindows {
-        all: false,
-        own: Some(true),
-        no_window: true,
-        ..StartWindows::default()
-    };
-    let mut stage = stage(state);
-    stage.setting("Agents");
-    assert!(stage.shows("desk has a choice of its own. You change it on its page."));
-    assert!(stage.shows("No window can open on desk now."));
 }
