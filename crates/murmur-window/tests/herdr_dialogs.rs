@@ -123,7 +123,8 @@ fn the_list_of_keys_is_a_menu_too() {
 
 #[test]
 fn workspaces_are_switched_renamed_and_closed_only_here() {
-    let mut stage = opened(state());
+    // High enough for every agent in the list beside the panes.
+    let mut stage = open(Some(state()), (1280.0, 1_400.0), "dark", |builder| builder);
     let sent = |stage: &Stage| {
         let is_act = |r: &Request| {
             !matches!(

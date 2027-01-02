@@ -334,7 +334,10 @@ mod tests {
             command("recap", "Say what happened"),
             command("compact", "Free up context"),
             command("context", "Show what fills it"),
-            command("clear", "Start anew, without the old context"),
+            AgentCommand {
+                screen: Some(ClaudeScreen::Context),
+                ..command("clear", "Start anew, without the old context")
+            },
         ];
         let names = |part| {
             let found = fitting(&all, part).into_iter();

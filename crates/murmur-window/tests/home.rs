@@ -353,7 +353,7 @@ fn what_does_not_go_on_is_shown_once_and_leads_to_where_it_is_solved() {
     let stuck = stage.window.get_all_by_label_contains("SHOP-17, ");
     assert_eq!(stuck.count(), 1);
     stage.click_on("is not ready");
-    shows(&stage, &["Overview", "It needs a lead"]);
+    shows(&stage, &["Overview", "It has no lead yet"]);
 }
 
 #[test]

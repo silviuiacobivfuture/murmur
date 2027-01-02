@@ -1,17 +1,21 @@
 //! What a person does with the pointer in the window.
 
 use eframe::egui::{Modifiers, accesskit::Role, vec2};
-use egui_kittest::kittest::{By, Queryable};
+use egui_kittest::kittest::{By, NodeT, Queryable};
 
 use super::stage::Stage;
 
 impl Stage {
     /// Opens or closes a line whose name begins like this.
     pub fn press_line(&mut self, name: &str) {
-        let line = By::new().predicate(|node| {
-            node.role() == Role::Button && node.label().is_some_and(|label| label.starts_with(name))
-        });
-        self.window.query_all(line).next().expect(name).click();
+        let of = |role: Role| {
+            let line = By::new().predicate(move |node| {
+                node.role() == role && node.label().is_some_and(|label| label.starts_with(name))
+            });
+            self.window.query_all(line).next()
+        };
+        let line = of(Role::Button).or_else(|| of(Role::ListItem));
+        line.expect(name).click();
         self.settle();
     }
 
@@ -93,7 +97,7 @@ impl Stage {
     /// Clicks the first widget with exactly this name: a field, and not the words above it.
     pub fn click(&mut self, label: &str) {
         let mut all: Vec<_> = self.window.get_all_by_label(label).collect();
-        all.sort_by_key(|node| node.role() == Role::Label);
+        all.sort_by_key(|node| node.accesskit_node().role() == Role::Label);
         all[0].click();
         drop(all);
         self.settle();

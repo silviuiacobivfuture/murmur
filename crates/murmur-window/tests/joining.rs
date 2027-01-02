@@ -65,7 +65,7 @@ fn without_agents_each_place_has_the_button() {
         stage.ctrl(Key::Num6);
         assert!(stage.shows("No agent has joined yet."));
         stage.reach("New agent on desk");
-        stage.wait_for("Unlock");
+        stage.wait_for("Set a PIN");
         let mut stage = Stage::new(Some(nobody()), size);
         stage.ctrl(Key::Num2);
         assert!(stage.shows("No agent has joined yet"));
@@ -86,7 +86,7 @@ fn a_machine_that_is_offline_says_so_and_offers_another_one() {
     stage.write("studio");
     assert!(stage.shows("studio is offline. Turn it on."));
     stage.reach("Start one on desk");
-    stage.wait_for("Unlock");
+    stage.wait_for("Set a PIN");
 }
 
 #[test]

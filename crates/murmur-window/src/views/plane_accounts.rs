@@ -92,7 +92,7 @@ pub fn show(app: &mut App, ui: &mut Ui, all: Option<&Result<Vec<AccountInfo>, Fa
                 for one in all {
                     let pressed = kit::block(ui, |ui| account(app, ui, one));
                     if let Some(pressed) = pressed {
-                        act(app, one, pressed);
+                        act(app, ui, one, pressed);
                     }
                 }
             }
@@ -166,14 +166,21 @@ fn account(app: &mut App, ui: &mut Ui, one: &AccountInfo) -> Option<Pressed> {
     pressed
 }
 
+/// The field for another name of an account.
+const RENAME: &str = "plane rename";
+
 fn new_name(ui: &mut Ui, typed: &mut String, blocked: Option<&str>) -> Option<Pressed> {
     let is_name = typed.trim().parse::<murmur_core::Label>().is_ok();
     let wrong = (!is_name).then(no_name);
-    let field = Checked::new("plane rename", "The new name")
+    let field = Checked::new(RENAME, "The new name")
         .help(Some("It is the same on all your machines."))
         .refused(wrong.as_ref())
         .show(ui, typed);
     let entered = field.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter));
+    if entered && !is_name {
+        // Enter takes the focus away, also when the name is refused.
+        field.request_focus();
+    }
     let mut pressed = None;
     ui.horizontal_wrapped(|ui| {
         let what = wrong.as_ref().map(|wrong| wrong.what.as_str());
@@ -188,7 +195,7 @@ fn new_name(ui: &mut Ui, typed: &mut String, blocked: Option<&str>) -> Option<Pr
     pressed
 }
 
-fn act(app: &mut App, one: &AccountInfo, pressed: Pressed) {
+fn act(app: &mut App, ui: &Ui, one: &AccountInfo, pressed: Pressed) {
     let has_plane = app.model.status.as_ref().is_some_and(|s| s.plane.is_some());
     match pressed {
         Pressed::Use if has_plane => app.overlay = Some(Sheet::use_here(Some(one.clone()))),
@@ -199,6 +206,7 @@ fn act(app: &mut App, one: &AccountInfo, pressed: Pressed) {
         }
         Pressed::Rename => {
             app.board.setup.rename = Some((one.id.clone(), one.name.to_string()));
+            kit::focus_checked(ui, RENAME);
         }
         Pressed::Save(name) => {
             app.board.setup.rename = None;

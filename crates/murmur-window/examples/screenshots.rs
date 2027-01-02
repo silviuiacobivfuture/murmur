@@ -129,6 +129,7 @@ fn main() {
         Some("map") => return map::all(&shots),
         Some("own") => return own::all(&shots),
         Some("readme") => return readme::all(&shots),
+        Some("rooms") => return rooms(&shots),
         Some("router") => return router::all(&shots),
         Some("settings") => return settings::all(&shots),
         Some("share") => return share::all(&shots),
@@ -176,6 +177,16 @@ fn choose(stage: &mut Stage, name: &str) {
 
 /// Two rooms, one of another Human, and the dialogs of an invitation.
 fn rooms(shots: &Shots) {
+    for size in [(360.0, 740.0), (1280.0, 800.0)] {
+        for (theme, look) in [(egui::Theme::Dark, "dark"), (egui::Theme::Light, "light")] {
+            let mut stage = open(Some(people::shared()), size);
+            stage.window.ctx.set_theme(theme);
+            for view in ["Rooms", "Inbox"] {
+                stage.view(view);
+                shots.save(&mut stage, &format!("plus-{view}-{}-{look}", size.0));
+            }
+        }
+    }
     for (size, name) in [(LARGE, "rooms"), (SMALL, "rooms-small")] {
         let mut stage = open(Some(people::shared()), size);
         shots.save(&mut stage, &format!("{name}-own"));

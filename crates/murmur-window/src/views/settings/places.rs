@@ -179,6 +179,7 @@ pub fn tab_of(part: &str) -> Option<usize> {
 pub fn find(wanted: &str) -> Vec<Place> {
     let wanted = wanted.to_lowercase();
     let wanted: Vec<_> = wanted.split_whitespace().collect();
+    let begin = wanted.join(" ");
     let fixed = PLACES.iter().map(|(part, title, words)| Place {
         part,
         title: (*title).to_owned(),
@@ -194,7 +195,12 @@ pub fn find(wanted: &str) -> Vec<Place> {
     let mut found: Vec<_> = all
         .filter(|place| has(&format!("{} {}", place.title, place.words)))
         .collect();
-    found.sort_by_key(|place| !has(&place.title));
+    // As on the page.
+    found.sort_by_key(|place| match place.title.to_lowercase() {
+        title if title.starts_with(&begin) => 0,
+        title if has(&title) => 1,
+        _ => 2,
+    });
     found
 }
 
@@ -209,7 +215,8 @@ mod tests {
             let found = find(title);
             assert!(found.iter().any(|place| place.title == title), "{title}");
         }
-        assert_eq!(find("  HOT ")[0].title, "A machine is too hot");
+        let hot: Vec<_> = find("  HOT ").into_iter().map(|one| one.title).collect();
+        assert_eq!(hot[..2], ["Hotkeys", "A machine is too hot"]);
         assert_eq!(find("volume")[0].part, "sounds");
         assert!(find("zebra").is_empty());
     }

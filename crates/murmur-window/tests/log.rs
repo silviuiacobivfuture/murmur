@@ -105,7 +105,7 @@ fn an_event_says_why_and_what_to_do() {
         &stage,
         &[
             "Why: The connection ended.",
-            "What to do: Connect `laptop` to power.",
+            "What to do: Connect laptop to power.",
             "Code net.closed",
             "Copy for an agent",
         ],
@@ -136,7 +136,7 @@ fn around_an_event_all_machines_are_asked_for_all() {
     assert_eq!(last.until - last.since, 60_000);
     stage.click("Back to all events");
     hides(&stage, &["A file arrived"]);
-    shows(&stage, &["plan.pdf stopped"]);
+    stage.wait_for("plan.pdf stopped");
 }
 
 #[test]
@@ -188,7 +188,7 @@ fn a_machine_that_is_away_is_named() {
 fn machines_need_no_password_and_say_what_is_not_known() {
     for size in [WIDE, PHONE] {
         let mut stage = stage(data::busy(), size);
-        stage.click("Machines");
+        stage.part("Machines");
         stage.wait_for("Probably its battery is empty.");
         shows(
             &stage,
@@ -213,7 +213,7 @@ fn machines_need_no_password_and_say_what_is_not_known() {
 fn connections_say_the_cause_first() {
     for size in [WIDE, PHONE] {
         let mut stage = stage(data::busy(), size);
-        stage.click("Connections");
+        stage.part("Connections");
         stage.wait_for("No answer");
         shows(
             &stage,
@@ -236,5 +236,5 @@ fn the_search_of_the_window_leads_to_it() {
     stage.press(Modifiers::NONE, Key::Slash);
     stage.write("plan");
     stage.wait_until_gone("A file arrived");
-    shows(&stage, &["plan.pdf stopped"]);
+    stage.wait_for("plan.pdf stopped");
 }

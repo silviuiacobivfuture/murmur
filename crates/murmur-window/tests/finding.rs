@@ -9,6 +9,7 @@ use murmur_proto::{FindAsk, PastKind, Request};
 use support::{
     State, board, data,
     look::{SIZE, choose, hides, shows},
+    people,
     stage::Stage,
 };
 
@@ -60,6 +61,13 @@ fn nothing_found_says_so_and_one_letter_asks_for_nothing() {
 
 #[test]
 fn all_rooms_are_looked_at_and_one_press_opens_the_other() {
+    let state = || {
+        let mut state = people::shared();
+        assert!(board::play("way", &mut state.status));
+        // The same was said there.
+        state.elsewhere[0].1.history = state.history.clone();
+        state
+    };
     let mut stage = Stage::new(Some(state()), SIZE);
     stage.press(Modifiers::ALT, Key::F);
     stage.click("All rooms");

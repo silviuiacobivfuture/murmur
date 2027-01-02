@@ -299,8 +299,7 @@ fn a_text_is_put_back_at_once() {
 fn a_conversation_comes_back_with_undo() {
     let mut stage = managing(None);
     stage.view("Chats");
-    stage.reach("More for ");
-    stage.click_on("Hide chat");
+    stage.act("More for ", "Hide chat");
     stage.wait_for("is hidden. Nothing was deleted");
     stage.reach("Undo");
     let undone = stage.seen().into_iter().filter_map(|one| match one {

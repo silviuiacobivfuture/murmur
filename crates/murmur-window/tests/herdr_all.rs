@@ -184,6 +184,11 @@ fn every_key_of_the_window_works_in_a_view() {
         let mut results = Vec::new();
         for stage in [&mut usual, &mut herdr] {
             go(stage, View::Agents);
+            // An arrow marked something else before, since only one has lines above it.
+            stage
+                .window
+                .ctx
+                .memory_mut(|memory| memory.stop_text_input());
             stage.press(modifiers, pressed);
             results.push(app(stage).on_screen());
             if app(stage).on_screen().1 {
@@ -244,14 +249,16 @@ fn beside_the_inbox_no_card_is_there_twice() {
 
 /// Where the code outside of `herdr/` may ask which layout is open, and how often. Each
 /// is a way in which herdr could lack something, so a new one needs a reason.
-const ASKS: [(&str, usize); 8] = [
+const ASKS: [(&str, usize); 9] = [
     ("app.rs", 1),
+    // There no chat shows a command that ran, so it is said.
+    ("driving/doing.rs", 1),
     ("going.rs", 1),
     ("inbox/read.rs", 1),
     ("keys/list.rs", 1),
     ("overlays/finder.rs", 1),
     ("shell.rs", 1),
-    ("top.rs", 2),
+    ("top.rs", 1),
     ("work/mod.rs", 1),
 ];
 

@@ -51,7 +51,7 @@ pub use button::{Button, icon_button, icon_button_if};
 pub(crate) use button::{INK_HOVERED, INK_PRESSED};
 pub use card_row::CardRow;
 pub use diff::{Line, changed, compare, diff, folded};
-pub use edits::{Checked, Edited, ValueRow, edit, is_edited};
+pub use edits::{Checked, Edited, ValueRow, edit, focus_checked, is_edited};
 pub use empty::empty;
 pub use facts::{Fact, facts, facts_width};
 pub use field::{Field, lines_field};

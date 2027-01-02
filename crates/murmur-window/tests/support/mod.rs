@@ -17,6 +17,7 @@ pub mod gone;
 mod guard;
 #[path = "../../../murmur-web/tests/common/guided.rs"]
 pub mod guided;
+pub mod hand;
 pub mod herdr;
 pub mod inbox;
 pub mod logs;

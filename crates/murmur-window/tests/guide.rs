@@ -42,6 +42,11 @@ fn last(stage: &Stage) -> (bool, Vec<Step>) {
 }
 
 /// A machine in no room shows the same three steps as the terminal.
+/// What is to be typed has a look of its own in place of the marks around it.
+fn plain(text: &str) -> String {
+    text.replace('`', "")
+}
+
 #[test]
 fn without_a_room_there_are_three_steps() {
     for name in guided::WITHOUT_ROOM {
@@ -54,9 +59,9 @@ fn without_a_room_there_are_three_steps() {
             shows(&stage, &[step.title]);
         }
         let now = guide.now().unwrap();
-        shows(&stage, &[now.why, &now.state]);
+        shows(&stage, &[&plain(now.why), &plain(&now.state)]);
         for line in &now.lines {
-            shows(&stage, &[&line.text]);
+            shows(&stage, &[&plain(&line.text)]);
         }
         for word in [now.action, now.other].into_iter().flatten() {
             shows(&stage, &[word]);
@@ -134,12 +139,12 @@ fn the_whole_list_has_every_word() {
         let guide = Guide::of(&state(name).status).unwrap();
         let stage = opened(name);
         for step in &guide.steps {
-            shows(&stage, &[step.title, &step.state]);
+            shows(&stage, &[step.title, &plain(&step.state)]);
             if step.mark != GuideMark::Done {
-                shows(&stage, &[step.why]);
+                shows(&stage, &[&plain(step.why)]);
             }
             for line in &step.lines {
-                shows(&stage, &[&line.text]);
+                shows(&stage, &[&plain(&line.text)]);
             }
             if let Some(action) = step.action {
                 shows(&stage, &[action]);
@@ -158,7 +163,7 @@ fn its_buttons_open_what_is_there_for_it() {
     let mut stage = Stage::new(Some(state("machines")), TALL);
     stage.wait_for("Set up your room");
     stage.click("New agent");
-    stage.wait_for("Unlock");
+    stage.wait_for("Set a PIN");
 
     let mut stage = opened("empty");
     stage.click("Copy for Linux or macOS");

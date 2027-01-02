@@ -34,8 +34,10 @@ fn written(text: &str, by: Author, machine: &Label, minutes: u64, before: Option
     }
 }
 
+/// Those of this Human, since nobody else gives the others roles.
 fn agents(status: &Status) -> Vec<Address> {
     let machines = status.machines.iter();
+    let machines = machines.filter(|machine| !machine.is_foreign);
     let agents = machines.flat_map(|machine| {
         machine.agents.iter().map(|agent| Address {
             agent: agent.name.clone(),

@@ -52,12 +52,10 @@ pub struct Stage {
     pub wishes: Arc<Mutex<Wishes>>,
 }
 
-/// What the window asked of the desktop. The harness carries it out at once,
-/// so it is noted in the frame where it happens.
-/// Only pictures use the fonts of this machine, so that a sign that is missing
-/// elsewhere fails here too.
+/// Only pictures use the fonts of this machine, so that a missing sign fails here too.
 pub static SYSTEM_FONTS: AtomicBool = AtomicBool::new(false);
 
+/// What the window asked of the desktop, noted in the frame where it happens.
 #[derive(Default)]
 pub struct Wishes {
     pub close: bool,
@@ -227,7 +225,8 @@ impl Stage {
         while !self.shows(text) {
             assert!(
                 start.elapsed() < Duration::from_secs(30),
-                "{text:?} did not appear"
+                "{text:?} did not appear, only {:?}",
+                self.names("")
             );
             std::thread::sleep(Duration::from_millis(10));
             self.window.step();
@@ -275,9 +274,7 @@ impl Stage {
         };
         self.ctrl(key);
         if is_part {
-            let part = Role::RadioButton;
-            self.window.get_by_role_and_label(part, name).click();
-            self.settle();
+            self.part(name);
         }
     }
 
@@ -306,94 +303,6 @@ impl Stage {
     pub fn about(&mut self, who: &str) {
         self.open_work(who);
         self.click("Its settings");
-        self.settle();
-    }
-
-    /// Opens or closes a line whose name begins like this.
-    pub fn press_line(&mut self, name: &str) {
-        let line = By::new().predicate(|node| {
-            node.role() == Role::Button && node.label().is_some_and(|label| label.starts_with(name))
-        });
-        self.window.query_all(line).next().expect(name).click();
-        self.settle();
-    }
-
-    /// Turns the wheel over the middle of the window. Down is positive.
-    pub fn scroll(&mut self, by: f32) {
-        self.turn_wheel(by);
-        self.settle();
-        self.settle();
-    }
-
-    pub fn turn_wheel(&mut self, by: f32) {
-        let middle = self.window.ctx.content_rect().center();
-        self.window.hover_at(middle);
-        self.window.event(eframe::egui::Event::MouseWheel {
-            unit: eframe::egui::MouseWheelUnit::Point,
-            delta: vec2(0.0, -by),
-            phase: eframe::egui::TouchPhase::Move,
-            source: eframe::egui::MouseWheelSource::Unknown,
-            modifiers: Modifiers::NONE,
-        });
-    }
-
-    /// Clicks the first widget whose name has this in it.
-    pub fn click_on(&mut self, part: &str) {
-        let mut all = self.window.get_all_by_label_contains(part);
-        all.next().unwrap().click();
-        drop(all);
-        self.settle();
-    }
-
-    /// Brings the first widget whose name begins like this into view, and clicks it once it
-    /// stands still: answers that arrive can move what is below them.
-    pub fn reach(&mut self, name: &str) {
-        let mut before = None;
-        for _ in 0..40 {
-            let widget = By::new().predicate(|node| {
-                let is_named = node.label().is_some_and(|label| label.starts_with(name));
-                is_named && node.role() != Role::Label
-            });
-            let mut found = self.window.query_all(widget);
-            let Some(first) = found.next() else {
-                drop(found);
-                panic!("{name:?} is not there, only {:?}", self.names(""));
-            };
-            let place = Some(first.rect());
-            let is_still = place == before;
-            match is_still {
-                true => first.click(),
-                false => first.scroll_to_me(),
-            }
-            drop(found);
-            self.settle();
-            if is_still {
-                return;
-            }
-            before = place;
-        }
-        panic!("{name:?} never stood still");
-    }
-
-    /// Chooses in the first menu whose name begins like this.
-    pub fn pick(&mut self, menu: &str, option: &str) {
-        self.pick_in_menu(menu, Role::MenuItemRadio, option);
-    }
-
-    /// Opens a menu of actions and does one of them.
-    pub fn act(&mut self, menu: &str, action: &str) {
-        self.pick_in_menu(menu, Role::MenuItem, action);
-    }
-
-    fn pick_in_menu(&mut self, menu: &str, role: Role, name: &str) {
-        self.reach(menu);
-        self.window.get_by_role_and_label(role, name).click();
-        self.settle();
-    }
-
-    /// Clicks the first widget with exactly this name.
-    pub fn click(&mut self, label: &str) {
-        self.window.get_all_by_label(label).next().unwrap().click();
         self.settle();
     }
 }

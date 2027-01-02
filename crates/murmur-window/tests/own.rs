@@ -33,7 +33,9 @@ fn asked(stage: &Stage) -> Vec<LoginAsk> {
         .into_iter()
         .filter_map(|request| match request {
             // The window holds a key once it is logged in.
-            Request::Login(LoginAsk::Key | LoginAsk::Use { .. } | LoginAsk::Show) => None,
+            Request::Login(
+                LoginAsk::Key | LoginAsk::Use { .. } | LoginAsk::Show | LoginAsk::Nets,
+            ) => None,
             Request::Login(ask) => Some(ask),
             _ => None,
         });

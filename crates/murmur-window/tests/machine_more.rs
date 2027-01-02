@@ -139,6 +139,7 @@ fn another_share_warns_and_one_folder_is_scanned() {
     stage.write("projects");
     stage.click("Scan this folder");
     let is_scan = |one: &MachineTopic| matches!(one, MachineTopic::Disk(DiskAsk::Scan { place: Some(place) }) if place == "/srv/shop");
+    stage.click("Scan only one folder");
     stage.ctrl(Key::A);
     stage.write("/srv/shop");
     stage.click("Scan this folder");
@@ -150,6 +151,7 @@ fn another_share_warns_and_one_folder_is_scanned() {
     stage.click("Percent");
     stage.write("95");
     stage.click("Warn at this share");
+    stage.click("Percent");
     stage.ctrl(Key::A);
     stage.write("15");
     stage.click("Warn at this share");

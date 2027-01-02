@@ -39,6 +39,10 @@ fn a_card_says_what_stopped_and_lets_it_go_on_once() {
     for size in [TALL, PHONE] {
         let mut stage = at_a_limit(size);
         stage.view("Inbox");
+        // A phone shows one card after the other.
+        while size == PHONE && !stage.shows("It reached its limit") {
+            stage.click("Next");
+        }
         stage.wait_for("It reached its limit of 60 minutes of work.");
         shows(
             &stage,
@@ -161,6 +165,11 @@ fn a_new_room_begins_with_a_template() {
     stage.click("New room");
     stage.wait_for("Name of the room");
     stage.write("garden");
+    // The first room of this Human needs a password.
+    for name in ["New murmur password", "The same again"] {
+        stage.click(name);
+        stage.write("a long password");
+    }
     stage.pick("Template: No template", "build");
     stage.reach("Create");
     stage.settle();

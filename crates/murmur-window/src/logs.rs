@@ -240,6 +240,8 @@ impl App {
     /// Who leaves the screen has to type the password again.
     fn leave_log(&mut self) {
         let logs = &mut self.logs;
+        // Whoever comes back types at once.
+        logs.focus = true;
         let is_clean = !logs.is_open && logs.looked.is_none() && logs.asked.is_empty();
         if is_clean && logs.password.is_empty() && !logs.is_over && logs.failure.is_none() {
             return;
@@ -250,6 +252,7 @@ impl App {
             filter: std::mem::take(&mut logs.filter),
             names: std::mem::take(&mut logs.names),
             day: logs.day,
+            focus: true,
             ..Logs::default()
         };
         if must_close {
