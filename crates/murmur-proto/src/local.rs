@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Failure, LocalScreen, ScreenChange};
+use crate::{Failure, KeyAct, LocalScreen, Pressed, ScreenChange};
 
 /// The longest test of the keys that is asked for through the daemon.
 pub const MAX_KEY_TEST: u16 = 40;
@@ -57,6 +57,12 @@ pub enum LocalAsk {
     Restart,
     /// Goes back to the version before the last update. `LocalReply::begun`.
     Rollback,
+    /// Whether somebody sees this machine in a stream, and then what the key does.
+    /// `LocalReply::pressed`. Only the daemon asks, see `PeerControl::Press`.
+    InStream {
+        #[serde(default)]
+        act: Option<KeyAct>,
+    },
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -72,6 +78,8 @@ pub struct LocalReply {
     /// It goes on after this reply, and the daemon ends with it.
     #[serde(skip_serializing_if = "crate::room::is_false")]
     pub begun: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pressed: Option<Pressed>,
 }
 
 /// The settings that the program keeps, and the state of the keys.

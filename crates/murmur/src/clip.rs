@@ -8,6 +8,7 @@ mod here;
 mod hold;
 mod one_press;
 mod passing;
+mod there;
 mod words;
 
 use std::path::PathBuf;
@@ -15,11 +16,14 @@ use std::path::PathBuf;
 use clap::ArgMatches;
 use murmur_cli::exit;
 use murmur_client::Client;
-use murmur_desktop::clipboard::{self, Content, Source};
-use murmur_proto::{ClipAsk, ClipboardUse, Failure, LogAsk, Pasted, Reply, Request};
+use murmur_desktop::{
+    clipboard::{self, Content, Source},
+    press::Unpressed,
+};
+use murmur_proto::{ClipAsk, ClipboardUse, Failure, KeyAct, LogAsk, Pasted, Reply, Request};
 use tokio::task::block_in_place;
 
-use crate::{Outcome, companion, failure, hotkeys::stream};
+use crate::{Outcome, companion, failure};
 
 use collected::Collected;
 use hold::keep;
@@ -27,7 +31,8 @@ pub(crate) use hold::{AS_PICTURE, PASSING, run as hold};
 pub(crate) use one_press::watch;
 use one_press::{Aim, What};
 use passing::Passing;
-use words::{Shared, characters, counted, named};
+pub(crate) use there::{RESULT, here as in_stream};
+use words::{SAVE, SAVE_BY_COMMAND, Shared, characters, counted, named, step};
 
 /// The name of a copied picture while it travels as a file.
 const PICTURE: &str = "clipboard-image.png";
@@ -43,17 +48,23 @@ pub async fn copy(matches: ArgMatches) -> Outcome {
     };
     let mut used = ClipboardUse::of(act);
     let outcome = copy_now(&matches, &mut used).await;
-    note(ClipboardUse {
-        failure: outcome.as_ref().err().cloned(),
-        ..used
-    })
+    note(
+        &matches,
+        ClipboardUse {
+            failure: outcome.as_ref().err().cloned(),
+            ..used
+        },
+    )
     .await;
     outcome
 }
 
 /// For the log, which also agents read if the Human asks them why a copy did not work. What
 /// was copied is never in it.
-async fn note(used: ClipboardUse) {
+async fn note(matches: &ArgMatches, used: ClipboardUse) {
+    if let Some(path) = matches.get_one::<PathBuf>(RESULT) {
+        there::say(path, &used);
+    }
     if let Ok(mut client) = connect().await {
         let _ = ask(&mut client, &Request::Log(LogAsk::Clipboard(used))).await;
     }
@@ -64,7 +75,10 @@ async fn copy_now(matches: &ArgMatches, used: &mut ClipboardUse) -> Outcome {
     let add = matches.get_flag("add");
     let notify = matches.get_flag("notify");
     if notify {
-        stream::check_front()?;
+        let act = if add { KeyAct::Add } else { KeyAct::Copy };
+        if let Some(outcome) = there::press(act, used).await {
+            return outcome;
+        }
     }
     let read = block_in_place(|| match notify {
         true => gather::gather(&mut used.keys),
@@ -166,10 +180,13 @@ pub async fn paste(matches: ArgMatches) -> Outcome {
     let mut used = ClipboardUse::of("paste");
     let outcome = paste_now(&matches, &mut used).await;
     if !matches.get_flag("forget") {
-        note(ClipboardUse {
-            failure: outcome.as_ref().err().cloned(),
-            ..used
-        })
+        note(
+            &matches,
+            ClipboardUse {
+                failure: outcome.as_ref().err().cloned(),
+                ..used
+            },
+        )
         .await;
     }
     outcome
@@ -185,8 +202,8 @@ async fn paste_now(matches: &ArgMatches, used: &mut ClipboardUse) -> Outcome {
     let notify = matches.get_flag("notify");
     // Before the files are fetched, which can take long. The Human may go on meanwhile.
     let pastes = notify && !matches.get_flag("save");
-    if pastes {
-        stream::check_front()?;
+    if pastes && let Some(outcome) = there::press(KeyAct::Paste, used).await {
+        return outcome;
     }
     let aim = pastes.then(|| block_in_place(one_press::aim));
     // What is on the clipboard is kept meanwhile.
@@ -284,7 +301,11 @@ async fn paste_one(
             }
             let as_picture = what == Some(What::Picture);
             keep(&content, if as_picture { &[AS_PICTURE] } else { &[] })?;
-            println!("What you copied last is on this machine's clipboard. Paste it as usual.");
+            let what = one_press::what(&Err(Unpressed::Off), &content);
+            println!(
+                "What you copied last is on this machine's clipboard. {}.",
+                step(None, what)
+            );
             by_hand
         }
     };
@@ -297,7 +318,11 @@ async fn paste_one(
 async fn tell(told: one_press::Told, used: &mut ClipboardUse) {
     used.keys = told.keys;
     let heard = match told.offers {
-        true => companion::offer_files(&told.title, &told.body).await,
+        true => {
+            let without = |text: &str| text.replacen(SAVE, SAVE_BY_COMMAND, 1);
+            let others = (without(&told.title), without(&told.body));
+            companion::offer_files((&told.title, &told.body), (&others.0, &others.1)).await
+        }
         false => companion::tell_if_wanted(&told.title, |_| told.body.clone()).await,
     };
     words::note(used, heard);

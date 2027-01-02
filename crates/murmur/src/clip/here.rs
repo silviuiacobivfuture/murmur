@@ -31,7 +31,7 @@ pub(super) fn run(content: &Pasted, folder: &Path) -> Result<(), Failure> {
             code: "clipboard.no_files".into(),
             message: "there are no files to save here".into(),
             why: "what you copied last is text".into(),
-            fix: "run `murmur paste`, then paste the text as usual".into(),
+            fix: "run `murmur paste`, then press the keys for paste in a text field".into(),
         });
     };
     for file in files {

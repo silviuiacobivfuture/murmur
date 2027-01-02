@@ -180,7 +180,7 @@ fn files_wait_at_a_terminal_and_can_be_saved_there() {
     home.ok(&["clip", "copy", "--file", file.to_str().unwrap()]);
     let terminal = window(&home, "XTerm", "typed");
     press(&home, PASTE);
-    let said = notice(&home, "Ready to paste: 1 file from this machine");
+    let said = notice(&home, ": 1 file from this machine");
     assert!(said.contains("murmur paste --here"), "{said}");
     press(&home, "Return");
     let typed = || fs::read_to_string(home.path("typed")).unwrap();
@@ -230,7 +230,7 @@ fn beside_moonlight_the_notice_names_the_keys_once_and_no_key_goes_astray() {
     take(&home, "clipboard", "their own");
     let _window = window(&home, "Moonlight", "stream");
     press(&home, PASTE);
-    notice(&home, "Moonlight is in front");
+    notice(&home, "the key did not reach the computer in the stream");
     assert_eq!(on_clipboard(&home, "UTF8_STRING"), b"their own");
     press(&home, "Return");
     wait_for("the window got nothing", || {

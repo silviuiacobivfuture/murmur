@@ -147,7 +147,7 @@ async fn doctor_says_if_murmur_may_press_no_keys() {
     });
     let text = text.await;
     assert!(!text.contains("Accessibility"), "{text}");
-    assert!(text.contains("paste as usual"), "{text}");
+    assert!(text.contains("press Ctrl+V after the key"), "{text}");
 }
 
 #[tokio::test]

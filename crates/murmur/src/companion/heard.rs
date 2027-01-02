@@ -120,11 +120,11 @@ pub async fn tell_if_wanted(title: &str, body: impl Fn(Option<&Status>) -> Strin
 }
 
 /// Says that the program in front takes no files, with buttons that save them. Only the
-/// companion stays to hear the answer.
-pub async fn offer_files(title: &str, body: &str) -> Heard {
+/// companion stays to hear the answer. `without` is for a notice that has no buttons.
+pub async fn offer_files((title, body): (&str, &str), without: (&str, &str)) -> Heard {
     match windows::offer(title, body).await {
         true => Heard::by("with buttons to save the files"),
-        false => tell_if_wanted(title, |_| body.to_owned()).await,
+        false => tell_if_wanted(without.0, |_| without.1.to_owned()).await,
     }
 }
 

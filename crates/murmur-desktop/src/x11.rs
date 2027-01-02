@@ -6,6 +6,7 @@ use x11rb::{
     errors::{ConnectError, ConnectionError, ReplyError, ReplyOrIdError},
     protocol::{
         Event,
+        res::{ClientIdMask, ClientIdSpec, ConnectionExt as _},
         xproto::{
             Atom, AtomEnum, ConnectionExt, CreateWindowAux, EventMask, PropMode, Window,
             WindowClass,
@@ -101,3 +102,16 @@ macro_rules! from_x {
 }
 
 from_x!(ConnectionError, ReplyError, ReplyOrIdError);
+
+/// The process that opened a window, also if it runs in a box of its own.
+pub(crate) fn process(connection: &RustConnection, window: Window) -> Result<Option<u32>, XError> {
+    connection.res_query_version(1, 2)?.reply()?;
+    let asked = ClientIdSpec {
+        client: window,
+        mask: ClientIdMask::LOCAL_CLIENT_PID,
+    };
+    let reply = connection.res_query_client_ids(&[asked])?.reply()?;
+    let mut ids = reply.ids.iter().flat_map(|id| id.value.iter().copied());
+    // Programs on another computer have none.
+    Ok(ids.find(|id| *id != 0))
+}

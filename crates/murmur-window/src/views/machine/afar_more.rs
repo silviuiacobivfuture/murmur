@@ -123,6 +123,7 @@ pub(in crate::views) fn hotkeys(
     }
     if let Some(screen) = &now.screen {
         wish = on_screen::paste(ui, screen).or(wish);
+        wish = on_screen::streams(ui, screen).or(wish);
     }
     if keys.second {
         kit::note(

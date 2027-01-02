@@ -175,7 +175,7 @@ fn files_that_no_program_takes_can_be_saved_in_either_look() {
         setup.notifier.popups = Popups::Buttons;
         let used = setup
             .notifier
-            .offer_files("Ready to paste: 1 file", "Save it.");
+            .offer_files("Now press Save it: 1 file", "Save it.");
         if style == BoxStyle::System {
             assert_eq!(used.unwrap(), Some(Channel::SystemNotification));
             continue;

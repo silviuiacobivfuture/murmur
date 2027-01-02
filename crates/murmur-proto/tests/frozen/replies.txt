@@ -160,3 +160,6 @@
 {"reply":"pasted","both":{"text":"t","files":["/a"]},"texts":2}
 {"reply":"added","files":2,"texts":3}
 {"reply":"local","place":{"cursor":"all","terminal":null,"keys":{"desktop":"i3","installed":true,"loaded":true,"keys":[],"problem":null,"second":true,"stream":"s"},"screen":{"settings":{"style":"murmur","progress":true,"boxes":{"spot":"top_right","monitor":"pointer","edge":24},"files":{"spot":"bottom","monitor":"main","edge":8}},"problem":{"code":"c","message":"m","why":"w","fix":"f"}}}}
+{"reply":"control","result":"streams","is_it":true}
+{"reply":"control","result":"pressed","machine":"desk","done":{"found":"2 files","by_hand":true,"goes_on":true}}
+{"reply":"local","pressed":{"found":"1 file"}}

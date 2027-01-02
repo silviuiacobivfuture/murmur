@@ -76,7 +76,7 @@ fn each_press_says_what_it_did() {
     home.ok(&["paste", "--notify"]);
     let notice = home.notices();
     assert!(
-        notice.contains("Ready to paste: text, 24 characters"),
+        notice.contains("Now press Ctrl+V: text, 24 characters"),
         "{notice}"
     );
     assert!(!notice.contains("secret"), "{notice}");

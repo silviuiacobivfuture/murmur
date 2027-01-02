@@ -3,10 +3,13 @@
 use std::{cell::Cell, path::PathBuf};
 
 use murmur_cli::exit;
-use murmur_desktop::press::Unpressed;
+use murmur_desktop::press::{self, Act, Focus, Unpressed};
 use murmur_proto::{ClipboardUse, Status};
 
-use super::{one_press, passing::After};
+use super::{
+    one_press::{self, What},
+    passing::After,
+};
 use crate::{
     Outcome,
     companion::{self, Heard},
@@ -63,6 +66,24 @@ pub(super) fn named(files: &[PathBuf]) -> String {
         more => format!("{shown} and {more} more"),
     }
 }
+
+/// The step that is left for the Human, with the keys of that place. Each notice begins with it,
+/// since whoever reads only that must not wait for what never comes.
+pub(super) fn step(focus: Option<&Focus>, what: What) -> String {
+    match (focus, what) {
+        (Some(focus), _) => {
+            format!("Now press {} in {}", focus.keys(Act::Paste), focus.program)
+        }
+        (None, What::Files) => format!("Now press {} in the folder", press::usual_paste()),
+        (None, _) => format!("Now press {}", press::usual_paste()),
+    }
+}
+
+/// The same if the program takes no files, and the notice has buttons that save them.
+pub(super) const SAVE: &str = "Now press Save it";
+
+/// Where the buttons cannot be shown.
+pub(super) const SAVE_BY_COMMAND: &str = "Now run `murmur paste --save`";
 
 /// How what was shared came to be there.
 pub(super) struct Shared {

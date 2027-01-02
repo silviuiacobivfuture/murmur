@@ -3,6 +3,7 @@
 
 use std::{
     fs::{File, OpenOptions, TryLockError},
+    io::{Read, Seek, Write},
     path::PathBuf,
     thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -14,8 +15,9 @@ use murmur_desktop::press::{self, Act, Focus, Kind, Unpressed};
 use murmur_proto::{Failure, Pasted};
 
 use super::{
-    PICTURE,
+    PICTURE, RESULT,
     passing::{After, Passing},
+    words::{SAVE, step},
 };
 use crate::settings::Settings;
 
@@ -23,6 +25,8 @@ use crate::settings::Settings;
 const AFTER: Duration = Duration::from_millis(300);
 /// A paste that fetches files can take long. Another press then counts again.
 const LONG: Duration = Duration::from_secs(5);
+/// One press that arrives in two ways does so within this time.
+const TWICE: Duration = Duration::from_secs(2);
 /// How long to wait before watching again, if the display is gone.
 #[cfg(target_os = "linux")]
 const WATCH_AGAIN: Duration = Duration::from_secs(60);
@@ -47,17 +51,26 @@ pub(super) fn turn(act: &str, matches: &ArgMatches) -> Option<Turn> {
     let path = murmur_cli::data_folder().join(format!("{act}.lock"));
     let file = OpenOptions::new()
         .create(true)
+        .read(true)
         .write(true)
         .truncate(false)
         .open(path);
     // Without a lock, it is still better to do the work.
-    let Ok(file) = file else {
+    let Ok(mut file) = file else {
         return Some(Turn(None));
     };
     match file.try_lock() {
         Ok(()) => {
+            let way = match matches.contains_id(RESULT) {
+                true => "stream",
+                false => "key",
+            };
+            let is_first = !came_otherwise(&mut file, way);
+            let _ = file
+                .set_len(0)
+                .and_then(|()| file.write_all(way.as_bytes()));
             let _ = file.set_modified(SystemTime::now());
-            Some(Turn(Some(file)))
+            is_first.then_some(Turn(Some(file)))
         }
         Err(TryLockError::WouldBlock) => {
             let begun = file.metadata().and_then(|about| about.modified()).ok()?;
@@ -66,6 +79,17 @@ pub(super) fn turn(act: &str, matches: &ArgMatches) -> Option<Turn> {
         }
         Err(TryLockError::Error(_)) => Some(Turn(None)),
     }
+}
+
+/// Whether the same press was carried out a moment ago: it can reach this machine through the
+/// stream, and through the machine in front of the Human as well.
+fn came_otherwise(file: &mut File, way: &str) -> bool {
+    let mut before = String::new();
+    let begun = file.metadata().and_then(|about| about.modified());
+    let is_recent = begun.is_ok_and(|at| at.elapsed().is_ok_and(|since| since < TWICE));
+    let is_read = file.read_to_string(&mut before).is_ok();
+    let _ = file.rewind();
+    is_recent && is_read && !before.is_empty() && before != way
 }
 
 /// Keeps in mind when something was marked, since many terminals do not say it.
@@ -145,8 +169,8 @@ pub(super) fn by_hand(aim: &Aim, what: What, about: &str) -> Option<Told> {
         Ok(focus) => focus,
         Err(why) => {
             return Some(Told {
-                title: ready(about),
-                body: format!("{why} Paste it as usual."),
+                title: format!("{}: {about}", step(None, what)),
+                body: in_terminal(why, what),
                 keys: why.code().into(),
                 offers: false,
             });
@@ -154,7 +178,7 @@ pub(super) fn by_hand(aim: &Aim, what: What, about: &str) -> Option<Told> {
     };
     if focus.kind.takes_only_text() && what != What::Text {
         return Some(Told {
-            title: ready(about),
+            title: format!("{SAVE}: {about}"),
             body: only_text(focus, what),
             keys: format!("none in {}, which takes only text", focus.program),
             offers: true,
@@ -175,7 +199,7 @@ pub(super) fn paste(
     let as_picture = is_picture(focus, content);
     passing.offer(content, as_picture)?;
     let pressed = press::press(None, focus, Act::Paste);
-    let mut told = told(focus, &pressed, about);
+    let mut told = told(focus, what(&Ok(focus.clone()), content), &pressed, about);
     match pressed {
         Ok(()) => passing.finish(just_pressed(), saved).add(&mut told),
         Err(_) => passing.keep(),
@@ -195,13 +219,19 @@ pub(super) fn is_picture(focus: &Focus, content: &Pasted) -> bool {
 
 impl After {
     pub(super) fn add(&self, told: &mut Told) {
+        if let Self::Unread { keys, .. } = self {
+            let about = told.title.split_once(": ").map_or("", |(_, about)| about);
+            told.title = format!("Now press {keys} if nothing came: {about}");
+        }
         self.add_to(&mut told.body);
         self.log(&mut told.keys);
     }
 }
 
-pub(super) fn ready(about: &str) -> String {
-    format!("Ready to paste: {about}")
+fn in_terminal(why: &Unpressed, what: What) -> String {
+    let others = what == What::Text && !cfg!(target_os = "macos");
+    let others = others.then_some(" In a terminal, press Ctrl+Shift+V.");
+    format!("{why}{}", others.unwrap_or_default())
 }
 
 fn only_text(focus: &Focus, what: What) -> String {
@@ -209,17 +239,22 @@ fn only_text(focus: &Focus, what: What) -> String {
     match what {
         What::Picture if focus.kind.is_terminal() => format!(
             "{program} takes only text. If the program in it takes pictures, press its own keys \
-             for that, or save the picture."
+             for that instead."
         ),
-        What::Picture => format!("{program} takes only text, so save the picture."),
+        What::Picture => format!("{program} takes only text, and no pictures."),
         _ => format!(
-            "{program} takes only text, so save the files, or run `murmur paste --here` in a \
-             folder."
+            "{program} takes only text. To save the files in the folder of a terminal, run \
+             `murmur paste --here`."
         ),
     }
 }
 
-pub(super) fn told(focus: &Focus, pressed: &Result<(), Unpressed>, about: &str) -> Told {
+pub(super) fn told(
+    focus: &Focus,
+    what: What,
+    pressed: &Result<(), Unpressed>,
+    about: &str,
+) -> Told {
     let keys = focus.keys(Act::Paste);
     let (title, body) = match pressed {
         Ok(()) => (
@@ -227,8 +262,14 @@ pub(super) fn told(focus: &Focus, pressed: &Result<(), Unpressed>, about: &str) 
             format!("murmur pressed {keys} in {}.", focus.program),
         ),
         // The window in front is another one, so its keys are not known.
-        Err(why @ Unpressed::Moved) => (ready(about), format!("{why} Paste it as usual.")),
-        Err(why) => (ready(about), format!("{why} Press {keys} to paste.")),
+        Err(why @ Unpressed::Moved) => (
+            format!("{}: {about}", step(None, what)),
+            in_terminal(why, what),
+        ),
+        Err(why) => (
+            format!("{}: {about}", step(Some(focus), what)),
+            why.to_string(),
+        ),
     };
     Told {
         title,
@@ -303,10 +344,51 @@ mod tests {
         ] {
             let aim = Err(why.clone());
             let told = by_hand(&aim, What::Text, "1 file from laptop").unwrap();
-            assert_eq!(told.title, "Ready to paste: 1 file from laptop");
-            assert_eq!(told.body, format!("{why} Paste it as usual."));
+            let keys = press::usual_paste();
+            assert_eq!(told.title, format!("Now press {keys}: 1 file from laptop"));
+            assert!(told.body.starts_with(&why.to_string()), "{}", told.body);
+            let told = by_hand(&aim, What::Files, "1 file from laptop").unwrap();
+            let expected = format!("Now press {keys} in the folder: 1 file from laptop");
+            assert_eq!(told.title, expected);
             assert_eq!(told.keys, why.code());
         }
+    }
+
+    #[test]
+    fn a_step_that_is_left_is_the_first_thing_with_its_keys() {
+        let kitty = Focus::for_tests("kitty", Kind::Terminal);
+        let about = "text, 9 characters from laptop";
+        let told = |pressed| told(&kitty, What::Text, &pressed, about);
+        assert_eq!(told(Ok(())).title, format!("Pasted: {about}"));
+        let keys = kitty.keys(Act::Paste);
+        let held = told(Err(Unpressed::Held));
+        assert_eq!(held.title, format!("Now press {keys} in kitty: {about}"));
+        // The window in front is another one, and its keys are not known.
+        let moved = told(Err(Unpressed::Moved));
+        let usual = press::usual_paste();
+        assert_eq!(moved.title, format!("Now press {usual}: {about}"));
+        // murmur pressed them, and the program did nothing.
+        let mut unread = told(Ok(()));
+        let after = After::Unread {
+            program: "kitty".into(),
+            keys: keys.clone(),
+        };
+        after.add(&mut unread);
+        let expected = format!("Now press {keys} if nothing came: {about}");
+        assert_eq!(unread.title, expected);
+    }
+
+    #[test]
+    fn one_press_in_two_ways_counts_once() {
+        let mut file = tempfile::tempfile().unwrap();
+        assert!(!came_otherwise(&mut file, "key"));
+        file.write_all(b"stream").unwrap();
+        file.rewind().unwrap();
+        assert!(came_otherwise(&mut file, "key"));
+        // The next press of the same way is a new one.
+        assert!(!came_otherwise(&mut file, "stream"));
+        file.set_modified(SystemTime::now() - TWICE).unwrap();
+        assert!(!came_otherwise(&mut file, "key"));
     }
 
     #[test]
@@ -333,7 +415,7 @@ mod tests {
             for what in [What::Files, What::Picture] {
                 let told = by_hand(&Ok(focus(kind)), what, "1 file from laptop").unwrap();
                 assert!(told.offers, "{kind:?}");
-                assert_eq!(told.title, "Ready to paste: 1 file from laptop");
+                assert_eq!(told.title, "Now press Save it: 1 file from laptop");
                 assert!(
                     told.body.starts_with("notes takes only text"),
                     "{}",

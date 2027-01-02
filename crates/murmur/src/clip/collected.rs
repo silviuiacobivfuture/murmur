@@ -8,9 +8,9 @@ use murmur_proto::{Failure, Pasted};
 
 use super::{
     hold::keep,
-    one_press::{self, Aim, Told, just_pressed, ready},
+    one_press::{self, Aim, Told, What, just_pressed},
     passing::Passing,
-    words::counted,
+    words::{SAVE, counted, step},
 };
 
 /// A program that takes one file from each paste gets no more than this.
@@ -184,21 +184,26 @@ impl Words<'_> {
 
     fn by_hand(&self, why: &Unpressed) -> Told {
         let (texts, files) = (self.texts(), self.files());
+        let keys = press::usual_paste();
+        let what = match self.all.text {
+            Some(_) => What::Text,
+            None => What::Files,
+        };
         // On macOS and Windows, murmur can put only one of the two on the clipboard.
         let gives = match cfg!(any(target_os = "macos", windows)) {
-            _ if self.all.text.is_none() => "Paste them as usual.".into(),
+            _ if self.all.text.is_none() => String::new(),
             true => format!(
-                "Your keys for paste give the {texts}. To get the {files}, run `murmur paste \
+                "{keys} gives the {texts}. To get the {files}, run `murmur paste \
                  --save`."
             ),
             false => format!(
-                "Your keys for paste give the {files} in a browser or a file manager, and the \
+                "{keys} gives the {files} in a browser or a file manager, and the \
                  {texts} in most other programs."
             ),
         };
         Told {
-            title: ready(&self.about()),
-            body: format!("{why} {gives}"),
+            title: format!("{}: {}", step(None, what), self.about()),
+            body: format!("{why} {gives}").trim_end().into(),
             keys: why.code().into(),
             offers: false,
         }
@@ -212,7 +217,7 @@ impl Words<'_> {
         };
         let (program, files) = (&focus.program, self.files());
         Told {
-            body: format!("{} {program} {takes}, so save the {files}.", first.body),
+            body: format!("{SAVE} for the {files}. {program} {takes}. {}", first.body),
             offers: true,
             ..first
         }
@@ -221,10 +226,10 @@ impl Words<'_> {
     fn only_files(&self, focus: &Focus, first: Told) -> Told {
         Told {
             body: format!(
-                "{} {} takes only files. To paste the {}, press the same keys in a text field.",
-                first.body,
+                "Now press the same keys in a text field for the {}. {} takes only files. {}",
+                self.texts(),
                 focus.program,
-                self.texts()
+                first.body
             ),
             ..first
         }
@@ -233,8 +238,8 @@ impl Words<'_> {
     fn too_many(&self, focus: &Focus) -> Told {
         let program = &focus.program;
         Told {
-            title: ready(&self.about()),
-            body: format!("{program} takes one file from each paste, so save the files."),
+            title: format!("{SAVE}: {}", self.about()),
+            body: format!("{program} takes one file from each paste."),
             keys: format!("none in {program}, which takes one file from each paste"),
             offers: true,
         }
@@ -243,10 +248,10 @@ impl Words<'_> {
     fn unread(&self, focus: &Focus) -> Told {
         let (program, keys) = (&focus.program, focus.keys(Act::Paste));
         Told {
-            title: ready(&self.about()),
+            title: format!("{SAVE}: {}", self.about()),
             body: format!(
-                "murmur pressed {keys}, but {program} did not take all of it. Save the files, or \
-                 press the keys of murmur again."
+                "murmur pressed {keys}, but {program} did not take all of it. You can also press \
+                 the key of murmur again."
             ),
             keys: format!("pressed {keys} in {program}, which then read nothing"),
             offers: true,
@@ -258,11 +263,8 @@ impl Words<'_> {
         let pasted = joined([self.all.texts(), files]);
         let (program, keys) = (&focus.program, focus.keys(Act::Paste));
         Told {
-            title: format!("Pasted: {pasted} {}", self.from),
-            body: format!(
-                "{why} Still on the clipboard: {}. Paste it as usual.",
-                counted(left)
-            ),
+            title: format!("{}: {} is left", step(None, What::Files), counted(left)),
+            body: format!("{why} Pasted: {pasted} {}.", self.from),
             keys: format!("pressed {keys} in {program}, then {}", why.code()),
             offers: false,
         }
@@ -327,10 +329,10 @@ mod tests {
     #[test]
     fn a_terminal_gets_the_texts_and_an_offer_for_the_files() {
         let focus = Focus::for_tests("kitty", Kind::Terminal);
-        let first = told(&focus, &Ok(()), "2 texts from laptop, just now");
+        let first = told(&focus, What::Text, &Ok(()), "2 texts from laptop, just now");
         let told = words(&collected(Some("x"))).only_texts(&focus, first);
         assert_eq!(told.title, "Pasted: 2 texts from laptop, just now");
-        assert!(told.offers && told.body.ends_with("so save the 2 files."));
+        assert!(told.offers && told.body.starts_with("Now press Save it for the 2 files."));
     }
 
     #[test]
@@ -346,15 +348,22 @@ mod tests {
         let told = words(&all).stopped(&focus, &Unpressed::Moved, done, left);
         assert_eq!(
             told.title,
-            "Pasted: 2 texts and 1 file from laptop, just now"
+            format!(
+                "Now press {} in the folder: 1 file is left",
+                press::usual_paste()
+            )
         );
-        assert!(told.body.contains("Still on the clipboard: 1 file."));
+        let pasted = "Pasted: 2 texts and 1 file from laptop, just now.";
+        assert!(told.body.ends_with(pasted), "{}", told.body);
         assert!(told.keys.ends_with("press.moved"));
         let told = words(&all).by_hand(&Unpressed::Off);
         assert!(told.body.contains("2 texts") && told.body.contains("2 files"));
         assert!(words(&all).unread(&focus).offers);
         let files = collected(None);
         let told = words(&files).too_many(&focus);
-        assert_eq!(told.title, "Ready to paste: 2 files from laptop, just now");
+        assert_eq!(
+            told.title,
+            "Now press Save it: 2 files from laptop, just now"
+        );
     }
 }

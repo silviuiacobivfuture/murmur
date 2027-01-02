@@ -416,3 +416,6 @@
 {"request":"clip","ask":"add_text","text":"t"}
 {"request":"clip","ask":"remove","hash":[6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6]}
 {"request":"clip","ask":"clear"}
+{"request":"control","ask":"press","act":"paste","of":{"names":["desk"],"addresses":["192.0.2.7"]}}
+{"request":"local","ask":"in_stream","act":"copy"}
+{"request":"local","ask":"screen","change":{"set":"streams","on":false}}

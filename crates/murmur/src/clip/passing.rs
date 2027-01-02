@@ -11,7 +11,7 @@ use std::{
 
 use murmur_desktop::{
     clipboard,
-    press::{Focus, Kind},
+    press::{Act, Focus, Kind},
 };
 use murmur_proto::{Failure, Pasted};
 use serde::{Deserialize, Serialize};
@@ -84,6 +84,8 @@ pub(super) enum After {
     Same,
     /// It has the new contents, and this says why.
     New(String),
+    /// The same, since the program in front did not read it after its keys were pressed.
+    Unread { program: String, keys: String },
     /// It has the new contents, as on every system where murmur cannot do better yet.
     Usual,
 }
@@ -91,16 +93,23 @@ pub(super) enum After {
 impl After {
     /// For the notice: one more sentence if there is something to say.
     pub(super) fn add_to(&self, body: &mut String) {
-        if let Self::New(why) = self {
-            body.push(' ');
-            body.push_str(why);
+        match self {
+            Self::New(why) => {
+                body.push(' ');
+                body.push_str(why);
+            }
+            Self::Unread { program, .. } => {
+                let why = format!(" {program} did not ask for it, so it stays on your clipboard.");
+                body.push_str(&why);
+            }
+            Self::Same | Self::Usual => {}
         }
     }
 
     pub(super) fn log(&self, keys: &mut String) {
         keys.push_str(match self {
             Self::Same => ", then the clipboard was as before",
-            Self::New(_) => ", and the clipboard has it now",
+            Self::New(_) | Self::Unread { .. } => ", and the clipboard has it now",
             Self::Usual => "",
         });
     }
@@ -113,6 +122,8 @@ pub(super) struct Passing {
     /// Whether it tells when a program reads. Known after an offer.
     tells: bool,
     program: String,
+    /// What murmur presses there.
+    keys: String,
     reads_late: bool,
 }
 
@@ -143,6 +154,7 @@ impl Passing {
             reads,
             tells: false,
             program: focus.program.clone(),
+            keys: focus.keys(Act::Paste),
             reads_late: focus.kind == Kind::Remote,
         };
         passing.ask(&Ask::Begin {
@@ -214,11 +226,10 @@ impl Passing {
             let why = format!("It stays on your clipboard, since {program} can read it later.");
             After::New(why)
         } else if self.tells && !is_read(&self.reads, pressed, LATE) {
-            let why = format!(
-                "{program} did not ask for it, so it stays on your clipboard. If it is not \
-                 there, paste it as usual."
-            );
-            After::New(why)
+            After::Unread {
+                program: program.clone(),
+                keys: self.keys.clone(),
+            }
         } else {
             return self.back(None);
         };

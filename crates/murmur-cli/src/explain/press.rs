@@ -7,7 +7,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "clipboard.no_files",
         "You asked murmur to save files in this folder, but you copied text last.",
         &[
-            "Run `murmur paste`. Then paste the text as usual.",
+            "Run `murmur paste`. Then press Ctrl+V in a text field (Cmd+V on a Mac).",
             "Copy the files again. Then run `murmur paste --here`.",
         ],
     ),
@@ -49,8 +49,8 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "press.not_allowed",
-        "macOS lets a program press keys only after you allow it. Until then you must copy and \
-         paste as usual beside the keys of murmur.",
+        "macOS lets a program press keys only after you allow it. Until then, press Cmd+C \
+         before the key for copy, and Cmd+V after the key for paste.",
         &[
             "Open System Settings, Privacy & Security, Accessibility. Switch murmur on.",
             "If murmur is on already, for example after an update, switch it off and on again.",
@@ -77,5 +77,27 @@ pub(super) const ENTRIES: &[Explanation] = &[
             "In the stream, press the keys with Super+Alt+Shift.",
             "To copy on this computer, go to another window first.",
         ],
+    ),
+    entry(
+        "stream.none",
+        "Moonlight shows this machine of yours, but it sees no stream of Sunshine now.",
+        &[
+            "Look if the stream still runs.",
+            "Sunshine must use its usual port. murmur sees no stream on another one.",
+        ],
+    ),
+    entry(
+        "stream.not_found",
+        "murmur passes a key on only if one machine of yours is surely the one that Moonlight \
+         shows.",
+        &[
+            "Look if that machine is in murmur and online: `murmur status`.",
+            "Start the stream with the address or the murmur name of that machine.",
+        ],
+    ),
+    entry(
+        "stream.off",
+        "That machine takes no keys of murmur from a stream. Somebody switched this off.",
+        &["Run `murmur config set stream-keys on` on that machine."],
     ),
 ];

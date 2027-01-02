@@ -37,7 +37,7 @@ pub(crate) async fn ask(house: &House, ask: LocalAsk) -> Result<LocalReply, Daem
     let program = runner.program.as_ref().ok_or(ControlError::NoProgram)?;
     // To look disturbs nobody, and screens do it at any time.
     let _place = match ask {
-        LocalAsk::Look => None,
+        LocalAsk::Look | LocalAsk::InStream { act: None } => None,
         _ => Some(runner.place.try_acquire().map_err(|_| ControlError::Busy)?),
     };
     let ask = match ask {
@@ -52,5 +52,9 @@ pub(crate) async fn ask(house: &House, ask: LocalAsk) -> Result<LocalReply, Daem
 }
 
 pub(crate) async fn handle(house: &House, local: LocalAsk) -> Result<Reply, DaemonError> {
+    // Only for a machine that shows this one, see `stream`.
+    if matches!(local, LocalAsk::InStream { .. }) {
+        return Err(ControlError::NotOffered.into());
+    }
     ask(house, local).await.map(Reply::Local)
 }

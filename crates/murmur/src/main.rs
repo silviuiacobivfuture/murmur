@@ -142,6 +142,12 @@ fn extras() -> Vec<Extra> {
         .long("notify")
         .action(ArgAction::SetTrue)
         .help("Report the result as a notification, for use with hotkeys");
+    // Only from `murmur local`.
+    let in_stream = Arg::new(clip::RESULT)
+        .long(clip::RESULT)
+        .hide(true)
+        .requires("notify")
+        .value_parser(clap::value_parser!(std::path::PathBuf));
     let words = Arg::new("arguments").num_args(0..);
     vec![
         extra(
@@ -160,7 +166,8 @@ fn extras() -> Vec<Extra> {
                     "Add it to what was copied before, text or files, instead of replacing that",
                 ),
             )
-            .arg(on_error.clone()),
+            .arg(on_error.clone())
+            .arg(in_stream.clone()),
             clip::copy,
         ),
         extra(
@@ -189,7 +196,8 @@ fn extras() -> Vec<Extra> {
                     .conflicts_with("continue")
                     .help("Give up the paste that was interrupted"),
             )
-            .arg(on_error.clone()),
+            .arg(on_error.clone())
+            .arg(in_stream.clone()),
             clip::paste,
         ),
         extra(

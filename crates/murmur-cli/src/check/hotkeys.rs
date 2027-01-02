@@ -63,7 +63,7 @@ pub fn hotkeys(hotkeys: &Hotkeys) -> Vec<Check> {
             "Keys of other programs",
             "press.not_allowed",
             "macOS does not let murmur press keys",
-            "one press for copy and one for paste; copy and paste as usual beside them",
+            "one press for copy and one for paste; without it, press Cmd+C before and Cmd+V after them",
             "switch murmur on in System Settings, Privacy & Security, Accessibility",
         ));
     }
@@ -124,7 +124,8 @@ fn keys(hotkeys: &Hotkeys) -> Check {
         found += "; these are not the usual keys, and `murmur hotkeys` tells you more";
     }
     if hotkeys.two_steps {
-        found += "; this desktop lets no program press keys, so paste as usual after the key";
+        found +=
+            "; this desktop lets no program press keys, so press Ctrl+V after the key for paste";
     }
     Check::ok(NAME, false, found)
 }

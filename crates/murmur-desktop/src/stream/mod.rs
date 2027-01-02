@@ -3,8 +3,12 @@
 
 #[cfg(any(target_os = "linux", test))]
 use std::path::{Path, PathBuf};
+mod shown;
+
 #[cfg(any(not(target_os = "linux"), test))]
 use std::process::Command;
+
+pub use shown::shown;
 
 /// When Moonlight sends keys on that the desktop uses itself, such as those with Super. Its
 /// settings call it "Capture system keyboard shortcuts".
@@ -26,12 +30,27 @@ impl Capture {
     }
 }
 
+/// In its command line, which counts more.
+fn told(word: &str) -> Option<Capture> {
+    Some(match word {
+        "never" => Capture::Off,
+        "fullscreen" => Capture::FullScreen,
+        "always" => Capture::Always,
+        _ => return None,
+    })
+}
+
 const NAME: &str = "capturesyskeys";
 /// Where Sunshine sends the picture from. The port is open only during a stream.
 const PICTURE: u16 = 47998;
 
 /// What Moonlight is set to here. `None` if nobody has used it on this computer.
 pub fn moonlight() -> Option<Capture> {
+    let now = shown::captures().and_then(|word| told(&word));
+    now.or_else(set)
+}
+
+fn set() -> Option<Capture> {
     #[cfg(target_os = "linux")]
     {
         let home = std::env::home_dir()?;

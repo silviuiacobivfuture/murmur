@@ -1057,11 +1057,12 @@ Details: `murmur docs clipboard`.
 
 I want to copy on one machine and paste on another, so that I do not send files to myself.
 
-1. Copy as usual. Then press Ctrl+Alt+Shift+C.
-2. On the other machine, press Ctrl+Alt+Shift+V. Then paste as usual.
+1. Mark something, and press Ctrl+Alt+Shift+C.
+2. On the other machine, click where you want it, and press Ctrl+Alt+Shift+V.
 
-On X11, macOS and Windows, one press is enough: mark something and press the first key. The second
-key pastes where the cursor is. `murmur docs clipboard` has the exceptions.
+This is enough on X11, sway, macOS and Windows. On GNOME, KDE and COSMIC with Wayland, press Ctrl+C
+before the first key, and Ctrl+V after the second one. If a step is left for you, the notification
+begins with it. `murmur docs clipboard` has the exceptions.
 
 Your machine can have other keys: run `murmur hotkeys`. If a key does nothing, run
 `murmur hotkeys test` on both machines.

@@ -10,6 +10,7 @@ mod look;
 mod moves;
 mod permit;
 mod program;
+mod stream;
 mod there;
 mod trial;
 
@@ -27,6 +28,7 @@ pub(crate) use self::{
     later::{State, run as run_later, waiting},
     permit::is_due as offers_permits,
     program::{Runner, handle as local},
+    stream::Keys,
     there::{Next, answer},
     trial::{begin as begin_trial, keep as keep_trial, run as run_trial, switch as try_net},
 };
@@ -219,6 +221,7 @@ pub(crate) async fn handle(
             }
             Ok((Reply::Done, After::Nothing))
         }
+        ControlAsk::Press { act, of } => Ok(shown(stream::press(house, act, of, &by).await?)),
         ControlAsk::Waiting => Ok(shown(ControlReply::Waiting {
             changes: waiting(hub),
         })),

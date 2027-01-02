@@ -50,7 +50,7 @@ const KEYS: [(Action, &str, &str, &str); 4] = [
         Action::History,
         "paste",
         "V",
-        "Get what you copied last on any machine, to paste it as usual",
+        "Get what you copied last on any machine, and paste it",
     ),
     (
         Action::Window,
@@ -189,7 +189,10 @@ fn show() -> Outcome {
         text += &look.hint(&about);
     }
     if let Some(why) = press::problem().filter(|_| health.installed) {
-        text += &look.hint(&format!("{why} Paste as usual after the key for paste."));
+        text += &look.hint(&format!(
+            "{why} After the key for paste, press {} yourself.",
+            press::usual_paste()
+        ));
     }
     if health.installed {
         text += &look.hint("If a key does nothing, run `murmur hotkeys test`.");

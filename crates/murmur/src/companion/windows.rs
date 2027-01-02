@@ -250,7 +250,7 @@ mod tests {
     #[test]
     fn others_can_show_a_text_but_no_question() {
         let is_said = |arguments: &[&str]| shown(arguments).is_some();
-        assert!(is_said(&[OFFER, "Ready to paste: 1 file", "Save it."]));
+        assert!(is_said(&[OFFER, "Now press Save it: 1 file", "x"]));
         assert!(is_said(&[SAY_ANYWAY, "murmur", "Copied."]));
         assert!(is_said(&[SAMPLE]) && is_said(&[SAY, "murmur", "Copied."]));
         for wrong in [

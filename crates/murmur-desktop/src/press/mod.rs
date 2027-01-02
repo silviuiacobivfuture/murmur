@@ -101,6 +101,16 @@ fn keys(act: Act, kind: Kind) -> &'static [Key] {
     }
 }
 
+/// Such as Ctrl+V: what pastes in most programs here, if the window is not known.
+pub fn usual_paste() -> String {
+    joined(Act::Paste, Kind::Other)
+}
+
+fn joined(act: Act, kind: Kind) -> String {
+    let names: Vec<_> = keys(act, kind).iter().map(|key| key.name()).collect();
+    names.join("+")
+}
+
 /// Why no key was pressed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Unpressed {
@@ -160,8 +170,7 @@ impl fmt::Display for Unpressed {
 impl Focus {
     /// The keys that do this in this window, such as "Ctrl+V".
     pub fn keys(&self, act: Act) -> String {
-        let names: Vec<_> = keys(act, self.kind).iter().map(|key| key.name()).collect();
-        names.join("+")
+        joined(act, self.kind)
     }
 
     /// Its window, for the clipboard, which tells when its program reads.
@@ -205,6 +214,21 @@ pub fn focus(display: Option<&str>) -> Result<Focus, Unpressed> {
         #[cfg(windows)]
         return windows::focus();
     }
+}
+
+/// The words on top of the window.
+#[cfg(any(target_os = "linux", windows))]
+pub(crate) fn title(focus: &Focus) -> Option<String> {
+    #[cfg(target_os = "linux")]
+    return (!is_on_wayland()).then(|| x11::title(focus)).flatten();
+    #[cfg(windows)]
+    windows::title(focus)
+}
+
+/// The process that opened it.
+#[cfg(target_os = "linux")]
+pub(crate) fn process(focus: &Focus) -> Option<u32> {
+    (!is_on_wayland()).then(|| x11::process(focus)).flatten()
 }
 
 /// Why murmur can press no keys on this desktop, if that is so for every window.

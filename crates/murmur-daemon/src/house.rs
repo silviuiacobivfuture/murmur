@@ -74,6 +74,8 @@ pub(crate) struct House {
     /// `None` where murmur cannot start a Claude.
     pub(crate) starter: Option<Starter>,
     pub(crate) program: control::Runner,
+    /// Keys of murmur from a machine that shows this one in a stream.
+    pub(crate) keys: control::Keys,
     /// Held while another network is begun.
     pub(crate) trying: AsyncMutex<()>,
     pub(crate) find_claude: Option<FindClaude>,
@@ -122,6 +124,7 @@ impl House {
             timing: config.timing,
             starter: config.starter.clone(),
             program: control::Runner::new(config.program.clone()),
+            keys: control::Keys::default(),
             trying: AsyncMutex::default(),
             find_claude: config.find_claude.clone(),
             find_tools: config.find_tools.clone(),

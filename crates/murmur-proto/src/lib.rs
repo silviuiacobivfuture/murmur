@@ -86,6 +86,7 @@ mod ssh_problem;
 mod start;
 mod start_here;
 mod storage;
+mod stream;
 mod subagents;
 mod talk;
 mod task;
@@ -305,6 +306,7 @@ pub use start::{
 };
 pub use start_here::{ADD_CLAUDE, NEW_AGENT, StartLack};
 pub use storage::{FileLimits, Limits, Picture, Storage};
+pub use stream::{KeyAct, Pressed, StreamOf};
 pub use subagents::{
     EndedSubagent, MAX_SUBAGENT_TEXT, NamedSubagent, SUBAGENT_LINE, Subagent, SubagentAsk,
     SubagentEnd,

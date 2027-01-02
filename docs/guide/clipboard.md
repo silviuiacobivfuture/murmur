@@ -4,7 +4,7 @@ Copy something on one machine, and paste it on another one. Use this when you ne
 picture, a file or a folder on another of your machines. murmur shares nothing by itself. You
 decide each time.
 
-1. On the first machine, copy something as usual.
+1. On the first machine, copy something with Ctrl+C (Cmd+C on a Mac).
 2. Share it:
 
 ```
@@ -17,7 +17,7 @@ murmur copy
 murmur paste
 ```
 
-4. Paste it there as usual.
+4. Press Ctrl+V there (Cmd+V on a Mac). For files, do it in a folder of the file manager.
 
 A phone has no keys for this. On the page or in the window, open Clipboard and press "Share a text".
 
@@ -129,7 +129,7 @@ In murmur, open the page of the machine, or "This machine" in Settings. Press "C
 | macOS, after you allow it | Copies what you marked | Pastes where the cursor is |
 | Windows | Copies what you marked | Pastes where the cursor is |
 | sway and other desktops with the protocols of wlroots | Takes what you marked or copied last | Pastes where the cursor is |
-| GNOME, KDE and COSMIC with Wayland | Copy as usual first | Paste as usual after it |
+| GNOME, KDE and COSMIC with Wayland | Press Ctrl+C first | Press Ctrl+V after it |
 
 - **Nothing is marked.** murmur shares what you copied before. The notification says "Shared again",
   and when you copied it.
@@ -145,15 +145,21 @@ In murmur, open the page of the machine, or "This machine" in Settings. Press "C
 - **A program that murmur does not know.** murmur presses the keys. Some programs then paste the address of the
   file, such as `file:///…/plan.txt`, and others paste nothing. Paste the files in a file manager,
   or where the program takes attachments.
+- **Another program replaces the clipboard.** This can be a screenshot tool, between the
+  notification and your Ctrl+V. Then Ctrl+V pastes the screenshot. Nothing is lost: press the key
+  for paste again. If you copied the screenshot on purpose, it stays on your clipboard.
 - **Another window.** If you go to another window before the files are here, murmur presses nothing.
-  Paste them as usual.
-- **A window of an administrator on Windows.** Windows lets murmur press no keys there. Paste as
-  usual.
+  Press Ctrl+V in the folder (Cmd+V on a Mac).
+- **A window of an administrator on Windows.** Windows lets murmur press no keys there.
+  Press Ctrl+V.
 
 On Wayland, marked text counts only if the background service saw you mark it after the last copy.
 
 murmur waits until you release the keys. If you hold them for more than 3 seconds, it presses
-nothing. Each notification says what murmur did, or why it pressed nothing.
+nothing.
+
+If nothing is left to do, the notification says "Pasted". If a step is left for you, it begins with
+that step, such as "Now press Ctrl+V in the folder: 1 file from laptop".
 
 **On a Mac,** macOS asks you once if murmur may press keys. Open System Settings, Privacy & Security,
 Accessibility, and switch murmur on. If it stops after an update, switch murmur off and on again.
@@ -168,7 +174,7 @@ murmur config set paste-at-cursor off
 
 ### Your own clipboard stays as it is
 
-On Linux with X11, the keys of murmur do not change what you copied as usual. After them, Ctrl+V
+On Linux with X11, the keys of murmur do not change what you copied with Ctrl+C. After them, Ctrl+V
 pastes the same as before. murmur keeps what is on your clipboard, in all its formats, and puts it
 back. It does this only in memory, and sends it to no other machine.
 

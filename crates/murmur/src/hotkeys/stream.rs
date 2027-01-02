@@ -1,11 +1,6 @@
 //! What to know about the keys if Moonlight or Sunshine is used here.
 
-use murmur_desktop::{
-    press::{self, Kind},
-    stream::{self, Capture},
-};
-use murmur_proto::Failure;
-use tokio::task::block_in_place;
+use murmur_desktop::stream::{self, Capture};
 
 const PASTE: &str = "Super+Alt+Shift+V";
 /// The name of the setting in Moonlight.
@@ -74,20 +69,11 @@ fn note() -> std::path::PathBuf {
     murmur_cli::data_folder().join("moonlight-told")
 }
 
-/// A key that arrives here while the Human looks at another computer was meant for that one.
-pub(crate) fn check_front() -> Result<(), Failure> {
-    match block_in_place(|| press::focus(None)) {
-        Ok(focus) if focus.kind == Kind::Stream => Err(stayed()),
-        _ => Ok(()),
-    }
-}
-
-fn stayed() -> Failure {
-    Failure {
-        code: "press.stream".into(),
-        message: "the key did not reach the other computer".into(),
-        why: "Moonlight is in front, and it left the key to this computer".into(),
-        fix: format!("set {SETTING} to on in Moonlight, then press the key in the stream again"),
+/// What to do in Moonlight if murmur cannot pass the keys on.
+pub(crate) fn instead() -> String {
+    match stream::moonlight() {
+        Some(Capture::Always) => "press the keys for copy and paste of the program there".into(),
+        _ => format!("set {SETTING} to \"always\" in Moonlight, then press the key again"),
     }
 }
 

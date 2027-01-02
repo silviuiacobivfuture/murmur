@@ -61,6 +61,7 @@ control look: login refused
 control not_now: nothing passes
 control permit: login refused manages
 control permits: login passes
+control press: nothing refused
 control take_back: login passes
 control waiting: nothing passes
 copy_files: nothing passes
@@ -108,6 +109,7 @@ limits used: nothing passes
 local at_login: login passes manages
 local check: nothing passes
 local cursor: login passes manages
+local in_stream: login passes manages
 local install_keys: login passes manages
 local look: nothing passes
 local remove_keys: login passes manages
