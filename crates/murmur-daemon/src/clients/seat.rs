@@ -193,6 +193,7 @@ fn needs_author(request: &Request) -> bool {
             | Request::Change(_)
             | Request::Context(_)
             | Request::Login(_)
+            | Request::Backup(_)
             // What others share is only for the Human.
             | Request::Share(_)
             // To check less needs the Human.

@@ -7,7 +7,7 @@ use murmur_engine::{Draft, Engine};
 use murmur_proto::{Activity, Invitation, Reply, Request, SubagentEnd, TurnEnd};
 
 use crate::{
-    DaemonError, InvitationError, agents, asks, changes,
+    DaemonError, InvitationError, agents, asks, backup, changes,
     clients::By,
     clipboard, control, defaults, dispatch, entering, files, find, fleet, guard,
     handover::{self, Handed},
@@ -384,6 +384,7 @@ pub(crate) async fn handle(
         Request::Control(ask) => return control::handle(house, room, ask, by).await,
         Request::Local(ask) => control::local(house, ask).await?,
         Request::Share(ask) => human::share(hub, ask, &by).await?,
+        Request::Backup(ask) => return backup::handle(house, ask, &by).await,
         Request::Log(ask) => log::reply(house, ask, &by).await?,
         Request::Login(ask) => own::handle(&house.shared()?, ask, &by.compared).await?,
         // Handled by `clients`, since they use the connection themselves.

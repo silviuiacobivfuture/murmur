@@ -252,6 +252,8 @@ impl Daemon {
             | Request::AcceptInvitation { .. }
             | Request::Login(LoginAsk::Join { .. } | LoginAsk::Enter { .. }) => JOINING,
             Request::Context(ContextAsk::Help(_)) => HELP,
+            // All history and files can be in it.
+            Request::Backup(_) => JOINING,
             _ => SLOW,
         };
         timeout(limit, self.client.request(request))

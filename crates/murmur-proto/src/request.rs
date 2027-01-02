@@ -5,11 +5,11 @@ use murmur_core::{Address, Label, Policy, Popups, Recipient, Timestamp};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AppAsk, ArrangeAsk, Ask, BlockAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, DialogReply,
-    EntryId, Failure, FileLimits, FindAsk, FirstPin, Limits, LocalAsk, LogAsk, LoginAsk,
-    MachineAsk, MessageAsk, NetChange, PhoneId, PlaneAsk, Role, RoomAsk, RouteAsk, Scope, Secret,
-    Sender, ShareAsk, SoundAsk, SshAsk, StartAsk, SubagentAsk, TaskAsk, TitleAsk, TransferAsk,
-    TurnEnd, UpdateAsk, WorkAsk,
+    AppAsk, ArrangeAsk, Ask, BackupAsk, BlockAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk,
+    DialogReply, EntryId, Failure, FileLimits, FindAsk, FirstPin, Limits, LocalAsk, LogAsk,
+    LoginAsk, MachineAsk, MessageAsk, NetChange, PhoneId, PlaneAsk, Role, RoomAsk, RouteAsk, Scope,
+    Secret, Sender, ShareAsk, SoundAsk, SshAsk, StartAsk, SubagentAsk, TaskAsk, TitleAsk,
+    TransferAsk, TurnEnd, UpdateAsk, WorkAsk,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -78,7 +78,6 @@ pub enum Request {
         #[serde(default)]
         own: bool,
     },
-    /// What the others call the Human of this machine.
     NameHuman {
         name: Label,
     },
@@ -283,7 +282,7 @@ pub enum Request {
     SetFileLimits {
         limits: FileLimits,
     },
-    /// Experimental, see `FAST_SENDING`. Connections are opened again.
+    /// Experimental, see `FAST_SENDING`.
     SetFastSending {
         enabled: bool,
     },
@@ -397,4 +396,5 @@ pub enum Request {
     Share(ShareAsk),
     Title(TitleAsk),
     Log(LogAsk),
+    Backup(BackupAsk),
 }

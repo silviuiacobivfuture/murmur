@@ -8,7 +8,7 @@ use std::net::{IpAddr, SocketAddr};
 use murmur_core::{Label, MachineId};
 use serde::{Deserialize, Serialize};
 
-use crate::{Failure, LogRecord, LogWanted, Secret};
+use crate::{BackupPiece, Failure, LogRecord, LogWanted, Secret};
 
 /// Rooms of machines that are told to others at most.
 pub const MAX_OWN_MACHINES: usize = 64;
@@ -164,6 +164,8 @@ pub enum PeerOwn {
     Keep(Vec<LogRecord>),
     /// As `Log`, for an agent there. Refused if the Human turned that off. New after 0.8.0.
     AgentLog(LogWanted),
+    /// In the group: keep this backup of mine. Answered by how many bytes of it are there.
+    Backup(BackupPiece),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

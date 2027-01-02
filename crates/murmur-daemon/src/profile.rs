@@ -35,6 +35,8 @@ pub(crate) const PROMPT: &str = "start_context.md";
 pub(crate) const WARNINGS: &str = "warnings.json";
 /// As `DEFAULTS`: where agents may be started.
 pub(crate) const STARTS: &str = "starts.json";
+/// As `DEFAULTS`: when backups are made. It has the key for them, so it is in none.
+pub(crate) const BACKUPS: &str = "backup.json";
 /// As `DEFAULTS`: another network that is only tried, see `control::trial`.
 pub(crate) const TRIAL: &str = "trial.json";
 /// As `DEFAULTS`: changes for machines that are away, see `control::later`.
@@ -131,6 +133,11 @@ impl Profile {
     /// A file that is not JSON. Only this account can read it.
     pub(crate) fn save_text(&self, name: &str, text: &str) -> Result<(), DaemonError> {
         self.write(name, text.as_bytes())
+    }
+
+    /// As it was read, for what comes back from a backup.
+    pub(crate) fn save_bytes(&self, name: &str, bytes: &[u8]) -> Result<(), DaemonError> {
+        self.write(name, bytes)
     }
 
     /// Deletes the room and this machine's key. A machine that joins again

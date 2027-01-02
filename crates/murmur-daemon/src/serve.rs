@@ -12,7 +12,7 @@ use tokio::{
 };
 
 use crate::{
-    DaemonError, FindClaude, FindPlace, FindTools, Network, Program, Starter, Timing,
+    DaemonError, FindClaude, FindPlace, FindTools, Network, Program, Starter, Timing, backup,
     clients::{Visitor, attend},
     fleet::Updater,
     host,
@@ -96,7 +96,12 @@ pub(crate) async fn run_shown(
     loop {
         let port = listen(config.network.listen_address(), patience).await?;
         patience = PORT_FREE;
+        // What came back from a backup goes into place while nothing is open.
+        let settled = block_in_place(|| backup::settle(&config.folder));
         let house = House::open(&config, port, journal.clone()).await?;
+        if let Err(problem) = settled {
+            house.first().hub.problem(&problem);
+        }
         if let Some(problem) = no_log.take() {
             house.first().hub.problem(&problem);
         }
@@ -110,9 +115,9 @@ pub(crate) async fn run_shown(
                 house.close().await;
                 return Ok(());
             }
-            // This machine is on another net now.
+            // This machine is on another net now, or a backup came back.
             () = house.reopen.notified() => {
-                let text = "The net changed, so murmur opens its connections again".into();
+                let text = "murmur opens its data and its connections again".into();
                 journal.write(log::record(LogLevel::Info, LogPart::Nets, text));
                 false
             }

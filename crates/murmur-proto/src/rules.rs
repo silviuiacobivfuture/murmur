@@ -169,6 +169,7 @@ impl Request {
 
             Self::RemoveMachine { .. } | Self::RemoveHuman { .. } => rule(Needs::Password),
             Self::Log(ask) => ask.rule(),
+            Self::Backup(ask) => ask.rule(),
 
             Self::SetPolicy { .. } => HUMAN,
             Self::SetLead { .. } | Self::StartLead { .. } => HUMAN.refused(),

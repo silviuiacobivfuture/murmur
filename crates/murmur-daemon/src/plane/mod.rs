@@ -62,7 +62,7 @@ use tokio::sync::{Notify, oneshot};
 pub(crate) use self::news::{Happened, News};
 pub use self::problem::PlaneProblem;
 pub(crate) use self::{
-    accounts::{State as Accounts, carry_over, settle},
+    accounts::{State as Accounts, accounts_here, carry_over, forget_holders, only_on, settle},
     choose::{disconnect, list as list_accounts, rename, use_here},
     setup::{Wanted, check, connect, projects, typed},
     share::{ForPeer, Told, for_peer, may_share, take_accounts, take_list, take_seat, tell},

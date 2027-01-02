@@ -6,6 +6,7 @@
 
 mod asked;
 mod asks;
+mod backup;
 mod change;
 mod claudes;
 mod clock;
@@ -87,6 +88,11 @@ mod work;
 pub use asked::{Asked, READS};
 pub use asks::{
     AppAsk, ArrangeAsk, ChangeAsk, DefaultsAsk, FirstPin, PlaneAsk, RoomAsk, TaskAsk, UpdateAsk,
+};
+pub use backup::{
+    AutoBackup, BACKUP_ENDING, BACKUP_LATE_MILLIS, BACKUP_PART, BackupAgent, BackupAsk, BackupFile,
+    BackupHas, BackupMade, BackupPiece, BackupReply, BackupRoom, BackupState, LostPreview,
+    NOT_IN_BACKUP, RestoreHow, RestorePreview, Restored, RoomFate, StillThere, THIEF_READS,
 };
 pub use change::{
     ApprovalOf, Change, ChangeInfo, Flow, GuestWish, MAX_OPEN_CHANGES, MAX_PROGRAM,

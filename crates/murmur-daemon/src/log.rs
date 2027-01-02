@@ -182,7 +182,7 @@ fn part_of(code: &str) -> LogPart {
         "message" | "approval" | "question" | "route" | "dialog" => LogPart::Messages,
         "agent" | "subagent" | "role" | "start" | "work" | "main" => LogPart::Agents,
         "plane" | "task" | "project" => LogPart::Tasks,
-        "room" | "human" | "share" | "group" | "invitation" => LogPart::Rooms,
+        "backup" | "room" | "human" | "share" | "group" | "invitation" => LogPart::Rooms,
         "login" | "password" | "pin" | "pair" | "proof" | "defaults" => LogPart::Login,
         "web" | "phone" | "window" | "ui" => LogPart::Screens,
         "sound" | "notify" => LogPart::Notices,

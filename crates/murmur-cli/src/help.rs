@@ -79,6 +79,8 @@ const GROUPS: [(&str, &[&str]); 5] = [
     (
         "murmur itself",
         &[
+            "backup",
+            "restore",
             "storage",
             "service",
             "update",

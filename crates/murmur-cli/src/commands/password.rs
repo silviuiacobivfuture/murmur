@@ -165,7 +165,42 @@ pub async fn remove_machine(
     else {
         return Err(CliError::UnexpectedReply);
     };
-    for room in &missed {
+    after_removal(env, daemon, &missed).await?;
+    let done = format!("Removed {machine} from all your machines and rooms.");
+    if stolen {
+        return change_after(env, daemon, password, done).await;
+    }
+    let done = done + " If somebody else may have it, also run `murmur password`.";
+    finish(env, &Reply::Done, &done)
+}
+
+/// Somebody else has a machine, so they can guess the password of now. A script has no
+/// other one to give.
+pub async fn change_after(
+    env: &mut Env,
+    daemon: &mut Daemon,
+    password: Secret,
+    done: String,
+) -> Outcome {
+    env.note(
+        "Now change your password. Somebody who has that machine can try to guess the one of \
+         now, without limits.",
+    );
+    change(env, daemon, Some(password)).await?;
+    finish(
+        env,
+        &Reply::Done,
+        &(done + " Your password is changed too."),
+    )
+}
+
+/// What is left to do by hand.
+pub async fn after_removal(
+    env: &mut Env,
+    daemon: &mut Daemon,
+    missed: &[Label],
+) -> Result<(), CliError> {
+    for room in missed {
         env.note(&format!(
             "In the room {room} there is a machine of yours that murmur does not know. It can be \
              the one that you removed, with another name. Look with `murmur machines --room \
@@ -185,18 +220,7 @@ pub async fn remove_machine(
             }
         }
     }
-    let mut done = format!("Removed {machine} from all your machines and rooms.");
-    if stolen {
-        env.note(
-            "Now change your password. Somebody who has that machine can try to guess the one of \
-             now, without limits.",
-        );
-        change(env, daemon, Some(password)).await?;
-        done += " Your password is changed too.";
-    } else {
-        done += " If somebody else may have it, also run `murmur password`.";
-    }
-    finish(env, &Reply::Done, &done)
+    Ok(())
 }
 
 /// What the Human should know about it without asking, above the status.

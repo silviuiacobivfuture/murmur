@@ -42,6 +42,17 @@ pub(crate) fn by_room_key(engine: &Engine) -> Result<BTreeMap<MachineId, Machine
     Ok(all.collect())
 }
 
+/// Each machine of the group, a room that it is in, and its key there.
+pub(crate) fn rooms_of(
+    engine: &Engine,
+) -> Result<Vec<(MachineId, [u8; 16], MachineId)>, DaemonError> {
+    let all = known(engine)?.into_iter().flat_map(|one| {
+        let rooms = one.rooms.into_iter();
+        rooms.map(move |room| (one.machine, room.id, room.machine))
+    });
+    Ok(all.collect())
+}
+
 pub(super) fn known(engine: &Engine) -> Result<Vec<OwnRooms>, DaemonError> {
     load(engine, ROOMS)
 }

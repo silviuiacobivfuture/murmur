@@ -1,3 +1,4 @@
+mod backup;
 mod control;
 mod defaults;
 mod files;
@@ -24,9 +25,9 @@ use murmur_tailnet::TailnetError;
 use murmur_web::WebError;
 
 pub use self::{
-    control::ControlError, defaults::DefaultsError, help::HelpError, machine::MachineError,
-    own::OwnError, role::RoleError, route::RouteError, sound::SoundError, start::StartError,
-    work::WorkError,
+    backup::BackupError, control::ControlError, defaults::DefaultsError, help::HelpError,
+    machine::MachineError, own::OwnError, role::RoleError, route::RouteError, sound::SoundError,
+    start::StartError, work::WorkError,
 };
 use crate::{ClipboardError, InvitationError, LoginError, plane::PlaneProblem};
 
@@ -62,6 +63,7 @@ pub enum DaemonError {
     Defaults(DefaultsError),
     Control(ControlError),
     Own(OwnError),
+    Backup(BackupError),
     Login(LoginError),
     Route(RouteError),
     Help(HelpError),
@@ -146,6 +148,7 @@ wrap!(
     Role(RoleError),
     Defaults(DefaultsError),
     Own(OwnError),
+    Backup(BackupError),
     Login(LoginError),
     Route(RouteError),
     Sound(SoundError),

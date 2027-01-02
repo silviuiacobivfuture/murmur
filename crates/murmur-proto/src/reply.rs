@@ -6,8 +6,8 @@ use murmur_core::{Address, Label, MachineId, Popups, Resolved, Verdict};
 use serde::{Deserialize, Deserializer, Serialize, de::IgnoredAny};
 
 use crate::{
-    AccountInfo, BlockText, ChangeInfo, ContextReply, ControlReply, Delivery, Device, DialogReply,
-    EntryId, Facts, Failure, Findings, FoundClaude, GuideFacts, HumanInfo, InboxItem,
+    AccountInfo, BackupReply, BlockText, ChangeInfo, ContextReply, ControlReply, Delivery, Device,
+    DialogReply, EntryId, Facts, Failure, Findings, FoundClaude, GuideFacts, HumanInfo, InboxItem,
     InvitationInfo, Item, LocalReply, LoginInfo, LoginReply, MachineLog, MachineReply, Nets,
     NewsKind, NoAnswer, Outcome, Paces, Pass, Past, PasteInfo, Pasted, Picture, PlaneCheck,
     PlaneInfo, PlaneProject, ProjectLevels, Ran, Reach, ReachRow, Release, RemovedTalk,
@@ -193,6 +193,7 @@ pub enum Reply {
         machines: Vec<ReachRow>,
     },
     WhyGone(WhyGone),
+    Backup(BackupReply),
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

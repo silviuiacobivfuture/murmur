@@ -131,3 +131,9 @@
 {"reply":"lead_notes","notes":[{"by":{"agent":"api","machine":"desk"},"at":5,"text":"x"}]}
 {"reply":"paces","projects":[{"project":"SHOP","phase":"test","rule":{"on":true,"auto":true,"writers":5,"quiet_above":2,"testers":2,"processor":50},"since":5,"by_murmur":true,"writing":["web@desk"],"written":["SHOP-1"],"turns":["api@desk"]}],"load":125}
 {"reply":"paces","projects":[],"load":null}
+{"reply":"backup","backup":"state","auto":{"on":true,"folder":"/b","copies":true,"files":false},"has_secret":true,"folder":"/b","last":5,"problem":{"code":"c","message":"m","why":"w","fix":"f"},"copied":["laptop"],"not_copied":["shop"],"files":[{"file":"/b/a","bytes":9,"at":5},{"file":"/b/c","bytes":9,"at":5,"of":"laptop"}]}
+{"reply":"backup","backup":"made","file":"/b/a","bytes":9,"has":{"at":5,"machine":"desk","version":"0.9.0","system":"linux","rooms":[{"id":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"name":"shop","is_own":true,"entries":9,"newest":4,"agents":[{"name":"api","folder":"/a"}]}],"machines":["desk"],"plane":1,"files":2}}
+{"reply":"backup","backup":"preview","has":{"at":5,"machine":"desk","version":"0.9.0","system":"linux","rooms":[{"id":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"name":"shop","is_own":true,"entries":9,"newest":4,"agents":[{"name":"api","folder":"/a"}]}],"machines":["desk"],"plane":1},"bytes":9,"rooms":["back"],"replaces":["r"],"no_folder":[{"name":"api","folder":"/a"}],"there":{"machines":["laptop"],"address":"100.64.0.1:47800"},"has_password":true}
+{"reply":"backup","backup":"restored","rooms":["shop"],"waiting":[],"invite":["studio"],"no_folder":[],"before":"/b/a","still":"desk"}
+{"reply":"backup","backup":"lost","machine":"laptop","online":false,"rooms":["shop"],"only_there":["studio"],"leads":["api in shop"],"serves_page":true,"plane":false,"backups":[]}
+{"reply":"backup","backup":"removed","missed":["shop"]}

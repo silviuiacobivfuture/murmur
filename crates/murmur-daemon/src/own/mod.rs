@@ -40,11 +40,11 @@ pub(crate) use self::adopt::move_during;
 pub(crate) use self::{
     adopt::carry_over,
     enter::found_here,
-    rooms::by_room_key,
+    rooms::{by_room_key, rooms_of},
     told::{State, facts, info},
 };
 use crate::{
-    DaemonError,
+    DaemonError, backup,
     house::{House, Room},
     hub::{Hub, lock, now},
     human::Proven,
@@ -55,7 +55,7 @@ use crate::{
     shared,
 };
 
-const FOLDER: &str = "own";
+pub(crate) const FOLDER: &str = "own";
 /// Several things often change at once.
 const CALM: Duration = Duration::from_millis(100);
 /// For what depends on the time only.
@@ -73,6 +73,8 @@ pub(crate) struct Own {
     has_failed: AtomicBool,
     /// Until when a machine is not asked for something again.
     tried: Mutex<HashMap<(MachineId, [u8; 16]), Instant>>,
+    /// The backups of this machine, and the copies that its others leave here.
+    pub(crate) backup: backup::State,
 }
 
 impl Own {
@@ -154,6 +156,12 @@ pub(crate) fn in_group(house: &House, machine: MachineId) -> Option<MachineId> {
     known.iter().find(is_it).map(|one| one.machine)
 }
 
+/// Whether a machine was taken out of the group.
+pub(crate) fn is_gone(group: &Hub, machine: MachineId) -> bool {
+    let is_in = group.with(|active| Ok::<_, DaemonError>(active.engine.is_member(machine)));
+    !is_in.unwrap_or(true)
+}
+
 /// The same for whoever holds the lock of the hub.
 pub(crate) fn is_place(hub: &Hub) -> bool {
     let place = hub.fleet.house().and_then(|house| house.own.hub());
@@ -181,6 +189,7 @@ pub(crate) async fn open(house: &Arc<House>) -> Result<(), DaemonError> {
     lock(&house.own.places).push(place);
     adopt::begin(house).await?;
     told::refresh(house)?;
+    house.spawn(backup::run(house.clone()));
     plane::settle(house)
 }
 
@@ -327,6 +336,10 @@ pub(crate) async fn answer(
         PeerOwn::AgentLog(wanted) if is_group => {
             log::require_open(hub)?;
             Ok(PeerOwnAnswer::Log(hub.fleet.journal.read(wanted)?))
+        }
+        PeerOwn::Backup(piece) if is_group => {
+            let has = backup::keep(&house, hub, peer.id, &piece)?;
+            Ok(PeerOwnAnswer::Kept(has))
         }
         PeerOwn::Keep(records) if is_group => Ok(PeerOwnAnswer::Kept(crate::log::keep(
             hub, peer.id, records,

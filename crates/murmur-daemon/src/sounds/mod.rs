@@ -52,7 +52,7 @@ use crate::{
 };
 
 /// Belongs to the machine and to no room.
-const FILE: &str = "sounds.json";
+pub(crate) const FILE: &str = "sounds.json";
 /// What happens this close together is one sound. It also gives all machines the time to
 /// hear of it.
 const BATCH: Duration = Duration::from_millis(250);

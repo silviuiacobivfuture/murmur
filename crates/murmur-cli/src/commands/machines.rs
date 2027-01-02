@@ -3,7 +3,7 @@
 use murmur_core::{Label, Named, check_name};
 use murmur_proto::{MachineInfo, Reply, Request, Status, Update};
 
-use super::{NO_ROOM, Outcome, finish, gauges, password, permits, settings, versions};
+use super::{NO_ROOM, Outcome, backup, finish, gauges, password, permits, settings, versions};
 use crate::{
     Env,
     args::Machines,
@@ -54,6 +54,9 @@ pub async fn run(env: &mut Env, command: Option<Machines>) -> Outcome {
             let request = Request::RenameMachine { machine, name };
             let reply = daemon.perform(env, &request).await?;
             finish(env, &reply, &done)
+        }
+        Machines::Lost { machine, yes } => {
+            backup::lost(env, &mut daemon, machine.parse()?, yes.yes).await
         }
         Machines::Remove {
             machine,

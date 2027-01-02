@@ -2,6 +2,7 @@
 //! in `commands`, its line in `commands::run` and its name in `help::GROUPS`.
 
 mod aside;
+mod backup;
 mod context;
 mod groups;
 mod history;
@@ -27,6 +28,7 @@ use std::path::PathBuf;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
 pub use aside::*;
+pub use backup::*;
 pub use context::{CONTEXT, Context, Text as ContextText, Which};
 pub use groups::*;
 pub use history::*;
@@ -157,6 +159,12 @@ pub enum Command {
         #[command(subcommand)]
         command: Option<Files>,
     },
+    /// Make an encrypted copy of all that murmur knows here
+    #[command(args_conflicts_with_subcommands = true, after_help = BACKUP)]
+    Backup(Backup),
+    /// Bring a backup back, on this computer or on a new one
+    #[command(after_help = RESTORE)]
+    Restore(Restore),
     /// See what murmur did and what failed, on all your machines
     #[command(after_help = LOGS)]
     Logs(Logs),
@@ -285,14 +293,6 @@ pub struct Yes {
     /// Do not ask for confirmation
     #[arg(long, short)]
     pub yes: bool,
-}
-
-#[derive(Debug, Default, Args)]
-pub struct Leave {
-    #[command(flatten)]
-    pub on: On,
-    #[command(flatten)]
-    pub yes: Yes,
 }
 
 #[derive(Debug, Default, Args)]
