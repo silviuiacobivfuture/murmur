@@ -20,7 +20,7 @@ function tuneFields(id, tune, change, usual, why = null) {
     setting('Model', 'The short names mean the newest one.', menuButton(`${id}-model`, `Model: ${model ? nameOfModel(model) : 'The usual one'}`, isOther ? 'Another one' : model ? nameOfModel(model) : 'The usual one',
       [[null, 'The usual one', usual], ...MODEL_NAMES.map(([value, name]) => [value, name, '']), ['', 'Another one', 'You type its full name.']], isOther ? '' : model,
       (value) => put(value === '' ? { model: isListed ? null : model, isOther: true } : { model: value, isOther: false }), why)),
-    isOther && checkedField(`${id}-name`, 'Full name of the model', model || '', (value) => put({ model: value.trim(), isOther: true }), { help: 'As `/model` in Claude Code takes it.', maxlength: 100 }),
+    isOther && checkedField(`${id}-name`, 'Full name of the model', model || '', (value) => put({ model: value.trim(), isOther: true }), { help: 'As /model in Claude Code takes it.', maxlength: 100 }),
     setting('Effort', 'How hard it thinks. Some models have none.', menuButton(`${id}-effort`, `Effort: ${effort || 'The usual one'}`, (EFFORTS.find(([value]) => value === effort) || [null, 'The usual one'])[1],
       [[null, 'The usual one', usual], ...EFFORTS], effort, (value) => put({ effort: value }), why)),
   ];
@@ -80,8 +80,8 @@ function tuneView(sheet) {
 // Why nothing can be chosen, and what to do in place of it.
 function cannotSet(now, seat, of) {
   if (now.way === 'live') return null;
-  if (of !== 'agent') return 'Subagents can only be set while the Claude of their agent runs the part of murmur for it. Run `claude update` there, and restart the agent.'.replaceAll('`', '');
-  if (seat.one) return `Only ${personOf(seat.one.human)} can set it. The agent has to start again for that.`;
+  if (of !== 'agent') return 'Subagents can only be set while the Claude of their agent runs the part of murmur for it. Run claude update there, and restart the agent.';
+  if (seat.one) return `Only ${seat.owner} can set it. The agent has to start again for that.`;
   return now.way === 'terminal' ? 'murmur cannot set it in this Claude. Type /model or /effort in the terminal of the agent.' : null;
 }
 

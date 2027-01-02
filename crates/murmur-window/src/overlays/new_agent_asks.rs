@@ -125,15 +125,15 @@ impl NewAgent {
         let Ok(name) = self.checked(app) else {
             return;
         };
-        let model = self.model.trim();
+        let tune = self.model.tune.clone();
         let agent = Wanted {
             folder: self.folder.clone(),
             create: self.create,
             name: Some(name),
             roles: self.roles.clone(),
             project: self.project.clone(),
-            model: (!model.is_empty()).then(|| model.to_owned()),
-            effort: None,
+            model: tune.model,
+            effort: tune.effort,
             window: self.window,
             lead: false,
         };

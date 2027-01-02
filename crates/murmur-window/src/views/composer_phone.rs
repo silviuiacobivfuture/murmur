@@ -4,7 +4,7 @@
 use eframe::egui::{Id, Margin, Rect, ScrollArea, Ui, UiBuilder, Vec2, pos2, vec2};
 use murmur_core::Recipient;
 
-use super::{composer, composer_head, names_offered, talk::Draft};
+use super::{composer, composer_head, talk::Draft};
 use crate::{
     app::App,
     kit,
@@ -36,7 +36,7 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient, draft: &mut Draft, fie
     ui.spacing_mut().item_spacing.y = 4.0;
     composer_head::replying(app, ui, draft);
     done.stops_edit = composer_head::editing(ui, draft);
-    let cursor = names_offered::show(ui, &mut app.talk.names, &mut draft.text).or(field.cursor);
+    let cursor = composer::offered(app, ui, with, draft).or(field.cursor);
     if let Some(cursor) = cursor {
         composer::place_cursor(ui, field.id, cursor);
     }
@@ -44,7 +44,7 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient, draft: &mut Draft, fie
     if !field.resting && draft.edit.is_none() {
         composer::permission(ui, &mut draft.ask_each);
     }
-    let (line, tone) = composer::explain(app, with);
+    let (line, tone) = composer::explain(app, with, &draft.text);
     if tone == Tone::Warn && !field.resting {
         kit::text(ui, line, theme::regular(theme::SMALL), Some(tone));
     }

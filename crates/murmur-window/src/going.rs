@@ -125,9 +125,12 @@ impl App {
             if is_direct && let Some(before) = self.trail.pop() {
                 self.view = before;
             }
-        } else if self.view == View::Work && self.work.subagent.is_some() {
+        } else if self.view == View::Work && self.work.subagent.is_some() && !self.work.is_direct {
             self.open_subagent(None);
         } else {
+            if self.view == View::Work && std::mem::take(&mut self.work.is_direct) {
+                self.work.subagent = None;
+            }
             self.view = self.trail.pop().unwrap_or(self.view.tab());
         }
     }

@@ -57,6 +57,8 @@ pub struct Work {
     pub list: List,
     /// The subagent that is open, by its ID.
     pub subagent: Id,
+    /// It was opened from elsewhere, and going back leads there.
+    pub is_direct: bool,
     /// What the Human writes to subagents, by their IDs.
     pub told: HashMap<String, String>,
     /// Changes with everything above, so that the list knows when to rebuild.
@@ -79,6 +81,7 @@ impl Default for Work {
             fresh: 0,
             list: List::default(),
             subagent: None,
+            is_direct: false,
             told: HashMap::new(),
             version: 0,
             asked: HashMap::new(),
@@ -116,6 +119,7 @@ impl Work {
             who: self.who.take(),
             tab: self.tab,
             subagent: self.subagent.take(),
+            is_direct: self.is_direct,
             told: std::mem::take(&mut self.told),
             version: self.version + 1,
             ..Self::default()
@@ -134,6 +138,7 @@ impl Work {
     pub fn choose(&mut self, tab: Tab, filter: talks::Filter) {
         self.tab = tab;
         self.subagent = None;
+        self.is_direct = false;
         self.talks.filter = filter;
         self.shown = STEP;
         self.fresh = 0;
@@ -173,6 +178,13 @@ impl App {
         let filter = self.work.talks.filter;
         self.work.choose(Tab::Subagents, filter);
         self.work.subagent = id;
+    }
+
+    /// Opens one from the list of chats.
+    pub(crate) fn open_subagent_of(&mut self, who: Address, id: String) {
+        self.open_work(who);
+        self.open_subagent(Some(id));
+        self.work.is_direct = true;
     }
 
     /// Forgets the agent as well, because another room is shown.

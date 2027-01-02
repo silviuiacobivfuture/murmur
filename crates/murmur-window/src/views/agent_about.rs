@@ -2,7 +2,7 @@
 //! what it is busy with, where it runs, and who reaches it.
 
 use eframe::egui::Ui;
-use murmur_core::Address;
+use murmur_core::{Address, Recipient};
 use murmur_proto::{
     AgentInfo, Change, ContextOf, MachineInfo, PlaneProject, ProjectRef, Work, WorkRole,
 };
@@ -35,6 +35,11 @@ pub fn show(app: &mut App, ui: &mut Ui, who: &Address) {
         part(ui, "How it works", |ui| {
             its_text(app, ui, who, other.as_deref())
         });
+        if let Some(seat) = app.seat(&Recipient::Agent(who.clone())) {
+            part(ui, "Model and commands", |ui| {
+                super::tuning::part(app, ui, &seat)
+            });
+        }
         part(ui, "Where it runs", |ui| {
             place(ui, &machine, &agent);
             ui.add_space(8.0);

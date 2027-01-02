@@ -12,6 +12,7 @@ use crate::{
     board::Board,
     chrome::Chrome,
     control, drafts,
+    driving::Driving,
     dropping::{self, Drag, Pointer},
     given::Given,
     herdr::Herdr,
@@ -79,6 +80,7 @@ pub struct App {
     pub(crate) options: Options,
     pub(crate) talk: Talk,
     pub(crate) router: Router,
+    pub(crate) driving: Driving,
     pub(crate) presence: Presence,
     pub(crate) clips: Clips,
     pub(crate) work: Work,
@@ -153,6 +155,7 @@ impl App {
             options,
             talk,
             router,
+            driving: Driving::default(),
             presence: Presence::default(),
             clips: Clips::default(),
             work: Work::default(),
@@ -191,6 +194,7 @@ impl App {
                     && let Some(result) = self.machine_answered(id, result)
                     && let Some(result) = self.viewer_answered(ctx, id, result)
                     && let Some(result) = self.share_answered(id, result)
+                    && let Some(result) = self.driving_answered(id, result)
                 {
                     self.answered(id, result);
                 }
@@ -317,6 +321,7 @@ impl App {
         }
         self.finish_drop(ui.ctx());
         self.loaded.ask(&mut self.link);
+        self.tend_driving(ui.ctx());
         if let Some(copy) = self.talk.copy.take() {
             ui.ctx().copy_text(copy);
         }

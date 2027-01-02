@@ -7,8 +7,8 @@ use murmur_proto::{Request, RouteAsk};
 use crate::{action::Action, app::App, kit, overlays, router::Routing};
 
 pub fn show(app: &mut App, ui: &mut Ui) {
-    let now = match app.loaded.router() {
-        Some(Ok((now, _))) => *now,
+    let (now, tune) = match app.loaded.router() {
+        Some(Ok(now)) => now.clone(),
         Some(Err(failure)) => return overlays::failure_lines(ui, failure),
         None => {
             kit::faint(ui, "Asking");
@@ -29,4 +29,5 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         ui,
         "Off: murmur sends at once when it is sure, and asks when it is not.",
     );
+    super::tuning::own_router(app, ui, &tune);
 }

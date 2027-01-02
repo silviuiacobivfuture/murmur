@@ -6,6 +6,7 @@ use murmur_core::{Address, Label, Popups, Recipient};
 use murmur_proto::{DialogReply, EntryId, NetChange, Reply, UpdateAnswer};
 
 use crate::{
+    driving::Doing,
     look,
     manage::Manage,
     model::Model,
@@ -153,6 +154,8 @@ pub enum Action {
     Telling(Box<Telling>),
     /// An agent that goes to another room.
     Move(Moved),
+    /// What is set or run in an agent.
+    Driving(Box<Doing>),
     /// A room that two people control.
     Share(Sharing),
 }
@@ -245,6 +248,7 @@ impl Action {
             Self::Starting(starting) => starting.failed(),
             Self::Telling(telling) => telling.failed(),
             Self::Move(moved) => moved.failed(),
+            Self::Driving(doing) => doing.failed(),
             Self::Share(sharing) => sharing.failed(),
         }
     }
@@ -364,6 +368,7 @@ impl Action {
             Self::Starting(starting) => starting.succeeded(),
             Self::Telling(telling) => telling.succeeded(),
             Self::Move(moved) => moved.succeeded(reply),
+            Self::Driving(doing) => doing.succeeded(),
             Self::Share(sharing) => sharing.succeeded(),
         }
     }

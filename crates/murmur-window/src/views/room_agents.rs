@@ -45,6 +45,16 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
         agents.map(move |agent| names::address(machine, agent))
     });
     group(app, ui, "Of others", &foreign.collect::<Vec<_>>());
+    if people::guest(status).is_none() {
+        kit::section(
+            ui,
+            "New agents start with",
+            |_| {},
+            |ui| {
+                super::tuning::new_agents(app, ui);
+            },
+        );
+    }
 }
 
 fn group(app: &mut App, ui: &mut Ui, title: &str, agents: &[Address]) {

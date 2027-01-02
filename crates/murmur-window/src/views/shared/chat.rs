@@ -7,6 +7,7 @@ use eframe::egui::{
     WidgetInfo,
 };
 use murmur_core::Address;
+use murmur_proto::Typed;
 
 use super::{acts, away, cards, doing, head, kept, said, sign_line, veil};
 use crate::{
@@ -16,7 +17,7 @@ use crate::{
     looks::Whose,
     share::{Borrowed, How, To},
     theme::{self, Palette},
-    views::composer_phone,
+    views::{commands, composer, composer_phone, runs},
 };
 
 /// How high the field grows, and how large the sign before the text is.
@@ -61,6 +62,13 @@ fn messages(app: &mut App, ui: &mut Ui, one: &Arc<Borrowed>, who: &Address) {
     for item in all.iter().rev() {
         said::line(app, ui, one, item, Some(who));
     }
+    if is_there && one.may_write() {
+        let seat = acts::seat(one, who);
+        let runs = app.driving.state(&seat).map(|state| state.runs.clone());
+        for run in runs.iter().flatten() {
+            runs::draw(ui, run, false);
+        }
+    }
     away(ui, one);
     if !is_there && one.how == How::Open && one.is_open_on(machine) {
         let words =
@@ -99,6 +107,12 @@ fn write(app: &mut App, ui: &mut Ui, one: &Borrowed, who: &Address, is_there: bo
     let is_sending = app.is_guest_sending(&one.key, &to);
     let mut typed = app.shares.text_for(&one.key, &to).to_owned();
     let focused = ui.memory(|memory| memory.has_focus(id));
+    let seat = acts::seat(one, who);
+    let has_menu = is_there && typed.starts_with('/');
+    let mut cursor = match has_menu && focused && app.overlay.is_none() {
+        true => commands::keys(app, ui, &seat, &mut typed),
+        false => None,
+    };
     let mut send = focused
         && app.overlay.is_none()
         && ui.input_mut(|input| {
@@ -112,6 +126,11 @@ fn write(app: &mut App, ui: &mut Ui, one: &Borrowed, who: &Address, is_there: bo
     let why = why.or_else(|| {
         let is_empty = typed.trim().is_empty();
         is_empty.then(|| "Write something first".into())
+    });
+    let why = why.or_else(|| {
+        let is_command = matches!(murmur_proto::typed(&typed), Typed::Command { .. });
+        let is_open = is_command && app.driving.state(&seat).is_none();
+        is_open.then(|| "Asking which commands it has".into())
     });
     let whose = said::look(app, one, who).whose;
     let note = format!(
@@ -127,14 +146,22 @@ fn write(app: &mut App, ui: &mut Ui, one: &Borrowed, who: &Address, is_there: bo
     };
     let button = Button::new("Send").icon(icons::PAPER_PLANE_RIGHT);
     let button = button.primary().tip("Enter").blocked(why.as_deref());
-    let mut is_changed = false;
+    let mut is_changed = cursor.is_some();
+    if has_menu {
+        let put = commands::show(app, ui, &seat, &mut typed);
+        is_changed |= put.is_some();
+        cursor = put.or(cursor);
+    }
+    if let Some(cursor) = cursor {
+        composer::place_cursor(ui, id, cursor);
+    }
     // The ring is outside of what the panel shows.
     ui.set_clip_rect(ui.clip_rect().expand(2.0));
     if theme::is_small(ui) {
         ui.spacing_mut().item_spacing.y = 4.0;
         kit::small(ui, note);
         let [_, right] = composer_phone::pill(ui, focused, false, whose, |ui| {
-            is_changed = field.show(ui, &mut typed, 1);
+            is_changed |= field.show(ui, &mut typed, 1);
         });
         send |= composer_phone::beside(ui, right, |ui| ui.add(button.round())).clicked();
     } else {
@@ -151,7 +178,7 @@ fn write(app: &mut App, ui: &mut Ui, one: &Borrowed, who: &Address, is_there: bo
             ui.spacing_mut().item_spacing.y = 6.0;
             ScrollArea::vertical()
                 .max_height(TALLEST)
-                .show(ui, |ui| is_changed = field.show(ui, &mut typed, 2));
+                .show(ui, |ui| is_changed |= field.show(ui, &mut typed, 2));
             kit::small_controls(ui, |ui| {
                 kit::right(ui, |ui| {
                     send |= ui.add(button.small()).clicked();
@@ -163,12 +190,18 @@ fn write(app: &mut App, ui: &mut Ui, one: &Borrowed, who: &Address, is_there: bo
             kit::who_ring(ui, drawn.response.rect, theme::ROUND, whose);
         }
     }
+    let sent = typed.clone();
     if is_changed {
         let label = || format!("Message to {who}");
         app.shares.write(&one.key, &to, typed, label);
     }
     if send && why.is_none() {
-        app.write_shared(&one.key, who);
+        match murmur_proto::typed(&sent) {
+            Typed::Command { name, words } => {
+                app.run_command(seat, name, words);
+            }
+            Typed::Text => app.write_shared(&one.key, who),
+        }
     }
 }
 

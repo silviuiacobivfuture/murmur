@@ -74,7 +74,7 @@ fn sheet(shots: &Shots, new: impl Fn(State) -> Stage, name: impl Fn(&str) -> Str
     unlock(&mut stage);
     stage.wait_for("Choose another folder");
     shots.save(&mut stage, &name("form"));
-    stage.reach("Roles, project and model, ");
+    stage.reach("Roles, project, model and effort, ");
     stage.scroll(600.0);
     shots.save(&mut stage, &name("form-more"));
     stage.scroll(-900.0);

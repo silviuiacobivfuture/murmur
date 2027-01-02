@@ -25,9 +25,9 @@ function seatOf(who) {
 }
 
 // An agent that somebody shares with full access.
-function sharedSeat(one, { agent, machine, who }, refusalWords) {
+function sharedSeat(one, { agent, machine, who }, refusalWords, owner) {
   return {
-    who, key: `${one.key} ${who}`, tuned: null, mark: 0, name: who, one, isOff: null,
+    who, key: `${one.key} ${who}`, tuned: null, mark: 0, name: who, one, owner, isOff: null,
     look: async () => {
       const { answer } = await call('asks/share', { ask: 'guest', machine, guest: { drive: { agent: agent.name } } }, DRIVE_PATIENCE, one.room);
       if (!answer.drive) throw refusalWords(answer.refused, one);

@@ -163,6 +163,14 @@ Each agent in the list has three lines:
 | **Ready** | It does nothing and can get a message |
 | **Offline**, with the time if murmur knows it | Its Claude is closed, or its machine is off. You can write to it, and the message waits |
 
+**Subagents** stand below their agent. One line says how many work, or that they ended. Press it to
+see each one with its task and its state. Press one to open it as a chat. "Back" returns to Chats.
+
+**The model** of the agent stands at the top of its chat. Press it to choose another one. On a phone,
+"Model and effort" is in the three dots.
+
+**Commands.** Type `/` in the chat of an agent to see its commands. See `murmur docs agents`.
+
 The small name that starts with `@`, for example `@all`, is what you type to write to these agents. In
 a narrow list, the project of an agent goes first and then the roles. Put the pointer on an entry to see all of it.
 
@@ -259,7 +267,7 @@ Press "New agent" in "Agents", or type it in the search with Ctrl+K. This works 
 1. Choose the machine. If it does not let murmur start agents yet, press "Allow it". The same yes
    can also open its settings and SSH, see `murmur docs afar`.
 2. Choose the folder: a recent one, another one, or a new one.
-3. Look at the name. Roles, project and model are optional.
+3. Look at the name. Roles, project, model and effort are optional.
 4. Press "Start agent". murmur first says what will happen.
 
 murmur then shows each step until the agent is in the room. If it stops, you see why, and what to
@@ -279,9 +287,9 @@ more: open its chat, see its work, or move it to a room. An agent has four parts
 - **With others:** its messages.
 - **Its settings:** what it does now, its roles and project, its text, and its machine and folder. It also
   shows who reaches the agent without your yes, and why. You can change the roles, the project, the
-  text and that setting here.
+  text, the model, the effort and that setting here.
 
-The three dots at the name of the agent have what you do seldom: rename it, restart it, remove your
+The three dots at the name of the agent have what you do seldom: choose its model, rename it, restart it, remove your
 chat with it, or remove it from the room. For an agent that murmur started, they also have
 "Stop" and "Show its window". "Start again" opens an agent that ended, with its old conversation.
 
@@ -496,7 +504,7 @@ The settings have six tabs:
 | **General** | The list of the first steps, this window, and the version |
 | **Notifications** | Pop-ups, what murmur tells you, sounds and quiet hours |
 | **Access** | Your password, your machines, and the web page for a phone |
-| **Agents** | The text for all agents, messages without an address, and defaults for new rooms |
+| **Agents** | The text for all agents, messages without an address, the model of the router, and defaults for new rooms |
 | **Tasks** | How much murmur checks, and Plane |
 | **Advanced** | Faster sending |
 

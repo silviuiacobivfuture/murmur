@@ -92,8 +92,8 @@ pub fn answer(driving: &mut Driving, ask: &DriveAsk) -> Reply {
         DriveAsk::Look { .. } => DriveReply::State(Box::new(state.clone())),
         DriveAsk::Set { agent, set } => {
             if state.way == DriveWay::Restart && !set.sure {
-                let line = format!("{agent} starts again for this. It keeps its conversation.");
-                return Reply::Drive(DriveReply::Restarts { lines: vec![line] });
+                let lines = vec![restarts(agent)];
+                return Reply::Drive(DriveReply::Restarts { lines });
             }
             match &set.of {
                 TuneOf::Agent => {
@@ -106,6 +106,13 @@ pub fn answer(driving: &mut Driving, ask: &DriveAsk) -> Reply {
                 }
             }
             DriveReply::Set
+        }
+        DriveAsk::Run { agent, run }
+            if state.way == DriveWay::Restart && run.command == "model" =>
+        {
+            DriveReply::Restarts {
+                lines: vec![restarts(agent)],
+            }
         }
         DriveAsk::Run { run, .. } => {
             let id = format!("r{}", state.runs.len());
@@ -130,6 +137,10 @@ pub fn answer(driving: &mut Driving, ask: &DriveAsk) -> Reply {
             return Reply::Done;
         }
     })
+}
+
+fn restarts(agent: &murmur_core::Address) -> String {
+    format!("{agent} starts again for this. It keeps its conversation.")
 }
 
 /// Whether a command is in the list and does not run from murmur.

@@ -138,7 +138,7 @@ function agentView(one, who) {
 const isAwayMachine = (one, name) => one.machines.some(({ machine, is }) => machine === name && is !== 'open');
 
 // What can be set and run in it, which only full access has.
-const seatIn = (one, found) => latePart(driveScript, 'sharedSeat', one, found, refusalWords);
+const seatIn = (one, found) => latePart(driveScript, 'sharedSeat', one, found, refusalWords, personOf(one.human));
 
 function writeLine(one, found, isThere) {
   const { who, machine } = found;

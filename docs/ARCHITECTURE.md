@@ -1103,6 +1103,41 @@ Nothing of it is in the log or in `Status`.
 - **Cost.** `PostToolUse` starts one process after every tool. If the input has no `agent_id`, that
   process ends without a connection to the daemon.
 
+## The model and the commands of an agent
+
+The Human sets the model and the effort of a running agent, and runs its / commands, as if they
+sat at its terminal. Nothing of it goes through a terminal, so a shell below a Claude that ended can
+never get it. In the code this is `drive`.
+
+- **How.** `plugin/murmur/hooks/drive.js` is a module of Claude Code's plugins (from 2.1.287). It runs
+  inside the Claude. It starts `murmur hook drive`, which keeps one connection to the daemon
+  (`DriveAsk::Listen`) and prints each order as a line. `murmur hook driven` gives results back.
+- **Model and effort.** A hook on `turn.step` writes them into each request. So no dialog opens, and the
+  default of the Human in Claude Code stays. Subagents have an ID there, and a choice of their own.
+  If the Human types `/model` in the terminal, that counts, and murmur forgets its own choice.
+- **Commands.** The module lists them with `$.command.list()` and runs them with `$.command.run()`.
+  `murmur-proto/src/drive/table.rs` says which built-in ones run without a dialog. One that murmur
+  does not know is blocked, since nobody knows if it asks something.
+- **Exactly that agent.** Each order names the conversation that the Human saw. The daemon compares it,
+  and the module compares the session again when the command begins. If it is another one, nothing
+  runs (`drive.moved`).
+- **Never twice.** An order is sent once. If the connection ends before the result, the command is
+  `drive.lost`. A result that comes later still corrects that.
+- **Without the module** (an older Claude Code, hooks that are off), the model changes by a restart with
+  `--resume`, `--model` and `--effort`. It needs a yes, and an agent that does not work.
+- **Who may.** `Look`, `Set` and `Run` need the PIN, as a message of the Human does. A connection of an
+  agent is refused. The machine of the agent checks again. Guests need `ShareLevel::Full`. They never
+  restart an agent, and have only the built-in commands in `FOR_GUESTS`. Text in a message is
+  never looked at for commands, whoever wrote it.
+- **What others see.** `Facts.tunes` has the model and the effort, and a number that changes with
+  each news. Screens ask with `Look` only then. Commands and what they said stay on the machine of
+  the agent, 30 for each agent, and are not in the history.
+- **A limit.** As with other hooks, the daemon believes a program of the same user that says it
+  is the module of a session. That is not proven. Such a program can take orders and give a wrong result. It cannot give
+  orders.
+- **New agents of a room** start with a setting of the room, which the newest stamp decides. It needs
+  the login. The router has a setting on each machine.
+
 ## Messages that the Human takes back or changes
 
 - `Event::TakenBack` names one message. It counts only if a machine of the same Human wrote it.
