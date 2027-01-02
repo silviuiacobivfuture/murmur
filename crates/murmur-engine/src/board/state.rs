@@ -18,6 +18,7 @@ use super::{
     people::People,
     plan::Plan,
     proof::paired,
+    story::Kind,
     text::{Did, note, task_text, text_mark},
 };
 use crate::members::Moment;
@@ -45,6 +46,7 @@ pub(super) struct Step {
     pub(super) state: TaskState,
     pub(super) note: String,
     pub(super) did: Did,
+    pub(super) kind: Kind,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -98,6 +100,8 @@ pub(super) struct Fold {
     /// When it was last opened again after it was done. Only for display, since some
     /// machines may have deleted what was before.
     pub(super) reopened: Option<u64>,
+    /// The same, also after it was cancelled. Its steps begin there.
+    pub(super) began: Option<u64>,
 }
 
 impl Fold {
@@ -181,6 +185,7 @@ impl Fold {
             state: to,
             note: note(&entry.act),
             did: Did::of(&entry.act),
+            kind: Kind::of(&entry.act),
         });
     }
 

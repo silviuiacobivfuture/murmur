@@ -3,6 +3,7 @@
 use std::{collections::BTreeMap, time::Duration};
 
 use murmur_core::MachineId;
+use murmur_engine::Story;
 use murmur_proto::{AgentRef, EntryId, TaskAct, TaskEntry, TaskId};
 
 use super::{authors::Before, port::Given};
@@ -28,6 +29,8 @@ pub(super) struct Orders {
     pub(super) texts: BTreeMap<TaskId, Vec<String>>,
     /// The texts that the Human allowed. Empty if murmur has an account of its own.
     pub(super) before: BTreeMap<TaskId, Before>,
+    /// Who did what lately, for the one that reads.
+    pub(super) stories: Vec<Story>,
     /// How many requests this machine may send in a minute.
     pub(super) share: usize,
 }

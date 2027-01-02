@@ -48,6 +48,7 @@ mod repair;
 mod setup;
 mod share;
 mod shelf;
+mod story;
 mod turn;
 mod write;
 

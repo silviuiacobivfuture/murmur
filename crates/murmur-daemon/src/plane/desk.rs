@@ -24,6 +24,7 @@ use super::{
     port::Given,
     problem::PlaneProblem,
     shelf::{self, Known, Shelf, task_id},
+    story::Stories,
 };
 use crate::{PlaneTiming, hub::now};
 
@@ -76,6 +77,7 @@ pub(super) struct Desk {
     /// Whether the Human wrote this text of a task, see `authors`.
     pub(super) judged: BTreeMap<Id, (String, bool)>,
     owes_authors: bool,
+    pub(super) stories: Stories,
     pub(super) goals: Goals,
     pub(super) orderly: Orderly,
 }
@@ -123,6 +125,7 @@ impl Desk {
             said: BTreeMap::new(),
             judged: BTreeMap::new(),
             owes_authors: false,
+            stories: Stories::default(),
             goals: Goals::default(),
             orderly: Orderly::default(),
         })
@@ -215,15 +218,16 @@ impl Desk {
                 ..Step::default()
             });
         }
-        if self.order_next()? {
+        if self.order_next()? || self.tell_next(orders)? {
             return Ok(Step {
                 heard: true,
                 ..Step::default()
             });
         }
         let next = due.map_or(orders.pause, |(wait, _)| wait);
+        let waits = [self.order_due(), self.story_due(orders)];
         Ok(Step {
-            next: self.order_due().map_or(next, |wait| wait.min(next)),
+            next: waits.into_iter().flatten().min().unwrap_or(next).min(next),
             ..Step::default()
         })
     }

@@ -13,11 +13,11 @@ use super::{
     elect::{Elected, Seat, elect, is_there},
     kept::Link,
     orders::Orders,
-    port, share,
+    port, share, story,
 };
 use crate::{
     DaemonError, Timing,
-    hub::{Hub, is_removed, lock, now},
+    hub::{self, Hub, is_removed, lock, now},
 };
 
 /// What a round needs from the engine.
@@ -94,6 +94,10 @@ impl Asker {
                     own: Some(engine.id()),
                     others: self.writers(&live, &machines, timing),
                     before,
+                    stories: match live.elected == Elected::Own {
+                        true => engine.stories(hub::now().saturating_sub(story::RECENT)),
+                        false => Vec::new(),
+                    },
                     ..orders(engine, &live)
                 },
                 is_busy: is_busy(engine),
