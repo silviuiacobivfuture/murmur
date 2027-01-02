@@ -130,7 +130,7 @@
 {"reply":"reaches","machines":[{"machine":"desk","at":5,"signs":{"at":5,"cpu":10,"memory":960,"swap":0,"disk":500,"heat":700,"too_hot":true,"battery":4,"uptime":60,"own_memory":1000},"to":[{"to":"laptop","how":{"machine":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"reached":false,"micros":900,"loss":2,"direct":false,"since":5,"code":"net.unreachable"}}]}]}
 {"reply":"why_gone","machine":"desk","gone":{"only_here":{"others":["shop"]}},"since":5,"what":"w","means":"m","next":"n","facts":["f"]}
 {"reply":"activity","activity":"moved","id":1,"direction":"sending","what":"file","machine":"desk","name":"a","done":1,"total":2,"failed":false,"picture":null,"set":{"id":9,"at":2,"of":3,"before":10,"total":60}}
-{"reply":"local","place":{"cursor":"all","terminal":null,"keys":{"desktop":"i3","installed":true,"loaded":true,"keys":[],"problem":null,"second":true},"screen":{"settings":{"style":"murmur","progress":true,"boxes":{"spot":"top_right","monitor":"pointer","edge":24},"files":{"spot":"bottom","monitor":"main","edge":8}},"problem":{"code":"c","message":"m","why":"w","fix":"f"}}}}
+{"reply":"local","place":{"cursor":"all","terminal":null,"keys":{"desktop":"i3","installed":true,"loaded":true,"keys":[],"problem":null},"screen":{"settings":{"style":"murmur","progress":true,"boxes":{"spot":"top_right","monitor":"pointer","edge":24},"files":{"spot":"bottom","monitor":"main","edge":8}},"problem":{"code":"c","message":"m","why":"w","fix":"f"}}}}
 {"reply":"plane_accounts","accounts":[{"id":"a1","name":"work","address":"https://plane.example.com","workspace":"w","account":{"id":"p1","name":"Bob"},"rooms":["studio"],"here":true,"machines":["desk"],"problem":null}]}
 {"reply":"lead_notes","notes":[{"by":{"agent":"api","machine":"desk"},"at":5,"text":"x"}]}
 {"reply":"paces","projects":[{"project":"SHOP","phase":"test","rule":{"on":true,"auto":true,"writers":5,"quiet_above":2,"testers":2,"processor":50},"since":5,"by_murmur":true,"writing":[{"agent":"web","machine":"desk"}],"written":["SHOP-1"],"turns":[{"agent":"api","machine":"desk"}]}],"load":125}
@@ -164,7 +164,7 @@
 {"reply":"drive","drive":"changed","text":"t","restart":true}
 {"reply":"pasted","both":{"text":"t","files":["/a"]},"texts":2}
 {"reply":"added","files":2,"texts":3}
-{"reply":"local","place":{"cursor":"all","terminal":null,"keys":{"desktop":"i3","installed":true,"loaded":true,"keys":[],"problem":null,"second":true,"stream":"s"},"screen":{"settings":{"style":"murmur","progress":true,"boxes":{"spot":"top_right","monitor":"pointer","edge":24},"files":{"spot":"bottom","monitor":"main","edge":8}},"problem":{"code":"c","message":"m","why":"w","fix":"f"}}}}
+{"reply":"local","place":{"cursor":"all","terminal":null,"keys":{"desktop":"i3","installed":true,"loaded":true,"keys":[],"problem":null,"stream":"s"},"screen":{"settings":{"style":"murmur","progress":true,"boxes":{"spot":"top_right","monitor":"pointer","edge":24},"files":{"spot":"bottom","monitor":"main","edge":8}},"problem":{"code":"c","message":"m","why":"w","fix":"f"}}}}
 {"reply":"control","result":"streams","is_it":true}
 {"reply":"control","result":"pressed","machine":"desk","done":{"found":"2 files","by_hand":true,"goes_on":true}}
 {"reply":"local","pressed":{"found":"1 file"}}

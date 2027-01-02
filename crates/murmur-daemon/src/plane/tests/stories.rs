@@ -42,7 +42,7 @@ fn a_task_has_one_comment_that_is_kept_up_to_date() {
     let fake = plane();
     let item = fake.world.lock().unwrap().add("Login");
     let mut desk = ready(&fake);
-    let first = "Who did what\n\n14:00 · api · begun";
+    let first = "Who did what\n14:00 · api · begun";
     tell(&mut desk, &[story(item, None, first)]);
     assert_eq!(said(&fake), [first]);
     fake.seen();

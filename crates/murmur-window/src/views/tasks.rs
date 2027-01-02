@@ -133,9 +133,8 @@ fn project_tabs(app: &mut App, ui: &mut Ui) {
 fn list(app: &mut App, ui: &mut Ui, status: &Status, project: Option<&str>) {
     let is_its = |task: &&TaskInfo| project.is_none_or(|key| task.project == key);
     let own: Vec<_> = status.tasks.iter().filter(is_its).cloned().collect();
-    if !own.is_empty() || app.board.listed != Listed::Open {
-        filters(app, ui, &own, project.is_some());
-    }
+    // Also without an open task: the finished ones and who did what are behind it.
+    filters(app, ui, &own, project.is_some());
     let closed = app.board.closed.as_ref();
     let listed: Vec<_> = match app.board.listed {
         Listed::Open => own,

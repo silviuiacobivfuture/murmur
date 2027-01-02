@@ -165,6 +165,7 @@ fn a_history_that_does_not_explain_the_text_proves_nothing() {
 #[test]
 fn while_plane_does_not_answer_nobody_gets_the_new_text() {
     let fake = plane_of_one();
+    lacks_nothing(&fake);
     let item = of_kim(&fake);
     let mut desk = ready_for_one(&fake);
     let before = desk.tasks();

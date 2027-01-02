@@ -207,7 +207,7 @@ async fn files_come_back_only_if_they_were_asked_for() {
             .await
             .unwrap();
         new.until_back(&before).await;
-        assert_eq!(stored(&new.folder.path().join("data/rooms")), count);
+        assert_eq!(stored(&new.folder.path().join("data")), count);
     }
 }
 

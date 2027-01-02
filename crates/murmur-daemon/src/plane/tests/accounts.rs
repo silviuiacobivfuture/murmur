@@ -55,6 +55,7 @@ async fn a_room_uses_one_of_several_accounts() {
     // One more changes nothing for the room, whichever machine has it first.
     ask(&b, connect(&other)).await.unwrap();
     for machine in [&a, &b] {
+        machine.until("it is in use", uses(&fake.address)).await;
         let all = until_accounts(machine, &["team", "team-2"]).await;
         assert!(all[0].here && !all[1].here, "{all:?}");
         assert_eq!(all[1].address, other.address);

@@ -218,7 +218,10 @@ fn a_goal_has_a_module_that_ends_with_it() {
     };
     carried(&mut desk, &[(entry(5), to(TaskState::InWork))]);
     status("in-progress");
-    carried(&mut desk, &[(entry(6), to(TaskState::Done))]);
+    carried(&mut desk, &[(entry(6), to(TaskState::Review))]);
+    // The Human has the last word about it.
+    let accept = TaskAct::Accept { task: goal.clone() };
+    carried(&mut desk, &[(entry(7), act(None, accept))]);
     status("completed");
     // Another machine finds all of it, and does nothing twice.
     fake.seen();

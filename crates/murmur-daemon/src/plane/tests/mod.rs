@@ -69,6 +69,12 @@ fn plane() -> Fake {
     fake
 }
 
+/// Somebody who asks at once gets a full look at a project that lacks something.
+fn lacks_nothing(fake: &Fake) {
+    let point = json!({"id": id(60), "key": 0, "value": "1", "description": ""});
+    fake.world.lock().unwrap().points = vec![point];
+}
+
 /// The clock of that Plane shows this day, since what ended long ago is left out.
 pub(crate) fn is_today(fake: &Fake) {
     let now = i64::try_from(crate::hub::now()).unwrap() * 1_000;

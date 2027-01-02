@@ -96,7 +96,7 @@ pub async fn run_with(
         let result = commands::begin(env).await;
         return ended(env, result).await;
     }
-    let mut command = args::Cli::command();
+    let mut command = whole();
     for extra in &extras {
         command = command.subcommand(extra.command.clone());
     }
@@ -212,16 +212,27 @@ pub async fn ask(env: &mut Env, request: &Request) -> Result<Reply, Failure> {
     })
 }
 
+/// All commands. To put them together takes more stack than a thread of a test has, so it
+/// gets one of its own.
+fn whole() -> clap::Command {
+    let build = std::thread::Builder::new().stack_size(8 << 20);
+    let built = build.spawn(args::Cli::command).map(|work| work.join());
+    match built {
+        Ok(Ok(command)) => command,
+        _ => args::Cli::command(),
+    }
+}
+
 /// Whether a line makes sense, without running it. For the examples in the
 /// documentation.
 pub fn check(line: &[String]) -> Result<(), String> {
-    let result = args::Cli::command().try_get_matches_from(line);
+    let result = whole().try_get_matches_from(line);
     result.map(|_| ()).map_err(|error| error.to_string())
 }
 
 /// The names of the commands here.
 pub fn commands() -> Vec<String> {
-    let command = args::Cli::command();
+    let command = whole();
     let names = command.get_subcommands().map(clap::Command::get_name);
     names.map(String::from).collect()
 }

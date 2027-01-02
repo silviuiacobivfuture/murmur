@@ -118,13 +118,17 @@ fn one_list_says_what_one_agent_did_to_tasks() {
         task: task.clone(),
         priority: Priority::High,
     };
-    act(&mut b.engine, by("two"), finish(&task));
     act(&mut a.engine, by("one"), high);
+    sync(&mut a.engine, &mut b.engine);
+    act(&mut b.engine, by("two"), finish(&task));
     sync(&mut a.engine, &mut b.engine);
     for engine in [&a.engine, &b.engine] {
         let did = |who| told(&past_by(engine, Some(PastKind::Task), Some(who)));
         let (lead, worker) = (did("one@alpha"), did("two@beta"));
-        assert!(lead[0].starts_with("one@alpha on alpha: set the priority of"));
+        assert!(
+            lead[0].starts_with("one@alpha on alpha: set the priority of"),
+            "{lead:?}"
+        );
         assert!(worker[0].contains("to review"), "{worker:?}");
         assert!(lead.iter().all(|line| line.starts_with("one@alpha ")));
         assert!(worker.iter().all(|line| line.starts_with("two@beta ")));

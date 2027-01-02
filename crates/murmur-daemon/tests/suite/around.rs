@@ -303,6 +303,7 @@ async fn an_agent_can_do_none_of_it() {
     };
     let is_knock = |what: &Waiting| matches!(what, Waiting::Knock { .. });
     assert!(!items.iter().any(|item| is_knock(&item.what)));
+    at(&a, Place::Terminal("tests".into())).await;
     assert_eq!(mine(&a).await.1.len(), 1);
 }
 

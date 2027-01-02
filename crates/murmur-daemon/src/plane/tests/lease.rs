@@ -127,10 +127,9 @@ async fn each_machine_brings_to_plane_what_was_done_on_it() {
     until_key(&b, true).await;
     for (one, agent) in [(&a, "api"), (&b, "web")] {
         on(&log, one, move |engine| {
-            let by = Author::Agent(agent.parse().unwrap());
             let new = new_task(&format!("A task of {agent}")).act;
             let now = crate::hub::now();
-            engine.act_alone(by, new, vec![], now).unwrap();
+            engine.act_alone(Author::Human, new, vec![], now).unwrap();
         })
         .await;
     }

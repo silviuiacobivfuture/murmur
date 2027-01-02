@@ -38,6 +38,18 @@ async fn two_rooms() -> Machine {
         pin: murmur_proto::FirstPin::None,
     };
     machine.ask(another).await.unwrap();
+    // Each room has a lead, which stays where it is.
+    for (room, name) in [("home", "ann"), ("work", "bea")] {
+        let enable = Request::EnableAgent {
+            claude_session: name.into(),
+            name: Some(name.parse().unwrap()),
+            title: None,
+            folder: "/work".into(),
+            switch: false,
+        };
+        let mut client = with(&machine, room).await;
+        client.request(&enable).await.unwrap();
+    }
     let said = run_skill("in home api", &context(&machine)).await.stdout;
     assert!(said.starts_with("Enabled."), "{said}");
     machine
@@ -97,7 +109,7 @@ async fn in_a_room_with_a_pin_it_says_what_to_do_and_moves_after_the_yes() {
     // It enters the new room before it leaves the other.
     let moved = |status: &Status| {
         let mut rooms = status.rooms.iter();
-        rooms.all(|room| room.agents.len() == usize::from(room.name.as_str() == "work"))
+        rooms.all(|room| room.agents.len() == 1 + usize::from(room.name.as_str() == "work"))
     };
     machine.until("it moved", moved).await;
     assert_eq!(place(&machine).await, at("work"));
@@ -114,11 +126,17 @@ async fn in_a_room_with_a_pin_it_says_what_to_do_and_moves_after_the_yes() {
         });
         rooms.collect::<Vec<(String, Vec<String>)>>()
     };
-    let there = vec!["api".to_owned()];
-    let expected = [("home".to_owned(), vec![]), ("work".to_owned(), there)];
+    let all = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();
+    let expected = [
+        ("home".to_owned(), vec![]),
+        ("work".to_owned(), all(&["api", "bea"])),
+    ];
     assert_eq!(who(&mut home).await, expected);
     // The shown room says it with its own machines.
-    let expected = [("home".to_owned(), vec![]), ("work".to_owned(), vec![])];
+    let expected = [
+        ("home".to_owned(), all(&["ann"])),
+        ("work".to_owned(), vec![]),
+    ];
     assert_eq!(who(&mut work).await, expected);
     // The hooks of the same Claude go on in the new room.
     let input = format!(r#"{{"session_id":"{CLAUDE}","prompt":"hello"}}"#);

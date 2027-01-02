@@ -108,7 +108,7 @@ fn of_phase(said: &mut Said, pace: &ProjectPace, tasks: &[&Task], me: &Address) 
     let may = pace.may_test(me);
     match pace.phase {
         _ if may == MayTest::Free => {}
-        WorkPhase::Test if may == MayTest::Turn => {
+        WorkPhase::Test if may == MayTest::Turn && has_work => {
             let all = [&to_review, &to_test, &to_write];
             let all: Vec<_> = all.into_iter().filter(|keys| !keys.is_empty()).collect();
             let all: Vec<_> = all.into_iter().map(String::as_str).collect();

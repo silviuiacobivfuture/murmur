@@ -208,6 +208,11 @@ fn what_can_be_added_follows_the_room() {
         step(&now, Step::Machines).state,
         "In the room: desk, laptop."
     );
+    // Nobody but the lead is there.
+    assert_eq!(step(&now, Step::Roles).action, Some(START));
+    let works =
+        serde_json::json!([{ "agent": { "agent": "web", "machine": "laptop" }, "roles": [] }]);
+    now.settings.agents = serde_json::from_value(works).unwrap();
     assert_eq!(step(&now, Step::Roles).action, Some("Choose a worker"));
     now.settings.lacks = vec![Lack::Lead];
     assert_eq!(step(&now, Step::Roles).action, None);

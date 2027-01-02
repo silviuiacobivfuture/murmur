@@ -143,6 +143,7 @@ fn tasks_that_ended_stay_for_a_while_and_not_all_of_them() {
 fn the_full_look_finds_modules_and_deleted_labels() {
     let fake = plane();
     let item = fake.world.lock().unwrap().add("Login");
+    lacks_nothing(&fake);
     let mut desk = ready(&fake);
     fake.world.lock().unwrap().in_module.push(item.to_string());
     look_again(&mut desk);

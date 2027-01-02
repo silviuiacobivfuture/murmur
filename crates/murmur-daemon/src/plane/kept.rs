@@ -46,9 +46,17 @@ impl Kept {
         self.accounts.iter().find(|one| one.id == *id)
     }
 
+    /// Whether each room that had it was disconnected until 0.8. A machine that was off
+    /// then still has the key, and must not bring that back. Another machine can know a
+    /// room that still has it, so this is asked each time, and nothing is deleted.
+    fn is_over(&self, one: &PlaneAccount) -> bool {
+        let is_off = |(room, at): (&String, &u64)| self.off.get(room).is_some_and(|off| off >= at);
+        !one.typed && !one.rooms.is_empty() && one.rooms.iter().all(is_off)
+    }
+
     /// Those that are not disconnected.
     pub(super) fn present(&self) -> impl Iterator<Item = (&PlaneAccount, &PlaneKey)> {
-        let all = self.accounts.iter();
+        let all = self.accounts.iter().filter(|one| !self.is_over(one));
         all.filter_map(|one| Some((one, one.key.as_ref()?)))
     }
 
@@ -67,7 +75,7 @@ impl Kept {
         };
         if let Some(id) = engine.plane_account() {
             return match self.find(id) {
-                Some(one) if one.key.is_none() => Link::Nothing,
+                Some(one) if one.key.is_none() || self.is_over(one) => Link::Nothing,
                 _ => {
                     let mut all = self.present();
                     let found = all.find(|(one, key)| one.id == *id && fits(key));
@@ -105,28 +113,7 @@ impl Kept {
                 None => self.accounts.push(one.clone()),
             }
         }
-        self.end_old();
         self.accounts.sort_by(|a, b| a.id.cmp(&b.id));
-    }
-
-    /// A machine that was off still had the key of a room that was disconnected until
-    /// 0.8. It must not bring that back.
-    fn end_old(&mut self) {
-        for one in &mut self.accounts {
-            let ends = one.rooms.iter().map(|(room, at)| {
-                let off = self.off.get(room).copied();
-                off.filter(|off| off >= at)
-            });
-            let ends: Option<Vec<_>> = ends.collect();
-            if let Some(last) = ends.and_then(|all| all.into_iter().max())
-                && one.key.is_some()
-                && !one.typed
-            {
-                one.changed = last.max(one.changed);
-                one.key = None;
-                one.holders.clear();
-            }
-        }
     }
 
     /// Notes that a machine has every key that is here.

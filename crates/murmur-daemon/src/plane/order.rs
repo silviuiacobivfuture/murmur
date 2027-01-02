@@ -33,6 +33,9 @@ pub(super) struct Orderly {
     asked: Instant,
     /// For the log.
     pub(super) news: Vec<OrderInPlane>,
+    /// What this machine said about a task, and then the one before it, until it knows
+    /// the order from Plane.
+    said: BTreeSet<(Id, Id)>,
 }
 
 impl Default for Orderly {
@@ -40,6 +43,7 @@ impl Default for Orderly {
         Self {
             asked: Instant::now(),
             news: Vec::new(),
+            said: BTreeSet::new(),
         }
     }
 }
@@ -61,14 +65,22 @@ impl Desk {
         let first: BTreeSet<_> = first.filter_map(|id| self.item_of(id)).collect();
         let shelf = self.shelves.get(&project);
         let known = shelf.and_then(|shelf| shelf.orders.get(&item));
-        let is_new = |id: &&Id| **id != item && known.is_none_or(|one| !one.first.contains(id));
+        let is_there = |id: &Id| match known {
+            Some(one) => one.first.contains(id),
+            None => self.orderly.said.contains(&(item, *id)),
+        };
+        let is_new = |id: &&Id| **id != item && !is_there(id);
         let new: Vec<_> = first.iter().filter(is_new).copied().collect();
         if new.is_empty() || softly(self.board.comes_after(project, item, &new))?.is_none() {
             return Ok(());
         }
         let shelf = self.shelves.get_mut(&project);
-        if let Some(known) = shelf.and_then(|shelf| shelf.orders.get_mut(&item)) {
-            known.first.extend(new);
+        match shelf.and_then(|shelf| shelf.orders.get_mut(&item)) {
+            Some(known) => known.first.extend(new),
+            None => self
+                .orderly
+                .said
+                .extend(new.into_iter().map(|id| (item, id))),
         }
         Ok(())
     }
@@ -138,6 +150,7 @@ impl Desk {
         let ids = |all: &BTreeSet<Id>| all.iter().map(|id| task_id(project, *id)).collect();
         let order = Order { at, first };
         let before = shelf.orders.insert(item, order.clone());
+        self.orderly.said.retain(|(of, _)| *of != item);
         let before = before.map(|one| one.first).unwrap_or_default();
         let gone: BTreeSet<_> = before.difference(&order.first).copied().collect();
         if !order.first.is_empty() || !gone.is_empty() {

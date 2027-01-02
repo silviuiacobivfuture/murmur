@@ -91,6 +91,7 @@ fn a_guest_says_nothing_about_places() {
     let (mut a, mut b, _) = office::office();
     let (a, b) = (&mut a.engine, &mut b.engine);
     let replaces = a.last_lead().unwrap().chosen;
+    let before = a.lead_place();
     let why = PlaceWhy::Best;
     let record = good();
     let steps = [
@@ -115,7 +116,7 @@ fn a_guest_says_nothing_about_places() {
         a.receive(vec![forge(2, sequence, 9_000, &forged)], 9_000)
             .unwrap();
     }
-    assert_eq!(a.lead_place(), None);
+    assert_eq!(a.lead_place(), before);
     assert_eq!(a.last_lead().unwrap().chosen, replaces);
     assert!(a.lead_starts().is_empty() && a.lead_start_times().is_empty());
 }

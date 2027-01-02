@@ -91,6 +91,8 @@ fn no_choice_of_the_human_counts_after_that() {
 fn a_room_of_this_version_never_had_one() {
     let (mut a, mut b) = pair();
     let (a, b) = (&mut a.engine, &mut b.engine);
+    // Whoever makes a room says so at once.
+    a.keep_lead(true, 1_000).unwrap();
     sync(a, b);
     for millis in [5, 9_000] {
         claim(a, 2, millis, &chose(id(2), "two"));

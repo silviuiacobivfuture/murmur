@@ -31,6 +31,11 @@ impl World {
             last["created_at"] = json!(time);
             return;
         }
+        // Plane writes a list as a text.
+        let value = match value {
+            Value::Array(_) => json!(value.to_string()),
+            _ => value,
+        };
         self.history.push(
             json!({"issue": item, "field": field, "new_value": value, "actor": by,
             "created_at": time, "verb": "updated"}),
