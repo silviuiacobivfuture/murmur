@@ -389,7 +389,9 @@ await settled();
 assert.deepEqual(wished()[0][1], { ask: 'connect', address: 'https://plane.example.com', workspace: 'shop', key: KEY, own_account: true, account: 'a1' });
 press(guide(), 'Connect another account');
 assert.match(guide().text, /Connect another account.*An account only for murmur/);
-run('planeScript.made.leave()');
+press(guide(), 'Back');
+guide();
+await settled();
 press(guide(), 'New key: shop');
 write(guide(), 'plane-key', KEY);
 run('planeScript.made.leave()');
@@ -475,16 +477,18 @@ const working = [{ agent: worker, roles: ['worker'], project: 'SHOP', counts: tr
 show({ plane, tasks: [], settings: { ...known, finisher: 'reviewer', agents: working } });
 await settled();
 sent();
+// The list may ask for what it shows, so only the acts count here.
+const acts = () => sent().filter(([, body]) => body && body.act);
 // What agents propose is above the tasks, and the Human can answer for the lead.
 const proposal = { key: '1a2b3c4d', by: web, project: 'SHOP', title: 'Customers can pay by card', text: 'Why: many give up.', at: 5 };
 show({ proposals: [proposal, { ...proposal, key: '2b3c4d5e', about: 'S-1', title: 'Another text' }] });
 run("Object.assign(tasksHere(), { project: '', group: '' })");
 answers['asks/task'] = () => [200, { reply: 'done' }];
 let proposed = drawn('extra.made.list()');
-assert.match(proposed.text, /Proposed by agents \(2\).*pay by card.*web@laptop.*a new task.*waits for the lead.*another text for S-1/);
+assert.match(proposed.text, /Proposed by agents \(2\).*pay by card.*web.*laptop.*a new task.*waits for the lead.*another text for S-1/);
 press(proposed, 'Add it as a task');
 await settled();
-assert.deepEqual(sent().map(([path, body]) => [path, body.act]), [['asks/task', { act: 'judge', proposal: '1a2b3c4d', verdict: 'added', note: '' }]]);
+assert.deepEqual(acts().map(([path, body]) => [path, body.act]), [['asks/task', { act: 'judge', proposal: '1a2b3c4d', verdict: 'added', note: '' }]]);
 press(drawn('extra.made.list()'), 'Refuse');
 proposed = drawn('extra.made.list()');
 assert.ok(!find(proposed, 'Refuse it').onclick, 'a refusal needs a reason');

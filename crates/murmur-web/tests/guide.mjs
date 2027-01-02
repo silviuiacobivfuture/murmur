@@ -30,9 +30,10 @@ const status = {
   settings: { purpose: null, done: null, rules: null, language: null, approval: null, tasks: false, projects: [], agents: [], lacks: ['lead', 'worker'] },
 };
 let guide = GUIDES.empty;
+let isHere = false;
 const asked = [];
 const answers = {
-  status: () => [200, { now: Date.now(), phone: 'phone', unlocked: true, here: false, problems: [], status, guide }],
+  status: () => [200, { now: Date.now(), phone: 'phone', unlocked: true, here: isHere, problems: [], status, guide }],
   history: () => [200, []], inbox: () => [200, { items: [], more: false }],
   'asks/defaults': () => [200, { reply: 'defaults', password: false, pin: false }], 'asks/route': () => [200, { reply: 'router', always_ask: false }],
   'asks/change': () => [200, { flows: [], members: [], loosens: false, notes: [], guarded: false, seen: 's' }],
@@ -91,13 +92,17 @@ const guided = () => asked.filter(([name]) => name === 'asks/arrange').map(([, s
 
 // In no room, there are the same three steps as in the terminal and the window.
 const inRoom = { room: status.room, rooms: status.rooms, machines: status.machines };
+// Such a machine has its page only on itself.
+isHere = true;
 Object.assign(status, { room: null, rooms: [], machines: [] });
+// Code in a text is a part of its own on the page.
+const flat = (one) => one.replaceAll('`', '').replace(/\s+/g, ' ');
 for (const name of ['first', 'another', 'no net']) {
   const shown = (await at(name)).text;
   assert.equal(GUIDES[name].steps.length, 3);
   for (const { title, mark, why, state, lines, action, other } of GUIDES[name].steps) {
     const now = mark === 'now' ? [why, state, action, other, ...lines.flatMap((line) => [line.text, line.copy])] : [];
-    for (const text of [title, ...now]) if (text) assert.ok(shown.includes(text), `${name}: ${text} in ${shown}`);
+    for (const text of [title, ...now]) if (text) assert.ok(flat(shown).includes(flat(text)), `${name}: ${text} in ${shown}`);
   }
   assert.ok(shown.includes('Accept an invitation'));
 }
@@ -108,6 +113,7 @@ assert.equal(run('state.overlay && state.overlay.kind'), 'room');
 // One that does not know the steps still offers a room.
 assert.ok((await at(null)).text.includes('Create a room'));
 Object.assign(status, inRoom);
+isHere = false;
 
 // The Inbox has the list, and only what is next has its controls.
 let node = await at('empty');
@@ -130,7 +136,7 @@ for (const [name, { steps }] of Object.entries(GUIDES)) {
   if (steps.length === 3) continue;
   node = await at(name, 'Guide');
   for (const { title, why, state, lines, mark, action } of steps) {
-    for (const text of [title, state, mark !== 'done' && why, action, ...lines.flatMap((line) => [line.text, line.copy])]) if (text) assert.ok(node.text.includes(text), `${name}: ${text}`);
+    for (const text of [title, state, mark !== 'done' && why, action, ...lines.flatMap((line) => [line.text, line.copy])]) if (text) assert.ok(flat(node.text).includes(flat(text)), `${name}: ${text}`);
   }
 }
 

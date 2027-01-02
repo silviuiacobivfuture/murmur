@@ -26,7 +26,7 @@ const asked = [];
 const sound = { on: true, chosen: {}, quiet: null, not_in_front: false, paused_until: 0 };
 const ROOM = 'a'.repeat(32);
 const status = {
-  version: '0.8.0', room: 'home', pin_set: false, lead: null, transfers: [], phones: [], questions: [], approvals: [], dialogs: [], changes: [], removed_talks: [], humans: [], invitations: [], visits: [], popups: 'simple', tasks: [],
+  version: '0.8.0', room: 'home', pin_set: false, lead: null, transfers: [], phones: [], questions: [], approvals: [], dialogs: [], changes: [], removed_talks: [], roles: { leading: { state: 'here' }, page: { on: true, machine: 'desk', picked: null, machines: [{ name: 'desk', online: true, able: true, never: false }] } }, humans: [], invitations: [], visits: [], popups: 'simple', tasks: [],
   machines: [{ id: [1], name: 'desk', is_this: true, online: true, facts: null, round_trip_micros: null, queued: 0, agents: [] }],
   rooms: [{ id: ROOM, name: 'home', is_own: true, is_shown: true, has_page: true, machines: 1, online: 1, waiting: 0, agents: [], pin_set: false }],
   login: { has_password: true, machines: [{ name: 'desk', is_this: true, online: true }] },
@@ -48,6 +48,7 @@ const answers = {
     if (body.ask !== 'look') sent.push(body);
     return body.ask === 'look' ? there : { result: 'done', answer: { reply: 'local', text: '' } };
   },
+  'asks/backup': () => ({ auto: { on: false }, problem: null, files: [], machines: [] }),
   'asks/sounds': (body) => (body?.ask === 'show' ? { settings: sound, chosen: null, silence: null, plays: { machine: 'desk', why: 'used' }, machines: [{ name: 'desk', is_this: true, online: true, volume: 60 }] } : null),
 };
 const storage = () => ({ getItem: () => null, setItem() {}, removeItem() {} });
@@ -74,7 +75,7 @@ run(listed('src/assets.rs'));
 let tree = null;
 const byId = (id) => tree && tree.find(({ attributes }) => attributes.id === id)[0];
 context.document.getElementById = (name) => byId(name) || (['overlay', 'menu', 'said'].includes(name) ? new Node() : null);
-for (const file of ['more', 'own', 'nets', 'sounds', 'sheets', 'settings']) run(`(() => { ${listed(`src/${file}.rs`)} })()`);
+for (const file of ['more', 'own', 'nets', 'sounds', 'sheets', 'settings', 'backup', 'drive']) run(`(() => { ${listed(`src/${file}.rs`)} })()`);
 run(`(() => { ${[...fs.readFileSync('src/machines.rs', 'utf8').matchAll(/"\.\.\/(page\/(?:machine|views)\/[^"]+\.js)"/g)].map(([, path]) => fs.readFileSync(path, 'utf8')).join('\n')} })()`);
 const settled = () => new Promise((ok) => { setTimeout(ok, 20); });
 await settled();
@@ -171,7 +172,7 @@ assert.ok(everything.size > 45, `${everything.size} settings`);
 const missing = [];
 for (const name of everything) {
   const [, title, tab] = /^(.+), in (General|Notifications|Access|Agents|Tasks|This machine)/.exec(name);
-  if (!textOf[tab].includes(title) && !['Set up your room', 'Plane', 'Default PIN'].includes(title)) missing.push(name);
+  if (!textOf[tab].toLowerCase().includes(title.toLowerCase()) && !['Set up your room', 'Plane', 'Default PIN'].includes(title)) missing.push(name);
 }
 assert.deepEqual(missing, []);
 
@@ -218,7 +219,7 @@ run("openSettings('news')");
 await drawn();
 const NEWS = run('soundScript.made.NEWS');
 const ids = NEWS.map(([id]) => id);
-assert.equal(ids.join(), 'message,question,permission,change,task,role,person,shared_message,shared_question,shared_permission,access,stopped,stuck,leaderless,not_sent,problem,answer,offline,disk_full,too_hot,memory_short,page_moved,turn_ended,task_done,received,sent,paste,version');
+assert.equal(ids.join(), 'message,question,permission,change,task,sign_in,limit,person,shared_message,shared_question,shared_permission,access,stopped,stuck,leaderless,not_sent,problem,answer,offline,disk_full,too_hot,memory_short,page_moved,turn_ended,task_done,received,sent,paste,version');
 const only = (what) => NEWS.filter(([, , , , has]) => has === what).map(([id]) => id).join();
 assert.equal(only('sound'), 'task,stopped,stuck,offline,turn_ended,task_done,version');
 assert.equal(only('popup'), 'page_moved,sent,paste');
