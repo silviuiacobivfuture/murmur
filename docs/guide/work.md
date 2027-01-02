@@ -141,15 +141,16 @@ murmur room template delete books
 
 ## The lead
 
-Each room has exactly one lead. If murmur may start agents on the machine where you create the
-room, it starts a lead there at once. Otherwise the first agent of the room leads. You can choose
-another one:
+Each room always has exactly one lead. murmur chooses it and its machine, and replaces it if it is
+gone. You do not manage it, and no agent does. If murmur may start agents on a machine of yours, it
+starts a lead there. Otherwise the first agent of the room leads.
 
 ```
-murmur lead api@desk
+murmur lead
 ```
 
-`murmur lead` alone shows which one it is.
+This shows who leads, on which machine, and why murmur chose it. On the screens, open the room, then
+"The lead".
 
 The lead splits a task, gives each part to one agent and checks the results. Then it reports
 to you. It has no extra rights: it cannot approve anything for you.
@@ -325,38 +326,41 @@ on another machine. The lead is gone when one of these is true:
 murmur tries these in order:
 
 1. An agent leads that murmur started as a lead before.
-2. murmur starts a new lead. The room needs a PIN, and a machine must allow it.
-3. A free agent that runs leads from now on. Its tasks go back to "To do".
-4. If none of this is possible, murmur says what is missing.
+2. A free agent that runs leads from now on. It has no work of its own and can get messages.
+3. murmur starts a new lead. The room needs a PIN, and a machine must allow it.
+4. Any other agent that is free now leads. Its tasks go back to "To do".
+5. If none of this is possible, the Inbox says once what is missing, with one button for it.
 
 More about this:
 
-- murmur starts one Claude for each absence, and at most 3 in one hour. A short sleep starts nothing.
+- murmur waits longer after each start, and starts at most 6 in one day. A short sleep starts nothing.
 - All of your machines that are on must agree that the lead is gone.
 - If the old lead comes back, it does not lead any more. It writes down what the new one must know.
 - If the network between your machines is broken, each side can have a lead for that time.
   Afterwards they agree on the same one.
 - A machine of another person never gives a lead to your room.
-- What you choose always counts more than what murmur chose.
 
-### If you remove the lead
+### How murmur chooses the machine
 
-If you remove the lead from the room, murmur asks who leads next:
+Each of your machines counts how reliable it is, in the last 7 and 30 days:
 
-- **Another agent:** it leads from now on.
-- **Start a new lead:** you choose where it starts. The old one leaves when that start begins. In a
-  terminal it leaves when the new one leads.
-- **Nobody for now:** nobody gives out work, and murmur asks no more.
+- how long it was on and on the network
+- how often its connection was lost, and how often murmur started again there
+- its longest time without a break, and the present one
+- how much of its memory and processor is in use
+- if it runs on its battery, loses packets, or has agents of this room
 
-If nobody was chosen, the Inbox says "This room has no lead". "Start a new lead" is there too. A lead
-that you removed never leads again by itself, also if its Claude joins again. After 3 minutes murmur
-gives the lead to another agent, as above, unless you chose "Nobody for now".
+The best machine gets the lead. Claude Code must work there, and you must allow starts there. All
+your machines come to the same answer. A new machine has no record yet, so it counts as average. Only
+your own machines see these numbers.
 
-```
-murmur agents remove api@desk --next web@laptop
-murmur agents remove api@desk --next new
-murmur agents remove api@desk --next nobody
-```
+### What you can do
+
+Nobody chooses, moves or removes the lead. These two things are for you:
+
+- **Close its Claude.** Close any Claude on your machine when you want. murmur then chooses another lead.
+- **Allow no starts on a machine.** Run `murmur agents allow-start off` there. murmur then starts no
+  lead on that machine.
 
 `murmur lead` shows who leads, why that changed, and what is missing. The notes of the leads stay
 in the room, so the next lead continues from them:
@@ -366,22 +370,10 @@ murmur lead
 murmur lead --notes
 ```
 
-You can also decide yourself:
+A new lead gets a summary of the open work, and leads when it is ready. It does not know the old
+conversation. It works in murmur's own folder.
 
-```
-murmur lead review@desk
-murmur lead --wait
-murmur lead --start laptop
-```
-
-`--start` opens a new Claude in a window on that machine. `--no-window` runs it in the
-background. It gets a summary of the
-open work, and leads when it is ready. It does not know the old conversation.
-
-- To choose where it works, add `--folder` with the full path of a folder. Without it, the
-  new Claude works in murmur's own folder.
-
-You need these first:
+murmur needs these for a start:
 
 - Claude Code on the machine where it starts, logged in. Without a window, also Linux with
   systemd.

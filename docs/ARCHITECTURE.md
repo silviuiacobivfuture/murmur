@@ -73,7 +73,7 @@ No client reads the store or opens a peer connection itself.
 - An optional PIN protects actions only the Human may take: approving, allowing a
   tool, changing policies, writing as the Human, removing machines, changing the
   password, signing out devices, and looking at the work of an agent. It also stands
-  before moving the page, and starting a lead, waiting for one or allowing the start.
+  before moving the page, and before allowing that Claudes start.
   Denying and refusing need none. It applies on every machine and unlocks one connection at a
   time; a new PIN locks them all again. `murmur pin reset` replaces a forgotten
   one, with the murmur password. It stops agents that use murmur's commands from
@@ -396,7 +396,7 @@ ID could mean something else on another machine. For this reason, each answer na
 | Decision | How it names the request |
 |---|---|
 | A command (`PeerSsh::Run`) | With the ID and the full command. The target compares it with its own entry |
-| Start, stop, wake, a new lead, help with a text | All of it is in the request itself |
+| Start, stop, wake, help with a text | All of it is in the request itself |
 | The answer to a wish for an agent | The target made the ID and keeps the wish itself |
 | A message that waits, a change, a role, a question of Claude Code, a proposal for a text | With a mark of the entry (`Event::Settled`) |
 | A yes for the text of a task | With a mark of the title and the text (`TaskInfo::seen`) |
@@ -517,8 +517,8 @@ The Human decides with the reason in view, from any machine and interface.
   of the Human that allows it and that the sending machine was given it. Block and
   Inbox still apply, and so does the limit on long exchanges. The Human's next
   message begins a new task.
-- **Lead.** One agent leads the work: the first that joins, until the Human
-  chooses another. The latest choice wins everywhere. It gives no extra rights.
+- **Lead.** One agent leads the work. murmur alone chooses it, see "Roles". It gives no extra
+  rights.
 
 ## Roles
 
@@ -531,7 +531,7 @@ Some things can be done by only one machine or agent at a time.
 | The page | which machine serves it now. Every other one leads there | nobody has to; its Human can pick one | `shared` in the group of the Human's machines |
 | Room | ID, name, owner, net, password | owner | log, `session.json` |
 | Agent | name, folder, policy, state | its Human | its machine; live list to the others |
-| Lead | the one agent that leads a room | owner; their machines if it is gone | `Event::Lead`, `Event::LeadStep` |
+| Lead | the one agent that leads a room | nobody; the machines of the owner give it on if it is gone | `Event::LeadStep`; until 0.8 `Event::Lead` |
 | Notes of the lead | what the next lead needs | each lead its own | `Event::LeadNotes` |
 | Room settings | texts, language, approval, tasks | owner | log |
 | Role | worker, reviewer, both or none | owner | log |
@@ -561,58 +561,72 @@ seconds. The sentences are in
 `page/sheets/reach.js`; `tests/reach.mjs` compares them. `page/first.js` runs
 before the page's own script and says why that one did not start.
 
-**Lead.** A room always has one (0.9). A room that is created on a machine that may start agents
-starts its first lead at once (`start/follow.rs`, `first`), one time. Else the first agent becomes
-it. After that the Human chooses, or a machine of the owner puts another one in its place:
+**Lead.** A room always has one (0.9), and murmur alone chooses it. No request, command or menu
+chooses, prefers, moves, starts or removes one. `murmur-cli/tests/lead_words.rs` fails if one comes
+back. `start/follow.rs` acts, and every machine of the owner decides alone and only for itself:
 
 - `start/gone.rs` says since when the lead is gone and why (`LeadGone`): its machine is away, its
   Claude is closed or stuck, its account is at its limit, or it stopped with an error. The
   machine that looks must have been awake and on the net for all of `lead_takes` (3 minutes), so
-  a laptop that wakes up takes nothing. All times are measured on the own clock.
+  a laptop that wakes up takes nothing. All times are measured on the own clock. If the agent or its
+  machine left the room, only `lead_settles` has to pass.
 - All machines of the owner that can be reached must see the same (`RoleFacts::lead_gone`, for
-  the same choice). If one of them reaches the lead, nothing happens.
-- `start/rule.rs` is the whole decision, without any input or output. Each machine works it out
-  alone and acts only for itself. The order: an agent that murmur started to lead before, a new
-  Claude, a free agent, and else the words about what is missing (`LeadLack`).
+  the same lead). If one of them reaches the lead, nothing happens.
+- `start/rule.rs` is the whole decision, without any input or output. The order: an agent that murmur
+  started to lead before, a free agent that fits, a new Claude, any other free agent, and else the words
+  about what is missing (`LeadLack`).
+- **Where a new one starts.** Each machine counts about itself (`start/record.rs`): time online, lost
+  connections, restarts and runs, in 7 and 30 days, and its load. `Record::points` makes one whole
+  number of it, so all machines find the same order. The key of the machine decides between equal ones.
+  Numbers that cannot be true count as no record, and no record counts as average. They go only
+  to machines of the same Human (`RoleFacts::record`). They sort machines and allow nothing:
+  `AllowStart` of the machine itself does, and it starts only its own Claude.
 - **Never two starts for one absence.** The machine writes `LeadStep::Starts` into the log
   first, waits `lead_settles`, and starts only if its entry is the first one. What it began is in
-  memory only, so after a restart it starts nobody a second time. At most 3 in one hour.
-- `LeadStep::Takes` names the choice of the Human that it follows (`after`) and the lead that it
-  replaces. The latest one after the latest choice counts on every machine, in whatever order
-  the entries come. So a split net ends with the same lead for all, and the Human always wins.
-  Only the machine of an agent can write it, and only a machine of the owner.
+  memory only, so after a restart it starts nobody a second time.
+- **No endless starts.** After a start, the next one waits 2, 10, 30, 60 and 120 minutes, and at most
+  6 happen in one day, by the log and by a list in memory. So a wrong clock does not help.
+- `LeadStep::Placed` says why murmur took this machine, for the screens.
+- `Status::lead_asks` is there only if murmur needs the Human: to allow starts, or to repair something.
+  The card in the Inbox and the notice follow it. Each has one button.
 - The one that leads no more hears it as news from murmur, and writes `lead_notes`. The notes of
   the last leads are entries of their own (`Event::LeadNotes`), not part of a conversation.
+
+**Who leads, from the log.** All machines must read the same from the same entries, in any order:
+
+- Until 0.8 the Human chose a lead with `Event::Lead`, and the latest one won. That ends with the first
+  `LeadStep::Kept`. It names the lead that the room had then, and only a machine of the owner can write
+  it. The earliest valid one counts.
+- A `Kept` is valid if the `Event::Lead` that it names is known and older, or if it names none.
+- After it, no `Event::Lead` has an effect, whoever signed it, whatever its time, and whenever it comes.
+  So neither an old machine nor a forger chooses a lead. `murmur history` still shows the entry.
+- A daemon writes `Kept` into a new room at once. After an update it does so when the room was quiet
+  for `lead_settles`. So the lead of that day stays.
+- From there on, `LeadStep::Takes` with that root (`after`) counts. Only the machine of an agent can
+  write it, and only a machine of the owner. The latest one wins, so a split net ends with one lead.
+- Among entries that replace nobody, the earliest wins. So a machine that joins late replaces nobody.
+- A wrong clock on a machine of the owner can make its `Kept` the earliest. Then the lead can change
+  once. It gives nobody a new right.
+- The router's log is the exception. Its `Event::Lead` still names the router, and only murmur writes it.
+
+**What is refused.** `SetLead`, `StartLead`, `WaitForLead`, `DismissAgent` with `next`, `NewAgent::lead` and
+the order of another machine come only from older programs. The answer is always `lead.always`, and no
+machine passes them on. Removing, moving or turning off the agent that leads is `lead.stays`, in the
+engine and in the daemon. A lead whose machine was removed from the room is gone at once.
 
 | Lead | Becomes | When |
 |---|---|---|
 | Here | Away | it ended or left, or its machine is away for 2 minutes |
-| Here | Away, `removed` | the Human removed it. At once, since nobody waits for it |
-| Away, `removed` | Waiting, `removed` | the Human wants nobody to lead for now |
 | Away | Here | it is back. The question disappears |
-| Away | Waiting | the Human waits |
-| Away, Waiting | Starting | the Human starts it again, or a new one on any machine that allows that |
-| Away, Waiting | Here | the Human chooses another agent |
 | Away | Starting, Here | after 3 minutes murmur starts one, or gives the lead to a free agent |
 | Starting | Here | the new one reports in, and gets a handover |
 | Starting | Away | 90 seconds of silence. The reason is shown |
 
-**A lead that the Human removed** is not away. `DismissAgent` writes `LeadStep::Removed` with the
-choice that it ends, next to the removal itself (`engine/leads/removed.rs`). Only a machine of the
-owner can. From then on that choice gives nobody the lead, also not an agent of the same name that
-joins later. The next choice ends it. `/murmur off` and a move to another room write no such step.
-In the log and between machines the cause stays `LeadGone::Left`, since older versions cannot read
-`Removed`. `DismissAgent` can name who leads next (`NextLead`). That needs the same yes as `SetLead`,
-and both happen or none of it. For a new lead, the window and the page send the removal once the
-start began, and the terminal once the new one leads.
+`Leading::Waiting` and `LeadStep::Removed` are of older versions, and can still be read. That a lead is
+away is not an event. Every screen works it out, so an answer removes the question everywhere.
 
-That a lead is away is not an event. Every screen works it out, so an answer removes
-the question everywhere.
-
-**Starting one.** A new lead is one kind of start, see "Starting agents". The machine also
-checks that nobody else was chosen meanwhile. An older request, `Order::Start` in the log,
-does the same in the background: it names a folder and the choice it replaces, never a command
-or text, and counts for 10 minutes. With its key, the new one fetches the handover, and
+**Starting one.** The start of a lead is one kind of start, see "Starting agents". The machine also
+checks that nobody else took over meanwhile. With its key, the new one fetches the handover, and
 only then does it lead. If that fails, nobody new leads.
 
 The handover counts as given only once the hook says that it showed it. Until then the
@@ -669,8 +683,9 @@ This is the quick way. It is the fallback while no router agent runs.
 group of their machines, see `own`. That group is a hidden room with its own encrypted log.
 
 - `RouterSet` in the log of the group says that it is on, and the entry `Lead` names it. So
-  `start/rule.rs`, `gone.rs` and `watch.rs` choose it, start it, replace it and limit the starts
-  as for each lead. Only the waiting time for an empty place is shorter. The router that was
+  `start/rule.rs`, `gone.rs` and `watch.rs` start it, replace it and limit the starts as for each
+  lead. It keeps three rules of its own: no record counts, no free agent takes it, and at most 3
+  start in one hour, one for each absence. The waiting time for an empty place is shorter. The router that was
   replaced stays as a spare one.
 - It is off until the Human turns it on, and it starts when it is needed first.
 - Its Claude has no built-in tools. `murmur mcp --router` gives it two: `places` and `hand_on`.
@@ -698,8 +713,7 @@ group of their machines, see `own`. That group is a hidden room with its own enc
 **Ready.** A room needs a lead and at least one worker, which is any other agent of it,
 also while it is offline. Nothing is refused without them, since every room begins empty.
 The screens say what is missing. Whoever creates a room is asked at once which Claudes of
-that machine take part, and which one leads: it is enabled first, as the first agent of
-a room leads it. `ArrangeAsk::FindClaudes` lists those that Claude Code has open, and the
+that machine take part. Nobody is asked who leads. `ArrangeAsk::FindClaudes` lists those that Claude Code has open, and the
 agents of other rooms of the machine. It needs the PIN, since it also names Claudes that
 never had to do with murmur. One that comes from another room follows the rules of
 `/murmur move`.
@@ -716,7 +730,7 @@ same rules.
 ## Starting agents
 
 The Human starts an agent on any own machine from any other one, in a terminal window there. A
-new lead, an agent that comes back, and a window for one in the background go the same way
+lead that murmur starts, an agent that comes back, and a window for one in the background go the same way
 (`start/`, `StartAsk`).
 
     client -- StartAsk::New --> daemon -- PeerAsk::Proven -> daemon of the machine
@@ -1862,8 +1876,8 @@ in the browser.
 - If a PIN is set, the page asks for it before it loosens an approval setting, removes
   machines or people, invites somebody, changes a name of the Human or the nets, signs out
   devices, turns itself off or changes storage limits. The same goes for allowing a tool
-  (`/api/dialog`), the work of an agent (`/api/work`, `/api/block`), machines (`/api/about`), starting a
-  lead or allowing that, and moving the page. Denying a tool needs none.
+  (`/api/dialog`), the work of an agent (`/api/work`, `/api/block`), machines (`/api/about`), allowing
+  starts, and moving the page. Denying a tool needs none.
   Everything else is what a device that is signed in is for.
 
 ## Formats of a message
@@ -2107,7 +2121,7 @@ What a setting is about, and for whom it counts, is worked out from the log alon
   the start is not known. Such a change counts as one that loosens.
 - An answer that is older than its request does not count, or a machine could say yes in
   advance before it is removed.
-- The entries `PolicySet` and `Lead` of 0.3 count as before.
+- The entry `PolicySet` of 0.3 counts as before. `Lead` counts only until the first `LeadStep::Kept`.
 - **A rule with an end** is `Change::Timed`. It needs the same yes as one without an end. It ends after
   a time, at a moment, or when a task is done or cancelled. Each machine ends it by itself
   (`Change::TimedOver`), before it decides about the next message. So nothing passes because
@@ -2539,7 +2553,7 @@ Claude and those of others go into the editor or count only after the Human pres
 - **Each Human decides about their own.** Approvals, policies, restarts, updates, renaming
   and removal count only if a machine of the same Human signed them. The receiving
   machine checks this; the screens only follow. The owner can also remove any machine from
-  the room, and alone changes its nets and its lead. A message
+  the room, and alone changes its nets. Only its machines give the lead on. A message
   from a Human skips approval only for their own agents. For all others it is a message
   like any other, and so is a task that lets agents work together. A task reaches the
   agents of another Human only if one of its own Human's hands it to them.
