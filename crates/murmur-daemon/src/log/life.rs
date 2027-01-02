@@ -89,6 +89,7 @@ impl Journal {
                 since: left.saturating_sub(HOUR),
                 text: RUN.into(),
                 limit: MAX_LOG,
+                ..LogWanted::default()
             },
         );
         count_crashes(&found.unwrap_or_default())

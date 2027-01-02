@@ -8,8 +8,8 @@ use serde::{Deserialize, Deserializer, Serialize, de::IgnoredAny};
 use crate::{
     AccountInfo, BlockText, ChangeInfo, ContextReply, ControlReply, Delivery, Device, DialogReply,
     EntryId, Facts, Failure, Findings, FoundClaude, GuideFacts, HumanInfo, InboxItem,
-    InvitationInfo, Item, LocalReply, LoginInfo, LoginReply, MachineLog, MachineReply, Nets,
-    NewsKind, NoAnswer, Outcome, Paces, Pass, Past, PasteInfo, Pasted, Picture, PlaneCheck,
+    InvitationInfo, Item, LocalReply, LogLook, LoginInfo, LoginReply, MachineLog, MachineReply,
+    Nets, NewsKind, NoAnswer, Outcome, Paces, Pass, Past, PasteInfo, Pasted, Picture, PlaneCheck,
     PlaneInfo, PlaneProject, ProjectLevels, Ran, Reach, ReachRow, Release, RemovedTalk,
     RoleRequest, Roles, RoomInfo, RoomSettings, Routed, Secret, ShareReply, SoundReply, SshAccess,
     SshInfo, StartReply, Storage, Task, TaskFlows, TaskInfo, TaskList, TemplateInfo, TerminalReply,
@@ -193,6 +193,7 @@ pub enum Reply {
         machines: Vec<ReachRow>,
     },
     WhyGone(WhyGone),
+    LogLook(LogLook),
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

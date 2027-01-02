@@ -323,3 +323,7 @@
 {"request":"task","ask":"act","from":"user","act":{"act":"time","task":"SHOP-12","due":5},"sure":false}
 {"request":"task","ask":"gate","task":"SHOP-12","check":"review","set":"once"}
 {"request":"task","ask":"gate","project":"SHOP","check":"program"}
+{"request":"log","ask":"open","password":"p"}
+{"request":"log","ask":"close"}
+{"request":"log","ask":"read","wanted":{"since":5,"until":9,"limit":100},"follow":true}
+{"request":"log","ask":"look","day":true}

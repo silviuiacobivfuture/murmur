@@ -95,7 +95,10 @@ local terminal: login passes manages
 local test_keys: login passes manages
 local try_screen: login passes manages
 log by_agent: nothing passes
+log close: nothing passes
+log look: login passes
 log not_shown: nothing passes
+log open: proof passes
 log reaches: nothing passes
 log read: password passes
 log set_agents: login passes

@@ -105,7 +105,10 @@ pub(crate) async fn run_shown(
         let socket_failed = tokio::select! {
             () = &mut shutdown => {
                 let is_shutdown = vitals::is_shutdown().await;
-                block_in_place(|| journal.stopped(is_shutdown));
+                block_in_place(|| {
+                    journal.stopped(is_shutdown);
+                    vitals::keep(&house);
+                });
                 log::send_last(&house).await;
                 house.close().await;
                 return Ok(());

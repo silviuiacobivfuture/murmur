@@ -240,9 +240,12 @@ fn about(agent: &Address) -> String {
 
 fn told(one: &NoAnswer, news: &News) -> Option<LogRecord> {
     let agent = &one.agent;
-    let (level, text) = match news {
+    let (level, text, why, fix) = match news {
         News::None => return None,
-        News::Over => (LogLevel::Info, format!("{agent} answers again")),
+        News::Over => {
+            let text = format!("{agent} answers again");
+            (LogLevel::Info, text, String::new(), String::new())
+        }
         News::Began => {
             let level = match one.cause.is_fault() {
                 true => LogLevel::Warning,
@@ -252,14 +255,14 @@ fn told(one: &NoAnswer, news: &News) -> Option<LogRecord> {
                 1 => String::new(),
                 times => format!(" ({times} times)"),
             };
-            let text = format!(
-                "{agent}: {}{again}. {} {}",
-                one.what,
-                one.means,
-                one.waiting()
-            );
-            (level, text.trim_end().to_owned())
+            let text = format!("{agent}: {}{again}", one.what);
+            let why = format!("{} {}", one.means, one.waiting());
+            (level, text, why.trim_end().to_owned(), one.next.clone())
         }
     };
-    Some(record(level, LogPart::Agents, text).about(&about(agent)))
+    Some(LogRecord {
+        why,
+        fix,
+        ..record(level, LogPart::Agents, text).about(&about(agent))
+    })
 }

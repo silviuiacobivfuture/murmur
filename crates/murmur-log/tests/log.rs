@@ -15,6 +15,8 @@ fn record(at: u64, text: &str) -> LogRecord {
         part: LogPart::Files,
         code: String::new(),
         text: text.into(),
+        why: String::new(),
+        fix: String::new(),
         about: String::new(),
         room: None,
         peer: None,

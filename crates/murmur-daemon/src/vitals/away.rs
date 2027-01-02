@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use murmur_core::{Label, MachineId};
 use murmur_engine::EngineError;
-use murmur_proto::{Gone, LogLevel, LogPart, LogRecord, WhyGone};
+use murmur_proto::{Gone, LogLevel, LogPart, LogRecord, WhyGone, Words};
 
 use super::{Away, EVERY, FRESH, is_there, judge, machines, reach};
 use crate::{
@@ -47,7 +47,7 @@ pub(super) fn look(house: &House, group: &Hub) -> Duration {
             if let Some(before) = before.filter(|before| before.is_recorded) {
                 let time = Duration::from_millis(now().saturating_sub(before.since));
                 let text = format!("{name} is here again after {}", span(time));
-                write(group, name, LogLevel::Info, text);
+                write(group, name, LogLevel::Info, said(text));
             }
             continue;
         }
@@ -98,12 +98,7 @@ pub(super) fn look(house: &House, group: &Hub) -> Duration {
                 true => LogLevel::Warning,
                 false => LogLevel::Info,
             };
-            write(
-                group,
-                name,
-                level,
-                format!("{}. {}", words.what, words.means),
-            );
+            write(group, name, level, words);
         }
     }
     if is_changed {
@@ -113,11 +108,22 @@ pub(super) fn look(house: &House, group: &Hub) -> Duration {
     next
 }
 
-fn write(group: &Hub, name: &Label, level: LogLevel, text: String) {
+fn write(group: &Hub, name: &Label, level: LogLevel, words: Words) {
     group.log(LogRecord {
         peer: Some(name.clone()),
-        ..record(level, LogPart::Machine, text)
+        why: words.means,
+        fix: words.next,
+        ..record(level, LogPart::Machine, words.what)
     });
+}
+
+/// What needs no reason.
+fn said(what: String) -> Words {
+    Words {
+        what,
+        means: String::new(),
+        next: String::new(),
+    }
 }
 
 /// How long a machine is away before it is worth a word.
