@@ -246,7 +246,10 @@ pub async fn household(count: usize) -> Vec<Machine> {
             let own = status.login.as_ref().map(|login| &login.machines);
             super::all_online(count)(status) && own.is_some_and(|own| own.len() == count)
         };
-        machine.until("all of them together", is_whole).await;
+        // A machine that could not come into the group of another tries again in a minute.
+        let limit = super::PATIENCE * 3;
+        let together = machine.until_within(limit, "all of them together", is_whole);
+        together.await;
     }
     let here = all[0].folder.path().to_owned();
     agent(&all[0], "api", &here).await;

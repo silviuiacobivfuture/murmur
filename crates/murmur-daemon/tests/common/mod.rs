@@ -228,6 +228,15 @@ impl Machine {
     }
 
     pub async fn until(&self, what: &str, done: impl Fn(&Status) -> bool) -> Status {
+        self.until_within(PATIENCE, what, done).await
+    }
+
+    pub async fn until_within(
+        &self,
+        limit: Duration,
+        what: &str,
+        done: impl Fn(&Status) -> bool,
+    ) -> Status {
         let search = async {
             loop {
                 let status = self.status().await;
@@ -237,7 +246,7 @@ impl Machine {
                 tokio::time::sleep(Duration::from_millis(10)).await;
             }
         };
-        match timeout(PATIENCE, search).await {
+        match timeout(limit, search).await {
             Ok(status) => status,
             Err(_) => {
                 let log = self.folder.path().join("data/log/log.jsonl");
