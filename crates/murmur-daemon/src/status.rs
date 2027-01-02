@@ -57,6 +57,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         ..Status::default()
     };
     if !hub.is_in_room() {
+        status.guide = Some(guide::alone(house));
         return Ok(status);
     }
     // Before this room is locked, so that two never wait for each other.
@@ -145,7 +146,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         status.removed_talks = engine.removed_conversations();
         status.tasks = tasks::open(hub, active);
         status.proposals = tasks::proposals(active, false);
-        status.guide = Some(guide::facts(engine));
+        status.guide = Some(guide::facts(house, engine));
         status.problems = problems(hub, active).iter().map(Failure::from).collect();
         let altered = engine.altered_requests(now());
         status.problems.extend(altered.iter().map(Failure::from));

@@ -23,7 +23,15 @@ fn every_state_says_what_why_and_what_to_do() {
         }
         let name = serde_json::to_string(&state).unwrap();
         assert_eq!(serde_json::from_str::<SetupState>(&name).unwrap(), state);
+        assert_eq!(SetupState::named(&state.name()), Some(state));
         assert!(names.insert(name));
+    }
+}
+
+#[test]
+fn a_name_that_nobody_gave_is_no_state() {
+    for name in ["", "on_net ", "OnNet", "password: hunter2"] {
+        assert_eq!(SetupState::named(name), None, "{name}");
     }
 }
 

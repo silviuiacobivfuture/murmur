@@ -39,7 +39,7 @@ use tokio::{sync::Mutex as AsyncMutex, task::block_in_place, time::sleep};
 pub(crate) use self::adopt::move_during;
 pub(crate) use self::{
     adopt::carry_over,
-    enter::found_here,
+    enter::{find, found_here},
     rooms::{by_room_key, machines_in},
     told::{State, facts, info},
 };
@@ -265,7 +265,7 @@ pub(crate) async fn handle(
     compared: &Compared,
 ) -> Result<Reply, DaemonError> {
     let reply = match ask {
-        LoginAsk::Find => enter::find(house).await?,
+        LoginAsk::Find => find(house).await?,
         LoginAsk::Join {
             through,
             machine,

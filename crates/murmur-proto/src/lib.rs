@@ -141,7 +141,8 @@ pub use flow::{
 pub use gate::{Gate, GateSet};
 pub use guide::{
     ADD_OPEN, ASK, AUTO, CREATE, ClaudeThere, GUIDE, Guide, GuideFacts, GuideLine, GuideMark,
-    GuideStep, INSTALL, INSTALL_WINDOWS, JOIN, LOG_IN, START, SetupState, SetupWords, Step, Tools,
+    GuideStep, INSTALL, INSTALL_WINDOWS, JOIN, LOG_IN, SETUP_LOG, START, SetupState, SetupWords,
+    Step, Tools,
 };
 pub use held::Held;
 pub use help::{

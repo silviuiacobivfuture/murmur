@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Lack, MachineInfo, Status, room::is_false};
 
-pub use states::{SetupState, SetupWords};
+pub use states::{SETUP_LOG, SetupState, SetupWords};
 pub use words::{ADD_OPEN, ASK, AUTO, CREATE, INSTALL, INSTALL_WINDOWS, JOIN, LOG_IN, START};
 
 /// How the title reads everywhere.

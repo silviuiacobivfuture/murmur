@@ -35,15 +35,21 @@ async fn a_machine_tells_the_others_what_its_claude_needs() {
     .await;
     let status = a.status().await;
     assert_eq!(mark(&status, Step::Machines), GuideMark::Done);
-    assert_eq!(mark(&status, Step::Agents), GuideMark::Now);
+    assert_eq!(mark(&status, Step::Talk), GuideMark::Now);
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_guide_follows_the_room_and_keeps_what_is_left_out() {
     let mut a = Machine::start(&Addresses::default()).await;
+    // Without a room there are the three steps, and the room is next.
+    let status = a.status().await;
+    assert_eq!(Guide::of(&status).unwrap().steps.len(), 3);
+    assert_eq!(mark(&status, Step::Room), GuideMark::Now);
     a.create("alpha").await;
     let status = a.status().await;
-    assert_eq!(mark(&status, Step::Machines), GuideMark::Now);
+    assert_eq!(mark(&status, Step::Room), GuideMark::Done);
+    assert_eq!(mark(&status, Step::Talk), GuideMark::Now);
+    assert_eq!(mark(&status, Step::Machines), GuideMark::Optional);
     assert!(Guide::of(&status).unwrap().is_on_home());
 
     // A step that a room needs cannot be left out.
@@ -65,5 +71,7 @@ async fn the_guide_follows_the_room_and_keeps_what_is_left_out() {
     let from = Sender::Agent("one".parse().unwrap());
     let send = message(from, "two@alpha", "hello");
     a.ask(send).await.unwrap();
-    assert!(a.status().await.guide.unwrap().talked);
+    let status = a.status().await;
+    assert!(status.guide.as_ref().unwrap().talked);
+    assert!(Guide::of(&status).unwrap().is_ready);
 }

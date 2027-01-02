@@ -37,6 +37,10 @@ pub enum SetupState {
     Stopped,
 }
 
+/// Where setup in a terminal notes what it met, one name in each line, in the data folder.
+/// murmur may not run yet, so its daemon takes them into the log later.
+pub const SETUP_LOG: &str = "setup-log";
+
 /// What it is, why it matters, and what to do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SetupWords {
@@ -81,6 +85,18 @@ impl SetupState {
             ("tailnet.denied", _) => Self::NoRights,
             _ => return None,
         })
+    }
+
+    /// As it is in `SETUP_LOG` and in what a record of the log is about.
+    pub fn name(self) -> String {
+        let name = serde_json::to_value(self).ok();
+        let name = name.and_then(|name| name.as_str().map(String::from));
+        name.unwrap_or_default()
+    }
+
+    /// Nothing for what this version does not know, so that no other text gets into the log.
+    pub fn named(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|state| state.name() == name)
     }
 
     /// Whether murmur can work on the net in this state.

@@ -43,7 +43,7 @@ pub(crate) fn found_here(house: &House, is_own: bool) -> Option<HostMessage> {
 }
 
 /// Asks the other computers of this user.
-pub(super) async fn find(house: &House) -> Result<LoginReply, DaemonError> {
+pub(crate) async fn find(house: &House) -> Result<LoginReply, DaemonError> {
     let net = &house.first().net;
     let own = net.port().local_address()?;
     let mut probes = JoinSet::new();
