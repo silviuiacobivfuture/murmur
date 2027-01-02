@@ -19,7 +19,7 @@ agents and the people running them, over any Tailscale or Headscale tailnet.
 - **Agent**: one opted-in Claude instance on one machine. Keyed by the Claude
   `session_id`, so a resumed instance keeps its identity and inbox.
 - **Project**: one in Plane. An agent has at most one, and a room those that its agents
-  have. Nothing else lists them.
+  have and those that the Human chose (`Change::Projects`), all of one account.
 - **Groups**: `@all` is every agent of the room, and `@shop` those with the project SHOP.
   Each gets the message under its own receive policy.
 - **Agent**: one Claude Code instance that was added with `/murmur`. Address:
@@ -1147,7 +1147,7 @@ way for this, and not one for each setting: `Request::Control`, `Area::Control`,
 |---|---|---|---|
 | Reads | Settings, storage, nets, checks | The PIN at the asking machine | Refused |
 | CanWait | Notifications, cursor badge, limits, router, version check, fast sending, move an agent | The PIN | Waits |
-| Now | Hotkeys, terminal, page on, defaults, new room, new name of a room, find and add Claudes, invitation, key of Plane | The PIN | Refused |
+| Now | Hotkeys, terminal, page on, defaults, new room, new name of a room, find and add Claudes, invitation, connecting Plane | The PIN | Refused |
 | Cuts | Leave, page off, restart, repair, version before | The PIN, after a warning | Refused |
 | Tries | Another network | The PIN, after a warning | Refused |
 
@@ -1316,8 +1316,7 @@ Every error has the same form in the CLI, MCP, UI and `--json`:
 
 ## Plane
 
-`crates/murmur-plane` is a client for Plane, the project management server. Nothing
-uses it yet. `Board` is the part that is for tasks, see "Tasks" above.
+`crates/murmur-plane` is a client for Plane, the project management server. `Board` is the part that is for tasks, see "Tasks" above.
 
 - It speaks version 1 of the API as Plane Community 1.4.1 has it. What belongs to that
   version is in `src/v1`; version 2 would get a folder beside it.
@@ -1327,9 +1326,57 @@ uses it yet. `Board` is the part that is for tasks, see "Tasks" above.
   if nothing changed.
 - A change is never sent twice. After a lost answer it is looked up in Plane, by its
   external ID where there is one, and otherwise the caller learns that it is not known.
-- All clients of one key in a process share a count of 60 requests a minute.
+- All clients of one key in a process share a count of requests a minute. The machines of
+  the Human share the 60 that Plane allows, see "Accounts in Plane".
 - The key goes only to the address that was entered, never after a redirect, and without
   encryption only to private addresses, which is checked at every connection.
+
+## Accounts in Plane
+
+The Human can have several accounts, also on different servers. `plane/kept.rs` keeps them as one
+setting of the group of their machines, outside all rooms, so a room never holds a key.
+
+- **Where keys go.** `PeerMessage::Accounts` is sent only over connections of that group, to a
+  member of the same Human with the same version. One that arrives in a room is ignored. A machine that
+  joins the group gets all of them with its first connection. In a room, own machines tell only
+  `PeerMessage::Secret` with a `PlaneSeat`: if they have the key, and if they read.
+- **Two versions of an account** merge the same way everywhere: the later change wins, and deleted
+  wins at the same moment. A time too far ahead does not count. What is deleted stays as a mark
+  without the key, so a machine that was off deletes its key too.
+- **`AccountId`** is a hash of address, workspace and person. An entry whose ID does not fit its key
+  is ignored.
+- **A machine that is removed** is found with `PlaneAccount::holders`. If one of them is no member any
+  more, the account shows `plane.key_lost` until it has a new key.
+
+| State | Code | What the Human does |
+|---|---|---|
+| No account in this room | `plane.not_connected` | Connects one, or chooses one |
+| The room has an account, and its key is not here yet | `plane.key_away` | Starts the machine that has it, or types the key |
+| A removed machine had the key | `plane.key_lost` | Makes a new key |
+| A new key is of another person, address or workspace | `plane.other_account` | Makes one with the same account |
+
+**Writing.** Each machine writes the acts that were done on it, in the order of the log, and answers
+each with `Carried`. An act waits if an earlier one about the same task is still with another machine
+(`plane/orders.rs`). If that machine is away, the one that reads takes its acts over. It looks first
+what is there already: the external ID of a new task, the comment of an act, and the state. So a
+machine that wrote and went off before it could say so does not cause a second write.
+
+**Reading.** One machine at a time reads, for each account and room (`plane/elect.rs`). Its seat is a
+lease: it holds as long as the others hear from it, and ends after 15 seconds of silence. The one that
+reads now stays, so a machine that comes back does not take it. A machine whose Plane does not answer
+says so (`fails`), and another one with the key tries. If two read for a moment, nothing is lost,
+since reading changes nothing and writing has its own rule.
+
+**The limit.** Plane counts 60 requests a minute for a key. `plane/budget.rs` gives all machines
+together 56. Each has an equal part, and those that do not read lend most of theirs to the one
+that does.
+
+**From 0.8.** There, each room had a key of its own, in the setting `plane` of some machines.
+`plane/old.rs` reads it at the start and makes an account of it, without a question. Rooms with the same
+account get one. An entry `Change::Plane` without an account means the one that came from this room. The
+machine that had the key can be off: until it is back, the others show `plane.key_away`. What was
+disconnected later than that key stays so (`SharedAccounts::off`). `Change::PlaneKey` in an old log is
+read, and counts for nothing.
 
 ## Transfers
 
@@ -1702,17 +1749,13 @@ named by labels. All of them share one account of murmur's own, not one for each
 | Later, To do, In work | In work, Review | murmur, for a goal with its tasks (follow) |
 | open | Cancelled | lead, Human |
 
-- The key is never in the log, a status, an error or a tool. It goes only between
-  machines that ask Plane (`PeerMessage::Secret`). Who those are is in the log, where a
-  machine that somebody took over can write too. So a holder gives it only to a machine
-  that the Human named there or allowed there (`plane/grant.rs`): that is kept outside of
-  the log, and `Change::PlaneKey` in an entry counts for nothing.
-- Which Plane it is (`Change::Plane`), who the Human is there (`Change::You`) and the
-  projects of agents are in the log, and count with the Human's yes. `plane::connect`
-  writes the first two itself, since a key that was typed with the PIN is that yes. A
-  key is used only if its own address and workspace are those of the log
-  (`plane/port.rs`, `usable`). Every use of a kept key goes through that, on every
-  machine, so neither a yes nor a machine that lies can send a key elsewhere.
+- The key is never in the log of a room, a status, an error or a tool, see "Accounts in Plane".
+- Which Plane it is and with which account (`Change::Plane`), who the Human is there
+  (`Change::You`), the projects of the room (`Change::Projects`) and those of agents are in the
+  log, and count with the Human's yes. `plane::connect` writes the first two itself, since a key
+  that was typed with the PIN is that yes. A key is used only for the account that the log
+  names, and the ID of an account is made of its address, workspace and person (`plane/kept.rs`).
+  So neither a yes nor a machine that lies can send a key elsewhere.
 - `murmur_plane::Board` is all that murmur does in Plane. It has a list of the projects
   that agents have, checked in one place before anything is sent. It cannot delete, and
   writes only if the work item still is as it was seen.
@@ -1729,10 +1772,10 @@ entries of one task in the order of their time, so every machine comes to the sa
   later. All machines check again who led, worked and reviewed at that moment.
 - `TaskEntry::murmur` is a claim by whoever wrote the entry. It chooses words and never
   allows anything. Only the machine of a worker can write that this worker began.
-- The machine that asks Plane answers each act with `Carried`. `Engine::unsent` lists what
+- The machine that writes an act to Plane answers it with `Carried`. `Engine::unsent` lists what
   is left. A refused act never happened. Whoever did it learns that: `Engine::unmet` finds
   in the log what was refused and neither tried again nor put away (`PutAway`, which names
-  the acts). So all machines know it, also after a start or with another main machine. The
+  the acts). So all machines know it, also after a start or if another machine reads. The
   Human sees it on the task and in the Inbox, and an agent hears it once from murmur. The reason
   is Plane's word, so agents get it only as a quote.
 - `SharedTasks::lacks` tells which states a project has no place for. An act that would

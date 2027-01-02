@@ -106,7 +106,7 @@ To invite somebody into one, go to a machine that is in it.
 | `murmur room agents --on desk` | Shows the Claude sessions there, and adds those that you choose |
 | `murmur agents move api@desk shop` | Moves an agent to another room of that machine |
 | `murmur accept --on desk` | Takes an invitation of another Human there |
-| `murmur plane connect --on desk` | Gives the key of Plane to that machine |
+| `murmur plane connect --on desk` | Connects Plane in a room of that machine |
 | `murmur doctor --on desk` | Looks for problems |
 
 "Start murmur at login" is there on the screens too. If you turn it off, murmur goes on for now. After
@@ -122,8 +122,8 @@ You can bring a machine only into a room that is yours. For the room of another 
 
 To name another room of that machine, add `--room` and its name.
 
-Give the key of Plane to your main machine, because that one asks Plane. The key goes there through the
-encrypted connection between the two machines. It is not kept where you type it, and it is in no log.
+You do not have to give a machine the key of Plane. All your machines get it by themselves, see
+`murmur docs plane`.
 
 ## Changes that need care
 

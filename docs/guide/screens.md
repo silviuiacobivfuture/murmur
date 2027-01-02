@@ -312,7 +312,7 @@ the one of the window.
 - **Terminal:** open a terminal of the machine, see `murmur docs ssh`.
 - **What it is:** its system, processor, memory, graphics card and disks.
 - **Settings:** its policy and version, when it warns, and all that you can set from another machine.
-  Here you also accept an invitation, set or replace the key of Plane, and choose if murmur starts at
+  Here you also accept an invitation, see if the key of Plane is there, and choose if murmur starts at
   login. See `murmur docs afar`.
 
 If a system does not give a value, murmur says so. It never shows a zero in place of it.
@@ -383,8 +383,8 @@ Five steps lead you through it, with buttons that open the correct page of your 
 2. Paste the address of any page of your projects.
 3. Make the account, and add it only to the projects for your agents. If you sign in to Plane with
    Gitea, GitHub, Google or a company login, murmur needs a user there first.
-4. Make a key with that account, and paste it. murmur never shows it again. The page tells you on
-   which machines the key is kept.
+4. Make a key with that account, and paste it. murmur never shows it again. All your machines
+   get it from there.
 5. Look at what murmur found, and connect. murmur warns you if the key is from your own account. It
    also warns you if the key opens projects that agents do not need.
 
@@ -398,8 +398,11 @@ see its text, who works on it and on which machine, what happened, and what you 
 shows the tasks that wait only for you. These are tasks that somebody else wrote in Plane, and tasks
 that you want to finish yourself.
 
-To stop, open Plane in the settings and press "Disconnect". murmur deletes the key, and all tasks
-stay in Plane as they are. `murmur docs tasks` tells you more.
+Under "Your accounts" you can connect another account, and choose which one this room uses. "Projects
+of this room" chooses the projects. `murmur docs plane` explains both.
+
+To stop, open Plane in the settings and press "Disconnect" at the account. murmur deletes the key on all
+your machines, and all tasks stay in Plane as they are. `murmur docs tasks` tells you more.
 
 ## Different versions, and new ones
 
