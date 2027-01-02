@@ -4,6 +4,7 @@
 use eframe::egui::{Ui, vec2};
 use murmur_proto::{MAX_AFTER, Risk, TaskDraft, TaskInfo, TaskPlace, TaskPlan};
 
+use super::task_times::Times;
 use crate::{
     app::App,
     icons,
@@ -31,14 +32,16 @@ impl Writes {
     pub fn word(self) -> &'static str {
         match self {
             Self::Text => "Change the text",
-            Self::Place => "Goal, order and risk",
+            Self::Place => "Goal, order, time and risk",
         }
     }
 
     pub fn about(self) -> &'static str {
         match self {
             Self::Text => "What it is about, and when it is done.",
-            Self::Place => "What it belongs to, what comes before it, and what can go wrong.",
+            Self::Place => {
+                "What it belongs to, what comes before it, when it is due, and what can go wrong."
+            }
         }
     }
 }
@@ -71,6 +74,7 @@ pub struct Plan {
     part_of: Option<String>,
     after: Vec<String>,
     risk: Option<Risk>,
+    times: Times,
 }
 
 const CHOICES: [(Option<Risk>, &str, &str); 5] = [
@@ -88,24 +92,37 @@ impl Plan {
             part_of: place.part_of.clone(),
             after: place.after.clone(),
             risk: place.careful,
+            times: Times::of(&place.time),
         }
     }
 
     pub fn is_empty(&self) -> bool {
-        !self.is_goal && self.part_of.is_none() && self.after.is_empty() && self.risk.is_none()
+        !self.is_goal
+            && self.part_of.is_none()
+            && self.after.is_empty()
+            && self.risk.is_none()
+            && self.times.is_empty()
     }
 
     /// `before` is how it is now. What is left out stays, so what was taken away is said.
     pub fn said(&self, before: Option<&TaskPlace>) -> TaskPlan {
         let had_after = before.is_some_and(|place| !place.after.is_empty());
         let had_risk = before.is_some_and(|place| place.careful.is_some());
+        let time = before.map(|place| &place.time);
         TaskPlan {
+            due: self.times.due(time),
+            expect: self.times.expect(time),
             goal: self.is_goal,
             part_of: self.part_of.clone(),
             after: (had_after || !self.after.is_empty()).then(|| self.after.clone()),
             risk: self.risk.or(had_risk.then_some(Risk::Nothing)),
             questions: Vec::new(),
         }
+    }
+
+    /// What was typed wrong.
+    pub fn lacks(&self) -> Option<&'static str> {
+        self.times.lacks()
     }
 
     /// The fields. `own` is the key of the task, and `None` for a new one.
@@ -122,6 +139,7 @@ impl Plan {
                          the end.";
             kit::small(ui, about);
         }
+        self.times.show(ui, self.is_goal);
         if self.is_goal {
             return;
         }

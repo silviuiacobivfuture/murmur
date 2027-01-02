@@ -4,15 +4,14 @@ use eframe::egui::{Key, Label, RichText, Ui};
 use murmur_core::Recipient;
 use murmur_proto::{Event, Item, Question, Request, Sender};
 
-use super::{cards, home, waiting};
+use super::{cards, home, signs, waiting};
 use crate::{
     action::Action,
     app::App,
     herdr::look,
-    icons,
     kit::{self, Button, Field},
     text,
-    theme::{self, Palette, Tone},
+    theme::Palette,
 };
 
 pub fn card(app: &mut App, ui: &mut Ui, room: &str, item: &Item) {
@@ -46,8 +45,8 @@ fn contents(
 ) -> Option<String> {
     let from = app.names_in(room).asker(item, &question.from);
     let mut answer = None;
-    kit::line(ui, 24.0, |ui| {
-        kit::icon(ui, icons::BELL_RINGING, theme::ICON_CARD, Tone::Warn);
+    kit::line(ui, signs::SIDE, |ui| {
+        signs::Sign::Question.show(ui);
         kit::right(ui, |ui| {
             let time = item.timestamp.millis;
             kit::faint(ui, text::when(time, text::now())).on_hover_text(text::exact(time));

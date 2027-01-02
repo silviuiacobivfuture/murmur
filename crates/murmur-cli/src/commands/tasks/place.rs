@@ -90,6 +90,8 @@ pub fn plan(status: &Status, words: PlanWords, goal: bool) -> TaskPlan {
         },
         risk: words.risk.map(Into::into),
         questions: Vec::new(),
+        due: words.due,
+        expect: words.expect,
     }
 }
 
@@ -102,7 +104,7 @@ pub async fn change(
     if plan == TaskPlan::default() {
         return Err(CliError::Usage {
             message: "there is nothing to change yet".into(),
-            fix: "use --part-of, --after or --risk".into(),
+            fix: "use --part-of, --after, --risk, --due or --expect".into(),
         });
     }
     let ask = Request::Task(TaskAsk::Plan {

@@ -83,6 +83,19 @@ impl<A, M> Change<A, M> {
                 account,
             },
             Self::Projects { projects } => Change::Projects { projects },
+            Self::Pace {
+                project,
+                key,
+                phase,
+                rule,
+                murmur,
+            } => Change::Pace {
+                project,
+                key,
+                phase,
+                rule,
+                murmur,
+            },
             Self::You { person } => Change::You { person },
             Self::MoveAgent { agent: one, room } => Change::MoveAgent {
                 agent: agent(one)?,

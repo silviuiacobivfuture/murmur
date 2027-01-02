@@ -2,7 +2,7 @@
 //! left of what somebody said about it.
 
 use murmur_core::Address;
-use murmur_proto::{AgentRef, COMMENTED, DONE_WHEN, NOT_PART, TaskAct, TaskDraft};
+use murmur_proto::{AgentRef, COMMENTED, DONE_WHEN, GateSet, NOT_PART, TaskAct, TaskDraft};
 
 /// A task's text, as it is shown and as Plane gets it.
 pub fn task_text(draft: &TaskDraft) -> String {
@@ -42,11 +42,26 @@ pub(super) fn note(act: &TaskAct) -> String {
         TaskAct::Stop { why, .. } | TaskAct::Move { why, .. } | TaskAct::Cancel { why, .. } => why,
         TaskAct::Comment { text, .. } => text,
         TaskAct::Plan { note, .. } => note,
+        TaskAct::Written { what, .. } => what,
+        TaskAct::Ran {
+            command, commit, ..
+        } => return format!("{} on {}", command.trim(), short_commit(commit)),
         TaskAct::Risk { risk, .. } => risk.words(),
         _ => "",
     }
     .trim()
     .to_owned()
+}
+
+/// What steps did that change where the time of a task goes.
+pub(super) const WRITTEN: &str = "Written, not tested";
+pub(super) const PROVEN: &str = "Reviewed";
+pub(super) const ALLOWED: &str = "Allowed";
+pub(super) const WAITS: &str = "Waits";
+pub(super) const GOES_ON: &str = "Goes on";
+
+fn short_commit(commit: &str) -> String {
+    commit.chars().take(10).collect()
 }
 
 /// What a step did, where its state does not say it.
@@ -65,8 +80,18 @@ impl Did {
             TaskAct::Give { to, .. } => Self::Given(to.clone()),
             TaskAct::Review { by, .. } => Self::ToReviewer(by.clone()),
             TaskAct::Edit { .. } => Self::Other("Written again"),
-            TaskAct::Proof { .. } => Self::Other("Reviewed"),
-            TaskAct::Allow { .. } => Self::Other("Allowed"),
+            TaskAct::Proof { .. } => Self::Other(PROVEN),
+            TaskAct::Allow { .. } => Self::Other(ALLOWED),
+            TaskAct::Written { .. } => Self::Other(WRITTEN),
+            TaskAct::Ran { passed: true, .. } => Self::Other("A check passed"),
+            TaskAct::Ran { .. } => Self::Other("A check failed"),
+            TaskAct::Time { .. } => Self::Other("Set its time"),
+            TaskAct::Gate { set, .. } => Self::Other(match set {
+                Some(GateSet::On) => "Turned a check on for it",
+                Some(GateSet::Off) => "Turned a check off for it",
+                Some(GateSet::Once) => "Let it pass a check once",
+                None => "Its checks are as in its project",
+            }),
             TaskAct::Plan { goal: true, .. } => Self::Other("Made a goal"),
             TaskAct::Plan { .. } => Self::Other("Planned"),
             TaskAct::Risk { .. } => Self::Other("Looked at what can go wrong"),
@@ -76,8 +101,8 @@ impl Did {
             TaskAct::Checked { .. } => Self::Other("murmur could not see the checks"),
             TaskAct::Unclear { .. } => Self::Other("Not clear"),
             TaskAct::Comment { .. } => Self::Other(COMMENTED),
-            TaskAct::Wait { what, .. } if what.trim().is_empty() => Self::Other("Goes on"),
-            TaskAct::Wait { .. } => Self::Other("Waits"),
+            TaskAct::Wait { what, .. } if what.trim().is_empty() => Self::Other(GOES_ON),
+            TaskAct::Wait { .. } => Self::Other(WAITS),
             _ => Self::Moved,
         }
     }

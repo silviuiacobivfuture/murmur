@@ -196,7 +196,7 @@ pub fn needs_pin(app: &App, room: &str) -> &'static str {
 /// The title of a card. It wraps, because the decision depends on it.
 pub fn title(ui: &mut Ui, glyph: &str, color: Color32, title: &str, about: &str) {
     ui.horizontal_top(|ui| {
-        kit::icon_in(ui, glyph, theme::ICON_CARD, color);
+        super::signs::picture(ui, glyph, color);
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
             strong(ui, title);

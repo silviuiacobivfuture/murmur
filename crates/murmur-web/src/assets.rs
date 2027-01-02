@@ -48,6 +48,7 @@ const SCRIPT: &str = concat!(
     include_str!("../page/upload.js"),
     include_str!("../page/files.js"),
     include_str!("../page/kit/kit.js"),
+    include_str!("../page/signs.js"),
     include_str!("../page/kit/controls.js"),
     include_str!("../page/kit/menu.js"),
     include_str!("../page/kit/tip.js"),

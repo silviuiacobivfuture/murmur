@@ -53,6 +53,10 @@ async fn no_tool_can_do_what_needs_the_human() {
             json!({"task": "SHOP-1", "after": ["SHOP-2"], "can_go_wrong": "money"}),
         ),
         (
+            "task_check",
+            json!({"task": "SHOP-1", "command": "x", "commit": "0123456789", "passed": true}),
+        ),
+        (
             "task_give",
             json!({"task": "SHOP-1", "to": "api@desk", "note": "x"}),
         ),

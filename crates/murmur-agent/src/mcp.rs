@@ -283,6 +283,13 @@ fn list() -> Vec<Tool> {
         )
         .with_annotations(adds()),
         Tool::new(
+            "task_check",
+            "Before you run a check: ask whether the same one passed on this commit already, and \
+             whether you may run it now. After you ran it: say whether it passed.",
+            schema_for_type::<task_tools::TaskCheckArguments>(),
+        )
+        .with_annotations(adds()),
+        Tool::new(
             "task_give",
             "As the lead, give a task to a worker of its project, or name who reviews it.",
             schema_for_type::<task_tools::TaskGiveArguments>(),
@@ -290,7 +297,7 @@ fn list() -> Vec<Tool> {
         .with_annotations(adds()),
         Tool::new(
             "task_move",
-            "Say how a task stands, as soon as it is so: claim one that nobody has, then finished, \
+            "Say how a task stands, as soon as it is so: claim one that nobody has, then written, finished, \
              waiting, goes_on or cannot as its worker, accept or give_back as its reviewer, \
              later, to_do or cancel as the lead. Anybody can comment.",
             schema_for_type::<task_tools::TaskMoveArguments>(),

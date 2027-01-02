@@ -166,3 +166,11 @@
 {"lead_step":"{\"renamed\":{\"agent\":\"api\",\"after\":{\"author\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"sequence\":3},\"replaces\":{\"author\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"sequence\":3}}}"}
 {"lead_step":"{\"starts\":{\"replaces\":{\"author\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"sequence\":3},\"why\":\"limit\"}}"}
 {"lead_notes":"{\"agent\":\"api\",\"text\":\"x\"}"}
+{"task":"{\"by\":{\"agent\":\"api\"},\"saw\":\"in_work\",\"sure\":true,\"act\":{\"act\":\"written\",\"task\":{\"plane\":{\"project\":\"p1\",\"item\":\"i1\"}},\"what\":\"w\"}}"}
+{"task":"{\"by\":{\"agent\":\"api\"},\"saw\":\"in_work\",\"sure\":true,\"act\":{\"act\":\"written\",\"task\":{\"plane\":{\"project\":\"p1\",\"item\":\"i1\"}},\"what\":\"w\",\"commit\":\"0123456789\"}}"}
+{"task":"{\"by\":{\"agent\":\"api\"},\"saw\":\"in_work\",\"sure\":true,\"act\":{\"act\":\"ran\",\"task\":{\"plane\":{\"project\":\"p1\",\"item\":\"i1\"}},\"command\":\"scripts/check.sh\",\"commit\":\"0123456789\",\"passed\":true}}"}
+{"task":"{\"by\":{\"agent\":\"api\"},\"saw\":\"in_work\",\"sure\":true,\"act\":{\"act\":\"ran\",\"task\":{\"plane\":{\"project\":\"p1\",\"item\":\"i1\"}},\"command\":\"scripts/check.sh\",\"commit\":\"0123456789\",\"passed\":false,\"seen\":true}}"}
+{"task":"{\"by\":{\"agent\":\"api\"},\"saw\":\"in_work\",\"sure\":true,\"act\":{\"act\":\"time\",\"task\":{\"plane\":{\"project\":\"p1\",\"item\":\"i1\"}},\"due\":5,\"expect\":6}}"}
+{"change_asked":{"by":"somebody","why":"w","change":"{\"change\":\"pace\",\"project\":\"p1\",\"key\":\"SHOP\",\"phase\":\"test\"}"}}
+{"change_asked":{"by":"somebody","why":"w","change":"{\"change\":\"pace\",\"project\":\"p1\",\"key\":\"SHOP\",\"phase\":\"write\",\"murmur\":true}"}}
+{"change_asked":{"by":"somebody","why":"w","change":"{\"change\":\"pace\",\"project\":\"p1\",\"key\":\"SHOP\",\"rule\":{\"on\":true,\"auto\":false,\"writers\":5,\"quiet_above\":2,\"testers\":2,\"processor\":50}}"}}

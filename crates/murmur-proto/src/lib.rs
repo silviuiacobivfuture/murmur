@@ -8,6 +8,7 @@ mod asked;
 mod asks;
 mod change;
 mod claudes;
+mod clock;
 mod codes;
 mod context;
 mod control;
@@ -18,6 +19,7 @@ mod facts;
 mod failure;
 mod find;
 mod flow;
+mod gate;
 mod guide;
 mod held;
 mod help;
@@ -36,12 +38,14 @@ mod no_answer;
 mod old;
 mod on_screen;
 mod own;
+mod pace;
 mod packed;
 mod paste;
 mod people;
 mod permit;
 mod plan;
 mod plane;
+mod plane_rules;
 mod points;
 mod proof;
 mod proposal;
@@ -56,6 +60,7 @@ mod rules;
 mod scope;
 mod share;
 mod signs;
+mod skips;
 mod sounds;
 mod ssh;
 mod ssh_problem;
@@ -88,6 +93,10 @@ pub use change::{
     MAX_ROOM_CHANGES, MAX_WHY, NamedChange, Outcome, REFUSED_MILLIS,
 };
 pub use claudes::{ElsewhereAgent, FoundClaude};
+pub use clock::{
+    CheckRun, FlowTime, Loss, MAX_CHECK_RUNS, MAX_EXPECT_MILLIS, STALE_MILLIS, Spent, SpentOn,
+    TaskTime, day_end, day_of, is_commit, length_of, length_typed, long, still_valid,
+};
 pub use codes::Codes;
 pub use context::{
     CONTEXT_BUDGET, CONTEXT_TOLD_MILLIS, CONTEXT_WISHES_PER_DAY, ContextAnswer, ContextAsk,
@@ -120,6 +129,7 @@ pub use flow::{
     FLOW_DAYS, FLOW_ENOUGH, FlowAgent, FlowGoal, FlowStage, FlowTask, ForYou, MAX_FLOW_TASKS,
     ProjectFlow, Stage, Stuck, StuckWhy, TaskFlows, Trend, Turn, Wanted,
 };
+pub use gate::{Gate, GateSet};
 pub use guide::{
     ASK, AUTO, ClaudeThere, GUIDE, Guide, GuideFacts, GuideLine, GuideMark, GuideStep, INSTALL,
     INSTALL_WINDOWS, Step, Tools,
@@ -159,6 +169,7 @@ pub use own::{
     LoginReply, MAX_OWN_MACHINES, OwnFacts, OwnMachine, OwnRoom, OwnRooms, PasswordChange, PeerOwn,
     PeerOwnAnswer, RoomState, RoomThere, TICKET_MILLIS, Ticket,
 };
+pub use pace::{MAX_AT_ONCE, MayTest, PaceRule, PaceSet, Paces, ProjectPace, WorkPhase};
 pub use packed::{NotUnderstood, Packed};
 pub use paste::{PasteInfo, PasteState, Pasted};
 pub use people::{HumanInfo, InvitationInfo, RoomAgent, RoomBrief, RoomInfo, RoomMachine};
@@ -171,6 +182,7 @@ pub use plane::{
     AccountId, AccountInfo, PlaneAccount, PlaneCheck, PlaneId, PlaneInfo, PlaneKey, PlaneLack,
     PlanePerson, PlaneProject, PlaneSeat, PlaneState, SharedAccounts, SharedTasks,
 };
+pub use plane_rules::{PlanePart, plane_for_agents};
 pub use points::{
     DONE_WHEN, MAX_TRIED, MIN_TRIED, MOST_POINTS, NOT_PART, TaskProof, TriedPoint, as_done_when,
     points,

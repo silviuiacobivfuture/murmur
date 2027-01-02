@@ -15,9 +15,9 @@ function wayView(key) {
     failure && h('div', { key: 'failure', class: 'notice bad' }, h('h2', { class: 'strong' }, 'This is what was read last'), failureLines(failure), line(button('Try again', readAgain))),
     isFree && freePart(key),
     !flow.people.length && h('div', { key: 'nobody', class: 'line wraps' }, icon('WARNING', 18, 'warn'), h('div', { class: 'grow' }, note('No agent works in this project now.')), button('Show the agents', () => openPart('agents'))),
-    yoursPart(flow), goalsPart(flow),
+    !isFree && paceLine(key), yoursPart(flow), goalsPart(flow),
     isEmpty ? h('div', { key: 'none', class: 'flow-none' }, empty('CHECK_SQUARE', 'No tasks yet', 'Write what you want to have. The lead gives it to an agent.', button('New task', () => openExtra('sheet', 'new', null), { look: 'primary', blocked: blocked() }))) : stagesPart(flow),
-    stuckPart(flow), trendPart(flow), peoplePart(flow));
+    stuckPart(flow), trendPart(flow), spentPart(flow), peoplePart(flow));
 }
 
 const freePart = (key) => h('div', { key: 'free', class: 'line wraps flow-free' }, icon('LOCK_OPEN', 20, 'plain'),

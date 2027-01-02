@@ -3,7 +3,7 @@
 
 use murmur_proto::{
     Check, NamedAct, PlaneId, Planned, Refused, Risk, RoomSettings, Sender, TaskAsk, TaskPlan,
-    TaskQuestion,
+    TaskQuestion, day_end,
 };
 
 use super::{
@@ -43,18 +43,28 @@ pub(super) fn plan_of(
     (part_of, after): (Option<String>, Option<Vec<String>>),
     danger: Option<Danger>,
     questions: Vec<QuestionArguments>,
-) -> TaskPlan {
+    (due, minutes): (Option<String>, Option<u64>),
+) -> Result<TaskPlan, AgentError> {
     let question = |one: QuestionArguments| TaskQuestion {
         ask: one.ask.trim().into(),
         proposed: one.proposed.trim().into(),
     };
-    TaskPlan {
+    let due = match due.as_deref().map(str::trim) {
+        None | Some("") => None,
+        Some("none") => Some(0),
+        Some(day) => Some(day_end(day).ok_or_else(|| {
+            AgentError::Arguments("`due` has to be a day such as 2027-01-05, or none".into())
+        })?),
+    };
+    Ok(TaskPlan {
         goal,
         part_of: part_of.and_then(key),
         after: after.map(|all| all.into_iter().filter_map(key).collect()),
         risk: danger.map(Danger::risk),
         questions: questions.into_iter().map(question).collect(),
-    }
+        due,
+        expect: minutes.map(|minutes| minutes.saturating_mul(60_000)),
+    })
 }
 
 /// Whether risky work is asked about in a project. `None`: the only one there is.
@@ -88,10 +98,13 @@ impl Caller<'_> {
         let me = self.identify().await?;
         let task = asked.task.trim().to_owned();
         let place = (asked.part_of, asked.after);
-        let plan = plan_of(false, place, asked.can_go_wrong, asked.questions);
+        let time = (asked.due, asked.expected_minutes);
+        let plan = plan_of(false, place, asked.can_go_wrong, asked.questions, time)?;
         if plan == TaskPlan::default() {
             return Err(AgentError::Arguments(
-                "it says nothing: use part_of, after, can_go_wrong or questions".into(),
+                "it says nothing: use part_of, after, can_go_wrong, questions, due or \
+                 expected_minutes"
+                    .into(),
             ));
         }
         let mut open = me.status.tasks.iter();

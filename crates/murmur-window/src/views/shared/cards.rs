@@ -14,7 +14,7 @@ use crate::{
     share::{self, Borrowed, Entry, To, What, author},
     text,
     theme::{self, Palette},
-    views::{approvals, cards, choices, dialogs, waiting},
+    views::{approvals, cards, choices, dialogs, signs::Sign, waiting},
 };
 
 /// How wide the mark at its edge is, and how far the card is from it.
@@ -106,17 +106,18 @@ fn contents(app: &mut App, ui: &mut Ui, one: &Arc<Borrowed>, entry: &Entry<'_>) 
 fn head(ui: &mut Ui, one: &Borrowed, entry: &Entry<'_>) {
     let p = Palette::of(ui);
     let time = entry.item.timestamp.millis;
-    let (glyph, color, about) = match entry.what {
+    let (sign, about) = match entry.what {
         What::Dialog(dialog) => match dialog.ask {
-            Ask::Permission(_) => (icons::SHIELD_CHECK, p.warn, text::when(time, text::now())),
+            Ask::Permission(_) => (Sign::of_dialog(&dialog.ask), text::when(time, text::now())),
             Ask::Questions(_) => {
                 let still = format!("stands still for {}", text::span(time, text::now()));
-                (icons::ROBOT, p.agent, still)
+                (Sign::Claude, still)
             }
         },
-        _ => (icons::BELL_RINGING, p.warn, text::when(time, text::now())),
+        _ => (Sign::Question, text::when(time, text::now())),
     };
-    cards::title(ui, glyph, color, &share::title(one, entry), &about);
+    let (glyph, tone) = sign.look();
+    cards::title(ui, glyph, p.tone(tone), &share::title(one, entry), &about);
 }
 
 /// What Claude asks, for a guest who can only read: without anything to press.
@@ -237,8 +238,9 @@ fn approval(
         let time = text::when(item.timestamp.millis, text::now());
         let about = format!("From {from} · {time}");
         let title = share::title(one, entry);
-        let color = Palette::of(ui).soft;
-        cards::title(ui, icons::ARROWS_LEFT_RIGHT, color, &title, &about);
+        let (glyph, tone) = Sign::Message.look();
+        let color = Palette::of(ui).tone(tone);
+        cards::title(ui, glyph, color, &title, &about);
         approvals::said(app, ui, &key, message);
         said::files(app, ui, one, message);
         waiting::context(ui, item);

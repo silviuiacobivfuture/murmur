@@ -1,7 +1,17 @@
 //! Tasks, and what the Human can do with them.
 
+use super::{CheckWord, TaskGate};
 use clap::{Args, Subcommand, ValueEnum};
-use murmur_proto::{Risk, TaskState};
+use murmur_proto::{Risk, TaskState, day_end, length_of};
+
+pub const CHECK: &str = "\
+Examples:
+  murmur tasks check SHOP-12 review off       Nobody has to review it
+  murmur tasks check SHOP-12 program once     It passes the check command one time
+  murmur tasks check SHOP-10 you-finish on    For a goal: all of its tasks
+  murmur tasks check SHOP-12 review project   As its project says
+
+To check less needs your PIN.";
 
 pub const TASKS: &str = "\
 Examples:
@@ -12,6 +22,7 @@ Examples:
   murmur tasks new \"Customers can pay by card\" --project SHOP
   murmur tasks plan SHOP-12 --part-of SHOP-10 --after SHOP-11 --risk money
   murmur tasks proposals                    What agents propose
+  murmur tasks plan SHOP-12 --due 2027-01-05 --expect 2h
   murmur tasks finish SHOP-12
   murmur tasks give-back SHOP-12 \"The receipt is missing\"
 
@@ -110,6 +121,27 @@ pub struct PlanWords {
     /// The worst that can happen if it is done wrong
     #[arg(long, value_name = "RISK")]
     pub risk: Option<RiskWord>,
+    /// The day until which it has to be done, such as 2027-01-05, or `none`
+    #[arg(long, value_name = "DAY", value_parser = due)]
+    pub due: Option<u64>,
+    /// How long the work should take, such as 90m, 2h or 1d, or `none`
+    #[arg(long, value_name = "TIME", value_parser = expect)]
+    pub expect: Option<u64>,
+}
+
+fn due(typed: &str) -> Result<u64, String> {
+    match typed.trim() {
+        "none" => Ok(0),
+        day => day_end(day).ok_or_else(|| "write a day such as 2027-01-05, or none".into()),
+    }
+}
+
+fn expect(typed: &str) -> Result<u64, String> {
+    let typed = typed.trim();
+    if typed == "none" {
+        return Ok(0);
+    }
+    length_of(typed).ok_or_else(|| "write a time such as 90m, 2h or 1d, or none".into())
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -164,11 +196,18 @@ pub enum Tasks {
         #[command(flatten)]
         plan: PlanWords,
     },
-    /// Say what a task belongs to, what comes before it, or what can go wrong with it
+    /// Say what a task belongs to, what comes before it, what can go wrong, or when it is due
     Plan {
         task: String,
         #[command(flatten)]
         plan: PlanWords,
+    },
+    /// Turn one check on or off for a task or a goal, or let it pass once
+    #[command(after_help = CHECK)]
+    Check {
+        task: String,
+        check: CheckWord,
+        set: TaskGate,
     },
     /// Write a task again, if it was written in murmur
     Edit {

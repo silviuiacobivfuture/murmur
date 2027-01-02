@@ -14,7 +14,7 @@ use serde_json::json;
 pub(crate) use input::Input;
 
 use crate::{
-    AgentError, Context, Output,
+    AgentError, Context, Output, clock,
     context::{Answer, within},
     frame, handover, how,
     identity::{Identity, identify},
@@ -335,7 +335,7 @@ pub(crate) async fn news(
         let how = within(NEWS_LIMIT, async { Ok(how.await) }).await;
         news += &how.unwrap_or_default();
     }
-    news
+    news + &clock::of_turn(&me.status, &me.address, text::now())
 }
 
 /// Lets the daemon find the `murmur claude` that can restart or end this instance.

@@ -252,6 +252,34 @@ pub(super) const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
+        "task.pace",
+        "The project has a rule for writing and testing. Many agents write now, or others test first. So this task waits, or its tests do.",
+        &[
+            "Wait. murmur tells the agent when it is its turn.",
+            "See the phase and the rule with `murmur room pace SHOP`.",
+            "Change the phase with `murmur room pace SHOP write` or `murmur room pace SHOP test`.",
+            "Turn the rule off with `murmur room pace SHOP --rule off`.",
+        ],
+    ),
+    entry(
+        "task.gate",
+        "You turned a check on or off for a task, or let it pass once. That would change nothing: the task is past this check, or murmur checks nothing in its project.",
+        &[
+            "Look at the task with `murmur tasks show SHOP-12`.",
+            "To end a task that is in review, finish it with `murmur tasks finish SHOP-12`.",
+            "Turn the checks on with `murmur room level SHOP normal` if the level is Off.",
+        ],
+    ),
+    entry(
+        "task.pace_rule",
+        "The phase or the rule cannot be like this. A test phase needs a task that is in work or in review, and each number has limits.",
+        &[
+            "Look how the project stands with `murmur room pace SHOP`.",
+            "Choose from 1 to 50 agents, and from 5 to 100 percent of the processor.",
+            "Turn the checks on with `murmur room level SHOP normal` if the level is Off.",
+        ],
+    ),
+    entry(
         "task.own_work",
         "Whoever worked on a task cannot review it, also under another name.",
         &["The lead names another reviewer. If there is none, the Human finishes the task."],
@@ -352,29 +380,5 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "template.unknown",
         "The room has no template with this name.",
         &["Choose one from the list."],
-    ),
-    entry(
-        "versions.differ",
-        "The two machines have different versions of murmur, so they do no work together. Messages wait and are delivered later. Copying, starting an agent or moving a role is not possible until then.",
-        &[
-            "Update all of your machines with `murmur update --everywhere`.",
-            "A machine of another Human can only be updated by them.",
-        ],
-    ),
-    entry(
-        "versions.not_released",
-        "Another machine has a build of murmur that was never released, so this one cannot download it. It has the newest release already.",
-        &[
-            "Install the same build on this machine as well.",
-            "Or run `murmur update --rollback` on the machine with that build. What waits is delivered then.",
-        ],
-    ),
-    entry(
-        "log.closed",
-        "The Human has turned off that agents read the log of murmur. The same switch is for how the machines are.",
-        &[
-            "If you are the Human, `murmur logs` shows the log to you.",
-            "To let your agents read it again, run `murmur logs --agents on`, or use the switch in Settings.",
-        ],
     ),
 ];

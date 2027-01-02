@@ -122,8 +122,10 @@ impl Engine {
             other.id != view.id
                 && other.state == TaskState::InWork
                 && other.fold.worker.as_ref() == worker
+                && !other.fold.paced.is_written()
         };
-        let has_first = worker.is_some_and(|worker| self.owes_review(worker, all).is_some());
+        let has_first = !self.is_quiet(view, all)
+            && worker.is_some_and(|worker| self.owes_review(worker, all).is_some());
         all.iter().any(is_busy) || has_first || self.not_ready(view, all).is_some()
     }
 

@@ -125,6 +125,36 @@ pub(super) fn resolve(engine: &Engine, act: NamedAct) -> Result<TaskAct, EngineE
             task: task.map(id).transpose()?,
             note,
         },
+        TaskAct::Written { task, what, commit } => TaskAct::Written {
+            task: id(task)?,
+            what,
+            commit,
+        },
+        // `seen` is for the daemon to say, see `program::see`.
+        TaskAct::Ran {
+            task,
+            command,
+            commit,
+            passed,
+            ..
+        } => TaskAct::Ran {
+            task: id(task)?,
+            command,
+            commit,
+            passed,
+            seen: false,
+        },
+        TaskAct::Time { task, due, expect } => TaskAct::Time {
+            task: id(task)?,
+            due,
+            expect,
+        },
+        // `TaskAsk::Gate` asks for the PIN where murmur then checks less.
+        TaskAct::Gate { .. } => {
+            return Err(
+                Refused::TaskForm("a check is set with `murmur tasks check`".into()).into(),
+            );
+        }
         // Whoever plans says it with `TaskAsk::Plan`, which writes all of it at once.
         TaskAct::Plan { .. } => {
             return Err(Refused::TaskForm("it is no single step".into()).into());

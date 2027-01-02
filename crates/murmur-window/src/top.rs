@@ -4,7 +4,7 @@
 mod problem_line;
 
 use eframe::egui::{Align, Id, Layout, Ui, Vec2};
-use murmur_proto::{Ask, Event, InboxItem, Waiting};
+use murmur_proto::{Event, InboxItem, Waiting};
 
 use crate::{
     app::{App, View},
@@ -17,7 +17,9 @@ use crate::{
     text,
     theme::{self, Tone},
     views::{
-        changes, dialogs, roles, takeovers, tasks, updates,
+        changes, dialogs, roles,
+        signs::Sign,
+        takeovers, tasks, updates,
         waiting::{is_answering, writer},
     },
 };
@@ -178,17 +180,7 @@ fn is_open(app: &App, entry: &InboxItem) -> bool {
 }
 
 fn glyph(entry: &InboxItem) -> &'static str {
-    match &entry.what {
-        Waiting::Versions { .. } => icons::ARROWS_CLOCKWISE,
-        Waiting::Role { .. } => icons::ARROWS_LEFT_RIGHT,
-        Waiting::Dialog { item } => match &item.event {
-            Event::Dialog(dialog) if matches!(dialog.ask, Ask::Permission(_)) => {
-                icons::SHIELD_CHECK
-            }
-            _ => icons::BELL_RINGING,
-        },
-        _ => icons::BELL_RINGING,
-    }
+    Sign::of(&entry.what).look().0
 }
 
 /// What waits, in a few words.

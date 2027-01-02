@@ -11,6 +11,7 @@ use murmur_proto::{
 
 use super::{
     acts::{SESSIONS, Sessions, not_allowed},
+    pace::check_paced,
     text::task_text,
     view::View,
 };
@@ -211,7 +212,11 @@ impl Engine {
                 let held = self.not_ready(view, all).unwrap_or(Held::Careful(None));
                 return Err(Refused::Held(held).into());
             }
+            TaskAct::Gate { check, set, .. } => self.check_gate(view, *check, *set)?,
             TaskAct::Plan { .. } | TaskAct::Risk { .. } => self.check_plan(view, entry, all)?,
+            TaskAct::Written { .. } | TaskAct::Ran { .. } | TaskAct::Time { .. } => {
+                check_paced(&entry.act)?;
+            }
             TaskAct::Begin { .. } => {
                 if let Some(held) = self.not_ready(view, all) {
                     return Err(Refused::Held(held).into());
@@ -220,6 +225,7 @@ impl Engine {
                     other.id != view.id
                         && other.state == TaskState::InWork
                         && other.fold.worker.is_some()
+                        && !other.fold.paced.is_written()
                         && other.fold.worker == actor
                 });
                 if let Some(busy) = busy {
@@ -227,6 +233,7 @@ impl Engine {
                 }
                 let owed = actor
                     .as_ref()
+                    .filter(|_| !self.is_quiet(view, all))
                     .and_then(|agent| self.owes_review(agent, all));
                 if let Some(owed) = owed {
                     return Err(Refused::Held(Held::ReviewFirst(owed)).into());
@@ -363,6 +370,7 @@ fn check_texts(act: &TaskAct, rules: &FlowRules) -> Result<(), Refused> {
         // Without a text it waits no longer.
         TaskAct::Wait { what, .. } => (&[what], ""),
         TaskAct::Give { note, .. } => (&[note], ""),
+        TaskAct::Written { what, .. } => (&[what], "it does not say what is written"),
         _ => return Ok(()),
     };
     if !missing.is_empty() && texts.first().is_some_and(|text| text.trim().is_empty()) {

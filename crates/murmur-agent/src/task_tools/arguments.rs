@@ -60,6 +60,12 @@ pub(crate) struct TaskPlanArguments {
     /// At most 3 questions that only the Human can answer, and without which the work could be for nothing. Nobody begins it before the answers
     #[serde(default)]
     pub(super) questions: Vec<QuestionArguments>,
+    /// The day until which it has to be done, such as 2027-01-05. With none nobody waits for it
+    #[serde(default)]
+    pub(super) due: Option<String>,
+    /// How many minutes the work should take. murmur says when it takes longer
+    #[serde(default)]
+    pub(super) expected_minutes: Option<u64>,
     /// Repeats exactly the same after it was refused, because the refusal is wrong here
     #[serde(default)]
     pub(super) sure: bool,
@@ -98,6 +104,12 @@ pub(crate) struct TaskNewArguments {
     /// At most 3 questions that only the Human can answer, and without which the work could be for nothing. Nobody begins it before the answers
     #[serde(default)]
     pub(super) questions: Vec<QuestionArguments>,
+    /// The day until which it has to be done, such as 2027-01-05. With none nobody waits for it
+    #[serde(default)]
+    pub(super) due: Option<String>,
+    /// How many minutes the work should take. murmur says when it takes longer
+    #[serde(default)]
+    pub(super) expected_minutes: Option<u64>,
     /// The key of a task to write again with these texts, instead of a new one. From any agent but the lead it is a proposal
     #[serde(default)]
     pub(super) rewrite: Option<String>,
@@ -130,6 +142,8 @@ pub(super) enum Step {
     Comment,
     /// By its worker: it is done, and somebody else should look at it
     Finished,
+    /// By its worker: the work is done and nobody tested it yet. You can begin the next one
+    Written,
     /// Something else has to happen first
     Waiting,
     /// What it waited for is there, and you go on
@@ -154,7 +168,7 @@ pub(crate) struct TaskMoveArguments {
     /// Such as SHOP-12
     pub(super) task: String,
     pub(super) to: Step,
-    /// Everybody can read it in Plane. Finished: what somebody can do now, without files or code. Waiting: what for. Comment: what to know. Give back: everything that is missing. Else the reason. Not for accept, goes_on and claim
+    /// Everybody can read it in Plane. Finished: what somebody can do now, without files or code. Written: what is there, and what has to be tested. Waiting: what for. Comment: what to know. Give back: everything that is missing. Else the reason. Not for accept, goes_on and claim
     #[serde(default)]
     pub(super) text: String,
     /// Only for finished: how you checked it yourself, and what the reviewer should look at. No paths and no agent@machine, since this is in Plane too: send those to the reviewer with `send`, before you finish
@@ -163,7 +177,24 @@ pub(crate) struct TaskMoveArguments {
     /// Only for accept: one entry for each point of "done when", in their order, with 20 to 350 characters. What you did yourself, as somebody who needs the result, and what you saw. Everybody can read it in Plane, so no paths and no code
     #[serde(default)]
     pub(super) tried: Vec<String>,
+    /// Only for written: the commit with your work, as `git rev-parse HEAD` shows it
+    #[serde(default)]
+    pub(super) commit: String,
     /// Repeats exactly the same after it was refused, because the refusal is wrong here
     #[serde(default)]
     pub(super) sure: bool,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct TaskCheckArguments {
+    /// The task for which you check, such as SHOP-12
+    pub(super) task: String,
+    /// The whole command, in one line
+    pub(super) command: String,
+    /// The commit that you check, as `git rev-parse HEAD` shows it. Commit everything first
+    pub(super) commit: String,
+    /// Leave it out to ask whether the check has to run. After a run: whether it passed
+    #[serde(default)]
+    pub(super) passed: Option<bool>,
 }

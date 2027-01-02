@@ -114,6 +114,11 @@ fn task(act: &TaskAct) -> String {
         TaskAct::Plan { goal: true, .. } => "made a goal",
         TaskAct::Plan { .. } => "planned a task",
         TaskAct::Risk { .. } => "said what can go wrong with a task",
+        TaskAct::Written { .. } => "wrote a task that is not tested yet",
+        TaskAct::Ran { passed: true, .. } => "ran a check that passed",
+        TaskAct::Ran { .. } => "ran a check that failed",
+        TaskAct::Gate { .. } => "changed a check of a task",
+        TaskAct::Time { .. } => "set the time of a task",
         TaskAct::Checked { .. } => "noted the checks of a task",
         TaskAct::Follow { .. } => "moved a goal along with its tasks",
         TaskAct::Wait { .. } => "said what a task waits for",
@@ -170,6 +175,7 @@ fn wish(change: &Change) -> &'static str {
         Change::Program { .. } => "what agents run before they finish a task",
         Change::Level { .. } => "how murmur checks the work in a project",
         Change::Projects { .. } => "the projects of the room",
+        Change::Pace { .. } => "when agents write and test in a project",
         Change::Plane { .. } | Change::You { .. } | Change::PlaneKey { .. } => {
             "the connection to Plane"
         }

@@ -8,7 +8,7 @@ use murmur_proto::{
 };
 
 use crate::{
-    frame, overview,
+    clock, frame, overview,
     task_tools::{is_alone, waiting},
 };
 
@@ -32,7 +32,7 @@ const ALONE: &str = "You are the only agent here, so you plan and work. Create t
 const WORKER: &str = "As a worker you do one task at a time. It reaches you as a message, or \
     you take one that nobody has with `claim`. Say with `activity` what you do, and stay within the task. Say with \
     `task_move` how it stands, at the moment when that is true: `waiting` with what for, \
-    `goes_on` once that is there, `finished` with what is possible now and how you checked it, \
+    `goes_on` once that is there, `written` if it is done and you may not test it yet, `finished` with what is possible now and how you checked it, \
     or `cannot` with the reason. Never end your turn without one of these, and never call \
     something finished that you did not check. Without a task, do no work in the project, unless \
     the Human asks you directly. Propose it with `task_new` instead: the lead answers.";
@@ -72,6 +72,7 @@ pub(crate) fn parts(status: &Status, me: &Address) -> Vec<Part> {
     let others = [
         ("work", work(status, me)),
         ("steps", steps(status, me)),
+        ("pace", clock::part(status, me)),
         ("tasks", tasks(status, me)),
     ];
     let others = others.into_iter().filter_map(|(key, text)| {
@@ -92,6 +93,7 @@ pub(crate) fn gone(key: &str) -> Option<&'static str> {
         "steps" => {
             "You have no part in tasks now. Work as the Human asks you, and forget the steps for tasks."
         }
+        "pace" => "You may write and run tests as you like now.",
         "work" => "You have no roles and no project here any more.",
         _ => return None,
     })
@@ -244,6 +246,11 @@ fn steps(status: &Status, me: &Address) -> Option<String> {
     if said.is_empty() {
         return None;
     }
+    said.extend(
+        rules
+            .as_ref()
+            .and_then(murmur_proto::FlowRules::way_for_agents),
+    );
     said.push(ALL.into());
     Some(said.join("\n"))
 }
@@ -268,7 +275,7 @@ fn tasks(status: &Status, me: &Address) -> Option<String> {
     let mut open: Vec<_> = open.collect();
     // Its own come first, before those that the lead only looks after.
     open.sort_by_key(|task| task.worker.as_ref() != Some(me) && task.reviewer.as_ref() != Some(me));
-    let mut lines = frame::task_lines(&open, Some(me), TASKS - ANSWER.len());
+    let mut lines = frame::task_lines(&open, Some(me), TASKS - ANSWER.len(), None);
     let is_mine = |task: &&TaskInfo| [&task.worker, &task.reviewer].contains(&&Some(me.clone()));
     if open.iter().any(is_mine) {
         lines += ANSWER;

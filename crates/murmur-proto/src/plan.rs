@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{AgentRef, EntryId, TaskAct, TaskId, room::is_false};
+use crate::{AgentRef, EntryId, Gate, TaskAct, TaskId, TaskTime, room::is_false};
 
 /// Of one goal. More are two goals.
 pub const MAX_GOAL_TASKS: usize = 12;
@@ -73,6 +73,12 @@ pub struct TaskPlan<T = String> {
     /// Nobody begins it before the Human answered these.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub questions: Vec<TaskQuestion>,
+    /// The end of the day on which it is due, in Unix milliseconds. 0 takes it away.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub due: Option<u64>,
+    /// How long the work should take, in milliseconds. 0 takes it away.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expect: Option<u64>,
 }
 
 impl<T> Default for TaskPlan<T> {
@@ -83,6 +89,8 @@ impl<T> Default for TaskPlan<T> {
             after: None,
             risk: None,
             questions: Vec::new(),
+            due: None,
+            expect: None,
         }
     }
 }
@@ -123,6 +131,12 @@ pub struct TaskPlace {
     /// Of a goal: how many of its tasks are done, and how many there are.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parts: Option<(usize, usize)>,
+    /// When it is due, and where its time went.
+    #[serde(default, skip_serializing_if = "TaskTime::is_empty")]
+    pub time: TaskTime,
+    /// The checks that are not as its project says.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gates: Vec<Gate>,
 }
 
 impl TaskPlace {
@@ -177,6 +191,10 @@ impl<A, T> TaskAct<A, T> {
             | Self::Follow { task, .. }
             | Self::Checked { task, .. }
             | Self::Comment { task, .. }
+            | Self::Written { task, .. }
+            | Self::Ran { task, .. }
+            | Self::Time { task, .. }
+            | Self::Gate { task, .. }
             | Self::Allow { task, .. } => Some(task),
             Self::New { .. } | Self::Carried { .. } | Self::Propose { .. } | Self::Judge { .. } => {
                 None
@@ -206,6 +224,10 @@ impl<A, T> TaskAct<A, T> {
             | Self::Follow { task, .. }
             | Self::Checked { task, .. }
             | Self::Comment { task, .. }
+            | Self::Written { task, .. }
+            | Self::Ran { task, .. }
+            | Self::Time { task, .. }
+            | Self::Gate { task, .. }
             | Self::Allow { task, .. } => Some(task),
             Self::New { .. } | Self::Carried { .. } | Self::Propose { .. } | Self::Judge { .. } => {
                 None

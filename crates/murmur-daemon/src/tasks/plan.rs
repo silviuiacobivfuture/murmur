@@ -27,6 +27,8 @@ fn known(engine: &Engine, plan: TaskPlan) -> Result<TaskPlan<TaskId>, EngineErro
         after: after.transpose()?,
         risk: plan.risk,
         questions: plan.questions,
+        due: plan.due,
+        expect: plan.expect,
     })
 }
 

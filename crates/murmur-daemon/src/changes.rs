@@ -6,6 +6,7 @@
 //! lock as what follows. `guard` alone could not know what a change would loosen.
 
 mod carry;
+mod outdated;
 mod typed;
 
 use std::sync::Arc;
@@ -13,11 +14,12 @@ use std::sync::Arc;
 use murmur_core::{Label, MachineId, Policy};
 use murmur_engine::{Engine, EngineError};
 use murmur_proto::{
-    ApprovalOf, Author, Change, ChangeInfo, EntryId, Failure, NamedChange, Outcome, ProjectInfo,
-    ProjectRef, Refused, Reply, Request, Sender,
+    Author, Change, ChangeInfo, EntryId, Failure, NamedChange, Outcome, ProjectInfo, ProjectRef,
+    Refused, Reply, Request, Sender,
 };
 
 pub(crate) use self::carry::{leave, move_away, run};
+use self::outdated::outdated;
 use crate::{
     DaemonError, agents, asks,
     clients::By,
@@ -27,9 +29,6 @@ use crate::{
     login::LoginError,
     own, plane, start,
 };
-
-/// The first version that knows settings of rooms.
-const KNOWS_ROOMS: (u64, u64) = (0, 5);
 
 pub(crate) fn author(by: &By) -> Author {
     match by.is_proven {
@@ -56,10 +55,15 @@ pub(crate) fn heard(hub: &Hub, machine: MachineId) {
 /// Whether a yes over this connection is the Human's. In a room without a PIN the login
 /// shows it.
 pub(crate) fn check_yes(engine: &Engine, by: &By, outcome: &Outcome) -> Result<(), DaemonError> {
+    check_human(engine, by, outcome.loosens)
+}
+
+/// The same for what is no change of the room.
+pub(crate) fn check_human(engine: &Engine, by: &By, loosens: bool) -> Result<(), DaemonError> {
     match has_pin(engine)? {
-        true if by.gave_pin || (by.is_proven && !outcome.loosens) => Ok(()),
+        true if by.gave_pin || (by.is_proven && !loosens) => Ok(()),
         true => Err(DaemonError::Locked),
-        false if outcome.loosens && !by.is_in => Err(no_yes(engine, by)?),
+        false if loosens && !by.is_in => Err(no_yes(engine, by)?),
         false => Ok(()),
     }
 }
@@ -264,34 +268,6 @@ pub(crate) fn list(hub: &Hub, engine: &Engine) -> Result<Vec<ChangeInfo>, Daemon
     Ok(changes)
 }
 
-/// Machines that go on as before, since their murmur knows no settings of rooms.
-fn outdated(hub: &Hub, engine: &Engine, change: &NamedChange) -> Vec<String> {
-    let is_of_room = matches!(
-        change,
-        Change::Include { .. }
-            | Change::Approval {
-                of: ApprovalOf::Room,
-                ..
-            }
-    );
-    let is_old = |(id, _): &(MachineId, Label)| {
-        let facts = hub.fleet.of(*id);
-        facts.is_some_and(|facts| is_older(&facts.version, hub.fleet.version()))
-            && engine.is_same_human(*id)
-    };
-    let machines = engine.machines().into_iter().filter(|_| is_of_room);
-    let old = machines.filter(is_old);
-    old.map(|(_, name)| format!("{name} needs an update before this counts there."))
-        .collect()
-}
-
-/// Whether a machine has another version than this one, and one that is too old.
-fn is_older(version: &str, own: &str) -> bool {
-    let mut parts = version.split('.').map(|part| part.parse::<u64>().ok());
-    let version_of = (parts.next().flatten(), parts.next().flatten());
-    version != own && matches!(version_of, (Some(a), Some(b)) if (a, b) < KNOWS_ROOMS)
-}
-
 /// Moves a Claude to `room`, or asks for it in the room that it leaves: its
 /// settings end there, so the PIN of the new one is not enough.
 pub(crate) fn move_here(
@@ -377,24 +353,5 @@ pub(crate) fn sender(from: Sender, by: &By) -> Author {
     match from {
         Sender::Agent(name) => Author::Agent(name),
         Sender::User => author(by),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_versions_before_rooms_had_settings_are_too_old() {
-        for (version, own, expected) in [
-            ("0.4.0", "0.5.0", true),
-            ("0.2.0", "0.3.1", true),
-            ("0.3.1", "0.3.1", false),
-            ("0.5.0", "0.5.1", false),
-            ("1.0.0", "0.5.0", false),
-            ("later", "0.5.0", false),
-        ] {
-            assert_eq!(is_older(version, own), expected, "{version}");
-        }
     }
 }

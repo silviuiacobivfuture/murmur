@@ -70,13 +70,15 @@ function checksView(key) {
         return h('button', { key: preset, type: 'button', id: `level-${preset}`, class: `row bleed level ${isNow ? 'chosen' : ''}`, role: 'radio', 'aria-checked': String(isNow), 'aria-disabled': reason ? 'true' : null, 'data-tip': reason,
           onclick: reason || isNow ? null : () => chooseLevel(key, preset === 'own' ? { preset, checks: on } : { preset }) },
         icon(isNow ? 'CHECK_CIRCLE' : 'CIRCLE_DASHED', 20, isNow ? 'accent' : 'plain'), h('span', { class: 'lines grow' }, h('span', { class: 'medium' }, name), h('span', { class: 'small soft' }, preset === 'own' && !isNow ? 'Choose each check below.' : about)));
-      }))),
+      })),
+      note(wayWords((check) => on.includes(check) || (check === 'you_finish' && isForced), level.preset === 'off'))),
     section('checks', 'Each check', null, level.preset === 'off'
       ? note('All checks are off. Turn one on, and this becomes your own choice.')
       : note('Turn one on or off, and this becomes your own choice.'),
     h('div', { class: 'checks' }, ALL_CHECKS.map((check) => checkLine(key, check, on.includes(check), check === 'you_finish' && isForced, reason, project)))),
     section('program', 'Check command', null, note('One command that shows whether the project still works, such as its tests. It counts while “Program check” is on.'),
       h('div', { class: 'check-command' }, valueRow(`program-${key}`, 'Command', project.program || '', { save: (text) => saveProgram(key, text), none: 'None yet', hint: 'scripts/check.sh', help: 'Leave it empty to take it away. A change needs your PIN.', blocked: reason, check: (text) => (text.length > 400 ? { what: 'This is too long. Put it into a file, and write its name here.' } : null) }))),
+    level.preset !== 'off' && pacePart(key, reason),
   );
 }
 
@@ -89,6 +91,7 @@ function checkLine(key, check, isSet, isForced, reason, project) {
     h('div', { class: 'lines grow' }, h('span', { id: `check-${check}`, class: 'medium' }, name), h('span', { class: 'small' }, isOn ? does : without),
       isOn && !isForced && h('span', { class: 'small soft' }, `Costs: ${cost.charAt(0).toLowerCase()}${cost.slice(1)}`),
       lacks && badge('WARNING', 'There is no command yet, so nothing is checked', 'warn'),
+      isSet && !why && line(button('Pass once', () => passOnce(key, check), { small: true, tip: 'The tasks that are open now do not need it', 'aria-label': `Pass once: ${name}` })),
       isForced && h('span', { class: 'line wraps small soft' }, 'The room says so for all projects.', button('Open the room', () => openPart('tasks'), { small: true }))),
     h('button', { type: 'button', class: `switch ${isOn ? 'on' : ''}`, role: 'switch', 'aria-checked': String(isOn), 'aria-labelledby': `check-${check}`, 'aria-disabled': why ? 'true' : null, 'data-tip': why, onclick: why ? null : () => toggleCheck(key, check) },
       h('span', { class: 'track-of' }, h('span', { class: 'knob' })), h('span', { class: 'small medium' }, isOn ? 'On' : 'Off')));

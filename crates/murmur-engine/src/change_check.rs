@@ -54,6 +54,10 @@ pub(crate) fn tidy(mut change: Change) -> Change {
             tidy(key);
             *level = level.clone().tidy();
         }
+        Change::Pace { project, key, .. } => {
+            tidy(&mut project.0);
+            tidy(key);
+        }
         Change::Program {
             project,
             key,
@@ -185,6 +189,17 @@ impl Engine {
                 }
             }
             Change::Projects { projects } => self.check_projects(projects),
+            Change::Pace {
+                project, key, rule, ..
+            } => {
+                if !self.projects().iter().any(|one| one.id == *project) {
+                    return Err(Refused::PlaneProject(key.clone()).into());
+                }
+                match rule.and_then(|rule| rule.problem()) {
+                    Some(problem) => Err(Refused::Pace(problem).into()),
+                    None => Ok(()),
+                }
+            }
             Change::Level { project, key, .. } => {
                 let known = self.projects();
                 match known.iter().any(|one| one.id == *project) {
@@ -273,6 +288,15 @@ impl Engine {
             Change::RoomFinisher { finisher } => state.finisher == *finisher,
             Change::RoomLeadBegins { allowed } => state.lead_begins == *allowed,
             Change::Level { project, level, .. } => state.level_of(project) == *level,
+            Change::Pace {
+                project,
+                phase,
+                rule,
+                ..
+            } => {
+                let held = state.pace_of(project);
+                phase.is_none_or(|new| new == held.phase) && rule.is_none_or(|new| new == held.rule)
+            }
             Change::Program {
                 project, command, ..
             } => state.programs.get(project) == command.as_ref(),

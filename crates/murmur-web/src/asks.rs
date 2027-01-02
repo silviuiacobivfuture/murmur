@@ -192,6 +192,7 @@ pub(crate) async fn handle(
         | Reply::Task(_)
         | Reply::Flows(_)
         | Reply::Levels(_)
+        | Reply::Paces(_)
         | Reply::PlaneCheck(_)
         | Reply::PlaneProjects { .. }
         | Reply::PlaneAccounts { .. }

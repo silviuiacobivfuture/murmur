@@ -316,3 +316,10 @@
 {"request":"task","ask":"act","from":{"agent":"api"},"act":{"act":"judge","proposal":"1a2b3c4d","verdict":"refused","note":"n"},"sure":false}
 {"request":"room","ask":"lead_notes","from":{"agent":"api"},"text":"x"}
 {"request":"room","ask":"lead_notes","from":"user","text":null}
+{"request":"task","ask":"pace","project":null}
+{"request":"task","ask":"pace","project":"SHOP","set":{"phase":"test"}}
+{"request":"task","ask":"pace","project":"SHOP","set":{"on":true,"auto":false,"writers":5,"quiet_above":2,"testers":2,"processor":50}}
+{"request":"task","ask":"plan","from":"user","task":{"known":"SHOP-12"},"plan":{"due":5,"expect":6},"sure":false}
+{"request":"task","ask":"act","from":"user","act":{"act":"time","task":"SHOP-12","due":5},"sure":false}
+{"request":"task","ask":"gate","task":"SHOP-12","check":"review","set":"once"}
+{"request":"task","ask":"gate","project":"SHOP","check":"program"}

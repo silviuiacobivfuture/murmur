@@ -44,7 +44,7 @@ const askOf = (item) => item.event.dialog.ask;
 const dialogFrom = (item) => currentAddress(hex(item.id.author), { agent: item.event.dialog.from, machine: item.machine });
 
 // The title of a card. It wraps, because the decision depends on it.
-const cardTitle = (glyph, tone, title, about, ...more) => h('div', { key: 'title', class: 'line top' }, icon(glyph, 20, tone),
+const cardTitle = (glyph, tone, title, about, ...more) => h('div', { key: 'title', class: 'line top' }, picture(glyph, tone),
   h('div', { class: 'lines grow' }, h('h2', { class: 'strong wrapped' }, title), h('p', { class: 'faint wrapped' }, about)), ...more);
 
 // A button and what follows from it.
@@ -91,10 +91,10 @@ function dialogCard(item, room) {
   const time = item.timestamp.millis;
   const title = `${nameIn(dialogFrom(item), room)} ${dialogAsks(ask)}`;
   if (ask.questions) {
-    return block({ key, class: 'ask-card of-claude', 'aria-label': title }, cardTitle('ROBOT', 'agent', title, `${dialogFrom(item)} · stands still for ${span(time)}`),
+    return block({ key, class: 'ask-card of-claude', 'aria-label': title }, cardTitle(...SIGNS.claude, title, `${dialogFrom(item)} · stands still for ${span(time)}`),
       latePart(inboxScript, 'questionsBody', item, ask.questions, room));
   }
-  return block({ key, class: 'ask-card', 'aria-label': title }, cardTitle('SHIELD_CHECK', 'warn', title, `${dialogFrom(item)} · ${when(time)}`), permissionBody(item, ask.permission, room));
+  return block({ key, class: 'ask-card', 'aria-label': title }, cardTitle(...SIGNS[signOfAsk(ask)], title, `${dialogFrom(item)} · ${when(time)}`), permissionBody(item, ask.permission, room));
 }
 
 function permissionBody(item, { tool, detail, is_cut: isCut }, room) {

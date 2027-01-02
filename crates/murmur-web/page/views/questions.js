@@ -24,7 +24,7 @@ function questionCard(item, room = here.id) {
     if (written.trim() && !reason) answerQuestion(item, written.trim(), room);
   };
   return block({ key, class: 'approval', 'aria-label': `${nameIn(from, room)} asks you` },
-    h('div', { class: 'line' }, icon('BELL_RINGING', 20, 'warn'),
+    h('div', { class: 'line' }, signPicture('question'),
       agentName(from, { kind: 'strong', full: true, room, after: 'asks you', grow: true }),
       h('span', { class: 'faint', 'data-tip': exact(time) }, when(time))),
     h('p', { class: 'text' }, text),

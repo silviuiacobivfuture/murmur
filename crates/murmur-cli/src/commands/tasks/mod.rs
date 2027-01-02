@@ -2,10 +2,12 @@
 
 mod act;
 mod flow;
+pub mod gate;
 mod place;
 mod possible;
 mod proposals;
 mod show;
+mod time;
 mod write;
 
 use murmur_proto::{

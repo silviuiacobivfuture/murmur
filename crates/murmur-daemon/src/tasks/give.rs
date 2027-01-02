@@ -80,7 +80,7 @@ pub(crate) fn act(
     let author = &asked.author;
     let done = hub.update(|engine| {
         check_asked(engine, &from, &asked)?;
-        let act = propose::instead(engine, author, resolve(engine, act)?, None);
+        let mut act = propose::instead(engine, author, resolve(engine, act)?, None);
         if let TaskAct::Judge { .. } = &act {
             return Ok::<_, DaemonError>(propose::judge(engine, author, act, sure)?);
         }
@@ -89,6 +89,9 @@ pub(crate) fn act(
         let mut task = tasks.find(|task| task.id == id);
         if let (TaskAct::Proof { .. }, Sender::Agent(agent), Some(task)) = (&act, &from, &task) {
             tried::check(hub, engine, agent, task)?;
+        }
+        if let (Sender::Agent(agent), Some(task)) = (&from, &task) {
+            program::see(hub, engine, agent, task, &mut act);
         }
         let mut checked = None;
         if let (TaskAct::Finish { .. }, Sender::Agent(agent), Some(task)) = (&act, &from, &mut task)

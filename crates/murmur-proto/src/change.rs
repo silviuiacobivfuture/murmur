@@ -8,8 +8,8 @@ use murmur_core::{Address, Label, MachineId, Policy};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AccountId, AgentRef, Author, EntryId, Failure, Finisher, HumanId, Level, PlaneId, PlanePerson,
-    ProjectRef, Request, Scope, StartAsk, TYPED_MILLIS, room::is_false,
+    AccountId, AgentRef, Author, EntryId, Failure, Finisher, HumanId, Level, PaceRule, PlaneId,
+    PlanePerson, ProjectRef, Request, Scope, StartAsk, TYPED_MILLIS, WorkPhase, room::is_false,
 };
 
 /// Open requests of one agent, and in a room.
@@ -94,6 +94,19 @@ pub enum Change<A = AgentRef, M = MachineId> {
         /// `None`: there is nothing to run.
         #[serde(default)]
         command: Option<String>,
+    },
+    /// When agents write and when they test, in one project. What is left out stays.
+    Pace {
+        project: PlaneId,
+        /// Such as SHOP. For display.
+        key: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        phase: Option<WorkPhase>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rule: Option<PaceRule>,
+        /// By murmur, since everything is written or tested.
+        #[serde(default, skip_serializing_if = "is_false")]
+        murmur: bool,
     },
     /// Which Plane, and which account of the Human there. The key never is in an entry.
     /// An empty address: the room has none any more.

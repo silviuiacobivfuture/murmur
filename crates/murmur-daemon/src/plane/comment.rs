@@ -26,6 +26,7 @@ pub(super) fn comment(entry: &TaskEntry) -> Option<String> {
         TaskAct::GiveBack { missing: text, .. }
         | TaskAct::Comment { text, .. }
         | TaskAct::Wait { what: text, .. }
+        | TaskAct::Written { what: text, .. }
         | TaskAct::Stop { why: text, .. }
         | TaskAct::Move { why: text, .. }
         | TaskAct::Cancel { why: text, .. } => text.trim().into(),

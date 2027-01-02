@@ -185,15 +185,18 @@ impl Engine {
                 return Some(Held::QuestionOpen(open));
             }
         }
+        let paced = || self.pace_holds(view, all);
         if !rules.has(Check::Order) {
-            return None;
+            return paced();
         }
         let first = self.before(view, all);
         let first = first.first().map(|first| Held::NotReady {
             after: first.key(),
             state: first.state,
         });
-        first.or_else(|| self.same_copy(view, all).map(Held::SameCopy))
+        first
+            .or_else(|| self.same_copy(view, all).map(Held::SameCopy))
+            .or_else(paced)
     }
 
     pub(super) fn place_of(&self, view: &View<'_>, all: &[View<'_>]) -> TaskPlace {
@@ -223,6 +226,8 @@ impl Engine {
             questions: self.open_asks(view),
             not_ready: not_ready.map(|held| held.to_string()),
             parts,
+            time: self.time_of(view),
+            gates: view.fold.gates.all(),
         }
     }
 

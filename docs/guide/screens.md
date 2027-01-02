@@ -122,6 +122,29 @@ The terminal of that Claude asks the same. The first answer counts.
 - "Answered" shows for 10 minutes what was answered, by whom and on which machine. It starts empty
   when you load the page or open the window again.
 
+### The picture of each request
+
+Each request in the Inbox has a small picture, so you see what it is before you read it.
+
+| Picture | What it asks |
+|---|---|
+| A robot | Claude stands still and waits for your answer |
+| A speech bubble | An agent asks you a question |
+| A terminal | A command wants to run |
+| A pencil | A file will change |
+| A globe | A web page or a search |
+| A wrench | Another tool |
+| A paper plane | A message from one agent to another |
+| A hand | A change of the room |
+| Coins, an eye, a key or a warning | A risky task: money, private data, access, or no way back |
+| A shield | A task needs your yes before it starts |
+| A box with a tick | A task is ready, and you finish it |
+| A cross | Plane did not take a change |
+| Two arrows, a crown or a circle of arrows | The main machine moves, the lead is away, or murmur has different versions |
+| A clipboard | A proposal for a text |
+
+Red pictures need the most care. The words beside the picture say the same.
+
 ## What the colours mean
 
 The sign and the colour of a name tell you whose an agent is. They are the same everywhere: in

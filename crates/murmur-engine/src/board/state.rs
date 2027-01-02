@@ -13,6 +13,8 @@ use murmur_proto::{
 };
 
 use super::{
+    gates::Gates,
+    pace::Paced,
     people::People,
     plan::Plan,
     proof::paired,
@@ -77,6 +79,10 @@ pub(super) struct Fold {
     pub(super) cared: BTreeSet<String>,
     /// Goals, order, and what can go wrong.
     pub(super) plan: Plan,
+    /// When it is due, whether it is written, and which checks ran.
+    pub(super) paced: Paced,
+    /// Checks that are not as its project says.
+    pub(super) gates: Gates,
     /// When somebody made it with murmur, as far as that is known.
     pub(super) made: Option<u64>,
     /// An agent created it, and may change its text and cancel it.
@@ -158,6 +164,8 @@ impl Fold {
         let part = part.or(who.first().copied()).unwrap_or(TaskPart::Human);
         self.apply(id, at, entry, (from, to), people);
         let is_comment = matches!(entry.act, TaskAct::Comment { .. });
+        self.paced.take(&entry.act, at.0.millis, actor.as_ref());
+        self.gates.take(&entry.act, to, self.plan.is_goal);
         self.state = Some(to);
         self.last = Some(id);
         self.counted.insert(id);
@@ -207,6 +215,9 @@ impl Fold {
                 | TaskAct::Risk { .. }
                 | TaskAct::Checked { .. }
                 | TaskAct::Comment { .. }
+                | TaskAct::Ran { .. }
+                | TaskAct::Time { .. }
+                | TaskAct::Gate { .. }
         );
         if !is_remark {
             self.waits = None;
@@ -305,6 +316,10 @@ impl Fold {
                 self.care_for_own(is_human);
             }
             TaskAct::Accept { .. }
+            | TaskAct::Written { .. }
+            | TaskAct::Ran { .. }
+            | TaskAct::Time { .. }
+            | TaskAct::Gate { .. }
             | TaskAct::Follow { .. }
             | TaskAct::Cancel { .. }
             | TaskAct::Carried { .. }
@@ -319,18 +334,5 @@ impl Fold {
         draft.title.trim().clone_into(&mut self.title);
         self.text = task_text(draft);
         self.seen = text_mark(&self.title, &self.text);
-    }
-
-    /// Everybody who worked on it, or has it now.
-    pub(super) fn workers(&self) -> impl Iterator<Item = &AgentRef> {
-        self.worked.iter().chain(&self.worker)
-    }
-
-    /// What its reviewer tried, if the text is still the same.
-    pub(super) fn proof(&self) -> &[TriedPoint] {
-        match self.tried_for.as_ref() == Some(&self.seen) {
-            true => &self.tried,
-            false => &[],
-        }
     }
 }

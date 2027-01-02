@@ -147,6 +147,23 @@ fn acts() -> Vec<TaskAct> {
             task: task(),
             text: None,
         },
+        TaskAct::Written {
+            task: task(),
+            what: text(),
+            commit: None,
+        },
+        TaskAct::Ran {
+            task: task(),
+            command: text(),
+            commit: text(),
+            passed: true,
+            seen: true,
+        },
+        TaskAct::Time {
+            task: task(),
+            due: Some(1),
+            expect: None,
+        },
     ]
 }
 

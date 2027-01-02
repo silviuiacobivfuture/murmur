@@ -130,7 +130,7 @@ fn stricter_is_at_once_and_looser_says_first_what_ends() {
 fn a_new_check_command_always_needs_a_yes() {
     let mut stage = shop();
     stage.click("Checks");
-    stage.reach("Edit");
+    stage.reach("Edit Command");
     stage.press(Modifiers::COMMAND, Key::A);
     stage.write("just test");
     stage.key(Key::Enter);
@@ -297,7 +297,7 @@ fn goal_order_and_risk_are_sent_as_they_are_chosen() {
     stage.click_on(WORK);
     stage.wait_for("What it says");
     stage.click("More");
-    stage.click_on("Goal, order and risk");
+    stage.click_on("Goal, order, time and risk");
     choose(
         &mut stage,
         "What can go wrong? Nothing bad",

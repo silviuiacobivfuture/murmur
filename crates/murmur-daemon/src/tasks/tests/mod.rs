@@ -4,9 +4,11 @@
 
 mod false_plane;
 mod flow;
+mod gate;
 mod groups;
 mod in_plane;
 mod levels;
+mod pace;
 mod page;
 mod picture;
 mod plan;

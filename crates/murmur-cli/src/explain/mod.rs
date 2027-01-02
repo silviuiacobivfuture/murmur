@@ -26,6 +26,7 @@ mod starting;
 mod subagents;
 mod tailnet;
 mod update;
+mod versions;
 mod viewer;
 mod window;
 
@@ -62,6 +63,7 @@ pub fn all() -> Vec<Explanation> {
     let mut entries = [
         app::ENTRIES,
         asks::ENTRIES,
+        versions::ENTRIES,
         contexts::ENTRIES,
         control::ENTRIES,
         humans::ENTRIES,

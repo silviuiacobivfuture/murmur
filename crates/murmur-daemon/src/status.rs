@@ -225,6 +225,7 @@ pub(crate) fn settings(hub: &Hub, active: &Active) -> RoomSettings {
                 |task: &&Task| task.info.project == project.key && tasks::is_listed(&task.info);
             project.open = tasks.iter().filter(is_open).count();
         }
+        tasks::fill_paces(&mut settings, &tasks);
     }
     settings
 }

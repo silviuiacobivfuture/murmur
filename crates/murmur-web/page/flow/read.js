@@ -65,6 +65,7 @@ const STUCK = {
   refused: () => ['Plane did not take a change', 'Open the task to see it.'],
   outside: ({ what }) => [`Waits for ${plainLine(what, 90)}`, 'Nobody in the room can do that.'],
   rounds: ({ times }) => [`Given back ${plural(times, 'time', 'times')}`, 'Perhaps the task does not say well enough what you want.'],
+  late: ({ due }) => [`Late: it was due on ${dayByUtc(due)}`, 'Ask the agent what is missing, or choose another day.'],
   longer: () => ['Takes much longer than usual', 'Ask the agent what is in the way.'],
 };
 const stuckWords = (one) => (STUCK[one.why] || (() => ['Does not go on', '']))(one);

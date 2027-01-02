@@ -59,6 +59,13 @@ pub(crate) struct State {
     folder: OnceLock<PathBuf>,
 }
 
+impl State {
+    /// How busy the processor was in the last minute, in tenths of a percent.
+    pub(crate) fn load(&self) -> Option<u16> {
+        lock(&self.history).back().map(|point| point.cpu)
+    }
+}
+
 impl Default for State {
     fn default() -> Self {
         Self {

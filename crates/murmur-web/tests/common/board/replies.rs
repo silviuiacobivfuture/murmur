@@ -6,7 +6,7 @@ use murmur_proto::{
     TaskProgram, TaskProof, TaskState, TaskStep, TriedPoint, Update, UpdateAnswer, UpdateAsk,
 };
 
-use super::{ADDRESS, agent, ago, failure, info, plane::ask_plane, way};
+use super::{ADDRESS, agent, ago, failure, info, pace, plane::ask_plane, way};
 
 /// Answers as the daemon does, and changes what is shown.
 pub fn answer(status: &mut Status, request: &Request) -> Reply {
@@ -20,6 +20,24 @@ pub fn answer(status: &mut Status, request: &Request) -> Reply {
         }
         _ => unreachable!(),
     }
+}
+
+/// As the daemon, without what it refuses.
+fn gate(
+    status: &mut Status,
+    key: Option<&String>,
+    check: murmur_proto::Check,
+    set: Option<murmur_proto::GateSet>,
+) -> Reply {
+    for one in &mut status.tasks {
+        if key.is_none_or(|key| *key == one.key) {
+            one.place.gates.retain(|gate| gate.check != check);
+            let gate = set.map(|set| murmur_proto::Gate { check, set });
+            one.place.gates.extend(gate);
+        }
+    }
+    key.and_then(|key| task(status, key))
+        .map_or(Reply::Done, Reply::Task)
 }
 
 fn ask_task(status: &mut Status, ask: &TaskAsk) -> Reply {
@@ -58,6 +76,13 @@ fn ask_task(status: &mut Status, ask: &TaskAsk) -> Reply {
             set,
             program,
         } => return way::set(status, project.as_ref(), set.as_ref(), program.as_ref()),
+        TaskAsk::Pace { project, set } => return pace::set(status, project.as_ref(), *set),
+        TaskAsk::Gate {
+            task: key,
+            check,
+            set,
+            ..
+        } => return gate(status, key.as_ref(), *check, *set),
         TaskAsk::Act { act, sure, .. } => (act, *sure),
         TaskAsk::Plan {
             task: murmur_proto::Planned::New(act),

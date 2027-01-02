@@ -7,7 +7,7 @@ use murmur_proto::{
 
 use crate::{
     CliError, Env,
-    args::{CheckWord, LevelWord, Switch},
+    args::{CheckWord, GateWord, LevelWord},
     commands::{NO_ROOM, Outcome, finish, tasks},
     daemon::Daemon,
     error::exit,
@@ -27,14 +27,17 @@ pub async fn level(env: &mut Env, typed: Option<String>, to: Option<LevelWord>) 
     ask(env, &mut daemon, project, (set, None), &status).await
 }
 
-pub async fn check(env: &mut Env, typed: &str, check: CheckWord, switch: Switch) -> Outcome {
+pub async fn check(env: &mut Env, typed: &str, check: CheckWord, switch: GateWord) -> Outcome {
     let mut daemon = Daemon::connect(env).await?;
     let status = daemon.status().await?;
     if status.room.is_none() {
         return finish(env, &Reply::Done, NO_ROOM);
     }
     let project = tasks::project(&status, typed)?;
-    let set = project.level.with(check.check(), switch == Switch::On);
+    if switch == GateWord::Once {
+        return tasks::gate::project(env, &mut daemon, &project.key, check.check()).await;
+    }
+    let set = project.level.with(check.check(), switch == GateWord::On);
     ask(env, &mut daemon, Some(project), (Some(set), None), &status).await
 }
 
@@ -111,6 +114,7 @@ fn full(look: &Look, one: &ProjectLevel) -> String {
     if rules.is_off() {
         return text;
     }
+    text += &indent(&rules.way_words(), 2, look.width);
     for check in Check::ALL {
         let is_on = rules.has(check);
         let word = if is_on { "on " } else { "off" };

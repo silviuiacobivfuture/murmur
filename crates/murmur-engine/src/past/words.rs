@@ -6,43 +6,8 @@ use murmur_proto::{
     LeadStep, Order, PastKind, Preset, Role, RoomPatch, UpdateAnswer,
 };
 
+use super::say::{Said, quoted, said, with};
 use crate::Engine;
-
-/// Of a title or a question, in characters.
-const SHORT: usize = 90;
-/// Of a reason.
-const NOTE: usize = 400;
-
-pub(super) struct Said {
-    pub(super) kind: PastKind,
-    pub(super) what: String,
-    pub(super) note: String,
-}
-
-pub(super) fn said(kind: PastKind, what: impl Into<String>) -> Option<Said> {
-    with(kind, what, "")
-}
-
-pub(super) fn with(kind: PastKind, what: impl Into<String>, note: &str) -> Option<Said> {
-    Some(Said {
-        kind,
-        what: what.into(),
-        note: cut(note.trim(), NOTE),
-    })
-}
-
-fn cut(text: &str, most: usize) -> String {
-    match text.char_indices().nth(most) {
-        Some((end, _)) => format!("{}…", text[..end].trim_end()),
-        None => text.to_owned(),
-    }
-}
-
-/// On one line.
-pub(super) fn quoted(text: &str) -> String {
-    let words: Vec<_> = text.split_whitespace().collect();
-    format!("“{}”", cut(&words.join(" "), SHORT))
-}
 
 fn verb(allow: bool) -> &'static str {
     if allow { "allowed" } else { "said no to" }
@@ -338,6 +303,19 @@ impl Engine {
                     preset => format!("checks of {key}: {}", preset.word()),
                 }
             }
+            Change::Pace {
+                key,
+                phase,
+                rule,
+                murmur,
+                ..
+            } => match (phase, rule) {
+                (Some(phase), _) if *murmur => {
+                    format!("{key} goes to the phase {} by itself", phase.word())
+                }
+                (Some(phase), _) => format!("{key} goes to the phase {}", phase.word()),
+                _ => format!("when agents write and test in {key}"),
+            },
             Change::Program { key, command, .. } => match command {
                 Some(command) => format!("check command of {key}: {}", show_command(command)),
                 None => format!("no check command for {key}"),

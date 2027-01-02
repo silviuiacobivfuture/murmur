@@ -1,6 +1,7 @@
 //! Changes that only the Human can allow: their words, as in `changes.js` of the page,
 //! and a card for each that waits. `overlays::change` shows what would happen.
 
+mod paced;
 pub mod run;
 mod typed;
 
@@ -10,16 +11,14 @@ use murmur_proto::{
     ApprovalOf, Author, Change, ChangeInfo, Finisher, NamedChange, Outcome, RoomSettings,
 };
 
-use super::{plane_accounts, short_flows, waiting};
+use super::{plane_accounts, short_flows, signs, waiting};
 use crate::{
     app::App,
-    icons,
     kit::{self, Button},
     look,
     model::{MachinePolicy, machine_policy},
     overlays::{Overlay, change::Sheet},
     text,
-    theme::{self, Tone},
 };
 
 /// What a change is about. What was before is known only of the shown room.
@@ -186,22 +185,17 @@ pub fn facts(app: &App, room: &str, change: &NamedChange) -> Facts {
             key,
             command,
         } => {
-            let now = settings(app, room);
-            let mut projects = now.into_iter().flat_map(|now| &now.projects);
+            let mut projects = settings(app, room)
+                .into_iter()
+                .flat_map(|now| &now.projects);
             let before = projects.find(|one| one.id == *project);
-            let word = |command: &Option<String>| match command {
-                Some(command) => text::clean(command).to_string(),
-                None => "nothing".to_owned(),
-            };
-            let before = before.map(|one| word(&one.program));
-            let what = format!(
-                "What agents run before they finish a task of {}",
-                text::clean(key)
-            );
-            Facts::new(what, before, word(command)).means(match command {
-                Some(_) => "murmur looks whether it ended well, and does not run it itself.",
-                None => "Agents then finish tasks without it.",
-            })
+            paced::program(before, key, command.as_deref())
+        }
+        Change::Pace {
+            key, phase, rule, ..
+        } => {
+            let now = settings(app, room).and_then(|now| now.pace_of(key));
+            paced::facts(now, key, *phase, *rule)
         }
         Change::Plane {
             address, workspace, ..
@@ -328,8 +322,8 @@ pub fn card(app: &mut App, ui: &mut Ui, room: &str, info: &ChangeInfo) {
     let mut is_opened = false;
     let (mut is_refused, mut is_allowed) = (false, false);
     kit::block(ui, |ui| {
-        kit::line(ui, 22.0, |ui| {
-            kit::icon(ui, icons::HAND_PALM, theme::ICON_CARD, Tone::Warn);
+        kit::line(ui, signs::SIDE, |ui| {
+            signs::Sign::of_change(info.change.as_ref()).show(ui);
             kit::right(ui, |ui| {
                 let when = text::when(info.at, text::now());
                 kit::faint(ui, when).on_hover_text(text::exact(info.at));

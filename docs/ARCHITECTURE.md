@@ -1953,6 +1953,29 @@ entries of one task in the order of their time, so every machine comes to the sa
   the background counts as nothing. murmur never runs it: an agent can change what the command
   does, and would get around its own permissions. What murmur saw is `TaskAct::Checked`, written in
   one step with `Finish`. Changes through a shell command such as `sed -i` are not seen.
+- **Which states are skipped** follows from the checks (`FlowRules::states`, `skips.rs`). The same
+  function gives the words for the Human and for agents, so nobody waits for a state that is off.
+- **What each part of a task in Plane means** is one table (`plane_rules.rs`), for agents and the guide.
+  murmur writes no module, priority or start date of a task that exists.
+- **A check of one task** (`murmur_proto::gate`, `board/gates.rs`, `tasks/gate.rs`): `TaskAct::Gate` is on,
+  off or once, and wins over the project (`RoomSettings::rules_at`). Only the Human writes it. It comes
+  only through `TaskAsk::Gate`, which asks for the PIN if less is checked, and `TaskAsk::Act` refuses
+  it. `Once` ends when the task is past the check (`Check::is_past`). A goal keeps its own, and each
+  task that comes to it later gets them.
+- **Checks with a commit** (`murmur_proto::still_valid`): `TaskAct::Ran` names a command, a commit and
+  how it ended. The tool `task_check` asks first, and says "still valid" if the same command passed on
+  the same commit. Only the daemon can set `seen`, for a command that it saw end well.
+- **Phases** (`murmur_proto::pace`, `board/pace.rs`, `tasks/pace.rs`): `Change::Pace` holds the phase and
+  the rule of a project. `ProjectPace` is worked out from the board, so all machines agree.
+  `may_test` is what one agent may do. `TaskAct::Written` says that a task is written: it stays In
+  work, and its worker can begin the next one. `next_phase` says when murmur changes the phase, and
+  only the machine that acts for the room writes that. The daemon tells agents, and holds back
+  only the message with a new task. It cannot hold back a command, and no text may say so.
+- **Time** (`murmur_proto::clock`, `board/spent.rs`, `tasks/clock.rs`): `TaskTime` has the due date, the
+  expected time, and where the time went (`SpentOn`). A day ends by UTC, so it ends at the same moment
+  on all machines. The due date is the target date in Plane. The expected time is only in the log.
+  Each reminder about time has a token that is kept in `tasks_told`, so it is told once.
+  `FlowTime` adds the times up for a project, and `Loss` names the largest one besides the work.
 - **Two agents in one copy of the files** (`board/copy.rs`): the machine of a worker holds its task
   while another agent there works in the same copy, by the nearest folder with `.git`. Only that
   machine knows, so other machines show the task as given and not yet begun. A task that waits, or

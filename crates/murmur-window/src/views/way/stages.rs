@@ -44,6 +44,9 @@ pub fn show(app: &mut App, ui: &mut Ui, flows: &TaskFlows, flow: &ProjectFlow) {
     if is_list {
         app.show_project(&flow.project, Part::List);
     }
+    if !is_free {
+        kit::small(ui, flow.rules.way_words());
+    }
     // What waits for later is no step on the way.
     let shown = flow
         .stages

@@ -87,7 +87,7 @@ answers.status = () => [200, { now: Date.now(), phone: 'p', unlocked: run('state
 answers.inbox = () => [200, { items: run('inbox.items') || [], more: false }];
 answers.history = () => [200, []];
 
-for (const part of ['extra', 'flow', 'seek']) vm.runInContext(`(() => {\n${text(listed(`src/${part}.rs`))}\n;Object.assign(globalThis.inside = globalThis.inside || {}, { ${{ extra: 'TASK_WRITES', flow: 'movesOf, stepStage, isLooser, ALL_CHECKS', seek: 'aroundWords' }[part]} }); })()`, context);
+for (const part of ['extra', 'flow', 'seek']) vm.runInContext(`(() => {\n${text(listed(`src/${part}.rs`))}\n;Object.assign(globalThis.inside = globalThis.inside || {}, { ${{ extra: 'TASK_WRITES, taskTimes: { long, lengthOf, dayEnd, saidTimes }', flow: 'movesOf, stepStage, isLooser, ALL_CHECKS, wayWords, gatesPart, isPastGate, setGate, passOnce', seek: 'aroundWords' }[part]} }); })()`, context);
 const { inside } = context;
 // Later parts of a room that are only named here.
 context.toggleMenu = (menu) => { context.menu = menu; };
@@ -232,3 +232,50 @@ press(search(), 'Read it again');
 await settled();
 assert.ok(search().text.includes('This needs the PIN of the room.') && !search().text.includes('control.locked'));
 answers['asks/find'] = allowed;
+
+// When agents write and test. The phase changes at once, and a wrong number is not sent.
+run("showProject('SHOP', 'checks')");
+project({ preset: 'normal' });
+sent();
+assert.ok(view().text.includes('When agents write and test'));
+byId(view(), 'phase-test').onclick();
+await settled();
+const paces = () => sent().filter(([, body]) => body.ask === 'pace' && body.set).map(([, { project: key, set }]) => [key, { ...set }]);
+assert.deepEqual(paces(), [['SHOP', { phase: 'test' }]]);
+
+// Where the time went, with the one largest loss.
+const { taskTimes } = inside;
+assert.equal(taskTimes.long(80 * 60_000), '1 h 20 min');
+for (const [typed, length] of [['90m', 90 * 60_000], ['2h', 7_200_000], ['61d', null], ['0h', null], ['x', null]]) assert.equal(taskTimes.lengthOf(typed), length, typed);
+assert.equal(taskTimes.dayEnd('2027-01-05'), 1_799_193_599_999);
+for (const wrong of ['2027-02-29', '2027-13-01', 'tomorrow', '']) assert.equal(taskTimes.dayEnd(wrong), null, wrong);
+assert.deepEqual({ ...taskTimes.saidTimes({ due: '', expect: '90m' }, { due: 1_799_193_599_999 }) }, { due: 0, expect: 5_400_000 });
+
+// Each kind of request has a sign of its own, and what can go wrong comes first.
+const signOf = (what) => { context.what = what; return run('signOf(what)'); };
+const permits = (tool) => ({ kind: 'dialog', item: { event: { dialog: { ask: { permission: { tool } } } } } });
+assert.deepEqual(['Bash', 'Edit', 'WebFetch', 'constructor'].map((tool) => signOf(permits(tool))), ['command', 'file', 'web', 'tool']);
+assert.deepEqual([signOf({ kind: 'task', wish: 'finish', task: { place: { careful: 'money' } } }), signOf({ kind: 'task', wish: 'allow', task: {} }), signOf({ kind: 'approval' }), signOf({ kind: 'leaderless' })], ['money', 'allow', 'message', 'lead']);
+assert.ok(run('Object.values(SIGNS).every(([glyph]) => ICONS[glyph])'));
+
+// One check of one task: more at once, less only after the sheet, and never one it is past.
+assert.ok(inside.isPastGate('order', 'in_work') && !inside.isPastGate('program', 'in_work') && inside.isPastGate('program', 'review'));
+const gatesSent = () => sent().filter(([, body]) => body.ask === 'gate').map(([, body]) => JSON.stringify(body));
+sent();
+inside.setGate(basket, 'you_finish', 'on', 'project', false);
+await settled();
+assert.deepEqual(gatesSent(), ['{"ask":"gate","task":"SHOP-14","check":"you_finish","set":"on"}']);
+inside.setGate(basket, 'review', 'once', 'project', true);
+assert.deepEqual(gatesSent(), [], 'nothing is sent before the Human saw it');
+run('state.overlay = null');
+inside.setGate(basket, 'review', 'project', 'off', true);
+await settled();
+assert.deepEqual(gatesSent(), ['{"ask":"gate","task":"SHOP-14","check":"review"}']);
+inside.passOnce('SHOP', 'program');
+assert.deepEqual(gatesSent(), []);
+run('state.overlay = null');
+
+// The level decides which states are skipped, in the words of murmur-proto.
+const withChecks = (...on) => inside.wayWords((check) => on.includes(check), false);
+assert.equal(withChecks('review', 'you_finish'), 'To do → In work → Review → You finish it → Done. No state is skipped.');
+assert.equal(withChecks('careful'), 'To do → In work → Done. Skipped: Review, You finish it. You still finish risky tasks and goals.');

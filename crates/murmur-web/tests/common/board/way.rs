@@ -96,6 +96,7 @@ pub fn way(status: &mut Status) {
     nine.place.careful = Some(Risk::Money);
     status.tasks.extend([goal, risky, next, asked, free]);
 
+    super::pace::of_shop(status);
     let settings = &mut status.settings;
     settings.projects[0].level = Level::of(Preset::Normal);
     settings.projects[0].program = Some("scripts/check.sh".into());
@@ -345,6 +346,9 @@ fn flow(status: &Status, one: &ProjectInfo) -> ProjectFlow {
             first_try_percent: Some(77),
             came_back: 1,
         }),
+        time: (one.key == "SHOP" && !status.tasks.is_empty())
+            .then(super::pace::time)
+            .flatten(),
         rules,
     }
 }

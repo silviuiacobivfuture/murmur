@@ -4,7 +4,7 @@ const MAX_TITLE = 80;
 const MAX_NOTE = 2000;
 const taskSheet = (what, task, room, project = null) => {
   const { place = {} } = task || {};
-  return { kind: 'task', isSheet: true, view: taskSheetView, what, task, room, project, text: what === 'edit' ? readText(task) : {}, who: null, plan: { goal: false, part_of: place.part_of || null, after: place.after || [], risk: place.careful || null }, failure: null, waiting: false };
+  return { kind: 'task', isSheet: true, view: taskSheetView, what, task, room, project, text: what === 'edit' ? readText(task) : {}, who: null, plan: { goal: false, part_of: place.part_of || null, after: place.after || [], risk: place.careful || null, ...typedTimes(place.time) }, failure: null, waiting: false };
 };
 
 // The parts of the text of a task, as murmur writes it (`task_text` in murmur-engine).
@@ -24,7 +24,7 @@ function taskSheetView(overlay) {
   const yes = isNew ? (overlay.plan.goal ? 'Create the goal' : 'Create the task') : TASK_WRITES[what] ? 'Save' : actWord(what, task);
   const needsAgent = ['give', 'review'].includes(what);
   const agents = needsAgent ? agentsFor(what, task) : [];
-  const missing = ((isNew || isEdit) && newTaskLacks(overlay, isNew)) || (needsAgent && !overlay.who && 'Choose an agent first')
+  const missing = ((isNew || what === 'plan') && timesLack(overlay.plan)) || ((isNew || isEdit) && newTaskLacks(overlay, isNew)) || (needsAgent && !overlay.who && 'Choose an agent first')
     || (name && !OPTIONAL.includes(what) && !(text[name] || '').trim() && 'Write it first') || (waiting && 'It is on its way');
   const send = (sure) => {
     if (blocked() || (missing && !waiting)) return;
@@ -127,14 +127,14 @@ function draftOf(text) {
 }
 const newTaskBody = ({ text, project }) => ({ project: projectFor({ project }).id, draft: draftOf(text), module: null, later: false });
 
-const hasPlan = ({ goal, part_of: part, after, risk }) => goal || Boolean(part) || after.length > 0 || Boolean(risk);
+const hasPlan = ({ goal, part_of: part, after, risk, due, expect }) => goal || Boolean(part) || after.length > 0 || Boolean(risk) || Boolean(due.trim()) || Boolean(expect.trim());
 
 // Its place among the others goes together with it, so that it happens as a whole.
 function planTask(overlay, sure) {
   const { task, room, plan } = overlay;
   const isNew = !task;
   const { place: before = {} } = task || {};
-  const said = { ...(plan.goal && { goal: true }), ...(plan.part_of && { part_of: plan.part_of }), ...((plan.after.length > 0 || (before.after || []).length > 0) && { after: plan.after }), ...((plan.risk || before.careful) && { risk: plan.risk || 'nothing' }) };
+  const said = { ...(plan.goal && { goal: true }), ...(plan.part_of && { part_of: plan.part_of }), ...((plan.after.length > 0 || (before.after || []).length > 0) && { after: plan.after }), ...((plan.risk || before.careful) && { risk: plan.risk || 'nothing' }), ...saidTimes(plan, before.time) };
   act({
     kind: 'task', path: 'asks/task', room, key: task ? task.key : undefined, said: isNew ? (plan.goal ? 'Created the goal' : 'Created the task') : 'Planned', sheet: overlay,
     body: { ask: 'plan', from: 'user', task: isNew ? { new: { act: 'new', ...newTaskBody(overlay) } } : { known: task.key }, plan: said, sure },
@@ -160,6 +160,7 @@ function planFields(overlay, task) {
       Object.assign(plan, { goal: event.target.checked, part_of: null, after: [] });
       draw();
     } }), h('span', { class: 'lines' }, h('span', { class: 'medium' }, 'This is a goal'), h('span', { class: 'small soft' }, 'It takes several tasks. The lead plans them, and you finish the goal at the end.'))),
+    timeFields(plan),
     !plan.goal && goals.length > 0 && choice('task-goal', 'Part of a goal', [['', 'No goal', ''], ...goals.map((one) => [one.key, one.key, oneLine(one.title, 80)])], plan.part_of, set('part_of')),
     !plan.goal && (free.length > 0 || plan.after.length > 0) && h('div', { key: 'after', class: 'lines' }, h('div', { class: 'line wraps' }, h('span', { class: 'small medium grow' }, 'What has to be done before it?'),
       menuButton('task-after', 'Add a task that comes before it', 'Add a task', free.map((one) => [one.key, one.key, oneLine(one.title, 80)]), null, (value) => {

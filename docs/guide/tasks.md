@@ -160,7 +160,7 @@ murmur tasks new "A receipt arrives by email" --project SHOP --part-of SHOP-10 -
   that goal, murmur asks the lead once for a lesson. The lead can then propose one sentence for the
   [text of the room](context.md). It counts only after your yes.
 
-To change this for a task that is there already, open it and choose "Goal, order and risk" in its
+To change this for a task that is there already, open it and choose "Goal, order, time and risk" in its
 menu. In a terminal:
 
 ```
@@ -310,6 +310,11 @@ checks count at once.
 
 A new project begins with Normal. A project that you had before this version has Light.
 
+The level also decides which states a task skips. Without the check `review`, a task goes from In work
+to Done. Without `you-finish`, no task waits for you at the end, except goals and risky tasks.
+`murmur room level SHOP` shows the way of a task and what is skipped. Your agents read the same, so
+they do not wait for a review that nobody does.
+
 You can also turn each check on or off. The project then has your own choice of checks.
 
 ```
@@ -341,6 +346,13 @@ murmur room program SHOP --none
 murmur asks for the PIN of the room, because agents run what you write there. An agent can propose
 a command, and you decide.
 
+### A check that need not run again
+
+An agent says which check it ran, on which commit, and if it passed. For the same check and the
+same commit, murmur answers "still valid", and the agent does not run it again. `murmur tasks show
+SHOP-12` lists the checks with their commits. "murmur saw it" means that murmur saw the command end
+well. Without it, you have only the word of the agent.
+
 ### Two agents in one folder
 
 With the check `order`, two agents do not work on tasks in the same folder at the same time. murmur
@@ -350,13 +362,90 @@ each one in a copy of its own, for example a git worktree.
 If another agent takes over a task, murmur tells it who had the task before and where the files are.
 It also says why the work stopped, and what the last review missed.
 
+### Change a check for one task or goal
+
+Sometimes one task needs more or fewer checks than its project.
+
+```
+murmur tasks check SHOP-12 review off
+murmur tasks check SHOP-12 program once
+murmur tasks check SHOP-10 you-finish on
+murmur tasks check SHOP-12 review project
+```
+
+- **On** and **off** count for this task, whatever the project says.
+- **Once** turns the check off until the task is past it. If you open the task again, the check
+  counts again.
+- **Project** gives the task the checks of its project again.
+
+For a goal, this counts for all of its tasks, also for those that come later. To let each open task
+of a project pass a check one time, write `murmur room check SHOP program once`.
+
+On the screen, open the task and look at "Checks of this task". For a project, press "Pass once" below
+a check. Your agents hear it at once.
+
+A check that a task is past cannot be changed for it. A project that is Off has no checks at all.
+
 ### Who can change the level
 
 To check less, murmur asks for the PIN of the room. To check more, it asks for nothing. An agent
-can see the level, but it cannot make it less strict. The level counts on all of your machines.
+can see the level, but it cannot make it less strict. It cannot change a check of a task either. The level counts on all of your machines.
 
 **Off does not take away what protects you.** You still approve messages, commands on other
 machines and new projects, and Claude Code still asks for its own permissions.
+
+## Choose when agents write and when they test
+
+Tests that run at the same time make a machine slow. So each project has a phase:
+
+- **Write**: agents write. While more than 2 agents write, nobody runs tests.
+- **Test**: agents test what is written, 2 at the same time at most. No new task begins.
+
+murmur tells each agent what it may do now, and tells it again when that changes. murmur begins the
+test phase when everything in work is written. After the tests, it goes back to Write. You can change
+the phase at any time:
+
+```
+murmur room pace
+murmur room pace SHOP test
+murmur room pace SHOP write
+murmur room pace SHOP --writers 5 --quiet-above 2 --testers 2 --processor 50
+murmur room pace SHOP --auto off
+murmur room pace SHOP --rule off
+```
+
+- `--writers`: so many agents write at the same time at most. The next task waits.
+- `--quiet-above`: while more agents than this write, nobody runs tests.
+- `--testers`: so many agents test at the same time at most.
+- `--processor`: how much of the processor all tests together should use, in percent.
+- `--auto off`: only you change the phase.
+- `--rule off`: there are no phases, and agents write and test as they like.
+
+On the screen, open "Checks" of the project. The last part is "When agents write and test".
+
+**murmur cannot stop a command of an agent.** It tells the agents the rule, and it shows how busy the
+machine is. With the level Off, there are no phases.
+
+A task that is written and waits for its tests shows "Written, not tested". It is still in work.
+
+## See the time of a task
+
+Your agents see the time now, how long they have worked, and how much time is left. To say when a
+task is due and how long it should take:
+
+```
+murmur tasks plan SHOP-12 --due 2027-01-05 --expect 2h
+murmur tasks plan SHOP-12 --due none --expect none
+```
+
+- The due date is also in Plane. The task is due at the end of that day, by UTC.
+- Without `--expect`, murmur uses the usual time of the project.
+- When a task is nearly late or late, murmur tells its agent and the lead once.
+- `murmur tasks show SHOP-12` and the open task on the screen say where the time of the task went:
+  waiting, work, test, review, and waiting for you.
+
+`murmur tasks flow SHOP` adds this up for the tasks of the last 14 days. It names the one largest loss,
+and what helps. There are no costs and no numbers about single agents in it.
 
 ## What else you can do
 

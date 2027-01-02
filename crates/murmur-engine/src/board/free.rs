@@ -23,7 +23,8 @@ impl Engine {
     /// What murmur makes sure of in the project of a task.
     pub(super) fn rules_of(&self, view: &View<'_>) -> FlowRules {
         let project = view.project();
-        project.map_or_else(FlowRules::default, |id| self.room_state().rules_for(id))
+        let rules = project.map(|id| self.room_state().rules_for(id));
+        rules.unwrap_or_default().with(&view.fold.gates.all())
     }
 
     /// Whether murmur asks nothing of the agent that does this. Only the machine that

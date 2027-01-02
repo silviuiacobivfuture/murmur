@@ -2,6 +2,7 @@
 //! handlers, the `/murmur` skill and the plugin that installs them. All of it
 //! is a thin client of the daemon.
 
+mod clock;
 mod context;
 mod error;
 mod form;

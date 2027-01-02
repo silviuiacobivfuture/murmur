@@ -41,10 +41,15 @@ pub fn show(app: &mut App, ui: &mut Ui, key: &str) {
     kit::column(ui, "checks", theme::WIDEST, |ui| {
         ui.spacing_mut().item_spacing.y = 8.0;
         levels(app, ui, &project, blocked);
+        way(app, ui, &project);
         ui.add_space(APART);
         each(app, ui, &project, blocked);
         ui.add_space(APART);
         program(app, ui, &project, blocked);
+        if project.level.preset != Preset::Off {
+            ui.add_space(APART);
+            super::pace::show(app, ui, &project, blocked);
+        }
     });
 }
 
@@ -95,6 +100,13 @@ fn levels(app: &mut App, ui: &mut Ui, project: &ProjectInfo, blocked: Option<&st
     });
 }
 
+/// Which states a task goes through then.
+fn way(app: &App, ui: &mut Ui, project: &ProjectInfo) {
+    if let Some(now) = app.model.settings() {
+        kit::note(ui, now.rules_of(&project.key).way_words());
+    }
+}
+
 fn each(app: &mut App, ui: &mut Ui, project: &ProjectInfo, blocked: Option<&str>) {
     kit::section_title(ui, "Each check", |_| {});
     kit::note(
@@ -139,7 +151,7 @@ fn line(
     let why = is_forced
         .then_some("It is set for the whole room")
         .or(blocked);
-    let mut is_turned = false;
+    let (mut is_turned, mut is_passed) = (false, false);
     ui.horizontal_top(|ui| {
         ui.spacing_mut().item_spacing.x = 16.0;
         let width = ui.available_width() - SWITCH - 16.0;
@@ -158,6 +170,12 @@ fn line(
                     let word = "There is no command yet, so nothing is checked";
                     kit::sign(ui, icons::WARNING, word, Tone::Warn);
                 }
+                if is_set && why.is_none() {
+                    let tip = "The tasks that are open now do not need it";
+                    let once = Button::new("Pass once").small().tip(tip);
+                    let named = format!("Pass once: {}", check.word());
+                    is_passed = ui.add(once.named(&named)).clicked();
+                }
                 if is_forced {
                     kit::small(ui, "The room says so for all projects.");
                     if ui.add(Button::new("Open the room").small()).clicked() {
@@ -168,6 +186,9 @@ fn line(
         });
         is_turned = kit::switch(ui, check.word(), is_on, why);
     });
+    if is_passed {
+        crate::views::task_gates::pass_once(app, &project.key, check);
+    }
     if is_turned {
         choose(app, project, project.level.with(check, !is_set));
     }

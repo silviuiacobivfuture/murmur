@@ -77,10 +77,10 @@ function approvalCard(item, first, room = here.id) {
   const party = (name, title, who, look, ...more) => h('div', { class: `line party ${look.paint}` },
     h('span', { class: 'faint party-name' }, name), grow(whoIcon(look), word(title, 'strong who-name'), who && placeMark(placeOfName(who, true, room) || address(who)), ...more));
   return block({ key: idOf(item.id), class: 'approval' },
-    h('div', { class: 'line' },
+    h('div', { class: 'line top' }, signPicture('message'), h('div', { class: 'lines grow' }, h('div', { class: 'line' },
       party('From', writerOf(item, room), author, here_(author, otherAuthor(item))),
       h('span', { class: 'faint', 'data-tip': exact(time) }, when(time))),
-    party('To', titleOf(to, room), to, here_(to), message.team && faint(`through @${message.team}`)),
+    party('To', titleOf(to, room), to, here_(to), message.team && faint(`through @${message.team}`)))),
     message.hops >= MAX_HOPS && h('div', { class: 'line top' }, icon('WARNING', 16, 'warn'),
       note(`Agents have exchanged ${message.hops} messages without you. Allow it only if they are still making progress.`)),
     messageSaid(idOf(item.id), message.text),

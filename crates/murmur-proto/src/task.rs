@@ -3,7 +3,11 @@
 use murmur_core::{Address, Label};
 use serde::{Deserialize, Serialize};
 
-use crate::{AgentRef, Author, EntryId, Judged, PlaneId, Risk, room::is_false};
+mod allowed;
+
+pub use allowed::TaskPart;
+
+use crate::{AgentRef, Author, Check, EntryId, GateSet, Judged, PlaneId, Risk, room::is_false};
 
 /// Open tasks that machines tell each other, and that a status has.
 pub const MAX_TASKS: usize = 500;
@@ -177,6 +181,44 @@ pub enum TaskAct<A = AgentRef, T = TaskId> {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         passed: Option<u64>,
     },
+    /// By its worker: the work is done, and nobody tested it yet. It stays in work, and
+    /// its worker can begin another one.
+    Written {
+        task: T,
+        /// What is there, and what still has to be tested.
+        what: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        commit: Option<String>,
+    },
+    /// Its worker or reviewer ran a check on a commit.
+    Ran {
+        task: T,
+        command: String,
+        commit: String,
+        passed: bool,
+        /// murmur saw it end well. By the daemon, whatever a client says.
+        #[serde(default, skip_serializing_if = "is_false")]
+        seen: bool,
+    },
+    /// When it is due, and how long the work should take. What is left out stays, and 0
+    /// takes it away.
+    Time {
+        task: T,
+        /// The end of that day, in Unix milliseconds.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        due: Option<u64>,
+        /// In milliseconds.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        expect: Option<u64>,
+    },
+    /// The Human turns one check on or off for this task, or lets it pass once. `None`: it
+    /// is as its project says.
+    Gate {
+        task: T,
+        check: Check,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        set: Option<GateSet>,
+    },
     /// By murmur: a goal goes where its tasks are.
     Follow {
         task: T,
@@ -296,70 +338,4 @@ pub struct TaskEntry {
     #[serde(default, skip_serializing_if = "is_false")]
     pub free: bool,
     pub act: TaskAct,
-}
-
-/// What somebody is to a task.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum TaskPart {
-    Human,
-    Lead,
-    /// The one that it is given to.
-    Worker,
-    /// The one who reviews it, and never worked on it.
-    Reviewer,
-    /// The daemon by itself.
-    Murmur,
-}
-
-impl<A, T> TaskAct<A, T> {
-    /// Who may do this to a task in a state, and into which state it goes. The
-    /// one table for the engine, the tools and the screens. `None`: nobody, in
-    /// this state. A new task has no state yet, so its answer is the same for all.
-    pub fn allowed(&self, from: TaskState) -> Option<(&'static [TaskPart], TaskState)> {
-        use TaskPart::{Human, Lead, Murmur, Reviewer, Worker};
-        use TaskState::{Cancelled, Done, InWork, Later, Review, ToDo};
-        const LEADS: &[TaskPart] = &[Human, Lead];
-        Some(match (self, from) {
-            (Self::New { later: true, .. }, _) => (LEADS, Later),
-            (Self::New { .. }, _) => (LEADS, ToDo),
-            (Self::Edit { .. }, Later | ToDo | InWork | Review) => (LEADS, from),
-            // A worker only to itself, and only what nobody has. The engine knows that.
-            (Self::Give { .. }, ToDo) => (&[Human, Lead, Worker], ToDo),
-            (Self::Begin { .. }, ToDo) => (&[Murmur], InWork),
-            (Self::Finish { .. }, InWork) => (&[Human, Worker], Review),
-            (Self::GiveBack { .. }, Review) => (&[Human, Reviewer], InWork),
-            (Self::Accept { .. }, Review) => (&[Human, Reviewer], Done),
-            (Self::Proof { .. }, Review) => (&[Reviewer], Review),
-            // The Human can also finish what never was in review.
-            (Self::Accept { .. }, Later | ToDo | InWork) => (&[Human], Done),
-            (Self::Wait { .. }, ToDo | InWork) => (&[Human, Lead, Worker], from),
-            (Self::Wait { .. }, Review) => (&[Human, Lead, Reviewer], from),
-            (Self::Plan { .. }, Later | ToDo | InWork | Review) => (LEADS, from),
-            (Self::Risk { .. }, Later | ToDo | InWork | Review) => {
-                (&[Human, Lead, Worker, Reviewer], from)
-            }
-            (Self::Checked { .. }, InWork) => (&[Murmur], from),
-            (Self::Follow { to: InWork, .. }, Later | ToDo | Review) => (LEADS, InWork),
-            (Self::Follow { to: Review, .. }, InWork) => (LEADS, Review),
-            (Self::Stop { .. }, InWork) => (&[Human, Lead, Worker, Murmur], ToDo),
-            (Self::Stop { .. }, ToDo) => (&[Human, Lead, Worker, Murmur], ToDo),
-            (Self::Review { .. }, InWork | Review) => (LEADS, from),
-            (Self::Move { to: ToDo, .. }, Later | Done | Cancelled) => (LEADS, ToDo),
-            (Self::Move { to: Later, .. }, ToDo) => (LEADS, Later),
-            // The lead only what an agent created. The engine knows which.
-            (Self::Cancel { .. }, Later | ToDo | InWork | Review) => (LEADS, Cancelled),
-            (Self::Unclear { .. }, Later | ToDo | InWork | Review) => (&[Human], from),
-            (Self::Allow { .. }, Later | ToDo | InWork | Review) => (&[Human], from),
-            (Self::Comment { .. }, Later | ToDo | InWork | Review) => {
-                (&[Human, Lead, Worker, Reviewer], from)
-            }
-            // Any agent. It is about no task yet.
-            (Self::Propose { .. }, _) => (&[Worker, Reviewer], from),
-            (Self::Judge { .. }, _) => (LEADS, from),
-            (Self::Carried { .. }, _) => (&[Murmur], from),
-            (Self::PutAway { .. }, _) => (&[Human], from),
-            _ => return None,
-        })
-    }
 }

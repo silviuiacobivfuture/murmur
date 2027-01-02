@@ -2,7 +2,10 @@
 
 use murmur_proto::{Mark, Task, TaskInfo, TaskPart, TaskState, TaskStep, TaskWish};
 
-use super::place::{answers, asks_first, place, program, risk};
+use super::{
+    place::{answers, asks_first, place, program, risk},
+    time::{checks, short, time},
+};
 use crate::{
     look::{Look, State, Tone},
     text::{clean, clean_lines, count, indent},
@@ -204,6 +207,7 @@ fn line(look: &Look, task: &TaskInfo) -> String {
     about.extend(who(task).map(ToString::to_string));
     about.push(format!("for {}", look.since(task.since)));
     about.extend(why_not(task).map(|reason| reason.word));
+    about.extend(short(look, task));
     if !task.sent {
         about.push("not in Plane yet".into());
     }
@@ -258,10 +262,12 @@ pub fn full(look: &Look, task: &Task) -> String {
         );
     }
     text += &place(look, task);
+    text += &time(look, info);
     if let Some(url) = &task.url {
         text += &format!("  {}\n", clean(url));
     }
     text += &program(look, task);
+    text += &checks(look, info);
     text += &answers(look, task);
     if !task.result.trim().is_empty() {
         text += &format!("\n{}", look.heading("Result"));

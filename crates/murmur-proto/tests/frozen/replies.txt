@@ -129,3 +129,5 @@
 {"reply":"local","place":{"cursor":"all","terminal":null,"keys":{"desktop":"i3","installed":true,"loaded":true,"keys":[],"problem":null,"second":true},"screen":{"settings":{"style":"murmur","progress":true,"boxes":{"spot":"top_right","monitor":"pointer","edge":24},"files":{"spot":"bottom","monitor":"main","edge":8}},"problem":{"code":"c","message":"m","why":"w","fix":"f"}}}}
 {"reply":"plane_accounts","accounts":[{"id":"a1","name":"work","address":"https://plane.example.com","workspace":"w","account":{"id":"p1","name":"Bob"},"rooms":["studio"],"here":true,"machines":["desk"],"problem":null}]}
 {"reply":"lead_notes","notes":[{"by":{"agent":"api","machine":"desk"},"at":5,"text":"x"}]}
+{"reply":"paces","projects":[{"project":"SHOP","phase":"test","rule":{"on":true,"auto":true,"writers":5,"quiet_above":2,"testers":2,"processor":50},"since":5,"by_murmur":true,"writing":["web@desk"],"written":["SHOP-1"],"turns":["api@desk"]}],"load":125}
+{"reply":"paces","projects":[],"load":null}

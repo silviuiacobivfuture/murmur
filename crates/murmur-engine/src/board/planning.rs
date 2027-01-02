@@ -44,6 +44,7 @@ impl Engine {
                 Planned::Known(task) => task,
             };
             let asks = engine.ask_about(by, &plan, now)?;
+            let goal = plan.part_of.clone();
             if !is_loose || plan.after.is_some() || !asks.is_empty() {
                 let act = TaskAct::Plan {
                     task: task.clone(),
@@ -55,10 +56,21 @@ impl Engine {
                 };
                 engine.act(by.clone(), act, None, sure, now)?;
             }
+            if let Some(goal) = goal {
+                engine.gates_from_goal(&task, &goal, now)?;
+            }
             if let Some(risk) = plan.risk {
                 let act = TaskAct::Risk {
                     task: task.clone(),
                     risk,
+                };
+                engine.act(by.clone(), act, None, sure, now)?;
+            }
+            if plan.due.is_some() || plan.expect.is_some() {
+                let act = TaskAct::Time {
+                    task: task.clone(),
+                    due: plan.due,
+                    expect: plan.expect,
                 };
                 engine.act(by.clone(), act, None, sure, now)?;
             }

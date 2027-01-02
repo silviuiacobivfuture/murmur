@@ -11,6 +11,8 @@
 //! - `turns`: how the last turn of agents ended.
 //! - `chosen`: whom somebody chose for a task in Plane.
 //! - `flow`: the way of work of each project, for a picture.
+//! - `clock`: what only time and the phase of a project tell an agent.
+//! - `pace`: when agents write and when they test.
 //! - `levels`: how strictly it is checked.
 //! - `plan`: goals, the order of tasks, and what the Human has to say first.
 //! - `program`: whether the command of the project ended well before a task is finished.
@@ -23,12 +25,15 @@
 
 mod around;
 pub(crate) mod chosen;
+mod clock;
 mod flow;
+mod gate;
 mod give;
 mod handover;
 mod lead;
 mod led;
 mod levels;
+mod pace;
 mod plan;
 mod program;
 mod propose;
@@ -49,6 +54,7 @@ use std::{
 };
 
 use murmur_core::{Label, MachineId};
+use murmur_engine::{Engine, pace_now, set_usual};
 use murmur_proto::{
     Facts, Mark, Proposal, RoomSettings, Task, TaskId, TaskInfo, TaskState, TaskWish, Waiting,
 };
@@ -56,8 +62,10 @@ use murmur_proto::{
 pub(crate) use self::{
     around::asking,
     flow::flows,
+    gate::gate,
     give::act,
     levels::levels,
+    pace::paces,
     plan::plan,
     resolve::agent_ref,
     tell::{News, has_news, news},
@@ -129,10 +137,15 @@ pub(crate) fn left_out(mut facts: Facts) -> Facts {
 
 /// All tasks that are known, as they are shown.
 pub(crate) fn all(hub: &Hub, active: &Active) -> Vec<Task> {
-    let mut tasks = active.engine.tasks();
+    marked(hub, &active.engine)
+}
+
+fn marked(hub: &Hub, engine: &Engine) -> Vec<Task> {
+    let mut tasks = engine.tasks();
     for task in tasks.iter_mut().filter(|task| task.info.state.is_open()) {
         hub.board.mark(task);
     }
+    set_usual(&mut tasks);
     tasks
 }
 
@@ -166,6 +179,12 @@ pub(crate) fn proposals(active: &Active, all: bool) -> Vec<Proposal> {
 /// Whether agents work free of all this in the project of a task.
 fn is_free(settings: &RoomSettings, task: &TaskInfo) -> bool {
     settings.is_free(&task.project)
+}
+
+/// Fills in who writes and who tests now, in each project.
+pub(crate) fn fill_paces(settings: &mut RoomSettings, tasks: &[Task]) {
+    let paces = std::mem::take(&mut settings.paces).into_iter();
+    settings.paces = paces.map(|pace| pace_now(pace, tasks)).collect();
 }
 
 /// What only the Human can say about tasks, and since when it waits.

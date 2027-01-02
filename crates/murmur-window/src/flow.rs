@@ -144,6 +144,13 @@ pub fn stuck(why: &StuckWhy) -> (String, &'static str) {
             "Takes much longer than usual",
             "Ask the agent what is in the way.",
         ),
+        StuckWhy::Late { due } => {
+            let word = format!("Late: it was due on {}", murmur_proto::day_of(*due));
+            return (
+                word,
+                "Ask the agent what is missing, or choose another day.",
+            );
+        }
         StuckWhy::Outside { what } => {
             let word = format!("Waits for {}", text::plain_line(what, 90));
             return (word, "Nobody in the room can do that.");

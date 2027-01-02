@@ -42,6 +42,7 @@ function stagesPart(flow) {
   const word = `${plural(back, 'task', 'tasks')} came back`;
   return [
     section('stages', isFree ? 'Tasks' : 'The way of a task', button('As a list', () => showProject(flow.project, 'list')),
+      !isFree && note(wayWords((check) => flow.rules.checks.some((one) => one.check === check && one.on), false)),
       h('div', { class: `stages ${isAcross ? 'across' : 'down'} ${hasArc && isAcross ? 'has-arc' : ''}`, css: { '--stages': all.length } },
         hasArc && isAcross && h('div', { key: 'arc', class: 'stage-arc', css: { 'grid-column': `${place('in_work')} / ${place('review') + 1}` } }, h('span', { class: 'small medium' }, icon('ARROW_BEND_UP_LEFT', 14, 'own'), word)),
         all.map((one) => stageBox(one, flow, !isAcross && one.stage === 'review' && hasArc ? word : null)))),

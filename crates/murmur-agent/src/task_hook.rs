@@ -130,12 +130,19 @@ fn is_unexplained(task: &TaskInfo) -> bool {
 /// Names the task only by its key: its title was written by others.
 pub(crate) fn reminder(status: &Status, me: &Address) -> Option<String> {
     let reminds = |task: &&TaskInfo| {
-        let rules = status.settings.rules_of(&task.project);
+        let rules = status.settings.rules_at(task);
         rules.has(Check::Reminders) && is_unexplained(task)
     };
     let mut tasks = status.tasks.iter().filter(reminds);
-    let works =
-        |task: &&TaskInfo| task.state == TaskState::InWork && task.worker.as_ref() == Some(me);
+    // Who may not test now waits until murmur says that it may.
+    let may_test = |task: &TaskInfo| {
+        let pace = status.settings.pace_of(&task.project);
+        pace.is_none_or(|pace| pace.may_test(me).is_yes())
+    };
+    let works = |task: &&TaskInfo| {
+        let rests = task.place.time.written.is_some() && !may_test(task);
+        task.state == TaskState::InWork && task.worker.as_ref() == Some(me) && !rests
+    };
     let reviews =
         |task: &&TaskInfo| task.state == TaskState::Review && task.reviewer.as_ref() == Some(me);
     let end = "murmur reminds you only once.";
@@ -144,11 +151,11 @@ pub(crate) fn reminder(status: &Status, me: &Address) -> Option<String> {
         return Some(format!(
             "The task {key} is still \"In work\", and it is yours. Say how it stands with \
              murmur's tool task_move: `finished` with what is possible now and how you checked \
-             it, `waiting` with what for, or `cannot` with the reason. If there is more to do, \
+             it, `written` if you may not test now, `waiting` with what for, or `cannot` with the reason. If there is more to do, \
              go on with it. {end}"
         ));
     }
-    let task = tasks.find(reviews)?;
+    let task = tasks.find(|task| reviews(task) && may_test(task))?;
     let key = frame::key(&task.key);
     Some(format!(
         "The task {key} waits for your review. Try the real result yourself, then call murmur's \

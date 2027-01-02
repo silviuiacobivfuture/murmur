@@ -737,6 +737,53 @@ murmur tasks show SHOP-12
 
 The agent runs the command itself. `show` says when it passed.
 
+### Keep the machine fast while many agents work
+
+I want agents to write first and test later, so that their tests do not slow down all the others.
+
+- Screen: open "Tasks", choose the project, and open "Checks".
+
+```
+murmur room pace SHOP
+murmur room pace SHOP test
+murmur room pace SHOP --writers 5 --testers 2
+```
+
+murmur tells the agents what they may do now. It cannot stop a command.
+
+### Let one task pass a check
+
+I want one small task to go on without a review, and keep the review for all others.
+
+- Screen: open the task, and choose "Pass once" in "Checks of this task".
+
+```
+murmur tasks check SHOP-12 review once
+```
+
+It asks for your PIN, because murmur then checks less.
+
+### Say when a task is due
+
+I want to say until when I need something, so that the agents see how much time is left.
+
+- Screen: open the task, and choose "Goal, order, time and risk" in its menu.
+
+```
+murmur tasks plan SHOP-12 --due 2027-01-05 --expect 2h
+murmur tasks show SHOP-12
+```
+
+### See where the time goes
+
+I want to see what costs the most time, so that I can change that first.
+
+```
+murmur tasks flow SHOP
+```
+
+"Where the time went" names the largest loss, and what helps.
+
 ### Allow a task that somebody else wrote
 
 I want to read a task from others first, so that nobody else controls my agents.

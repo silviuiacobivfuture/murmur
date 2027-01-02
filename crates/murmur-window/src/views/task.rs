@@ -57,6 +57,8 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                 notice(app, ui, &task, &mark);
             }
             task_proof::held(app, ui, &task);
+            super::task_time::show(ui, &task);
+            super::task_gates::show(app, ui, &task);
             if task.place.goal {
                 way::plan(app, ui, &task);
             }
@@ -125,6 +127,7 @@ fn title(app: &mut App, ui: &mut Ui, task: &TaskInfo, rounds: u8) {
                 let word = format!("Round {}", rounds.saturating_add(1));
                 kit::badge(ui, icons::ARROW_BEND_UP_LEFT, &word, Tone::Plain).on_hover_text(tip);
             }
+            super::task_time::badges(ui, task);
             if !task.sent {
                 let tip = "murmur sends the last change as soon as Plane answers";
                 kit::badge(ui, icons::CLOCK, "Not in Plane yet", Tone::Warn).on_hover_text(tip);

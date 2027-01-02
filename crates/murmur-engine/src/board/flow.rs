@@ -12,7 +12,8 @@ use murmur_proto::{
     TaskState, Turn, Wanted,
 };
 
-use self::numbers::{median, spent, trend};
+pub use self::numbers::set_usual;
+use self::numbers::{median, spent, time, trend};
 use super::state::CLEARER;
 use crate::Engine;
 
@@ -106,6 +107,7 @@ pub fn flow(room: FlowRoom, tasks: &[Task], now: u64) -> ProjectFlow {
     });
     ProjectFlow {
         trend: trend(&done, came_back.count(), now),
+        time: time(&work, &done, now),
         project: room.project.key,
         name: room.project.name,
         rules: room.rules,
@@ -325,7 +327,18 @@ fn stuck(
             since: task.info.since,
         });
     }
-    if !is_with_agents {
+    if let Some(due) = task.info.place.time.due.filter(|due| *due <= now)
+        && !matches!(stage, Stage::Done | Stage::You)
+    {
+        return Some(Stuck {
+            key: task.info.key.clone(),
+            why: StuckWhy::Late { due },
+            since: due,
+        });
+    }
+    // Whoever wrote it waits for a turn to test, which is no fault of the task.
+    let is_written = task.info.place.time.written.is_some();
+    if !is_with_agents || is_written {
         return None;
     }
     let longest = match (usual(stage), stage) {

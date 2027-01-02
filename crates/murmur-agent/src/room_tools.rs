@@ -356,7 +356,11 @@ fn whole(me: &Identity, max: usize) -> String {
             one.open,
             one.level.preset.word()
         );
-        let runs = settings.rules_of(&one.key).has(Check::Program);
+        let rules = settings.rules_of(&one.key);
+        if let Some(way) = rules.way_for_agents() {
+            out += &format!("    {way}\n");
+        }
+        let runs = rules.has(Check::Program);
         if let Some(program) = one.program.as_ref().filter(|_| runs) {
             out += &format!(
                 "    run before you finish a task of it: {}\n",
@@ -375,6 +379,9 @@ fn whole(me: &Identity, max: usize) -> String {
         ),
         false => "Tasks: off\n".into(),
     };
+    if settings.tasks && settings.has_checks() {
+        out += &format!("{}\n", murmur_proto::plane_for_agents());
+    }
     let owner = status.humans.iter().find(|human| human.is_owner);
     let is_foreign = owner.is_some_and(|owner| !owner.is_you);
     let max = max.saturating_sub(out.len());

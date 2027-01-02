@@ -2,14 +2,18 @@
 //! as are the machines and Humans of the room: that belongs to the Human. An agent
 //! can only ask for a change, see `room_tools`.
 
+mod sent;
+
 use std::{path::PathBuf, time::Duration};
 
 use murmur_client::Client;
 use murmur_core::Address;
-use murmur_proto::{Delivery, Event, Hold, Item, Reply, Request, Sender, Sent, Status};
+use murmur_proto::{Event, Item, Reply, Request, Sender};
 use rmcp::schemars::{self, JsonSchema};
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Map, Value};
+
+use sent::sent;
 
 use crate::{
     AgentError, Context,
@@ -150,6 +154,7 @@ pub(crate) async fn call(
             "lead_notes" => caller.lead_notes(parse(arguments)?).await,
             "task_new" => caller.task_new(refusals, parse(arguments)?).await,
             "task_plan" => caller.task_plan(refusals, parse(arguments)?).await,
+            "task_check" => caller.task_check(parse(arguments)?).await,
             "task_give" => caller.task_give(parse(arguments)?).await,
             "task_move" => caller.task_move(refusals, parse(arguments)?).await,
             _ => Err(AgentError::UnknownTool(name.into())),
@@ -364,37 +369,4 @@ impl Caller<'_> {
             _ => Err(AgentError::UnexpectedReply),
         }
     }
-}
-
-fn sent(message: &Sent, status: &Status) -> String {
-    if message.state == Delivery::Queued
-        && let Some(until) = status.waits_for_version(&message.to.machine)
-    {
-        return format!(
-            "{} to {}: kept; it waits {until}, because machines with different versions of \
-             murmur do not work together. It is delivered by itself then: do not send it again, \
-             and do not wait for an answer now. Only the Human can update.\n",
-            ids::short(message.id),
-            message.to
-        );
-    }
-    let hold = status.hold(&message.to, message.state);
-    let state = match message.state {
-        _ if hold == Some(Hold::Claude) => {
-            "received; that Claude is closed, and gets it when it is opened again"
-        }
-        _ if hold == Some(Hold::Machine) => {
-            "received; its machine is away, and the agent gets it when that is back"
-        }
-        Delivery::Queued => {
-            "sent; its machine has not confirmed it yet, and gets it as soon as it is reachable"
-        }
-        Delivery::Received => "received; the agent sees it on its next turn",
-        Delivery::Ready => "received; it is being delivered",
-        Delivery::AwaitingApproval => "awaiting approval by the Human",
-        Delivery::Delivered => "delivered",
-        Delivery::Rejected => "rejected; do not send it again",
-        Delivery::Expired => "expired before it could be delivered",
-    };
-    format!("{} to {}: {state}\n", ids::short(message.id), message.to)
 }

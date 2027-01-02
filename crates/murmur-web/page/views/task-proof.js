@@ -3,7 +3,7 @@
 // What the Human writes about a task, besides what they do with it.
 const TASK_WRITES = {
   edit: ['PENCIL_SIMPLE', 'Change the text', 'What it is about, and when it is done.', 'Changed'],
-  plan: ['STACK', 'Goal, order and risk', 'What it belongs to, what comes before it, and what can go wrong.', 'Planned'],
+  plan: ['STACK', 'Goal, order, time and risk', 'What it belongs to, what comes before it, when it is due, and what can go wrong.', 'Planned'],
 };
 
 // How long it was in each state until now, from what happened.

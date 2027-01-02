@@ -83,7 +83,7 @@ async fn a_goal_of_four_tasks_goes_all_the_way() {
             after: after.map(|one: usize| vec![keys[one].clone()]),
             risk: Some(risk),
             questions: if asks { vec![question] } else { Vec::new() },
-            goal: false,
+            ..TaskPlan::default()
         };
         plan(&a, title, part).await.unwrap();
         let key = key_of(&a, &b, title).await;

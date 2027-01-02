@@ -112,7 +112,7 @@ fn one_task(shots: &Shots, start: &dyn Fn(&[&str]) -> Stage, end: &str) {
             stage.key(Key::Escape);
             stage.settle();
             stage.click("More");
-            stage.click("Goal, order and risk");
+            stage.click("Goal, order, time and risk");
             shots.save(&mut stage, &format!("plan-{end}"));
         }
     }

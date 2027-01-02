@@ -2,6 +2,7 @@
 //! does and says yes there. For everybody else, such as an agent or a script, it
 //! waits. Nothing here says yes without a person.
 
+mod card;
 mod facts;
 
 use murmur_client::ClientError;
@@ -10,7 +11,8 @@ use murmur_proto::{
     Sender, Status,
 };
 
-pub use facts::{card, effects, facts, finisher, title};
+pub use card::{card, title};
+pub use facts::{effects, facts, finisher};
 
 use super::{Outcome, finish};
 use crate::{CliError, Env, args::Asker, daemon::Daemon, ids::short};

@@ -1,6 +1,8 @@
 //! How long tasks take, and how many are done. There is no number about an agent here.
 
-use murmur_proto::{FLOW_DAYS, FLOW_ENOUGH, Task, TaskPart, TaskState, Trend};
+use std::collections::BTreeMap;
+
+use murmur_proto::{FLOW_DAYS, FLOW_ENOUGH, FlowTime, Task, TaskPart, TaskState, Trend};
 
 use super::{DAY, entered};
 
@@ -14,6 +16,32 @@ pub(super) fn spent(task: &Task, state: TaskState) -> Option<u64> {
             .map(|(step, next)| next.at.saturating_sub(step.at))
             .sum(),
     )
+}
+
+/// Says of each open task how long work usually takes in its project.
+pub fn set_usual(tasks: &mut [Task]) {
+    let mut took: BTreeMap<String, Vec<u64>> = BTreeMap::new();
+    let done = tasks.iter().filter(|task| {
+        task.info.state == TaskState::Done && !task.info.place.goal && !task.steps.is_empty()
+    });
+    for task in done {
+        took.entry(task.info.project.clone())
+            .or_default()
+            .extend(spent(task, TaskState::InWork));
+    }
+    let usual = |project: &String| median(took.get(project)?.iter().copied());
+    for task in tasks.iter_mut() {
+        if task.info.state.is_open() && !task.info.place.goal {
+            task.info.place.time.usual = usual(&task.info.project);
+        }
+    }
+}
+
+/// Where the time of a project went, over what is open and what was done lately.
+pub(super) fn time(work: &[&Task], done: &[&Task], now: u64) -> Option<FlowTime> {
+    let open = work.iter().filter(|task| task.info.state.is_open());
+    let all = open.chain(done);
+    FlowTime::of(all.map(|task| task.info.place.time.spent_until(now)))
 }
 
 /// `None` if there are too few to say so.

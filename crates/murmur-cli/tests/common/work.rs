@@ -171,6 +171,7 @@ pub fn flows(tasks: &[TaskInfo]) -> TaskFlows {
         away: name.starts_with("reviewer"),
     };
     let flow = ProjectFlow {
+        time: None,
         goals: Vec::new(),
         project: "SHOP".into(),
         name: "The \x1b[31mshop".into(),

@@ -177,6 +177,11 @@ impl Look {
         time.strftime(format).to_string()
     }
 
+    /// In Unix milliseconds.
+    pub fn now(&self) -> u64 {
+        self.now
+    }
+
     /// Empty for 0, which means that murmur was not there when it began.
     pub fn since(&self, millis: u64) -> String {
         if millis == 0 {

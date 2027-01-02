@@ -234,7 +234,9 @@ impl TaskAsk {
             | Self::Refresh
             | Self::Flow { .. }
             // Its handler asks for the PIN if murmur would check less.
-            | Self::Levels { .. } => OPEN,
+            | Self::Levels { .. }
+            | Self::Pace { set: None, .. } => OPEN,
+            Self::Pace { set: Some(_), .. } | Self::Gate { .. } => LOGIN,
             Self::Act {
                 from: Sender::User, ..
             } => LOGIN.waits(),

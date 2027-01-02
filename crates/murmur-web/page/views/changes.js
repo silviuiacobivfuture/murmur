@@ -34,6 +34,7 @@ function changeFacts(change, room = here.id) {
     case 'room_tasks': return { what: 'Tasks of the room', before: onOff(!change.on), after: onOff(change.on), means: change.on ? 'Its agents then work on tasks from Plane, each in its own project.' : 'Its agents get no more tasks. What is in Plane stays there.' };
     case 'room_finisher': return { what: 'Who finishes tasks', before: FINISHERS[now.finisher], after: FINISHERS[change.finisher], means: change.finisher === 'human' ? 'Each finished task then waits for you.' : 'A task is then done without you once a reviewer accepts it.' };
     case 'room_lead_begins': return { what: 'Tasks that others write', before: change.allowed ? 'Ask you first' : 'The lead begins', after: change.allowed ? 'The lead begins' : 'Ask you first', means: change.allowed ? 'Whoever can write in Plane can then set your agents to work.' : 'murmur asks you before one begins.' };
+    case 'pace': return paceFacts(change, now);
     case 'plane': if (!change.address) return { what: 'Plane', after: 'No account in this room', means: 'Its agents get no more tasks. They stay in Plane.' }; return { what: 'Plane', after: `${change.address}, ${change.workspace}`, means: 'Tasks are then read from there and written to it.' };
     case 'projects': return { what: 'Projects of the room', after: change.projects.map(({ key }) => key).join(', ') || 'Only those of its agents', means: 'The lead and the agents see the tasks in them.' };
     case 'you': return { what: 'You in Plane', after: change.person ? change.person.name : 'Nobody', means: 'Tasks of this account count as yours, and may begin without asking you.' };
@@ -46,6 +47,16 @@ function changeFacts(change, room = here.id) {
     case 'run': return { what: `One command on ${change.machine}`, after: `as ${oneLine(change.user || 'the user that runs murmur', 60)}, in ${oneLine(change.folder || 'the home folder', 200)}`, means: `${change.machine} runs exactly this, once. The agent gets what it says.`, command: change.command };
     default: return { what: 'Something this page does not know', after: 'Reload the page' };
   }
+}
+
+// When agents write and test in a project.
+function paceFacts({ key, phase, rule }, { paces = [] }) {
+  const what = `When agents write and test in ${oneLine(key, 20)}`;
+  const word_ = { write: 'Write', test: 'Test' };
+  const pace = paces.find(({ project }) => project === key);
+  if (phase) return { what, before: pace && word_[pace.phase], after: word_[phase], means: 'murmur tells your agents. It cannot stop what they run.' };
+  const said = ({ on, auto, writers, quiet_above: quiet, testers, processor }) => (on ? `Write at once: ${writers}. No tests above: ${quiet}. Test at once: ${testers}. Processor: ${processor} percent. ${auto ? 'murmur changes the phase.' : 'You change the phase.'}` : 'Agents write and test as they like.');
+  return { what, before: pace && said(pace.rule), after: said(rule), means: 'murmur tells your agents. It cannot stop what they run.' };
 }
 
 // The same words as in the program, see `GuestWish::words`.
@@ -155,7 +166,7 @@ function changeCard(info, room = here.id) {
   const facts = change && changeFacts(change, room);
   const reason = blocked() || (isPending((action) => action.kind === 'change' && action.info && idOf(action.info.id) === key) ? 'Your answer is on its way' : null);
   return block({ key, class: 'approval' },
-    h('div', { class: 'line' }, icon('HAND_PALM', 20, 'warn'),
+    h('div', { class: 'line' }, signPicture(signOfChange(info)),
       who && !isTyped(info) ? agentName(who, { kind: 'strong', full: true, room, after: isRun(info) ? 'wants to run a command' : 'asks for a change', grow: true }) : h('span', { class: 'strong grow' }, wisherIn(info, room)),
       h('span', { class: 'faint', 'data-tip': exact(time) }, when(time))),
     h('div', { class: 'well changes' }, facts ? changeLine([facts.what, facts.before, facts.after]) : note('This machine cannot show it. Update murmur here, or say no.')),

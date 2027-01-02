@@ -2,10 +2,10 @@
 
 use murmur_proto::{
     Check, FLOW_DAYS, FlowAgent, FlowStage, FlowTask, Preset, ProjectFlow, Reply, Request, Stage,
-    Stuck, StuckWhy, TaskAsk, TaskFlows, Trend, Turn, Wanted, WorkRole,
+    Stuck, StuckWhy, TaskAsk, TaskFlows, Trend, Turn, Wanted, WorkRole, day_of,
 };
 
-use super::{off, project, warn};
+use super::{off, project, time::sums, warn};
 use crate::{
     CliError, Env,
     commands::Outcome,
@@ -136,6 +136,9 @@ fn picture(look: &Look, flow: &ProjectFlow) -> String {
     if let Some(trend) = &flow.trend {
         text += &format!("\n{}", trends(look, trend));
     }
+    if let Some(time) = &flow.time {
+        text += &format!("\n{}", sums(look, time));
+    }
     text
 }
 
@@ -175,6 +178,7 @@ fn stuck(one: &Stuck) -> String {
             format!("Given back {}", count((*times).into(), "time", "times"))
         }
         StuckWhy::Longer => "Longer than usual".into(),
+        StuckWhy::Late { due } => format!("Late: it was due on {}", day_of(*due)),
     }
 }
 

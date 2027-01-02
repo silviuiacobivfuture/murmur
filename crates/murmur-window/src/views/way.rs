@@ -4,8 +4,10 @@
 mod checks;
 mod goals;
 pub mod moves;
+mod pace;
 mod people;
 mod stages;
+mod time;
 mod trend;
 
 use eframe::egui::{Id, Ui, vec2};
@@ -90,6 +92,9 @@ fn parts(app: &mut App, ui: &mut Ui, flows: &TaskFlows, flow: &ProjectFlow) {
         });
         show_agents(app, ui, false);
     }
+    if !is_free {
+        pace::line(app, ui, &flow.project);
+    }
     yours(app, ui, flow);
     goals::list(app, ui, flow);
     if flow::tasks(flow).next().is_none() && flow.goals.is_empty() {
@@ -104,6 +109,7 @@ fn parts(app: &mut App, ui: &mut Ui, flows: &TaskFlows, flow: &ProjectFlow) {
     stuck(app, ui, flow);
     if !is_free {
         trend::show(ui, flow);
+        time::show(ui, flow);
     }
     people::show(app, ui, flows, flow);
 }

@@ -5,7 +5,7 @@ use murmur_engine::task_text;
 use murmur_plane::{
     Board, BoardError, Change, Id, Lists, PlaneError, WorkItem, WorkItemChange, text_to_html,
 };
-use murmur_proto::{AgentRef, EntryId, Refused, TaskAct, TaskEntry, TaskId, TaskState};
+use murmur_proto::{AgentRef, EntryId, Refused, TaskAct, TaskEntry, TaskId, TaskState, day_of};
 
 use super::{
     desk::Desk,
@@ -88,6 +88,14 @@ impl Desk {
             let parent = part_of.as_ref().and_then(|goal| self.item_of(goal));
             let parent = parent.filter(|id| *id != item.id && item.parent != Some(*id));
             change.parent = parent.map_or(Change::Keep, Change::To);
+        }
+        if let TaskAct::Time { due: Some(due), .. } = &entry.act {
+            let day = (*due > 0).then(|| day_of(*due).parse().ok()).flatten();
+            change.target = match day {
+                _ if day == item.target => Change::Keep,
+                Some(day) => Change::To(day),
+                None => Change::Clear,
+            };
         }
         if !labels::is_same(&wanted, &item.labels) {
             change.labels = Some(wanted);

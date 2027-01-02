@@ -74,6 +74,11 @@ fn full(is_lead: bool) -> (Status, Address) {
             })
             .collect(),
         lacks: vec![Lack::Lead, Lack::Worker],
+        paces: vec![murmur_proto::ProjectPace {
+            project: key.clone(),
+            phase: murmur_proto::WorkPhase::Test,
+            ..Default::default()
+        }],
         finisher: Finisher::Human,
         tasks: true,
         ..RoomSettings::default()
@@ -124,7 +129,7 @@ fn the_limits_hold_whatever_is_in_a_room() {
         assert!(bytes("work") <= 700, "{}", bytes("work"));
         // With the greeting, a hook has 10,000 characters.
         let all: usize = parts.iter().map(|part| part.text.len() + 1).sum();
-        assert!(all <= 4_700, "{all}");
+        assert!(all <= 5_100, "{all}");
         for part in &parts {
             let opened = part.text.matches("<murmur-").count();
             assert_eq!(opened, part.text.matches("\n</murmur-").count());

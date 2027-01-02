@@ -88,6 +88,8 @@ pub(crate) enum Asked {
     Plane(Wish),
     /// The way of work of all projects.
     Flows,
+    /// How busy this machine is.
+    Load,
 }
 
 /// What the page of one project shows.
@@ -109,6 +111,9 @@ pub struct Board {
     pub project: Option<String>,
     pub part: Part,
     pub flows: Flows,
+    /// How busy the processor of this machine was, in tenths of a percent, and when that
+    /// was asked.
+    pub load: (u64, Option<u16>),
     /// The lists that show all, by the project and their name.
     pub whole: HashSet<(String, &'static str)>,
     pub lifted: Option<Lifted>,
@@ -281,6 +286,11 @@ impl App {
             (Asked::Task(_), _) => {}
             (Asked::Flows, Ok(Reply::Flows(flows))) => {
                 (board.flows.known, board.flows.failure) = (Some(Arc::new(flows)), None);
+            }
+            (Asked::Load, result) => {
+                if let Ok(Reply::Paces(paces)) = result {
+                    board.load.1 = paces.load;
+                }
             }
             (Asked::Flows, Ok(_)) => {}
             (Asked::Flows, Err(failure)) => board.flows.failure = Some(failure),

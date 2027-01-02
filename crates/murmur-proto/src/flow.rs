@@ -5,7 +5,7 @@
 use murmur_core::Address;
 use serde::{Deserialize, Serialize};
 
-use crate::{Failure, FlowRules, TaskInfo, WorkRole};
+use crate::{Failure, FlowRules, FlowTime, TaskInfo, WorkRole};
 
 /// Of the trend, and how far back finished tasks count.
 pub const FLOW_DAYS: usize = 14;
@@ -50,6 +50,9 @@ pub struct ProjectFlow {
     /// `None` as long as fewer than `FLOW_ENOUGH` tasks were finished.
     #[serde(default)]
     pub trend: Option<Trend>,
+    /// Where the time went, of tasks that are open or were done lately.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub time: Option<FlowTime>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -194,6 +197,10 @@ pub enum StuckWhy {
     },
     /// Much longer in its stage than usual.
     Longer,
+    /// The day on which it was due is over.
+    Late {
+        due: u64,
+    },
 }
 
 /// Of the last `FLOW_DAYS`.

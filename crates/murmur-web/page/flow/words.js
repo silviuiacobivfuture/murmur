@@ -27,3 +27,14 @@ const levelWord = ({ preset }) => (PRESETS[preset] || ['Unknown'])[0];
 const checksOf = ({ preset, checks = [] }) => (preset === 'own' ? ALL_CHECKS.filter((check) => checks.includes(check)) : (PRESETS[preset] || PRESETS.light)[2]);
 // Whether murmur then checks less, which only the Human may say.
 const isLooser = (next, before) => checksOf(before).some((check) => !checksOf(next).includes(check)) || (before.preset === 'strict' && next.preset !== 'strict');
+
+// The states of a task with these checks, and which are skipped. As
+// `FlowRules::way_words` in murmur-proto.
+function wayWords(has, isFree) {
+  if (isFree) return 'murmur moves no task here.';
+  const all = [['To do'], ['In work'], ['Review', 'review'], ['You finish it', 'you_finish'], ['Done']];
+  const skipped = all.filter(([, check]) => check && !has(check)).map(([name]) => name);
+  const way = all.map(([name]) => name).filter((name) => !skipped.includes(name)).join(' → ');
+  const risky = has('careful') && !has('you_finish') ? ' You still finish risky tasks and goals.' : '';
+  return skipped.length ? `${way}. Skipped: ${skipped.join(', ')}.${risky}` : `${way}. No state is skipped.`;
+}
