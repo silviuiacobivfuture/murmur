@@ -60,6 +60,10 @@ async fn current(
 ) -> Result<Daemon, CliError> {
     let version = daemon.status().await?.version;
     if !is_older(&version, env!("CARGO_PKG_VERSION")) {
+        if env.has_plan() {
+            met(env, SetupState::RunsAlready);
+            env.note(SetupState::RunsAlready.words().what);
+        }
         return Ok(daemon);
     }
     met(env, SetupState::OldVersion);

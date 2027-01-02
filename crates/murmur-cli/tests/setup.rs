@@ -85,7 +85,7 @@ async fn a_first_machine_creates_a_room() {
         assert!(shown.contains(&heading), "{heading}: {shown}");
     }
     assert!(!shown.contains("of 4") && !shown.contains("of 5"));
-    assert_eq!(world.met(), ["on_net", "in_room"]);
+    assert_eq!(world.met(), ["on_net", "runs_already", "in_room"]);
 }
 
 /// The first machine serves the page by itself, which the Human should know.
@@ -209,7 +209,7 @@ async fn interrupting_changes_nothing_and_rerunning_is_safe() {
     world.person(&["3", "home", "^C"]);
     assert_eq!(world.run(&["setup"], enrolling(vec![], vec![])).await, 130);
     assert_eq!(world.changes(), []);
-    assert_eq!(world.met(), ["on_net", "stopped"]);
+    assert_eq!(world.met(), ["on_net", "runs_already", "stopped"]);
 
     let mut world = World::new();
     assert_eq!(world.run(&["setup"], daemon(status(), vec![])).await, 0);

@@ -25,8 +25,8 @@ tailscale                        desk          https://controlplane.tailscale.co
 
 ## Add a second net
 
-1. Log in to it with `murmur setup --login-server <address>` or with `tailscale login`. Your
-   first network stays saved.
+1. Log in to it with `tailscale login`. For Headscale, add `--login-server=<address>`. On Linux, type
+   `sudo` first. Your first network stays saved.
 2. Trust it, and give it a name: `murmur net add work`.
 3. Choose a machine that may work there: `murmur net allow work laptop`.
 

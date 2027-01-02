@@ -18,7 +18,7 @@ The page of a room starts with an overview. It shows how the room is, and each l
 or leads to it:
 
 - **State.** It says if the room has a lead and a worker, and what to do if not.
-  After you create or join a room, the Inbox shows the list "Set up your room" with all steps.
+  After you create or join a room, the Inbox shows the list "Set up your room" until an agent answered.
 - **Lead, Agents, Machines.** Here you choose the lead and add agents.
 - **PIN.** Here you set, change or remove the PIN. If you forgot it, press "Change", then "Forgot
   the PIN", and type your murmur password. The password itself is in Settings, "Password and

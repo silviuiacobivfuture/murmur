@@ -6,12 +6,17 @@ use std::{sync::Arc, time::Duration};
 use murmur_core::{Diagnostic, Label};
 use murmur_proto::{LoginReply, SetupState};
 use murmur_tailnet::{Status, TailnetError};
-use tokio::{task::block_in_place, time::sleep};
+use tokio::{
+    task::block_in_place,
+    time::{Instant, sleep},
+};
 
 use crate::{DaemonError, house::House, hub::lock, own};
 
 /// Somebody sets this machine up now, and waits for what murmur sees.
 const SOON: Duration = Duration::from_secs(3);
+/// Nothing was new for so long, so nobody waits any more.
+const BUSY: Duration = Duration::from_secs(15 * 60);
 const LATER: Duration = Duration::from_secs(60);
 /// The other machines are asked each time, so less often: every tenth look.
 const LOOKS: u32 = 10;
@@ -58,6 +63,7 @@ pub(crate) async fn watch(house: Arc<House>) {
     let journal = house.first().hub.fleet.journal.clone();
     let mut was_over = has_talked(&house);
     let mut count = 0;
+    let mut news = Instant::now();
     loop {
         block_in_place(|| journal.take_setup());
         let found = client.status().await;
@@ -82,6 +88,7 @@ pub(crate) async fn watch(house: Arc<House>) {
         count = (count + 1) % LOOKS;
         let is_over = has_talked(&house);
         if now != before {
+            news = Instant::now();
             *lock(&house.around) = now.clone();
             house.first().hub.changed();
             for room in house.rooms() {
@@ -96,7 +103,8 @@ pub(crate) async fn watch(house: Arc<House>) {
         }
         was_over = is_over;
         let is_fine = is_over && now.net.is_some_and(SetupState::is_on_net);
-        sleep(if is_fine { LATER } else { SOON }).await;
+        let is_calm = is_fine || news.elapsed() > BUSY;
+        sleep(if is_calm { LATER } else { SOON }).await;
     }
 }
 

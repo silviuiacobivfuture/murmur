@@ -279,10 +279,8 @@ pub async fn choose_machine(
     if let (Some((name, source)), true) = (&suggested, env.has_plan() || !env.can_ask()) {
         // Setup does not ask for what it can find out.
         if env.has_plan() {
-            let change = "`murmur machines rename` changes it.";
-            env.note(&format!(
-                "This machine gets the name {name}, {source}. {change}"
-            ));
+            env.note(&format!("This machine gets the name {name}, {source}."));
+            env.note("`murmur machines rename` changes it.");
         }
         return Ok(name.clone());
     }

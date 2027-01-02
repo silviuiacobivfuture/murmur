@@ -36,14 +36,15 @@ Details: `murmur docs start`.
 I want to install murmur, so that my machine has a room.
 
 1. Run the command to install murmur from `murmur docs start`.
-2. Answer the questions of `murmur setup`. Choose "Create a new room".
-3. Type a name and a password. Keep the password in a safe place.
+2. Step 1: If setup shows a command for Tailscale, run it in another terminal. Setup waits.
+3. Step 2: Choose "Create a new room". Type a name and a password. Keep the password in a safe place.
+4. Step 3: Choose "Start my first agent" or "Add an open Claude", and send the first message.
 
 ```
 murmur setup
 ```
 
-The room is there. This machine serves the page.
+The agent answers, so the room works. This machine serves the page.
 
 ### Add another machine
 
@@ -63,15 +64,15 @@ Both machines show each other in `murmur status`. In a script, setup needs no qu
 
 I want to know what is left to do, so that my agents can work together.
 
-1. Open the Inbox. The list "Set up your room" shows each step as done, now or later.
+1. Open the Inbox. The list "Set up your room" shows three steps, each as done, now or later.
 2. Press the button of the step that is next.
-3. Press "Skip" if you do not need a step.
+3. Press "Show all steps" to see what you can add later. Press "Skip" for what you do not need.
 
 ```
 murmur setup
 ```
 
-- Screen: "Show all steps" also shows your phone, a PIN, tasks and a colleague.
+- Screen: a machine that is in no room shows the same three steps.
 - Screen: "Hide" removes the list. "Open the list" in Settings shows it again.
 
 The list leaves the Inbox when an agent has answered. Details: `murmur docs start`.
@@ -1252,7 +1253,8 @@ I want a room on another Tailscale or Headscale network, so that I can work ther
 
 **Warning:** a switch stops all that uses the current network, such as SSH.
 
-1. Log in to the second network with `murmur setup --login-server` and its address.
+1. Log in to the second network with `tailscale login`. For Headscale, add `--login-server=` and its
+   address.
 2. Trust it, and choose who works there.
 3. Move the room.
 4. On each machine, switch to the network with `murmur net use work`.

@@ -231,7 +231,7 @@ main() {
   esac
 
   # The script itself comes through standard input, so ask on the terminal.
-  # Setup also offers to install Tailscale if it is missing.
+  # Setup also says how to install Tailscale if it is missing.
   if [ "${MURMUR_NO_SETUP:-}" != 1 ] && (: </dev/tty) 2>/dev/null; then
     echo
     "$bin/murmur" setup </dev/tty || {

@@ -566,13 +566,15 @@ agents of other rooms of the machine. It needs the PIN, since it also names Clau
 never had to do with murmur. One that comes from another room follows the rules of
 `/murmur move`.
 
-**The list "Set up your room".** `murmur_proto::Guide` works out from `Status` what a room
-still needs, and holds all texts. The window and the terminal call it, and the page gets it
-finished from its server, so all three say the same. Two facts are new: each machine tells
-the others whether Claude Code, the plugin and the shortcuts are there (`Facts::tools`),
-and `Status::guide` says if an agent ever answered. What the Human skipped or hid is kept
-on the machine (`ArrangeAsk::SetGuide`). It passes nothing, so it needs no PIN. Every step
-opens the dialog or runs the request that exists for it, with the same rules.
+**The list "Set up your room".** `murmur_proto::Guide` works out from `Status` which of the
+three steps are done and what can be added, and holds all texts. The window and the terminal
+call it, and the page gets it finished from its server, so all three say the same. See "Setup
+in three steps". Each machine tells the others whether Claude Code, the plugin and the
+shortcuts are there (`Facts::tools`), and `Status::guide` says if an agent ever answered. What
+the Human skipped or hid is kept on the machine (`ArrangeAsk::SetGuide`). It passes nothing, so
+it needs no PIN. Every step opens the dialog or runs the request that exists for it, with the
+same rules.
+
 ## Starting agents
 
 The Human starts an agent on any own machine from any other one, in a terminal window there. A
@@ -1272,33 +1274,46 @@ of the Human's own, and keeps the same hash in any case.
 - If the tailnet is down at startup, the daemon stays up, serves local history
   and connects when the tailnet returns.
 
-## Tailscale and the first network
+## Setup in three steps
 
-`murmur setup`, and `murmur doctor --fix`, bring a machine into a network. The install
-scripts only start setup, so all of this is in `commands/network`.
+1. This machine is on the net. 2. Your room and your password. 3. The first agent answers.
+`Step::FIRST` has them, and all screens count them. The rest of `Step` is optional and is
+offered only after the answer. Without a room, `Status::guide` is there too, with only the three.
 
-- **Installing.** Setup shows each command, then asks. It never does this with `--yes`,
-  `--json` or without a terminal. Commands get their arguments directly, not through a
-  shell. The download goes to a new private folder.
+**What a person does.** Nothing installs Tailscale, signs in, turns it on or changes the net:
+`commands/network` shows the command and looks again each second, for 10 minutes at most. Then, and
+without a person, it ends with `setup.requirements`. The address of `--login-server` becomes part of
+a command that somebody copies, so only a host and a port pass (`network/server.rs`).
 
-  | System | Way |
-  |---|---|
-  | Arch | its package, with pacman |
-  | NixOS | not by murmur; the setting is shown |
-  | Other Linux | Tailscale's `install.sh`, then `tailscaled` is started if needed |
-  | macOS | Homebrew's `tailscale-app`, or Tailscale's package if its signature is right |
-  | Windows | winget, or Tailscale's MSI |
+**What needs a yes:** starting murmur, starting it again after an update, the plugin, hotkeys,
+opening this machine, and starting agents in a folder. **What is not asked:** the net, and the
+name of the machine.
 
-- **Address.** It must be https, without a user name, password or path. Plain http needs a
-  person who confirms it after a warning. Setup asks the server for its public key first
-  (`/key`), which every such server answers, and waits at most 8 seconds.
-- **Login.** `tailscale login` adds a network and leaves the current one first. If it
-  fails, ends after 10 minutes or is stopped, setup switches back.
-- **Rights on Linux.** The login always runs through sudo. Tailscale's operator is a
-  setting of each network, so even an operator loses it in the middle of a new login.
-  Setup asks whether you should be the operator of the new network. Without it, the
-  daemon can neither list nor switch networks; reading the status, the control server
-  and the network's name works for every account.
+**States.** `SetupState` has the words (what, why, what to do) and the level for the log:
+
+| Step | States |
+|---|---|
+| 1 | no Tailscale, its service is down, signed out, turned off, waits for the administrator, no Internet, another net, on the net, no rights, an old version, runs already |
+| 2 | a room on another machine, none found, in a room |
+| 3 | no Claude Code, no plugin, no agent, no answer yet, answered |
+| any | stopped |
+
+- The daemon finds them in `guide/net.rs`: every 3 seconds during setup, and each minute once
+  an agent answered or nothing was new for 15 minutes. It asks the other machines every tenth
+  time, and only without a room and a password.
+- Once an agent answered, a net that is away is a problem and no step. Otherwise a room that works
+  would fall back to setup.
+- **The log.** The terminal can meet a state before the daemon runs. It writes only the name of the
+  state into `setup-log` in the data folder. The daemon takes the file when it starts, and each time
+  it looks. A name that it does not know is dropped, so no other text gets into the log.
+- **Going on.** The state of the room says which step is next, so nothing else is kept.
+
+**The budget.** `murmur/tests/first.rs` measures from the command to the first answer, in
+namespaces of its own with a stand-in for Claude Code. It also counts the questions.
+
+**Rights on Linux.** Tailscale's operator is a setting of each network. Without it, the daemon can
+neither list nor switch networks. Reading the status, the control server and the name of the network
+works for every account.
 
 ## Errors and guidance
 
@@ -1316,7 +1331,7 @@ Every error has the same form in the CLI, MCP, UI and `--json`:
   hooks, hotkeys) and prints one fix per problem. It changes nothing unless
   run with `--fix`, which asks before each change.
 - Empty states say what to do next, for example how to enable a first agent.
-- Setup can be interrupted and rerun safely. It starts again from nothing.
+- Setup can be interrupted and rerun safely. It goes on at the step where it stopped.
 
 ## Updates
 
