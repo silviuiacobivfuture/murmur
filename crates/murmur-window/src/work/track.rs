@@ -8,7 +8,10 @@ use std::{
 
 use murmur_proto::{Cursor, Failure, WorkEntry, WorkKind, WorkPage, WorkState};
 
-use super::words;
+use super::{
+    change::{self, Change},
+    words,
+};
 use crate::text;
 
 /// More entries than this are dropped at the start, to bound memory use.
@@ -32,6 +35,8 @@ pub struct Piece {
     pub is_busy: bool,
     /// Why the rest was not loaded.
     pub broken: Option<String>,
+    /// What the use of a tool changed in a file.
+    pub change: Option<Change>,
 }
 
 impl Piece {
@@ -42,6 +47,7 @@ impl Piece {
         entry.text = text::clean(&entry.text);
         Self {
             key: key(&entry),
+            change: change::of(&entry),
             entry,
             is_picture,
             next: 0,
@@ -60,6 +66,7 @@ impl Piece {
         self.next = next.unwrap_or_default();
         self.entry.is_cut = next.is_some();
         self.parts += 1;
+        self.change = change::of(&self.entry);
     }
 }
 
@@ -86,6 +93,8 @@ pub enum Kind {
     Steps,
     /// The one step is a subagent.
     Subagent,
+    /// The one step is a message to another agent.
+    Sent,
 }
 
 /// What belongs together.
@@ -269,16 +278,14 @@ impl Track {
                 WorkKind::Thinking => step.thought = Some(place),
                 _ => step.results.push(place),
             }
-            let is_subagent = step.tool.is_some()
-                && (entry.subagent.is_some() || words::deed_of(&entry.name).group == "agent");
-            if is_subagent || !is_open {
-                is_open = !is_subagent;
+            let kind = match step.tool {
+                Some(_) => kind_of(entry),
+                None => Kind::Steps,
+            };
+            if kind != Kind::Steps || !is_open {
+                is_open = kind == Kind::Steps;
                 blocks.push(Block {
-                    kind: if is_subagent {
-                        Kind::Subagent
-                    } else {
-                        Kind::Steps
-                    },
+                    kind,
                     key: step.key.clone(),
                     steps: Vec::new(),
                     piece: place,
@@ -311,6 +318,16 @@ impl Track {
         pieces
             .filter_map(|at| self.pieces[*at].entry.subagent.as_ref())
             .next()
+    }
+}
+
+/// What the use of a tool is. Few are more than a step among others.
+fn kind_of(entry: &WorkEntry) -> Kind {
+    match words::deed_of(&entry.name).group {
+        _ if entry.subagent.is_some() => Kind::Subagent,
+        "agent" => Kind::Subagent,
+        "message" => Kind::Sent,
+        _ => Kind::Steps,
     }
 }
 

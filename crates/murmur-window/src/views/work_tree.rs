@@ -11,12 +11,15 @@ use crate::{
     text::{plain_line, plural},
     theme::Actor,
     work::{
+        change,
         track::{Block, Kind, Piece, Step, Track},
         words,
     },
 };
 
+mod chat;
 mod subagent;
+pub use chat::beside_messages;
 pub use subagent::of_subagent;
 
 /// Where the lines of a transcript go.
@@ -46,6 +49,8 @@ impl Place<'_> {
 struct Writer<'a> {
     app: &'a App,
     lines: Lines,
+    /// The agent stands still until the Human answers.
+    is_held: bool,
 }
 
 /// The lines of an agent's own transcript with all that is open in it.
@@ -56,6 +61,7 @@ pub fn work(app: &App, who: &Address) -> Lines {
     let mut writer = Writer {
         app,
         lines: Lines::default(),
+        is_held: app.asks_now(who),
     };
     let place = Place {
         at: "",
@@ -108,6 +114,7 @@ impl Writer<'_> {
                 // Several subagents work at the same time.
                 Kind::Subagent => self.subagent(place, block, runs),
                 Kind::Notice => self.notice(place, block),
+                Kind::Sent => self.sent(place, block, runs && is_last),
                 Kind::Text => self.said(place, block, index == 0),
             }
         }
@@ -127,43 +134,69 @@ impl Writer<'_> {
     /// Returns whether it is open.
     fn fold(&mut self, place: &Place, key: String, fold: Fold) -> bool {
         let is_open = fold.is_open;
-        let stamp = stamp((fold.title.len(), fold.about.len(), &fold.failed));
+        let parts = (fold.title.len(), fold.about.len(), &fold.failed);
+        let stamp = stamp((parts, fold.waits));
         self.lines.push(key, &place.rails, stamp, What::Fold(fold));
         is_open
     }
 
     fn steps(&mut self, place: &Place, block: &Block, runs: bool) {
+        let steps: Vec<_> = block.steps.iter().collect();
+        self.together(place, &block.key, &steps, runs);
+    }
+
+    /// Steps that are one line until it is opened. A single one is that line itself.
+    fn together(&mut self, place: &Place, key: &str, steps: &[&Step], runs: bool) {
         let track = place.track;
-        let (Some(last), false) = (block.steps.last(), block.steps.len() == 1) else {
-            for step in &block.steps {
+        let (Some(last), false) = (steps.last(), steps.len() == 1) else {
+            for step in steps {
                 self.step(place, step, runs);
             }
             return;
         };
-        let failed = block.steps.iter().filter(|step| track.has_failed(step));
-        let failed = match failed.count() {
-            0 => String::new(),
-            count => format!("{count} failed"),
-        };
-        let at = format!("{}/{}", place.at, block.key);
+        let failed = steps.iter().filter(|step| track.has_failed(step)).count();
+        let glyphs = steps.iter().map(|step| words::glyph(track, step));
+        let first = words::glyph(track, steps[0]);
+        let is_open_end = runs && last.is_unanswered();
+        let at = format!("{}/{key}", place.at);
         let fold = Fold {
-            glyph: icons::WRENCH,
+            glyph: match glyphs.clone().all(|glyph| glyph == first) {
+                true => first,
+                false => icons::WRENCH,
+            },
             actor: Some(Actor::Tool),
-            title: words::summary(track, &block.steps),
-            about: String::new(),
-            failed,
-            is_running: runs && last.is_unanswered(),
+            title: words::summary(track, steps.iter().copied()),
+            failed: match failed {
+                0 => String::new(),
+                count => format!("{count} failed"),
+            },
+            is_running: is_open_end,
+            waits: self.waits(place, last, is_open_end),
+            is_done: failed == 0 && !last.is_unanswered(),
             at: last.at,
             is_open: self.is_open(&at),
+            ..Fold::default()
         };
         if self.fold(place, at, fold) {
             let inside = Place {
                 rails: place.inside(false),
                 ..*place
             };
-            for step in &block.steps {
+            for step in steps {
                 self.step(&inside, step, runs && step.key == last.key);
             }
+        }
+    }
+
+    /// What the Human has to do before this step goes on.
+    fn waits(&self, place: &Place, step: &Step, runs: bool) -> &'static str {
+        let is_held = runs && step.is_unanswered() && place.track.id.is_none() && self.is_held;
+        let Some(tool) = step.tool.filter(|_| is_held) else {
+            return "";
+        };
+        match words::deed_of(&place.track.pieces[tool].entry.name).group {
+            "ask" => "Waits for your answer",
+            _ => "Waits for your yes",
         }
     }
 
@@ -172,17 +205,16 @@ impl Writer<'_> {
         let at = format!("{}/{}", place.at, step.key);
         let has_failed = track.has_failed(step);
         let fold = Fold {
-            glyph: match step.thought {
-                Some(_) => icons::CHAT_TEXT,
-                None => icons::WRENCH,
-            },
+            glyph: words::glyph(track, step),
             actor: Some(Actor::Tool),
             title: words::title(track, step),
-            about: String::new(),
             failed: if has_failed { "Failed" } else { "" }.into(),
             is_running: runs && step.is_unanswered(),
+            waits: self.waits(place, step, runs),
+            is_done: step.tool.is_some() && !step.results.is_empty() && !has_failed,
             at: step.at,
             is_open: self.is_open(&at),
+            ..Fold::default()
         };
         if !self.fold(place, at.clone(), fold) {
             return;
@@ -196,7 +228,14 @@ impl Writer<'_> {
             return self.text(&inside, thought, true);
         }
         if let Some(tool) = step.tool {
-            let name = words::tool_name(&track.pieces[tool].entry.name);
+            let piece = &track.pieces[tool];
+            let is_shown = !piece.entry.sensitive || self.is_open(&secret(piece));
+            if piece.change.is_some() && is_shown {
+                self.part(&inside, "change", "What changed".into(), false);
+                let what = What::Change(inside.at(tool));
+                self.plain(&inside, "lines", what);
+            }
+            let name = words::tool_name(&piece.entry.name);
             self.part(&inside, "input", format!("Input for {name}"), false);
             self.text(&inside, tool, false);
         }
@@ -210,11 +249,27 @@ impl Writer<'_> {
             self.text(&inside, *result, false);
         }
         if step.results.is_empty() {
-            let text = match runs {
-                true => "It is still running.",
-                false => "No result was kept.",
+            let text = match (runs, self.waits(place, step, runs)) {
+                (true, "") => "It is still running.",
+                (true, _) => "It goes on once you have answered.",
+                (false, _) => "No result was kept.",
             };
             self.plain(&inside, "none", What::Note(text.into()));
+        }
+    }
+
+    /// A message to another agent, with all of its words below the line.
+    fn sent(&mut self, place: &Place, block: &Block, runs: bool) {
+        for step in &block.steps {
+            self.step(place, step, runs);
+            let Some(tool) = step.tool else { continue };
+            let piece = &place.track.pieces[tool];
+            if !piece.entry.sensitive && change::sent(&piece.entry.text).is_some() {
+                let key = format!("{}/{}/words", place.at, step.key);
+                let stamp = stamp((piece.parts, piece.entry.text.len()));
+                let what = What::Sent(place.at(tool));
+                self.lines.push(key, &place.rails, stamp, what);
+            }
         }
     }
 
@@ -278,10 +333,9 @@ impl Writer<'_> {
                 true => String::new(),
                 false => plain_line(&entry.text, 120),
             },
-            failed: String::new(),
-            is_running: false,
             at: entry.at,
             is_open: self.is_open(&at),
+            ..Fold::default()
         };
         if self.fold(place, at.clone(), fold) {
             let inside = Place {

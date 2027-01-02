@@ -20,6 +20,7 @@ pub fn of_subagent(app: &App, id: &str, name: &str, runs: bool) -> Lines {
     let mut writer = Writer {
         app,
         lines: Lines::default(),
+        is_held: false,
     };
     writer.lines.subagents.push(id.to_owned());
     if let Some(track) = app.work.track(&Some(id.to_owned())) {
@@ -54,8 +55,10 @@ impl Writer<'_> {
             },
             failed: if has_failed { "Failed" } else { "" }.into(),
             is_running: runs && step.is_unanswered(),
+            is_done: !step.results.is_empty() && !has_failed,
             at: step.at,
             is_open: self.is_open(&at),
+            ..Fold::default()
         };
         if !self.fold(place, at.clone(), fold) {
             return;
@@ -84,11 +87,8 @@ impl Writer<'_> {
             glyph: icons::ARROW_BEND_UP_LEFT,
             actor: Some(Actor::Agent),
             title: "What the agent got back".into(),
-            about: String::new(),
-            failed: String::new(),
-            is_running: false,
-            at: None,
             is_open: self.is_open(&at),
+            ..Fold::default()
         };
         if self.fold(&inside, at.clone(), fold) {
             let answer = Place {

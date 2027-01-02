@@ -40,6 +40,7 @@ mod machine;
 pub mod machines;
 pub mod map;
 pub mod message;
+pub mod message_between;
 pub mod message_foot;
 pub mod message_head;
 pub mod message_lines;

@@ -11,13 +11,6 @@
 .text-field textarea { height: 100%; line-height: 1.5; overflow-y: auto; }
 .format-bar { flex: none; gap: var(--s2); }
 .format-bar > .ends { text-align: right; }
-.diff { display: flex; flex-direction: column; font-size: .9375rem; line-height: 1.45; user-select: text; -webkit-user-select: text; }
-.diff > p { display: flex; gap: var(--s2); padding: 1px 0; overflow-wrap: anywhere; white-space: pre-wrap; }
-.diff .grow { min-width: 0; }
-.diff .sign { flex: none; width: .75em; text-align: center; font-weight: 650; }
-.diff .gone { color: var(--bad); }
-.diff .gone .grow { text-decoration: line-through; }
-.diff .new { color: var(--good); }
 .check-line { min-height: 48px; gap: var(--s3); cursor: pointer; }
 .check-line input { flex: none; width: 20px; height: 20px; accent-color: var(--accent); }
 /* The texts below each other, with the way from the first to the one that counts most. */

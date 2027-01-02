@@ -16,6 +16,7 @@ use crate::{
 };
 
 /// A line that opens what is below it.
+#[derive(Default)]
 pub struct Fold {
     pub glyph: &'static str,
     /// `None` for what is neither done by an agent nor by a tool.
@@ -25,6 +26,10 @@ pub struct Fold {
     /// Such as "1 failed". Empty if nothing did.
     pub failed: String,
     pub is_running: bool,
+    /// What the agent waits for, such as "Waits for your yes". Empty if it does not.
+    pub waits: &'static str,
+    /// It is over, and it worked.
+    pub is_done: bool,
     pub at: Option<u64>,
     pub is_open: bool,
 }
@@ -34,6 +39,23 @@ pub struct Fold {
 pub struct At {
     pub track: Id,
     pub piece: usize,
+}
+
+impl Fold {
+    /// All of it in words, for those who cannot see it.
+    pub fn words(&self) -> String {
+        let parts = [&self.title, &self.about, &self.failed];
+        let parts = parts.into_iter().filter(|part| !part.is_empty());
+        let mut words = parts.cloned().collect::<Vec<_>>().join(", ");
+        if !self.waits.is_empty() {
+            words = format!("{words}, {}", self.waits.to_lowercase());
+        } else if self.is_running {
+            words += ", running";
+        } else if self.is_done {
+            words += ", done";
+        }
+        words
+    }
 }
 
 pub enum What {
@@ -52,6 +74,10 @@ pub enum What {
         at: At,
         is_thought: bool,
     },
+    /// What the use of a tool changed in a file.
+    Change(At),
+    /// The whole message that an agent sent to another one.
+    Sent(At),
     /// The name of what follows.
     Part {
         name: String,

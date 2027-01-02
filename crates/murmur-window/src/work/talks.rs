@@ -163,7 +163,7 @@ impl Talks {
 
 /// Enough to recognise a text. Hidden characters differ, since they are taken
 /// out of transcripts.
-fn start(text: &str) -> String {
+pub(crate) fn start(text: &str) -> String {
     let start: String = text.trim().chars().take(200).collect();
     crate::text::clean(&start)
 }

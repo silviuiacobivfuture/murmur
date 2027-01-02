@@ -23,7 +23,7 @@ use crate::{
 };
 
 /// The most that an input or a result takes up. All of it can be scrolled to.
-const TALLEST: f32 = 340.0;
+pub const TALLEST: f32 = 340.0;
 /// Longer texts are laid out in parts of about this size.
 const CHUNK: usize = 8 * 1024;
 

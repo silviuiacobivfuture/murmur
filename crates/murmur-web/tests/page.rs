@@ -56,6 +56,11 @@ fn a_person_has_a_chat_apart_from_agents() {
 }
 
 #[test]
+fn what_agents_write_and_do_stands_in_their_chats() {
+    run("tests/steps.mjs");
+}
+
+#[test]
 fn what_people_ask_each_other_for_is_text_and_a_yes_needs_the_password() {
     run("tests/around.mjs");
 }

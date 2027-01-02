@@ -22,6 +22,7 @@ use crate::{
         work_text::entry,
         work_tree,
     },
+    work::change,
 };
 
 /// The usual lines, and what the agent is doing now.
@@ -79,7 +80,8 @@ pub fn draw(app: &App, ui: &mut Ui, line: &Line, wish: &mut Option<Wish>) -> boo
                 ui.set_width(ui.available_width());
                 ui.spacing_mut().item_spacing.y = 0.0;
                 if is_other {
-                    title(ui, p.actor(*actor), name, about, piece.entry.at);
+                    let name = format!("From {name}");
+                    title(ui, p.actor(*actor), &name, about, piece.entry.at);
                 }
                 entry(app, ui, at, piece, p.text, wish);
             });
@@ -95,6 +97,21 @@ pub fn draw(app: &App, ui: &mut Ui, line: &Line, wish: &mut Option<Wish>) -> boo
                 let bar = all.with_max_x(all.left() + 2.0);
                 ui.painter().rect_filled(bar, 0.0, look::extra(ui).purple);
             }
+        }
+        What::Sent(at) => {
+            let words = piece(app, at).and_then(|piece| change::sent(&piece.entry.text));
+            let margin = Margin {
+                left: (2.0 * look::ch(ui)).round() as i8,
+                ..Margin::ZERO
+            };
+            let shown = Frame::new().inner_margin(margin).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                let words = ink(ui, words.unwrap_or("It has no text."), p.text);
+                ui.add(Label::new(words).wrap().selectable(true));
+            });
+            let all = shown.response.rect;
+            let bar = all.with_max_x(all.left() + 2.0);
+            ui.painter().rect_filled(bar, 0.0, look::extra(ui).purple);
         }
         What::Runs(what) => {
             let text = ink_plain(what, p.warn);
@@ -124,12 +141,7 @@ fn fold(ui: &mut Ui, fold: &Fold) -> Response {
     let size = vec2(ui.available_width(), look::fold_height(ui));
     let (_, place) = ui.allocate_space(size);
     let response = ui.interact(place, ui.scope_id().with("fold"), Sense::click());
-    let parts = [&fold.title, &fold.about, &fold.failed];
-    let parts = parts.into_iter().filter(|part| !part.is_empty());
-    let mut name = parts.cloned().collect::<Vec<_>>().join(", ");
-    if fold.is_running {
-        name += ", running";
-    }
+    let name = fold.words();
     response.widget_info(|| WidgetInfo::selected(Role::Button, true, fold.is_open, &name));
     if response.hovered() {
         ui.painter().rect_filled(place, 0.0, p.raised);
@@ -140,8 +152,12 @@ fn fold(ui: &mut Ui, fold: &Fold) -> Response {
     if !fold.failed.is_empty() {
         ends.push(bit(&fold.failed, p.bad).bold().small());
     }
-    if fold.is_running {
+    if !fold.waits.is_empty() {
+        ends.push(bit(fold.waits, p.warn).bold().small());
+    } else if fold.is_running {
         ends.push(bit("Running", p.accent).bold().small());
+    } else if fold.is_done {
+        ends.push(bit("✓", p.faint).small());
     }
     // In a narrow pane what happened needs the room more than when.
     if let Some(at) = fold.at.filter(|_| ui.clip_rect().width() >= NARROW) {

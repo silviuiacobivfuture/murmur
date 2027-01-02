@@ -8,6 +8,7 @@ use murmur_proto::EntryId;
 
 use super::{
     message::Wish,
+    message_between as between,
     painted::{self, Goes},
     ways::{self, Way},
 };
@@ -331,7 +332,22 @@ fn choices(app: &App, open: &eframe::egui::Response, entry: &Entry) -> Option<Wi
         about: to,
         blocked: None,
     }));
+    let other = app.talk.selected.as_ref();
+    let other = other.and_then(|with| between::across(app, with, entry));
+    let there = other.as_ref().map(|(with, _)| {
+        let whose = app.model.words_of(with);
+        format!("See it in the chat of {whose}")
+    });
+    list.extend(there.iter().map(|name| Choice {
+        glyph: icons::CHAT_TEXT,
+        name,
+        about: "",
+        blocked: None,
+    }));
     let chosen = kit::actions(open, &list)?;
+    if chosen == ways.len() + links.len() {
+        return other.map(|(with, id)| Wish::Across(with, id));
+    }
     Some(match ways.get(chosen) {
         Some((way, _)) => Wish::Way(entry.id(), *way),
         None => Wish::Go(Goes::Web(links.get(chosen - ways.len())?.clone())),

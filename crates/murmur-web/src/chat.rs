@@ -15,6 +15,7 @@ const SCRIPT: &str = concat!(
     include_str!("../page/chat/given.js"),
     include_str!("../page/chat/removed.js"),
     include_str!("../page/chat/menu.js"),
+    include_str!("../page/chat/between.js"),
     include_str!("../page/chat/acts.js"),
     include_str!("../page/chat/message.js"),
     include_str!("../page/chat/search.js"),
@@ -36,7 +37,7 @@ mod tests {
 
     #[test]
     fn it_stays_small() {
-        assert!(SERVED.len() < 60_000, "{} bytes", SERVED.len());
+        assert!(SERVED.len() < 66_000, "{} bytes", SERVED.len());
     }
 
     #[test]
