@@ -24,6 +24,7 @@ pub mod help;
 mod help_keys;
 pub mod invite;
 mod keys;
+mod length;
 pub mod limits;
 pub mod login;
 pub mod members;
@@ -163,6 +164,7 @@ impl Overlay {
             Self::Files(picker) => picker.renamed(renames),
             Self::Pin(pin) => pin.renamed(renames),
             Self::Permit(sheet) => sheet.renamed(renames),
+            Self::Invite(sheet) => sheet.renamed(renames),
             Self::Move(sheet) => sheet.renamed(renames),
             _ => {}
         }
@@ -257,6 +259,7 @@ fn draw(app: &mut App, ctx: &egui::Context) {
         Overlay::Pin(pin) if close => pin.cancelled(app),
         Overlay::LogIn(login) if close => login.cancelled(app),
         Overlay::Permit(sheet) if close => sheet.close(app),
+        Overlay::Invite(sheet) if close => sheet.close(app),
         // They were part of writing the message, which goes on.
         Overlay::Finder(finder)
             if close && finder.is_part_of_message() && app.router.choice.is_some() =>

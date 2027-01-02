@@ -288,7 +288,9 @@ impl App {
                 // Without the dialog nobody would see the code, so it is shown.
                 let is_open = matches!(self.overlay, Some(Overlay::Invite(_)));
                 if !is_open {
-                    self.overlay = Some(Overlay::Invite(Invite::machine()));
+                    // What was typed in another one is not lost.
+                    let open = self.overlay.take();
+                    self.overlay = Some(Overlay::Invite(Invite::above(open)));
                 }
                 if let Some(Overlay::Invite(invite)) = &mut self.overlay {
                     invite.answered(whom.as_ref(), Ok(reply));

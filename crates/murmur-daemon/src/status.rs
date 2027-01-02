@@ -53,6 +53,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         login: Some(own::info(house)),
         no_answers: hub.fleet.no_answers.of(hub),
         log_closed: log::is_closed(house),
+        start_windows: start::windows::now_here(house, hub),
         router: router::info(hub),
         // What else is new in 0.4.0 is not there yet.
         ..Status::default()
@@ -110,6 +111,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         };
         status.room = Some(active.room_name());
         status.machines = engine.machines().into_iter().map(machine).collect();
+        murmur_proto::give_hues(&mut status.machines);
         status
             .machines
             .sort_by(|a, b| (!a.is_this, &a.name).cmp(&(!b.is_this, &b.name)));

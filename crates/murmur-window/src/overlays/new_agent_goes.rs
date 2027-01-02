@@ -110,7 +110,7 @@ impl NewAgent {
                         match &again {
                             Some(agent) => {
                                 next = Next::Close;
-                                app.start_again(agent.clone(), true);
+                                app.start_again(agent.clone(), None);
                             }
                             None => {
                                 self.begun = None;

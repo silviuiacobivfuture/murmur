@@ -6,20 +6,21 @@
 const nameEdit = (about) => ({ kind: 'rename', name: about.now || '', taken: [], ...about });
 
 function renameView(overlay) {
-  const { title, what, now, taken, leads, label = 'Rename', help, save, is = () => true } = overlay;
+  const { title, what, now, taken, leads, label = 'Rename', help, save, is = () => true, aboutLabel } = overlay;
   if (!is()) return null;
   const { code, says, free, name } = checkName(what, overlay.name, { taken, now, leads });
   const reason = blocked() || says || null;
   const finish = (then) => () => {
     state.overlay = null;
     draw();
-    then(name);
+    then(name, (overlay.about || '').trim());
   };
   overlay.submit = () => { if (!reason) finish(save)(); };
   return [
     overlayTitle(title),
     checkedField('new-name', what === 'template' ? 'Name' : 'New name', overlay.name, (value) => { overlay.name = value; },
       { wrong: code && !['name.same', 'name.empty'].includes(code) ? { what: says, instead: free } : null, help: help(name || overlay.name.trim() || 'NAME') }),
+    aboutLabel && checkedField('new-about', aboutLabel, overlay.about || '', (value) => { overlay.about = value; }, { help: 'You can leave it empty.' }),
     overlayButtons(button(label, overlay.submit, { look: 'primary', blocked: reason })),
   ];
 }

@@ -105,6 +105,30 @@ fn access_is_given_in_four_steps_with_the_name_and_the_password() {
 }
 
 #[test]
+fn another_time_has_to_be_clear_before_it_goes_on() {
+    let mut stage = stage(owner(None));
+    people(&mut stage);
+    stage.reach("Give bob access");
+    stage.tick("desk");
+    stage.click("Next");
+    stage.reach("Another time");
+    shows(&stage, &["How long", "Write a number with m, h or d"]);
+    stage.click("Next");
+    shows(&stage, &["Step 2 of 3"]);
+    stage.click("How long");
+    stage.write("3h");
+    hides(&stage, &["Write a number with m, h or d"]);
+    stage.click("Next");
+    stage.write(data::PASSWORD);
+    stage.click("Let bob view for 3 hours");
+    stage.wait_for("bob can view now");
+    let [ShareAsk::Give { millis, .. }] = &given(&stage)[..] else {
+        panic!("{:?}", given(&stage));
+    };
+    assert_eq!(*millis, Some(3 * HOUR));
+}
+
+#[test]
 fn a_refusal_keeps_the_sheet_and_says_what_to_do() {
     let mut state = owner(None);
     state.shares.refuse = Some(data::failure("share.no_such_guest", "x", "y", "z"));

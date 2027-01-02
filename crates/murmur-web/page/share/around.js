@@ -111,7 +111,7 @@ function asksAgent(one) {
   const name = clean(one.name);
   const edit = wishForm({
     title: `Ask ${name} for an agent`, room: here.id || '', why: '', time: 'open', password: '', label: () => 'Ask',
-    missing: () => (!edit.why.trim() ? 'Say what the agent is for first' : edit.password ? null : 'Enter your murmur password first'),
+    missing: () => (!edit.why.trim() ? 'Say what the agent is for first' : lacksLength(edit) ? NO_LENGTH : edit.password ? null : 'Enter your murmur password first'),
     body: () => [
       note(`${name} gets an invitation to your room ${state.status.room}. If they say yes, they enter it, and then choose the agent and what you can do with it.`),
       h('p', { key: 'who', class: 'small wrapped' }, whoseIt(one.account || one.address)),

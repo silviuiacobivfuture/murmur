@@ -162,6 +162,10 @@ fn contents(app: &mut App, ui: &mut Ui, status: &Status, tab: &str) {
             part(ui, "texts", "Text for all agents", about, |ui| {
                 texts(app, ui)
             });
+            let about = "For all of your machines. You can still choose for each agent.";
+            part(ui, "starts", "New agents", about, |ui| {
+                super::start_windows::show(app, ui, &status.start_windows);
+            });
             let about = format!("For {own}: murmur finds the room and agent for your words.");
             part(ui, "router", "Messages without an address", &about, |ui| {
                 super::router::show(app, ui);

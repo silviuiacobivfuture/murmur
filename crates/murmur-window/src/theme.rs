@@ -75,6 +75,9 @@ pub struct Palette {
     pub lead: Color32,
     /// A room of somebody else that the Human may use for a time.
     pub shared: Color32,
+    /// Each agent has one of these, see `murmur_proto::give_hues`. Never one that means
+    /// that something waits, failed or is done, nor that of the Human.
+    pub agents: [Color32; murmur_proto::HUES as usize],
     pub tool: Color32,
 }
 
@@ -112,6 +115,29 @@ const fn rgb(hex: u32) -> Color32 {
     Color32::from_rgb(r, g, b)
 }
 
+/// Far enough from each other and from what the other colours mean, also for most people
+/// who see fewer colours. The page has the same in `style/theme.css`.
+pub(crate) const AGENTS_DARK: [Color32; murmur_proto::HUES as usize] = [
+    rgb(0xff6a14),
+    rgb(0xa89c5d),
+    rgb(0xcae28d),
+    rgb(0x20f3c9),
+    rgb(0x31aec4),
+    rgb(0x998af9),
+    rgb(0xf8bdff),
+    rgb(0xdd78b1),
+];
+pub(crate) const AGENTS_LIGHT: [Color32; murmur_proto::HUES as usize] = [
+    rgb(0x440e04),
+    rgb(0x443704),
+    rgb(0x454700),
+    rgb(0x04443b),
+    rgb(0x306d7e),
+    rgb(0x1c00d1),
+    rgb(0x3b0444),
+    rgb(0xc00073),
+];
+
 const DARK: Palette = Palette {
     page: rgb(0x131418),
     side: rgb(0x0f1013),
@@ -135,6 +161,7 @@ const DARK: Palette = Palette {
     guest: rgb(0xf09ac8),
     lead: rgb(0xf7ec5a),
     shared: rgb(0xc4a5f7),
+    agents: AGENTS_DARK,
     tool: rgb(0xb3b8c3),
 };
 
@@ -161,6 +188,7 @@ const LIGHT: Palette = Palette {
     guest: rgb(0xa32a6d),
     lead: rgb(0x504600),
     shared: rgb(0x6b2fc0),
+    agents: AGENTS_LIGHT,
     tool: rgb(0x474d59),
 };
 

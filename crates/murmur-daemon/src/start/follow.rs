@@ -306,7 +306,7 @@ fn act(hub: &Hub, lead: &Lead, why: LeadGone, step: Step) -> Result<bool, Daemon
                 machine: own,
                 folder: None,
                 what,
-                window: false,
+                window: super::windows::shows(house, hub),
             };
             super::want(hub, wanted);
         }

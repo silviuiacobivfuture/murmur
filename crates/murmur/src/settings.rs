@@ -6,7 +6,9 @@ use clap::{Arg, ArgMatches, Command};
 use murmur_cli::{CliError, Env, exit};
 use murmur_core::Popups;
 use murmur_desktop::{hotkeys::Hotkeys, notify::CursorMode};
-use murmur_proto::{Failure, LocalAsk, Reply, Request, ScreenChange, ScreenSettings, UpdateAsk};
+use murmur_proto::{
+    DefaultsAsk, Failure, LocalAsk, Reply, Request, ScreenChange, ScreenSettings, UpdateAsk,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::{Outcome, failure};
@@ -72,6 +74,7 @@ const UNKNOWN: &str = "unknown, the daemon does not answer";
 const SENDING: &str = "fast-sending";
 const CHECK: &str = "update-check";
 const TERMINAL: &str = "terminal";
+const WINDOWS: &str = "agent-windows";
 const PASTE: &str = "paste-at-cursor";
 const STREAMS: &str = "stream-keys";
 const CURSOR: &str = "off, files, clips or all";
@@ -184,6 +187,7 @@ fn change(name: &str, value: &str) -> Result<(Request, &'static str), Failure> {
             let change = ScreenChange::Streams { on };
             (Request::Local(LocalAsk::Screen { change }), streaming(on))
         }
+        WINDOWS => windows(value, false)?,
         TERMINAL => {
             let program = Some(value.trim()).filter(|value| !matches!(*value, "" | "auto"));
             let program = program.map(String::from);
@@ -198,6 +202,28 @@ fn change(name: &str, value: &str) -> Result<(Request, &'static str), Failure> {
             (Request::Local(ask), "It applies from the next event on.")
         }
     })
+}
+
+/// For one machine, or for all of the Human's.
+fn windows(value: &str, everywhere: bool) -> Result<(Request, &'static str), Failure> {
+    let shown = match value {
+        "on" => Some(true),
+        "off" => Some(false),
+        "as-all" if !everywhere => None,
+        _ => {
+            let values = "on or off, and as-all with --on";
+            return Err(wrong(WINDOWS, value, values));
+        }
+    };
+    let about = match (shown, everywhere) {
+        (Some(true), true) => "New agents get a terminal window, on all of your machines.",
+        (Some(false), true) => "New agents run in the background, on all of your machines.",
+        (Some(true), false) => "New agents on this one machine get a terminal window.",
+        (Some(false), false) => "New agents on this one machine run in the background.",
+        (None, _) => "This machine does the same as all of your machines again.",
+    };
+    let ask = DefaultsAsk::Windows { shown, everywhere };
+    Ok((Request::Defaults(ask), about))
 }
 
 fn pasting(on: bool) -> &'static str {
@@ -252,12 +278,23 @@ pub fn command() -> Command {
                 .arg(
                     Arg::new("name")
                         .required(true)
-                        .value_parser(["cursor", "notifications", SENDING, CHECK, TERMINAL, PASTE, STREAMS])
+                        .value_parser([
+                            "cursor",
+                            "notifications",
+                            SENDING,
+                            CHECK,
+                            WINDOWS,
+                            TERMINAL,
+                            PASTE,
+                            STREAMS,
+                        ])
                         .help(
                             "cursor: what the badge beside the pointer shows (off, files, clips, \
                              all). notifications: simple, buttons or off. fast-sending \
                              (experimental): on or off. update-check: on or off, whether this \
-                             machine looks for a new murmur once a day. terminal: the program for the \
+                             machine looks for a new murmur once a day. agent-windows: on or off, \
+                             whether new agents get a terminal window. It is for all of your \
+                             machines, and with --on for one. terminal: the program for the \
                              windows of new agents, such as kitty, or auto. paste-at-cursor: on \
                              or off, whether the key for paste also pastes. stream-keys: on or off, \
                              whether the keys work on the computer that Moonlight shows",
@@ -295,7 +332,11 @@ pub async fn run(matches: ArgMatches) -> Outcome {
                 println!("{about}");
             }
             name => {
-                let (request, about) = change(name, value)?;
+                // With --on, also for this machine, it is for one only.
+                let (request, about) = match name {
+                    WINDOWS => windows(value, !matches.contains_id("on"))?,
+                    _ => change(name, value)?,
+                };
                 murmur_cli::ask(&mut Env::real(), &request).await?;
                 println!("Saved. {about}");
             }
@@ -307,6 +348,7 @@ pub async fn run(matches: ArgMatches) -> Outcome {
     let status = murmur_cli::status(&Env::real()).await.ok();
     let fast = status.as_ref().map(|status| status.fast_sending);
     let looks = status.as_ref().map(|status| !status.update_check_off);
+    let windows = status.as_ref().map(|status| status.start_windows);
     let popups = status.map(|status| status.popups);
     if matches!(matches.try_get_one::<bool>("json"), Ok(Some(true))) {
         let mut json = serde_json::to_value(&settings).unwrap_or_default();
@@ -314,6 +356,7 @@ pub async fn run(matches: ArgMatches) -> Outcome {
             settings.insert("notifications".into(), serde_json::json!(popups));
             settings.insert("fast_sending".into(), serde_json::json!(fast));
             settings.insert("update_check".into(), serde_json::json!(looks));
+            settings.insert("agent_windows".into(), serde_json::json!(windows));
         }
         println!(
             "{}",
@@ -328,11 +371,12 @@ pub async fn run(matches: ArgMatches) -> Outcome {
             None => UNKNOWN,
         };
         let (fast, looks) = (word(fast), word(looks));
+        let windows = windows.map_or_else(|| UNKNOWN.into(), |now| murmur_cli::windows_word(&now));
         let paste = word(Some(settings.screen.paste));
         let streams = word(Some(settings.screen.streams));
         let terminal = settings.terminal.as_deref().unwrap_or("auto");
         println!(
-            "cursor         {cursor}\nnotifications  {shown}\nfast-sending   {fast} (experimental)\nupdate-check   {looks}\nterminal       {terminal}\npaste-at-cursor {paste}\nstream-keys    {streams}\n\nHotkeys: murmur hotkeys\nBoxes, places and progress of files: murmur notifications"
+            "cursor         {cursor}\nnotifications  {shown}\nfast-sending   {fast} (experimental)\nupdate-check   {looks}\nagent-windows  {windows}\nterminal       {terminal}\npaste-at-cursor {paste}\nstream-keys    {streams}\n\nHotkeys: murmur hotkeys\nBoxes, places and progress of files: murmur notifications"
         );
     }
     Ok(exit::OK)

@@ -77,6 +77,10 @@ impl App {
         self.pause_until(text::now() + 60 * 60 * 1000);
     }
 
+    pub(crate) fn pause_for(&mut self, minutes: u64) {
+        self.pause_until(text::now() + minutes * 60_000);
+    }
+
     pub(crate) fn pause_until_tomorrow(&mut self) {
         let now = Timestamp::now().to_zoned_datetime(TimeZone::system());
         let minute = now.hour() as u16 * 60 + now.minute() as u16;

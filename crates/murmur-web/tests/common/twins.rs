@@ -20,6 +20,8 @@ fn agent(name: &str, title: &str, activity: &str) -> AgentInfo {
         folder: format!("~/code/{name}"),
         activity: activity.into(),
         since: now() - 9 * MINUTE,
+        joined: 0,
+        hue: None,
     }
 }
 

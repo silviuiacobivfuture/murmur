@@ -283,8 +283,8 @@ impl Does {
 
     pub fn carry_out(self, app: &mut App, who: Address) {
         match self {
-            Self::Again => app.start_again(who, true),
-            Self::Hidden => app.start_again(who, false),
+            Self::Again => app.start_again(who, None),
+            Self::Hidden => app.start_again(who, Some(false)),
             Self::Show => app.show_window(who),
             Self::Stop => app.overlay = Some(starting::stop(&who)),
         }

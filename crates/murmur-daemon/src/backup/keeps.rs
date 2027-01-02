@@ -61,7 +61,7 @@ pub(super) const PASSWORD: [&str; 4] = [
 
 /// All that a new group gets from the one of before. Who is in which room is not in it, and
 /// neither is a new password that waits for its day.
-const IN_GROUP: [&str; 9] = [
+const IN_GROUP: [&str; 11] = [
     "log_closed",
     "password_changes",
     "password_from",
@@ -70,6 +70,8 @@ const IN_GROUP: [&str; 9] = [
     "password_unproven",
     "passwords_before",
     "plane_accounts",
+    "start_windows",
+    "start_windows_here",
     "verifier",
 ];
 

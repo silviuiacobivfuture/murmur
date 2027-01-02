@@ -12,7 +12,7 @@ const newAgent = (more = {}) => ({
   kind: 'new-agent', machine: null,
   // What there is on the machine, why that is not known, and whether it is asked for now.
   place: null, failure: null, isBusy: false,
-  folder: null, create: false, name: '', isNamed: false, roles: [], project: null, tune: {}, window: true, isMore: false,
+  folder: null, create: false, name: '', isNamed: false, roles: [], project: null, tune: {}, window: true, choseWindow: false, isMore: false,
   // The wish that this answers, the list of folders, the folder that is not allowed yet, the
   // yes for it, and what began.
   wish: null, list: null, made: '', adds: null, yes: newYes(), begun: null, why: '', isAsked: false,
@@ -71,7 +71,7 @@ async function lookAt(sheet) {
   const place = await askFor(sheet, { ask: 'look', machine: name }, () => lookAt(sheet));
   // Another machine was chosen meanwhile.
   if (!place || sheet.machine !== name) return;
-  Object.assign(sheet, { place, window: sheet.window && !place.no_window });
+  Object.assign(sheet, { place, window: (sheet.choseWindow ? sheet.window : place.usual_window !== false) && !place.no_window });
   if (isShown(place) && !sheet.folder) {
     const first = place.recent.find(({ allowed }) => allowed);
     if (first) chooseFolder(sheet, first.path);
@@ -81,7 +81,7 @@ async function lookAt(sheet) {
 
 function chooseMachine(sheet, name) {
   if (sheet.machine === name) return;
-  Object.assign(sheet, { machine: name, folder: null, create: false, adds: null, window: true, isAsked: false });
+  Object.assign(sheet, { machine: name, folder: null, create: false, adds: null, window: true, choseWindow: false, isAsked: false });
   if (!sheet.isNamed) sheet.name = '';
   if (isLocked()) draw();
   else lookAt(sheet);
@@ -242,7 +242,7 @@ function windowPart(sheet, machine) {
     ways.map(([hasWindow, glyph, title, about, can]) => choiceRow({
       key: title, id: hasWindow ? 'start-window' : 'start-background', isOn: sheet.window === hasWindow, can, glyph, title, about,
     }, () => {
-      sheet.window = hasWindow;
+      Object.assign(sheet, { window: hasWindow, choseWindow: true });
       draw();
     })));
 }

@@ -8,7 +8,7 @@ use crate::{
     action::Action,
     app::App,
     icons,
-    kit::{self, Button},
+    kit::{self, Button, Select},
     text::{self, plain_line},
     theme::{self, Tone},
 };
@@ -41,11 +41,17 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status, project: Option<&str>) 
 }
 
 /// The words of its button, and what is said once it worked.
-fn judge(app: &mut App, one: &Proposal, verdict: Judged, note: String, said: &'static str) {
+fn judge(
+    app: &mut App,
+    one: &Proposal,
+    (verdict, task): (Judged, Option<String>),
+    note: String,
+    said: &'static str,
+) {
     let act = TaskAct::Judge {
         proposal: one.key.clone(),
         verdict,
-        task: None,
+        task,
         note,
     };
     let ask = TaskAsk::Act {
@@ -100,15 +106,35 @@ fn answers(app: &mut App, ui: &mut Ui, one: &Proposal, blocked: Option<&'static 
         Some(_) => ("Change the task", Judged::Changed, "Changed the task as in"),
         None => ("Add it as a task", Judged::Added, "Added the task of"),
     };
+    // Those that are open, except the one whose text it wants to change.
+    let about = one.about.as_deref();
+    let all = app.tasks().iter().filter(|task| task.state.is_open());
+    let tasks: Vec<_> = all
+        .filter(|task| Some(task.key.as_str()) != about)
+        .map(|task| (task.key.clone(), plain_line(&task.title, 80)))
+        .collect();
+    let none = tasks.is_empty().then_some("There is no open task");
+    let mut joined = None;
     kit::controls(ui, |ui| {
         let yes = Button::new(word).icon(icons::CHECK).primary();
         if ui.add(yes.blocked(blocked)).clicked() {
-            judge(app, one, verdict, String::new(), said);
+            judge(app, one, (verdict, None), String::new(), said);
         }
         if ui.add(Button::new("Refuse").blocked(blocked)).clicked() {
             app.board.refusing = Some((one.key.clone(), String::new()));
         }
+        let join = Select {
+            id: "join",
+            name: "Join it with a task that is there",
+            word: "Join",
+            blocked: blocked.or(none),
+        };
+        joined = join.show(ui, &tasks, None);
     });
+    if let Some((key, _)) = joined.and_then(|at| tasks.get(at)) {
+        let to = (Judged::Joined, Some(key.clone()));
+        judge(app, one, to, String::new(), "Joined with a task:");
+    }
 }
 
 fn refuse(
@@ -133,7 +159,13 @@ fn refuse(
         let yes = Button::new("Refuse it").icon(icons::X);
         if ui.add(yes.blocked(blocked.or(empty))).clicked() {
             let note = why.trim().to_owned();
-            judge(app, one, Judged::Refused, note, "Refused the proposal");
+            judge(
+                app,
+                one,
+                (Judged::Refused, None),
+                note,
+                "Refused the proposal",
+            );
             is_over = true;
         }
         is_over |= ui.add(Button::new("Not now")).clicked();

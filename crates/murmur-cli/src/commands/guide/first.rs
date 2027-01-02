@@ -41,7 +41,8 @@ pub(super) async fn start(
         typed => env.absolute(&from_home(typed)),
     };
     // Without a desktop there is nothing that could open a window.
-    let window = !matches!(env.host.os, Os::Linux(_)) || env.x11 || env.wayland;
+    let can_show = !matches!(env.host.os, Os::Linux(_)) || env.x11 || env.wayland;
+    let window = (!can_show).then_some(false);
     let agent = NewAgent {
         folder: Some(folder.to_string_lossy().into_owned()),
         window,

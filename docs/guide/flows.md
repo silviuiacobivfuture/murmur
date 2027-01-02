@@ -661,6 +661,20 @@ murmur questions answer 3f9c2a-9 1 2,3 "call it Finch" --note "1=only with a bac
 
 `--note` adds a note to one question. Without answers, the command asks you for each one.
 
+### Start agents without a window
+
+I want agents to work in the background, so that no window is in my way.
+
+- Screen: open Settings, Agents. Clear "Show a terminal window for new agents".
+
+```
+murmur config set agent-windows off
+murmur config set agent-windows on --on laptop
+```
+
+The first command is for all of your machines, the second for one. A machine that cannot run an agent
+without a window opens one in any case.
+
 ### Decide about a change
 
 I want to see the effect of a change first, so that no agent gets more freedom by surprise.
@@ -1063,6 +1077,8 @@ murmur tasks answer 1a2b3c4d added
 murmur tasks answer 1a2b3c4d joined SHOP-12
 murmur tasks answer 1a2b3c4d refused --why "We have this already"
 ```
+
+"Join" on the screen shows your open tasks. Choose the one that the proposal belongs to.
 
 The lead answers each proposal by itself. You only do it if you want to.
 

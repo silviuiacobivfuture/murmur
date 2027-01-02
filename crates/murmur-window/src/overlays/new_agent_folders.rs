@@ -2,10 +2,11 @@
 //! folder is listed.
 
 use eframe::egui::{Id, ScrollArea, Ui};
-use murmur_proto::{StartAsk, StartList};
+use murmur_proto::{StartAsk, StartList, StartPlace};
 
 use super::{
     Next,
+    folders::is_path,
     new_agent::NewAgent,
     new_agent_allow::Allow,
     new_agent_form::homely,
@@ -28,6 +29,8 @@ pub struct Folders {
     is_allowed: bool,
     /// The name of a new folder in it.
     made: String,
+    /// Another folder, by its path. It can be outside the home folder.
+    path: String,
 }
 
 impl NewAgent {
@@ -38,6 +41,7 @@ impl NewAgent {
             is_reading: true,
             is_allowed,
             made: String::new(),
+            path: String::new(),
         });
         let machine = self.machine.clone();
         let starting = Starting::Browse(machine.clone(), folder.clone());
@@ -102,7 +106,7 @@ impl NewAgent {
             };
             kit::text(ui, path, theme::medium(theme::BODY), None);
         });
-        let below = 2.0 * theme::control(ui) + 90.0;
+        let below = 3.0 * theme::control(ui) + 130.0;
         let below = below + if self.failure.is_some() { 110.0 } else { 0.0 };
         ScrollArea::vertical()
             .id_salt(("folders", &list.path))
@@ -161,13 +165,20 @@ impl NewAgent {
             .hint("Name")
             .refused(refused.as_ref())
             .show(ui, &mut folders.made);
+        Checked::new("start path", "Or type the path of a folder")
+            .hint("~/projects/shop")
+            .show(ui, &mut folders.path);
+        let path = folders.path.trim().to_owned();
         let within = list.path.clone();
         let why_not = match (is_reading, within.is_empty()) {
+            _ if !path.is_empty() => {
+                (!is_path(&path)).then_some("Begin with / or ~, so that the folder is clear")
+            }
             (true, _) => Some("Reading the folder"),
             (_, true) => Some("It is not known"),
             _ => wrong,
         };
-        let word = match typed.is_empty() {
+        let word = match typed.is_empty() || !path.is_empty() {
             true => "Use this folder",
             false => "Make and use it",
         };
@@ -183,6 +194,8 @@ impl NewAgent {
         if is_left {
             self.list = None;
             self.failure = None;
+        } else if is_used && !path.is_empty() {
+            self.take_folder(app, in_full(place_home(&self.place), &path), "");
         } else if is_used {
             self.take_folder(app, within, &typed);
         } else if let Some((path, is_allowed)) = goes {
@@ -203,5 +216,39 @@ impl NewAgent {
             // One that is not there yet cannot be allowed, but the one around it can.
             self.allow = Allow::of(Some(within));
         }
+    }
+}
+
+fn place_home(place: &Option<StartPlace>) -> &str {
+    place.as_ref().map_or("", |place| place.home.as_str())
+}
+
+/// With the home folder of the machine in place of `~`, as the machine lists its folders.
+fn in_full(home: &str, path: &str) -> String {
+    let path = match path.strip_prefix('~') {
+        Some(rest) if !home.is_empty() => format!("{home}{rest}"),
+        _ => path.to_owned(),
+    };
+    let cut = path.trim_end_matches(['/', '\\']);
+    if cut.is_empty() || cut.ends_with(':') {
+        return path;
+    }
+    cut.to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_typed_folder_is_the_one_that_the_machine_lists() {
+        let home = "/home/ann";
+        assert_eq!(in_full(home, "~/shop/"), "/home/ann/shop");
+        assert_eq!(in_full(home, "~"), home);
+        assert_eq!(in_full(home, "/srv/shop"), "/srv/shop");
+        assert_eq!(in_full(home, "/"), "/");
+        assert_eq!(in_full("C:\\Users\\ann", "~\\shop"), "C:\\Users\\ann\\shop");
+        assert!(is_path("C:\\shop") && is_path("~/shop") && is_path("/srv"));
+        assert!(!is_path("shop") && !is_path("~ann/shop") && !is_path(""));
     }
 }

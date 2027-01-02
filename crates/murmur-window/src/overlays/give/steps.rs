@@ -4,7 +4,7 @@ use eframe::egui::Ui;
 use murmur_core::Label;
 use murmur_proto::{Danger, HumanInfo, ShareLevel};
 
-use super::{Give, Time, Whom, own};
+use super::{Give, Time, Whom, length, own};
 use crate::{
     app::App,
     kit::{self, Offer},
@@ -209,6 +209,9 @@ impl Give {
                 if one(ui, begins, is_it, &label, "") {
                     self.time = time;
                 }
+            }
+            if self.time == Time::Other {
+                length::field(ui, &mut self.other);
             }
         });
         kit::note(ui, "You can end it at any time.");

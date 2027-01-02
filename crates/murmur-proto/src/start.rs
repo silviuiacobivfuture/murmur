@@ -33,8 +33,10 @@ pub struct NewAgent {
         deserialize_with = "facts::readable"
     )]
     pub effort: Option<Effort>,
-    /// In a terminal window on that machine, or in the background.
-    pub window: bool,
+    /// In a terminal window on that machine, or in the background. `None` is what the
+    /// Human chose for the machine, see `StartWindows`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub window: Option<bool>,
     /// It takes over as lead. Its name and roles are then given.
     #[serde(skip_serializing_if = "is_false")]
     pub lead: bool,
@@ -50,7 +52,7 @@ impl Default for NewAgent {
             project: None,
             model: None,
             effort: None,
-            window: true,
+            window: None,
             lead: false,
         }
     }
@@ -111,7 +113,12 @@ pub enum StartAsk {
     New { machine: Label, agent: NewAgent },
     /// Opens one that is offline, in its old conversation and folder.
     /// `StartReply::Begun`.
-    Again { agent: Address, window: bool },
+    Again {
+        agent: Address,
+        /// As in `NewAgent`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        window: Option<bool>,
+    },
     /// Shows one that runs in the background in a window on its machine.
     /// `StartReply::Begun`.
     Show { agent: Address },
@@ -214,6 +221,10 @@ pub struct StartPlace {
     pub no_window: Option<Failure>,
     /// Whether an agent can run without a window there.
     pub background: bool,
+    /// Whether a new agent there has a window if nobody says more. `None` from an older
+    /// version, which opens one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub usual_window: Option<bool>,
     /// What is missing, so that nothing can start at all.
     pub missing: Option<Failure>,
     /// Its home folder.

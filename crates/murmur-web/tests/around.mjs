@@ -114,6 +114,11 @@ run("state.status = { ...state.status }; part.loadWishes('')");
 await settled();
 context.lent_wish = run("part.wishes.rooms.get('').list[0]");
 has(draw('part.wishLine(lent_wish)'), 'bo asked you for an agent', 'api@desk');
+// Its end asks first, with the words of the other screen.
+buttons(draw('part.wishLine(lent_wish)')).find((one) => /^End$/m.test(one.text)).onclick({ currentTarget: new Node() });
+has(sheet(), 'End the access of bo to api@desk?', 'It counts at once:', 'bo cannot write to api@desk any more', 'To have it again, ask for it again', 'End access now');
+assert.ok(!asked.some((one) => one.ask === 'end'));
+run('state.overlay = null');
 
 // Nothing is shown to others before the Human read what they see.
 draw('part.aroundPart()');

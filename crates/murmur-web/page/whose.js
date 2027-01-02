@@ -11,9 +11,10 @@ function lookOf(who, person = null) {
   if (isGroup(who)) return made('group');
   const found = agentAt(who);
   const human = (found && otherOf(found.machine)) || person;
-  if (isLead(who)) return made('lead', human);
-  if (human) return made('guest', human);
-  return made(found ? 'own' : 'gone');
+  const look = isLead(who) ? made('lead', human) : human ? made('guest', human) : made(found ? 'own' : 'gone');
+  // The sign says what it is, and the colour which one it is. An older murmur gives none.
+  if (found && Number.isInteger(found.agent.hue)) look.paint += ` hue-${found.agent.hue % 8}`;
+  return look;
 }
 
 // Of a message: what a guest wrote in the name of the Human has the look of a shared room.

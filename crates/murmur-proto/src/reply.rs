@@ -13,9 +13,11 @@ fn nothing(count: &usize) -> bool {
 
 mod activity;
 mod agent;
+mod found;
 
 pub use activity::Activity;
 pub use agent::{AgentInfo, AgentStatus};
+pub use found::FoundRoom;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "reply", rename_all = "snake_case")]
@@ -343,6 +345,8 @@ pub struct Status {
     /// Agents of the Human may not read the log of murmur.
     #[serde(default, skip_serializing_if = "is_false")]
     pub log_closed: bool,
+    #[serde(default, skip_serializing_if = "StartWindows::is_default")]
+    pub start_windows: StartWindows,
     /// The one agent of the Human that is in no room.
     #[serde(default, skip_serializing_if = "crate::router::is_off")]
     pub router: RouterInfo,
@@ -356,15 +360,6 @@ fn ignored<'de, D: Deserializer<'de>>(old: D) -> Result<[(); 0], D::Error> {
 
 fn is_default(settings: &RoomSettings) -> bool {
     *settings == RoomSettings::default()
-}
-
-/// A room on another machine that can be joined.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FoundRoom {
-    pub id: [u8; 16],
-    pub name: Label,
-    pub machine: Label,
-    pub address: SocketAddr,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

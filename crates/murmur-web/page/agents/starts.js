@@ -127,7 +127,7 @@ const askIn = (action) => act({ path: 'asks/start', patience: START_PATIENCE, ..
 
 function startAgain(who, isHidden = false) {
   const { agent, machine } = address(who);
-  const again = () => askIn({ kind: 'start-again', who, body: { ask: 'again', agent: { agent, machine }, window: !isHidden }, after: ({ id }) => openOverlay(startSheet({ id, machine, again })) });
+  const again = () => askIn({ kind: 'start-again', who, body: { ask: 'again', agent: { agent, machine }, ...(isHidden && { window: false }) }, after: ({ id }) => openOverlay(startSheet({ id, machine, again })) });
   return again();
 }
 

@@ -78,6 +78,9 @@ pub struct Facts {
     /// Whether agents may not read the log, and when that was set. Only in the group too.
     #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "readable")]
     pub log_closed: Option<(u64, bool)>,
+    /// Whether new agents get a window, and when that was set. Only in the group too.
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "readable")]
+    pub start_windows: Option<(u64, bool)>,
     /// About the page and who signed in there. Only in the group too.
     #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "readable")]
     pub page: Option<PageFacts>,

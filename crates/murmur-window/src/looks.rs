@@ -7,8 +7,18 @@ use murmur_proto::Item;
 
 use crate::{app::App, icons, model::Model, people, theme::Palette};
 
+/// What an agent is, which its sign says.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Kind {
+    Lead,
+    Own,
+    Guest,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Whose {
+    /// One agent, in the colour of its own that it has on every screen.
+    Agent(Kind, u8),
     Lead,
     Own,
     /// Another person, or an agent of theirs.
@@ -42,9 +52,9 @@ impl Whose {
 
     pub fn icon(self) -> &'static str {
         match self {
-            Self::Lead => icons::CROWN,
-            Self::Own | Self::Gone => icons::ROBOT,
-            Self::Guest | Self::Me => icons::USER,
+            Self::Lead | Self::Agent(Kind::Lead, _) => icons::CROWN,
+            Self::Own | Self::Gone | Self::Agent(Kind::Own, _) => icons::ROBOT,
+            Self::Guest | Self::Me | Self::Agent(Kind::Guest, _) => icons::USER,
             Self::Shared => icons::USER_CHECK,
             Self::Group => icons::USERS_THREE,
         }
@@ -52,6 +62,7 @@ impl Whose {
 
     pub fn color(self, p: &Palette) -> Color32 {
         match self {
+            Self::Agent(_, hue) => p.agents[usize::from(hue) % p.agents.len()],
             Self::Lead => p.lead,
             Self::Own => p.agent,
             Self::Guest => p.guest,
@@ -93,12 +104,16 @@ impl Model {
         let found = self.agent(who);
         let other = found.and_then(|(machine, _)| people::other(machine));
         let person = other.map(Into::into).or(person);
-        let whose = match (&person, found) {
-            _ if self.is_lead(who) => Whose::Lead,
-            (Some(_), _) => Whose::Guest,
-            (None, Some(_)) => Whose::Own,
-            (None, None) => Whose::Gone,
+        let (kind, plain) = match (&person, found) {
+            _ if self.is_lead(who) => (Some(Kind::Lead), Whose::Lead),
+            (Some(_), _) => (Some(Kind::Guest), Whose::Guest),
+            (None, Some(_)) => (Some(Kind::Own), Whose::Own),
+            (None, None) => (None, Whose::Gone),
         };
+        // Without a colour of its own, as from an older murmur, it has that of its kind.
+        let hue = found.and_then(|(_, agent)| agent.hue);
+        let hued = kind.zip(hue).map(|(kind, hue)| Whose::Agent(kind, hue));
+        let whose = hued.unwrap_or(plain);
         Who { whose, person }
     }
 

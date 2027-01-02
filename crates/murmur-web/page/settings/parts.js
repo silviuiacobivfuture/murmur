@@ -44,6 +44,17 @@ function logSettings(current) {
     note(LOG_AGENTS));
 }
 
+function startSettings() {
+  const now = state.status.start_windows || USUAL_WINDOWS;
+  return block({ key: 'starts' },
+    h('label', { class: 'line permission' }, h('input', { type: 'checkbox', id: 'start-windows', checked: now.all, disabled: Boolean(blocked()), onchange: ({ target }) => {
+      const shown = target.checked;
+      act({ kind: 'start-windows', path: 'asks/defaults', shown, body: { ask: 'windows', shown, everywhere: true } });
+    } }), h('span', null, START_WINDOWS)),
+    (now.own ?? null) !== null && note(`${thisMachine()} has a choice of its own. You change it on its page.`),
+    note(aboutWindows(now, thisMachine())));
+}
+
 // Plane, and the checks of the projects of this room.
 const planeSettings = () => {
   const now = plane();

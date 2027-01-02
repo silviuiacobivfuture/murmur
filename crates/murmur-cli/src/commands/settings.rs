@@ -4,7 +4,7 @@
 use murmur_core::Label;
 use murmur_proto::{
     Allowed, ControlAsk, ControlReply, ControlRoom, LocalAsk, MachineSettings, Reply, Request,
-    WaitingChange,
+    StartWindows, WaitingChange,
 };
 
 use super::{Outcome, finish, on_screen, yes};
@@ -60,6 +60,15 @@ fn allowed(allowed: Allowed) -> &'static str {
     }
 }
 
+/// What is chosen, and for which machines.
+pub fn windows(now: &StartWindows) -> String {
+    let word = if now.wanted() { "on" } else { "off" };
+    match now.own {
+        Some(_) => format!("{word}, for this machine only"),
+        None => word.into(),
+    }
+}
+
 /// `machine` is the one of `--on`.
 pub fn view(look: &Look, machine: &str, settings: &MachineSettings) -> String {
     let switch = |on| if on { "on" } else { "off" };
@@ -69,6 +78,7 @@ pub fn view(look: &Look, machine: &str, settings: &MachineSettings) -> String {
         ("notifications", settings.popups.as_str().to_owned()),
         ("fast-sending", switch(settings.fast_sending).into()),
         ("update-check", switch(settings.update_check).into()),
+        ("agent-windows", windows(&settings.start_windows)),
     ];
     if let Some(local) = &settings.local {
         rows.push(("cursor", clean(&local.cursor)));
@@ -261,6 +271,7 @@ fn what(change: &Request) -> &'static str {
         Request::SetFastSending { .. } => "fast-sending",
         Request::Updates(_) => "update-check",
         Request::Route(_) => "router",
+        Request::Defaults(_) => "agent-windows",
         Request::Local(LocalAsk::Screen { .. }) => "boxes and card on the screen",
         Request::Local(LocalAsk::Terminal { .. }) => "terminal",
         Request::Local(_) => "cursor",

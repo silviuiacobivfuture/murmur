@@ -36,6 +36,11 @@ fn the_page_never_offers_somebody_who_cannot_be_reached() {
 }
 
 #[test]
+fn the_window_and_the_page_use_the_same_words() {
+    run("tests/words.mjs");
+}
+
+#[test]
 fn the_settings_have_tabs_and_a_search() {
     run("tests/settings.mjs");
 }
