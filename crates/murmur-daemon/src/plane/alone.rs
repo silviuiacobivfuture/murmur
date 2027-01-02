@@ -4,7 +4,7 @@
 use std::time::{Duration, Instant};
 
 use murmur_plane::{Board, BoardError, Id, PlaneError};
-use murmur_proto::Failure;
+use murmur_proto::{Failure, TaskAct};
 
 use super::{
     desk::{Desk, Step},
@@ -16,12 +16,30 @@ use super::{
 /// Somebody may have added a state since.
 const LISTS: Duration = Duration::from_secs(10 * 60);
 
+/// Whether an act can need the modules or the sizes of a project.
+fn needs_all(act: &TaskAct) -> bool {
+    !matches!(
+        act,
+        TaskAct::Begin { .. }
+            | TaskAct::Finish { .. }
+            | TaskAct::GiveBack { .. }
+            | TaskAct::Accept { .. }
+            | TaskAct::Proof { .. }
+            | TaskAct::Stop { .. }
+            | TaskAct::Wait { .. }
+            | TaskAct::Written { .. }
+            | TaskAct::Ran { .. }
+            | TaskAct::Comment { .. }
+    )
+}
+
 impl Desk {
     pub(super) fn only_write(&mut self, orders: &Orders) -> Result<Step, PlaneError> {
         for shelf in self.shelves.values_mut() {
             // Nobody keeps this in step here, and whoever reads again begins anew.
             *shelf = Shelf {
                 lists: shelf.lists.take().filter(|_| !orders.at_once),
+                is_short: shelf.is_short,
                 listed: shelf.listed,
                 trouble: shelf.trouble.take().filter(|_| !orders.at_once),
                 pause: shelf.pause,
@@ -29,8 +47,8 @@ impl Desk {
                 ..Shelf::default()
             };
         }
-        if let Some(project) = self.unlisted(orders) {
-            self.list(project)?;
+        if let Some((project, all)) = self.unlisted(orders) {
+            self.list(project, all)?;
             return Ok(Step {
                 heard: true,
                 ..Step::default()
@@ -49,31 +67,36 @@ impl Desk {
         })
     }
 
-    /// The first project that something is to be written to, and that is not known.
-    fn unlisted(&self, orders: &Orders) -> Option<Id> {
+    /// The first project that something is to be written to, and that is not known, and
+    /// whether that needs all of its lists. A machine that only writes may send few
+    /// requests, and most steps of a worker need no more than the states.
+    fn unlisted(&self, orders: &Orders) -> Option<(Id, bool)> {
         let acts = orders.acts.iter().enumerate();
         let mine = acts.filter(|(index, (id, _))| orders.is_mine(*id) && !orders.waits(*index));
-        let mut projects = mine.filter_map(|(_, (_, entry))| self.place(&entry.act)?.ok());
-        projects.find(|project| {
+        let mut projects = mine.filter_map(|(_, (_, entry))| {
+            let project = self.place(&entry.act)?.ok()?;
+            Some((project, needs_all(&entry.act)))
+        });
+        projects.find(|(project, all)| {
             self.shelves.get(project).is_some_and(|shelf| {
                 if shelf.trouble.is_some() {
                     return shelf.looked.is_none_or(|at| at.elapsed() >= shelf.pause);
                 }
                 let is_old = shelf.listed.is_none_or(|at| at.elapsed() >= LISTS);
-                shelf.lists.is_none() || is_old
+                shelf.lists.is_none() || is_old || *all && shelf.is_short
             })
         })
     }
 
-    fn list(&mut self, project: Id) -> Result<(), PlaneError> {
-        match self.try_list(project) {
+    fn list(&mut self, project: Id, all: bool) -> Result<(), PlaneError> {
+        match self.try_list(project, all) {
             Err(BoardError::Plane(error)) => self.explain(project, error),
             // Only projects of the room are on a shelf.
             Ok(()) | Err(BoardError::NotAllowed(_) | BoardError::Changed { .. }) => Ok(()),
         }
     }
 
-    fn try_list(&mut self, project: Id) -> Result<(), BoardError> {
+    fn try_list(&mut self, project: Id, all: bool) -> Result<(), BoardError> {
         let about = self.board.about(project)?;
         let given = self.given.iter().find(|given| given.id == project);
         let name = given.map_or_else(String::new, |given| given.name.clone());
@@ -81,9 +104,10 @@ impl Desk {
             self.set_trouble(project, Failure::from(&problem), self.timing.full);
             return Ok(());
         }
-        let lists = self.board.lists(&about)?;
+        let lists = self.board.lists(&about, all)?;
         if let Some(shelf) = self.shelves.get_mut(&project) {
             shelf.lists = Some(lists);
+            shelf.is_short = !all;
             shelf.listed = Some(Instant::now());
             shelf.trouble = None;
         }

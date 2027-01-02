@@ -22,7 +22,8 @@ pub use fake::FalseBoard;
 pub trait Board: Send + Sync {
     /// The names that work items refer to by ID. One request for each list, and none for
     /// what the project has turned off.
-    fn lists(&self, project: &Project) -> Result<Lists, BoardError>;
+    /// Without `all` only the states and the labels, which takes two requests.
+    fn lists(&self, project: &Project, all: bool) -> Result<Lists, BoardError>;
 
     /// See [`InProject::changes`], without comments.
     fn changes(&self, project: Id, since: &Watch) -> Result<Changes, BoardError>;
@@ -215,18 +216,21 @@ impl PlaneBoard {
 }
 
 impl Board for PlaneBoard {
-    fn lists(&self, project: &Project) -> Result<Lists, BoardError> {
+    fn lists(&self, project: &Project, all: bool) -> Result<Lists, BoardError> {
         let at = self.at(project.id)?;
         Ok(Lists {
             states: at.states()?,
             labels: at.labels()?,
-            modules: match project.has_modules {
+            modules: match project.has_modules && all {
                 true => at.modules()?,
                 false => Vec::new(),
             },
-            members: at.members()?,
+            members: match all {
+                true => at.members()?,
+                false => Vec::new(),
+            },
             has_modules: project.has_modules,
-            points: match project.estimate {
+            points: match project.estimate.filter(|_| all) {
                 Some(estimate) => points(&at, estimate)?,
                 None => Vec::new(),
             },

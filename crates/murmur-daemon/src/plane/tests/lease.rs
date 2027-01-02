@@ -125,9 +125,9 @@ async fn each_machine_brings_to_plane_what_was_done_on_it() {
     ask(&a, connect(&fake)).await.unwrap();
     b.until("alpha asks", asks("alpha")).await;
     until_key(&b, true).await;
-    for (one, agent) in [(&a, "api"), (&b, "web")] {
+    for (one, title) in [(&a, "One can log in"), (&b, "Cards are red")] {
         on(&log, one, move |engine| {
-            let new = new_task(&format!("A task of {agent}")).act;
+            let new = new_task(title).act;
             let now = crate::hub::now();
             engine.act_alone(Author::Human, new, vec![], now).unwrap();
         })

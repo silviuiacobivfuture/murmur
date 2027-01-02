@@ -80,10 +80,10 @@ impl Desk {
                 self.set_trouble(project, Failure::from(&problem), timing.full);
                 return Ok(true);
             }
-            let lists = self.board.lists(&about)?;
+            let lists = self.board.lists(&about, true)?;
             shelf.modules = modules(&self.board, project, &lists)?;
             shelf.lists = Some(lists);
-            shelf.listed = Some(Instant::now());
+            (shelf.is_short, shelf.listed) = (false, Some(Instant::now()));
             shelf.trouble = None;
             shelf.reading = Some(Reading {
                 seen: seen.to_vec(),

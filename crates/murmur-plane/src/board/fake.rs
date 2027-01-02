@@ -91,7 +91,7 @@ impl FalseBoard {
 }
 
 impl Board for FalseBoard {
-    fn lists(&self, project: &Project) -> Result<Lists, BoardError> {
+    fn lists(&self, project: &Project, _all: bool) -> Result<Lists, BoardError> {
         Ok(self
             .at(project.id)?
             .lists

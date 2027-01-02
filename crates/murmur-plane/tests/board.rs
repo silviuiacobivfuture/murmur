@@ -63,7 +63,7 @@ fn a_project_of_no_agent_is_never_reached() {
             ..board.about(id(PROJECT)).unwrap()
         };
         fake.seen();
-        assert_eq!(board.lists(&about), Err(refused.clone()));
+        assert_eq!(board.lists(&about, true), Err(refused.clone()));
         assert_eq!(board.changes(other, &Watch::new()), Err(refused.clone()));
         assert_eq!(board.item(other, item.id), Err(refused.clone()));
         assert_eq!(board.create(other, &new("x")), Err(refused.clone()));

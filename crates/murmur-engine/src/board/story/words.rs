@@ -57,6 +57,14 @@ impl Kind {
         }
     }
 
+    /// What murmur decides by itself, unlike what it only writes down for an agent.
+    pub(super) fn is_by_murmur(&self) -> bool {
+        matches!(
+            self,
+            Self::Reviewer(_) | Self::Stopped | Self::Moved(_) | Self::Given(_)
+        )
+    }
+
     /// In English, Romanian, German, French, Spanish and Italian. `{}` is an agent.
     pub(super) fn words(&self) -> [&'static str; 6] {
         match self {

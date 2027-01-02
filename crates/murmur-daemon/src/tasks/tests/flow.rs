@@ -75,6 +75,7 @@ async fn whoever_finished_a_task_is_not_told_that_it_is_in_review() {
     .await;
     let key = begun(&a, &b).await;
     // The reviewer is the only one that is free, so it follows.
+    b.works("s-eye", false).await;
     let gone = Request::AgentOffline {
         claude_session: "s-one".into(),
     };

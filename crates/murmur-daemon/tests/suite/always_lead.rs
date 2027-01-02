@@ -141,6 +141,7 @@ async fn murmur_starts_one_lead_and_the_old_one_steps_down() {
 async fn a_free_agent_follows_where_nothing_may_start() {
     let (a, b, claude) = room().await;
     b.enable("sb", "two").await;
+    b.ask(turn("sb", false)).await.unwrap();
     a.until("two", |s| {
         let all = s.machines.iter().flat_map(|one| &one.agents);
         all.count() == 2
@@ -159,6 +160,7 @@ async fn a_free_agent_follows_where_nothing_may_start() {
 async fn the_machine_of_the_lead_is_off_and_comes_back() {
     let (mut a, b, claude) = room().await;
     b.enable("sb", "two").await;
+    b.ask(turn("sb", false)).await.unwrap();
     a.until("two", |s| {
         s.machines.iter().all(|one| !one.agents.is_empty())
     })
@@ -248,6 +250,9 @@ async fn a_start_that_fails_gives_the_lead_to_a_free_agent() {
     b.enable("sb", "two").await;
     claude.set("broken", "");
     a.ask(offline("sa")).await.unwrap();
+    // It is busy, so murmur tries to start one first.
+    claude.until_called("--bg", 1).await;
+    b.ask(turn("sb", false)).await.unwrap();
     b.until("two leads", leads("two@beta")).await;
     sleep(TAKES * 2).await;
     assert_eq!(claude.calls("--bg").len(), 1);
@@ -282,6 +287,7 @@ async fn a_start_that_dies_is_taken_over() {
     a.ask(offline("sa")).await.unwrap();
     claude.until_called("--bg", 1).await;
     b.stop().await;
+    a.ask(turn("sc", false)).await.unwrap();
     a.until("web leads", leads("web@alpha")).await;
     b.resume().await;
     b.until("they agree", leads("web@alpha")).await;

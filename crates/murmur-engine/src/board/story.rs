@@ -85,6 +85,8 @@ fn text(
             _ => words.to_owned(),
         };
         let who = match (&step.by, step.part) {
+            // It does that in the name of the lead, which knows nothing of it.
+            (_, TaskPart::Murmur) if step.kind.is_by_murmur() => "murmur · ".into(),
             (Some(agent), _) => format!("{} · ", named(agent)),
             (None, TaskPart::Murmur) => "murmur · ".into(),
             // The Human is not named there.

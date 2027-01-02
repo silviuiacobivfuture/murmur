@@ -27,6 +27,8 @@ const MAX_ENDED: usize = 100;
 pub(super) struct Shelf {
     /// `None` until it was read once.
     pub(super) lists: Option<Lists>,
+    /// Only the states and the labels are in them, which is enough for most acts.
+    pub(super) is_short: bool,
     /// When they were read.
     pub(super) listed: Option<Instant>,
     pub(super) watch: murmur_plane::Watch,

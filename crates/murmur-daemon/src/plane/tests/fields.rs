@@ -201,6 +201,7 @@ fn goal_and_task() -> Vec<(EntryId, TaskEntry)> {
 #[test]
 fn a_goal_has_a_module_that_ends_with_it() {
     let fake = plane();
+    is_today(&fake);
     let mut desk = ready(&fake);
     carried(&mut desk, &goal_and_task());
     let status = |wanted: &str| {

@@ -21,7 +21,7 @@ use crate::{
     hub::{Hub, lock},
 };
 
-/// For writing, in a minute.
+/// For writing, in a minute. It is a seventh of what Plane allows.
 const LOW: usize = 8;
 const REST: Duration = Duration::from_secs(60);
 
@@ -61,7 +61,7 @@ impl Part {
 
     fn allowed(&self, total: usize, machines: usize, now: Instant) -> usize {
         let own = (total / machines.max(1)).max(1);
-        let low = own.min(LOW);
+        let low = own.min(LOW.max(total / 7));
         let has_lent = self.to.is_some() || self.resting.is_some_and(|until| until > now);
         if has_lent {
             return low;
