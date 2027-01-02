@@ -78,41 +78,23 @@ impl Told {
 }
 
 impl Told {
-    /// A lead that is away. While the Human waits for it on purpose, or
-    /// starts another one, they know.
+    /// A room without a lead where murmur needs the Human. Else it gives the room one by
+    /// itself, and says nothing.
     fn note_leading(&mut self, room: &str, status: &Status) -> Option<(String, String)> {
-        let Leading::Away {
-            agent,
-            since,
-            restartable,
-            removed,
-            ..
-        } = &status.roles.leading
-        else {
+        let Leading::Away { since, missing, .. } = &status.roles.leading else {
             if status.roles.leading == Leading::Here {
                 self.away.remove(room);
             }
             return None;
         };
+        status.roles.lead_asks?;
         if self.away.insert(room.to_owned(), *since) == Some(*since) {
             return None;
         }
-        if *removed {
-            return Some((
-                "This room has no lead".into(),
-                format!(
-                    "You removed {agent}. Nobody gives out work here now. In murmur you can start \
-                     a new lead or choose another agent."
-                ),
-            ));
-        }
-        let how = match restartable {
-            true => "start it again, choose another one, or wait",
-            false => "choose another one, start a new one, or wait",
-        };
+        let missing = missing.clone();
         Some((
-            format!("The lead {agent} is away"),
-            format!("Nobody leads the other agents now. In murmur you can {how}."),
+            "This room has no lead".into(),
+            missing.unwrap_or_else(|| "Open murmur. It says what it needs from you.".into()),
         ))
     }
 

@@ -2,7 +2,7 @@
 //! agent that coordinates the others.
 
 use murmur_core::{Address, Label, MachineId, Recipient};
-use murmur_proto::{Author, EntryId, Event, Item, Question, Sender};
+use murmur_proto::{Author, EntryId, Event, Item, LEAD_BEGIN, LeadGone, Question, Sender};
 
 use crate::{Draft, Engine, EngineError, Lead, engine::MAX_TEXT, leads::Choice, members::Moment};
 
@@ -221,37 +221,9 @@ impl Engine {
         is_there.then_some(address)
     }
 
-    /// Makes an agent on any machine the lead instead of the present one.
-    pub fn set_lead(&mut self, agent: &Address, now: u64) -> Result<(), EngineError> {
-        self.require_agent(agent)?;
-        self.require_owner()?;
-        let machine = self.require_machine(&agent.machine)?;
-        // It speaks for the owner, so it is one of theirs.
-        self.require_same_human(machine)?;
-        if self.lead().as_ref() != Some(agent) {
-            self.choose(machine, agent.agent.clone(), now)?;
-        }
-        Ok(())
-    }
-
-    pub(crate) fn choose(
-        &mut self,
-        machine: MachineId,
-        agent: Label,
-        now: u64,
-    ) -> Result<(), EngineError> {
-        // Later than all that murmur did by itself, or that would count again.
-        let replaced = self.board.people.choices.last().map(|at| at.0);
-        self.transact(now, |engine| {
-            engine.record_over(replaced, Event::Lead { machine, agent }, now)?;
-            // The name goes with the role.
-            engine.free_lead_names(now)
-        })
-    }
-
     /// Follows an agent here that was enabled or has a new name. The first one
-    /// of a room becomes the lead by itself, but only once: who follows that one is
-    /// for `take_lead` and the Human.
+    /// of a room becomes the lead by itself, but only once: who follows that one is for
+    /// murmur, see `take_lead`.
     pub(crate) fn follow_lead(
         &mut self,
         old: Option<&Label>,
@@ -271,10 +243,23 @@ impl Engine {
         if was_this && old != Some(new) {
             return self.rename_lead(new.clone(), now);
         }
-        if self.lead.is_none() {
-            self.choose(own, new.clone(), now)?;
+        if self.lead.is_none()
+            && let Some(session) = self.agents.session_of(new)
+        {
+            self.lead_first(&session, false, now)?;
         }
         Ok(())
+    }
+
+    /// An agent here leads in a room that forgot or never had a lead.
+    pub(crate) fn lead_first(
+        &mut self,
+        session: &str,
+        started: bool,
+        now: u64,
+    ) -> Result<Address, EngineError> {
+        let replaces = self.last_lead().map_or(LEAD_BEGIN, |lead| lead.chosen);
+        self.take_lead(session, replaces, LeadGone::Left, started, now)
     }
 
     fn is_chosen_here(&self, agent: &Label) -> bool {

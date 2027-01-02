@@ -44,14 +44,14 @@ You need the PIN also for these actions:
 - allow a tool
 - look at the work of an agent
 - move the page to another machine
-- start an agent or a lead, or allow that on a machine
+- start an agent, or allow that on a machine
 - open another machine with a key of murmur, or let an agent run a command there
 - see or change the settings of another machine. See `murmur docs afar`
 
 You never need the PIN to say no. You can always deny or refuse.
 
-Without a PIN, you cannot see the work of agents on your other machines or start a lead. You also
-cannot choose `auto` or `inbox`. What you chose with murmur 0.3 still counts.
+Without a PIN, you cannot see the work of agents on your other machines or let murmur start a lead. You
+also cannot choose `auto` or `inbox`. What you chose with murmur 0.3 still counts.
 
 ```
 murmur pin set

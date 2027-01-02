@@ -272,16 +272,14 @@ fn a_decision_can_carry_a_note() {
 }
 
 #[test]
-fn the_lead_is_shown_and_can_be_changed() {
+fn the_lead_is_shown_and_not_changed() {
     let mut state = data::busy();
     state.status.lead = Some("api-refactor@desk".parse().unwrap());
     let mut stage = Stage::new(Some(state), SIZE);
     stage.ctrl(Key::Num6);
     assert!(stage.shows("Lead"));
     stage.room("home");
-    stage.pick("Change the lead", "Code reviewer");
-    let is_change = |request: &Request| matches!(request, Request::SetLead { agent } if agent.to_string() == "reviewer@desk");
-    assert_eq!(count(&stage, is_change), 1);
+    assert!(stage.shows("Show why it leads") && !stage.shows("Change the lead"));
 }
 
 fn with_facts() -> State {

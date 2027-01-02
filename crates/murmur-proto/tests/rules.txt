@@ -76,8 +76,8 @@ defaults pin: proof passes manages
 defaults show: nothing passes
 dialog_done: nothing passes
 disable_agent: nothing passes
-dismiss_agent  next="nobody": login passes
-dismiss_agent  next={"agent":{"agent":"web","machine":"desk"}}: human refused
+dismiss_agent  next="nobody": login refused
+dismiss_agent  next={"agent":{"agent":"web","machine":"desk"}}: login refused
 dismiss_agent: login passes
 drive change: login refused
 drive fresh: login refused
@@ -229,7 +229,7 @@ set_fast_sending: nothing passes
 set_file_limits: login passes
 set_limits: login passes
 set_main_order: login passes
-set_orchestrator: human refused
+set_orchestrator: nothing refused
 set_pin: proof passes
 set_policy: human passes
 set_popups: login passes
@@ -270,7 +270,7 @@ start show: login refused
 start stop: login refused
 start take: nothing passes
 start wish: nothing refused
-start_orchestrator: human refused
+start_orchestrator: nothing refused
 status: nothing passes
 storage: nothing passes
 subagent: nothing passes
@@ -302,5 +302,5 @@ updates answer: login passes
 updates check: nothing passes
 updates look: login passes
 wait: nothing passes
-wait_for_orchestrator: login passes
+wait_for_orchestrator: nothing refused
 work: login refused

@@ -13,7 +13,7 @@ use crate::{
     app::App,
     overlays::{
         Overlay,
-        moving::{MoveSheet, why_not},
+        moving::{LEAD_STAYS, MoveSheet, why_not},
     },
     people,
     views::agent_acts::{self, Menu},
@@ -307,12 +307,13 @@ impl App {
             return Vec::new();
         };
         let others = self.rooms().iter().filter(|room| !room.is_shown);
+        let stays = self.model.is_lead(who).then_some(LEAD_STAYS);
         let rooms = others.map(|room: &RoomInfo| Target {
             place: Place::Room(room.id.clone()),
             name: room.name.to_string(),
             mark: people::mark(room),
             about: None,
-            why: why_not(machine, room),
+            why: stays.map(str::to_owned).or_else(|| why_not(machine, room)),
         });
         let mut all: Vec<_> = rooms.collect();
         let settings = self.model.settings().filter(|now| now.tasks);

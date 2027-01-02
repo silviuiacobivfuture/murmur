@@ -61,7 +61,6 @@ function failedText(action) {
     case 'sending': return 'The way of sending is unchanged';
     case 'popups': return 'The notifications are unchanged';
     case 'restart': return `${action.agent} was not restarted`;
-    case 'lead': return `${action.agent} did not become the lead`;
     case 'policy': return `The policy of ${action.change.whose} was not changed`;
     case 'dismiss': return `${action.change.agent} was not removed`;
     case 'rename': return `${action.from} was not renamed`;
@@ -98,7 +97,6 @@ function doneText(action, reply) {
     case 'sending': return `Faster sending is ${action.body.fast ? 'on' : 'off'}`;
     case 'popups': return `Notifications: ${action.body.popups}`;
     case 'restart': return `Restarting ${action.agent}`;
-    case 'lead': return `${action.agent} is the lead now`;
     case 'policy': {
       const word = change.policy ? look('policy', change.policy).word : 'inherited';
       return `Policy of ${change.whose}: ${word.toLowerCase()}`;

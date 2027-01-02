@@ -7,7 +7,7 @@ use murmur_proto::{
 };
 
 use super::{
-    NO_ROOM, Outcome, dismiss, drive, finish, leading, starting, subagents, there, usage, when_back,
+    NO_ROOM, Outcome, drive, finish, leading, starting, subagents, there, usage, when_back,
 };
 use crate::{
     Env,
@@ -77,9 +77,16 @@ pub async fn run(env: &mut Env, command: Option<Agents>) -> Outcome {
         }
         command => command,
     };
-    if let Some(Agents::Remove { agent, next, yes }) = command {
-        let asked = (agent.parse()?, next, yes.yes);
-        return dismiss::run(env, &mut daemon, &status, asked).await;
+    if let Some(Agents::Remove { agent, yes }) = command {
+        let agent: Address = agent.parse()?;
+        if !yes.yes {
+            env.note("It gets no more messages until /murmur is run in that Claude session again.");
+        }
+        env.confirm(&format!("Remove {agent} from the room?"), yes.yes)?;
+        let done = format!("Removed {agent}.{}", when_back(&status, &agent.machine));
+        let request = Request::DismissAgent { agent, next: None };
+        let reply = daemon.perform(env, &request).await?;
+        return finish(env, &reply, &done);
     }
     if let Some(Agents::Rename { agent, name }) = command {
         return rename(env, &mut daemon, &status, &agent, &name).await;

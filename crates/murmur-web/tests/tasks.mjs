@@ -138,7 +138,7 @@ assert.match(drawn('extra.made.list()').text, /Tasks are off in this room.*Open 
 show({ settings: { ...known, projects: [] } });
 assert.match(drawn('extra.made.list()').text, /No agent has a project yet/);
 show({ settings: { ...known, lacks: ['lead'] } });
-assert.match(drawn('extra.made.list()').text, /The room is not ready: it needs a lead\. The lead gives out no tasks until then\./);
+assert.match(drawn('extra.made.list()').text, /The room is not ready: it needs a lead, which murmur chooses\. The lead gives out no tasks until then\./);
 show({ settings: { tasks: true, finisher: 'human', lead_begins: false, approval: null, language: 'en', lacks: [], agents: [{ agent: api, roles: ['reviewer', 'worker'], project: 'SHOP', counts: true }, { agent: web, roles: ['worker', 'reviewer'], project: 'SHOP', counts: true }], projects: [SHOP] } });
 assert.match(drawn('extra.made.list()').text, /No open tasks/);
 show({ tasks: all });

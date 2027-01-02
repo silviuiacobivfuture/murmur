@@ -23,7 +23,7 @@ use crate::{
     news::Checker,
     slots::Slots,
     sounds::Speaker,
-    vitals,
+    start, vitals,
 };
 
 /// Time for a stranger to complete everything it may do. Joining includes stretching the
@@ -113,6 +113,7 @@ pub(crate) async fn run_shown(
                 block_in_place(|| {
                     journal.stopped(is_shutdown);
                     vitals::keep(&house);
+                    start::keep_record(&house);
                 });
                 log::send_last(&house).await;
                 house.close().await;

@@ -12,7 +12,11 @@ use crate::{
     icons,
     kit::{self, Entry},
     moving,
-    overlays::{Overlay, dismiss::Dismiss, moving::MoveSheet, rename::Rename},
+    overlays::{
+        Overlay,
+        moving::{LEAD_STAYS, MoveSheet},
+        rename::Rename,
+    },
     people,
 };
 
@@ -98,6 +102,8 @@ fn acts(app: &App, with: &Recipient) -> Vec<Act> {
     let blocked = app.model.blocked().map(str::to_owned);
     let theirs = found.and_then(|(_, (machine, _))| people::theirs(machine));
     let own = blocked.clone().or(theirs);
+    let leads = found.is_some_and(|(who, _)| app.model.is_lead(who));
+    let stays = leads.then(|| LEAD_STAYS.to_owned());
     let mut all = Vec::new();
     let mut add = |[glyph, name, about]: [&'static str; 3], blocked: Option<String>, does| {
         all.push(Act {
@@ -115,7 +121,11 @@ fn acts(app: &App, with: &Recipient) -> Vec<Act> {
         add(words, own.clone(), Does::Open(Box::new(rename)));
         let moves = Overlay::Move(Box::new(MoveSheet::new(Some(who.clone()), None)));
         let words = [icons::STACK, moving::MOVE, moving::MOVE_ABOUT];
-        add(words, own.clone(), Does::Open(Box::new(moves)));
+        add(
+            words,
+            own.clone().or(stays.clone()),
+            Does::Open(Box::new(moves)),
+        );
         if !machine.is_foreign {
             let words = [
                 icons::LIGHTNING,
@@ -142,16 +152,17 @@ fn acts(app: &App, with: &Recipient) -> Vec<Act> {
         let words = [icons::X, "Hide chat", about];
         add(words, blocked, Does::Remove);
     }
-    if let Some((who, (machine, agent))) = found {
+    if let Some((_, (machine, agent))) = found {
         let is_leaving = app.model.outbox.is_leaving(machine.id, &agent.name);
         let leaving = is_leaving.then(|| "murmur removes it when its machine is back".to_owned());
         let about = "Its Claude keeps running and can join again.";
-        let dismiss = match app.model.is_lead(who) {
-            true => Overlay::Dismiss(Dismiss::new(who.clone())),
-            false => Overlay::Confirm(machines::dismiss(machine, &agent.name)),
-        };
+        let dismiss = Overlay::Confirm(machines::dismiss(machine, &agent.name));
         let words = [icons::TRASH, "Remove from the room", about];
-        add(words, own.or(leaving), Does::Open(Box::new(dismiss)));
+        add(
+            words,
+            own.or(stays).or(leaving),
+            Does::Open(Box::new(dismiss)),
+        );
     }
     all
 }

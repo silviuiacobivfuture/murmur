@@ -49,9 +49,7 @@ pub(super) fn check(house: &House, hub: &Hub, wanted: &Wanted) -> Result<(), Dae
             return Err(EngineError::OwnerOnly.into());
         }
         match wanted.what {
-            What::Lead { replaces, .. }
-                if engine.last_lead().map(|lead| lead.chosen) != replaces =>
-            {
+            What::Lead { replaces, .. } if engine.to_follow() != replaces => {
                 Err(RoleError::StartOutdated.into())
             }
             _ => Ok::<_, DaemonError>(()),
@@ -91,18 +89,15 @@ pub(super) fn begin_wanted(house: &Arc<House>, wanted: Wanted) {
         return;
     };
     let hub = &room.hub;
-    let lead = match wanted.what {
-        What::Lead { replaces, .. } => Some(replaces),
-        _ => None,
-    };
+    let lead = Some(wanted.what.clone()).filter(|what| matches!(what, What::Lead { .. }));
     let begun = check(house, hub, &wanted)
         .and_then(|()| places::usable(house, hub, wanted.folder.as_deref(), false))
         .and_then(|folder| begin(house, &room, wanted, &folder));
     // Without an error it began, or was ordered twice.
     if let Err(error) = begun {
-        if let Some(replaces) = lead {
+        if let Some(what) = lead {
             let starts = &hub.fleet.starts;
-            starts.refuse(hub.key.id(), replaces, Failure::from(&error));
+            starts.refuse(hub.key.id(), what, Failure::from(&error));
         }
         hub.problem(&error);
         hub.changed();
@@ -182,7 +177,7 @@ async fn attempt(house: &House, hub: &Hub, id: &str) -> Result<(), DaemonError> 
             let (_, tune) = route::settings(house)?;
             router::tune(&tune)
         }
-        What::Lead { tune, .. } => drive::with_defaults(hub, tune)?,
+        What::Lead { .. } => drive::with_defaults(hub, &Tune::default())?,
         What::New(agent) => drive::with_defaults(hub, &agent.tune())?,
         What::Again { claude_session, .. } => {
             hub.with(|active| Ok::<_, DaemonError>(drive::flags(&active.engine, claude_session)))?

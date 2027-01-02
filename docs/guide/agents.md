@@ -249,7 +249,7 @@ Then start as many agents as you want:
 murmur agents start --on laptop --folder ~/code/shop --name api
 ```
 
-This permission also lets murmur start a new lead there, if the lead of a room is gone. See
+This permission also lets murmur start a lead there, if the one of a room is gone. See
 `murmur docs work`.
 
 Did you give this permission before murmur started leads? Then murmur tells you once after the
@@ -354,7 +354,8 @@ written something there, "Copy the text" gives it back to you. A message that th
 says so, and you cannot send it again. "Start a new agent" in that chat starts one that can go on with
 the work.
 
-If the agent leads the room, murmur asks who leads next. See `murmur docs work`.
+The lead stays in its room, as a room always has one. You can close its Claude. Then murmur chooses
+another lead, and you can remove the old one. See `murmur docs work`.
 
 ## Machines
 

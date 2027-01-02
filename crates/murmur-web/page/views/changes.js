@@ -27,8 +27,9 @@ function changeFacts(change, room = here.id) {
   const onOff = (isOn) => (isOn ? 'On' : 'Off');
   switch (change.change) {
     case 'approval': return approvalFacts(change, isKnown);
-    case 'lead': return { what: 'The lead', before: isKnown && state.status.lead && at(state.status.lead), after: who, means: `${who} then splits up work and gathers the results. It can allow nothing for you.` };
-    case 'start_lead': return { what: 'A new lead', after: `starts on ${change.machine}`, means: `A new Claude starts on ${change.machine}, leads from then on and uses your Claude plan.` };
+    // Only in old entries. No such request waits any more.
+    case 'lead':
+    case 'start_lead': return { what: 'The lead', after: 'Stays as it is', means: 'murmur chooses it by itself.' };
     case 'include': return { what: who, before: 'Not yet', after: 'Counts too', means: 'What is set between the agents of this room then counts for it as well.' };
     case 'work': return { what: `Project of ${who}`, before: isKnown && workOf(who) && (workOf(who).project || 'None'), after: change.project ? change.project.key : 'None', means: change.project ? `It can then read and change the tasks in ${change.project.key}, and gets work from there.` : 'It then gets no more tasks.' };
     case 'room_tasks': return { what: 'Tasks of the room', before: onOff(!change.on), after: onOff(change.on), means: change.on ? 'Its agents then work on tasks from Plane, each in its own project.' : 'Its agents get no more tasks. What is in Plane stays there.' };

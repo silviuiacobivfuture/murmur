@@ -107,10 +107,10 @@ fn take(
         let (place, marks) = (Place::of(one.window), one.marks.clone());
         let taken = match one.what.clone() {
             What::Lead { replaces, why, .. } => {
-                if engine.last_lead().map(|lead| lead.chosen) != replaces {
+                if engine.to_follow() != replaces {
                     return Err(RoleError::StartOutdated.into());
                 }
-                let after = replaces.zip(why);
+                let after = (replaces, why);
                 take_over(engine, claude_session, &folder, place, &marks, after).map(Taken::Lead)
             }
             What::New(agent) => join(engine, claude_session, &folder, place, &agent, one),
@@ -213,20 +213,14 @@ fn take_over(
     folder: &Path,
     place: Place,
     marks: &str,
-    after: Option<(EntryId, LeadGone)>,
+    after: (EntryId, LeadGone),
 ) -> Result<String, DaemonError> {
     let (text, title) = match engine.has_router() {
         true => (router::handover(engine), router::NAME),
         false => (engine.handover(HANDOVER)?, LEAD),
     };
     summary::save(engine, session, &text)?;
-    match after {
-        None => engine.enable_lead(session, title, folder, now())?,
-        // murmur did it, and the log says why.
-        Some((replaces, why)) => {
-            engine.start_lead(session, title, folder, (replaces, why), now())?
-        }
-    };
+    engine.start_lead(session, title, folder, after, now())?;
     if let Err(error) = add(engine, session, folder, place, marks) {
         let _ = engine.disable_agent(session, now());
         return Err(error);

@@ -31,21 +31,18 @@ impl NewAgent {
         }
         self.window_part(ui, machine, &place);
         self.folder_part(app, ui, &place);
-        // murmur gives a lead its name and role.
-        if self.leads.is_none() {
-            let refused = self.checked(app).err();
-            let refused = refused.as_ref().map(Refused::from);
-            let who = match self.name.trim() {
-                "" => "it",
-                name => name,
-            };
-            let help = format!("Others write to {who}@{}.", machine.name);
-            let field = Checked::new("start name", "Name")
-                .help(Some(&help))
-                .refused(refused.as_ref())
-                .show(ui, &mut self.name);
-            self.is_named |= field.changed();
-        }
+        let refused = self.checked(app).err();
+        let refused = refused.as_ref().map(Refused::from);
+        let who = match self.name.trim() {
+            "" => "it",
+            name => name,
+        };
+        let help = format!("Others write to {who}@{}.", machine.name);
+        let field = Checked::new("start name", "Name")
+            .help(Some(&help))
+            .refused(refused.as_ref())
+            .show(ui, &mut self.name);
+        self.is_named |= field.changed();
         self.more(app, ui);
         ui.add_space(8.0);
         ui.scope(|ui| {
@@ -57,7 +54,7 @@ impl NewAgent {
         if self.needs_yes() {
             self.yes_part(ui, machine);
         }
-        if self.wish.is_none() && self.leads.is_none() {
+        if self.wish.is_none() {
             let add = Button::new(ADD_CLAUDE).small();
             if ui.add(add.blocked(app.model.blocked())).clicked() {
                 app.choose_members_of(machine.name.clone());
@@ -194,10 +191,7 @@ impl NewAgent {
             true => "You can also choose them later".to_owned(),
             false => chosen.join(" · "),
         };
-        let title = match self.leads {
-            Some(_) => "Model and effort",
-            None => "Roles, project, model and effort",
-        };
+        let title = "Roles, project, model and effort";
         let row = Row {
             id: Id::unique("start more"),
             height: 48.0,
@@ -223,28 +217,26 @@ impl NewAgent {
             return;
         }
         kit::indented(ui, 32.0, |ui| {
-            if self.leads.is_none() {
-                let mut names = WorkRole::ALL.map(WorkRole::word);
-                if !theme::is_small(ui) {
-                    // They are put from the right there.
-                    names.reverse();
-                }
-                let own: Vec<_> = self.roles.iter().map(|role| role.word()).collect();
-                let blocked = app.model.blocked();
-                let pressed = setting(ui, "Roles", "What it does with tasks.", |ui| {
-                    ui.horizontal(|ui| kit::role_choice(ui, "the new agent", &names, &own, blocked))
-                        .inner
-                });
-                if let Some((name, is_on)) = pressed {
-                    let before = std::mem::take(&mut self.roles);
-                    let wanted = |role: &WorkRole| match role.word() == name {
-                        true => is_on,
-                        false => before.contains(role),
-                    };
-                    self.roles = WorkRole::ALL.into_iter().filter(wanted).collect();
-                }
-                self.projects(app, ui);
+            let mut names = WorkRole::ALL.map(WorkRole::word);
+            if !theme::is_small(ui) {
+                // They are put from the right there.
+                names.reverse();
             }
+            let own: Vec<_> = self.roles.iter().map(|role| role.word()).collect();
+            let blocked = app.model.blocked();
+            let pressed = setting(ui, "Roles", "What it does with tasks.", |ui| {
+                ui.horizontal(|ui| kit::role_choice(ui, "the new agent", &names, &own, blocked))
+                    .inner
+            });
+            if let Some((name, is_on)) = pressed {
+                let before = std::mem::take(&mut self.roles);
+                let wanted = |role: &WorkRole| match role.word() == name {
+                    true => is_on,
+                    false => before.contains(role),
+                };
+                self.roles = WorkRole::ALL.into_iter().filter(wanted).collect();
+            }
+            self.projects(app, ui);
             let asks = tuning::Lists {
                 id: "start",
                 usual: "What this room has set for new agents.",
@@ -314,14 +306,6 @@ impl NewAgent {
             lines.push(
                 "If Claude asks in its window whether you trust the folder, answer there.".into(),
             );
-        }
-        if let Some(leads) = &self.leads {
-            lines.push(
-                "It leads this room from then on. It gets a summary of what was going on.".into(),
-            );
-            if let Some(old) = &leads.removes {
-                lines.push(format!("{old} leaves the room when this start begins."));
-            }
         }
         lines.push("It has your rights there, and uses your Claude account.".into());
         lines

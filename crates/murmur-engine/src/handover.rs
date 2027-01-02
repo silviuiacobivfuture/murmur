@@ -13,7 +13,7 @@ mod talk;
 mod tasks;
 
 use murmur_core::{Label, MachineId};
-use murmur_proto::{EntryId, Event};
+use murmur_proto::EntryId;
 
 use self::past::Past;
 pub(crate) use self::past::short;
@@ -39,26 +39,6 @@ impl Engine {
     /// What a machine is or was called, also after it left.
     pub fn last_name(&self, machine: MachineId) -> Option<Label> {
         self.members.name(machine)
-    }
-
-    /// Records that the Human wants to wait for the present lead. Does
-    /// nothing if nobody ever led.
-    pub fn wait_for_lead(&mut self, now: u64) -> Result<(), EngineError> {
-        self.require_owner()?;
-        let Some(Lead { chosen, .. }) = self.last_lead() else {
-            return Ok(());
-        };
-        let replaced = self.wait_for(chosen).map(|(at, _)| at);
-        self.record_over(replaced, Event::LeadWait { chosen }, now)?;
-        Ok(())
-    }
-
-    /// When the Human last said that they want to wait for the present choice, in
-    /// Unix milliseconds, and never later than this machine heard of it. A later
-    /// choice ends it.
-    pub fn waits_since(&self) -> Option<u64> {
-        let (at, received) = self.wait_for(self.last_lead()?.chosen)?;
-        Some(at.millis.min(received))
     }
 
     /// Notes of earlier leads, open tasks, proposals, tasks of the Human and what became of them, who works on what, what

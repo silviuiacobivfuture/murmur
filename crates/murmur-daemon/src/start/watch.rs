@@ -3,7 +3,7 @@
 
 use murmur_core::{Address, Label};
 use murmur_engine::{Engine, Lead};
-use murmur_proto::{EntryId, LeadGone, Leading, RoleFacts, Start};
+use murmur_proto::{EntryId, LEAD_BEGIN, LeadAsk, LeadGone, Leading, RoleFacts, Start};
 use tokio::time::Instant;
 
 use super::{
@@ -15,10 +15,8 @@ use crate::{
     DaemonError,
     house::House,
     hub::{Active, Hub, lock, now},
+    own,
 };
-
-/// Which wish to wait is over, since the lead was back after it.
-const WAITED: &str = "waited";
 
 /// What this machine saw of the present choice.
 pub(super) struct Seen {
@@ -62,10 +60,6 @@ pub(super) fn look(house: &House, hub: &Hub) -> Instant {
             seen.gone = None;
         }
         drop(all);
-        if why == Ok(None) && engine.waits_since() != waited(engine)? {
-            let json = serde_json::to_vec(&engine.waits_since());
-            engine.set_setting(WAITED, &json.unwrap_or_default())?;
-        }
         let shown = leading(house, hub, active);
         let mut all = lock(&hub.fleet.starts.seen);
         let changed = all.get_mut(&active.engine.id()).is_some_and(|seen| {
@@ -94,11 +88,6 @@ impl Seen {
     }
 }
 
-fn waited(engine: &Engine) -> Result<Option<u64>, DaemonError> {
-    let stored = engine.setting(WAITED)?;
-    Ok(stored.and_then(|json| serde_json::from_slice(&json).ok()?))
-}
-
 /// Since when, and why, the chosen one cannot lead, as far as this machine can tell.
 pub(super) fn gone(hub: &Hub, engine: &Engine, lead: &Lead) -> Option<(Instant, LeadGone)> {
     let all = lock(&hub.fleet.starts.seen);
@@ -107,15 +96,15 @@ pub(super) fn gone(hub: &Hub, engine: &Engine, lead: &Lead) -> Option<(Instant, 
     Some((since, why))
 }
 
-/// How the lead is doing, for screens. The Human is asked only after
-/// `Timing::missing`, and not again while they want to wait.
+/// How the lead is doing, for screens. A lead is away only after `Timing::missing`. That the
+/// Human wanted to wait, or nobody to lead, is from before 0.9: now murmur chooses.
 pub(crate) fn leading(house: &House, hub: &Hub, active: &Active) -> Leading {
     let engine = &active.engine;
     // Only the owner decides who leads, and guests hear nothing of it.
     let Some(lead) = engine.last_lead().filter(|_| engine.is_owners()) else {
         return match engine.lead() {
             Some(_) => Leading::Here,
-            None => Leading::None,
+            None => empty(hub, engine),
         };
     };
     let facts = facts(hub, engine);
@@ -168,14 +157,6 @@ pub(crate) fn leading(house: &House, hub: &Hub, active: &Active) -> Leading {
         agent: lead.agent,
         machine,
     };
-    // A wish to wait for it ended with the removal. A later one means: nobody for now.
-    let wish = engine.waits_since().filter(|wish| Some(*wish) >= removed);
-    if wish.is_some() && waited(engine).is_ok_and(|over| over != wish) {
-        return Leading::Waiting {
-            agent,
-            removed: removed.is_some(),
-        };
-    }
     let failure = facts.into_iter().find_map(|(_, facts)| match facts.start {
         Some(Start::Failed(failure)) => Some(failure),
         _ => None,
@@ -190,6 +171,41 @@ pub(crate) fn leading(house: &House, hub: &Hub, active: &Active) -> Leading {
             .and_then(|follow| follow.missing(lead.chosen)),
         removed: removed.is_some(),
     }
+}
+
+/// A room that never had a lead. It says so only if murmur can do nothing about it.
+fn empty(hub: &Hub, engine: &Engine) -> Leading {
+    if !engine.is_owners() || own::is_group(hub) {
+        return Leading::None;
+    }
+    let starting = facts(hub, engine)
+        .into_iter()
+        .find_map(|(name, facts)| matches!(facts.start, Some(Start::Running(_))).then_some(name));
+    if let Some(machine) = starting {
+        return Leading::Starting { machine };
+    }
+    let all = lock(&hub.fleet.starts.follow);
+    let follow = all.get(&engine.id());
+    let missing = follow.and_then(|follow| follow.missing(LEAD_BEGIN));
+    let agent = "lead".parse().ok();
+    match (missing, agent, engine.last_name(engine.id())) {
+        (Some(missing), Some(agent), Some(machine)) => Leading::Away {
+            agent: Address { agent, machine },
+            since: 0,
+            restartable: false,
+            failure: None,
+            missing: Some(missing),
+            removed: true,
+        },
+        _ => Leading::None,
+    }
+}
+
+/// What the Human has to do so that this room gets a lead.
+pub(crate) fn asks(hub: &Hub, engine: &Engine) -> Option<LeadAsk> {
+    let chosen = engine.last_lead().map_or(LEAD_BEGIN, |lead| lead.chosen);
+    let all = lock(&hub.fleet.starts.follow);
+    all.get(&engine.id())?.asks(chosen)
 }
 
 /// Whether any machine that is there may start one.

@@ -7,8 +7,8 @@ mod machines;
 mod people;
 
 use crate::{
-    ArrangeAsk, ChangeAsk, ContextAsk, DefaultsAsk, DialogReply, LimitAsk, NextLead, PageAsk,
-    Passage, PlaneAsk, Request, RoomAsk, Sender, SoundAsk, StartAsk, TaskAsk,
+    ArrangeAsk, ChangeAsk, ContextAsk, DefaultsAsk, DialogReply, LimitAsk, PageAsk, Passage,
+    PlaneAsk, Request, RoomAsk, Sender, SoundAsk, StartAsk, TaskAsk,
 };
 
 /// What a client has to show first.
@@ -152,11 +152,7 @@ impl Request {
             // They can hold secrets, or say much about the Human.
             Self::Work(_) | Self::Block(_) | Self::Machine(_) => LOGIN.refused(),
 
-            // Who leads is chosen with it, as by `SetLead`.
-            Self::DismissAgent {
-                next: Some(NextLead::Agent(_)),
-                ..
-            } => HUMAN.refused(),
+            Self::DismissAgent { next: Some(_), .. } => LOGIN.refused(),
             Self::DismissAgent { .. }
             | Self::Update { .. }
             | Self::RenameMachine { .. }
@@ -171,7 +167,6 @@ impl Request {
             | Self::RevokePhone { .. }
             | Self::CancelRole { .. }
             | Self::SetMainOrder { .. }
-            | Self::WaitForLead
             | Self::AllowStart { .. } => LOGIN,
 
             Self::RemoveMachine { .. } | Self::RemoveHuman { .. } => rule(Needs::Password),
@@ -179,7 +174,8 @@ impl Request {
             Self::Backup(ask) => ask.rule(),
 
             Self::SetPolicy { .. } => HUMAN,
-            Self::SetLead { .. } | Self::StartLead { .. } => HUMAN.refused(),
+            // Only older programs ask for these, and the answer is always no.
+            Self::SetLead { .. } | Self::StartLead { .. } | Self::WaitForLead => OPEN.refused(),
             // Its settings end with the move.
             Self::EnableAgent { switch: true, .. } => HUMAN,
             Self::EnableAgent { .. } => OPEN,

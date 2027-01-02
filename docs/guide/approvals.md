@@ -107,7 +107,6 @@ Agents can write the purpose, rules and roles of the room themselves. A change t
 more freedom waits for you:
 
 - another approval setting
-- another lead
 - a project that is new to the room
 - a move to another room
 - another Plane
