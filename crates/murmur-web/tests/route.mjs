@@ -379,7 +379,7 @@ run("openView('Home'); loadInbox()");
 await settled();
 assert.equal(run('newAnswers().length'), 1);
 assert.equal(run('newAnswers()[0].room'), '');
-run("openView('Router'); loadRouterTalk()");
+run("openView('Router'); lazy.made.loadRouterTalk()");
 await settled();
 view = draw('currentView()');
 // What took the quick way stands there too, and cannot go elsewhere from here.
