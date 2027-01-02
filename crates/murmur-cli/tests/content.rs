@@ -6,7 +6,8 @@ mod common;
 use common::{LAPTOP, World, daemon, file, item, label, message, status};
 use murmur_core::{Policy, Timestamp};
 use murmur_proto::{
-    Attachment, ClipAsk, Event, FindAsk, Findings, Item, Past, PastBy, PastKind, PastLine, Reply, Request,
+    Attachment, ClipAsk, Event, FindAsk, Findings, Item, Past, PastBy, PastKind, PastLine, Reply,
+    Request,
 };
 
 #[tokio::test]
