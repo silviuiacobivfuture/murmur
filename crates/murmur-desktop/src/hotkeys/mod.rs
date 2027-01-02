@@ -4,10 +4,11 @@ pub mod cosmic;
 pub mod gnome;
 mod keys;
 pub mod native;
+pub mod others;
 mod place;
 #[cfg(target_os = "linux")]
 pub mod portal;
-mod second;
+mod usual;
 
 use std::{fmt, str::FromStr};
 
@@ -57,7 +58,7 @@ impl Action {
     pub(crate) fn title(self) -> &'static str {
         match self {
             Self::SendClipboard => "murmur: share what you copied",
-            Self::AddFiles => "murmur: add files to what you copied",
+            Self::AddFiles => "murmur: add to what you copied",
             Self::History => "murmur: get what you copied last",
             Self::Window => "murmur: open or hide",
         }
@@ -68,7 +69,7 @@ impl fmt::Display for Action {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::SendClipboard => "send clipboard",
-            Self::AddFiles => "add files",
+            Self::AddFiles => "add",
             Self::History => "clipboard history",
             Self::Window => "open window",
         })
@@ -237,10 +238,6 @@ pub struct Hotkeys {
     pub add_files: Combo,
     pub history: Combo,
     pub window: Combo,
-    /// More combinations beside these, see `with_second`. Versions that do not
-    /// know them leave them out.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub also: Vec<(Action, Combo)>,
 }
 
 /// As kept in the settings, also by versions that knew only three.
@@ -251,8 +248,6 @@ struct Stored {
     add_files: Option<Combo>,
     history: Combo,
     window: Combo,
-    #[serde(default)]
-    also: Vec<(Action, Combo)>,
 }
 
 impl From<Stored> for Hotkeys {
@@ -267,28 +262,6 @@ impl From<Stored> for Hotkeys {
             send_clipboard: stored.send_clipboard,
             history: stored.history,
             window: stored.window,
-            also: stored.also,
-        }
-    }
-}
-
-impl Default for Hotkeys {
-    fn default() -> Self {
-        let combo = |key: &str| Combo {
-            modifiers: Modifiers {
-                ctrl: true,
-                alt: true,
-                shift: true,
-                logo: false,
-            },
-            key: Key(key.into()),
-        };
-        Self {
-            send_clipboard: combo("C"),
-            add_files: combo("Equal"),
-            history: combo("V"),
-            window: combo("M"),
-            also: Vec::new(),
         }
     }
 }
@@ -338,6 +311,7 @@ mod tests {
     #[test]
     fn spelling_and_order_do_not_matter() {
         let expected = parse("Ctrl+Alt+Shift+C");
+        let usual = parse("win+ctrl+alt+c");
         for same in ["shift+mod1+CONTROL+c", " Option + Shift+ctrl +C"] {
             assert_eq!(parse(same), expected);
         }
@@ -349,7 +323,9 @@ mod tests {
         let cosmic = r#"modifiers: [Alt, Super], key: "Prior""#;
         assert_eq!(parse("Super+Alt+PageUp").for_cosmic(), cosmic);
         assert_eq!(parse("win+Prior").to_string(), "Super+PageUp");
-        assert_eq!(Hotkeys::default().send_clipboard, expected);
+        assert_eq!(Hotkeys::default().send_clipboard, usual);
+        assert_eq!(usual.to_string(), "Ctrl+Alt+Super+C");
+        assert_eq!(usual.for_i3(), "Ctrl+Mod1+Mod4+c");
     }
 
     #[test]
@@ -377,7 +353,7 @@ mod tests {
     fn one_combination_cannot_do_two_things() {
         let mut keys = Hotkeys::default();
         assert!(keys.validate().is_ok());
-        keys.set(Action::Window, parse("control+shift+alt+v"));
+        keys.set(Action::Window, parse("control+super+alt+v"));
         assert!(matches!(
             keys.validate(),
             Err(DesktopError::HotkeyTaken { .. })
@@ -387,7 +363,7 @@ mod tests {
     #[test]
     fn settings_round_trip() {
         let json = serde_json::to_string(&Hotkeys::default()).unwrap();
-        assert!(json.contains("\"Ctrl+Alt+Shift+C\""));
+        assert!(json.contains("\"Ctrl+Alt+Super+C\""));
         assert_eq!(
             serde_json::from_str::<Hotkeys>(&json).unwrap(),
             Hotkeys::default()

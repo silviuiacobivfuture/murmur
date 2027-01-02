@@ -15,7 +15,7 @@ use murmur_proto::{
 use serde::{Deserialize, Serialize};
 use tokio::{sync::Notify, task::block_in_place};
 
-use super::{ClipboardError, newest, pasted};
+use super::{ClipboardError, collect, newest, pasted};
 use crate::{
     DaemonError, files,
     house::{House, Room},
@@ -173,12 +173,13 @@ pub(crate) fn info(house: &House) -> Option<PasteInfo> {
 }
 
 /// With where and when it was copied, so that nobody pastes something old unnoticed.
-fn answer(room: &Room, item: &Item, content: Pasted) -> Reply {
+fn answer(room: &Room, item: &Item, content: Pasted, texts: usize) -> Reply {
     let is_own = item.id.author == room.hub.key.id();
     Reply::Pasted {
         content,
         from: (!is_own).then(|| item.machine.clone()),
         at: Some(item.timestamp.millis),
+        texts,
     }
 }
 
@@ -207,9 +208,9 @@ pub(crate) async fn paste(house: &House, resume: bool) -> Result<Reply, DaemonEr
         let (room, item) = newest.ok_or(ClipboardError::NothingShared)?;
         let files = match &item.event {
             Event::ClipText(text) => {
-                return Ok(answer(&room, &item, Pasted::Text(text.clone())));
+                return Ok(answer(&room, &item, Pasted::Text(text.clone()), 0));
             }
-            Event::ClipFiles(files) => files.clone(),
+            Event::ClipFiles(files) if !files.is_empty() => files.clone(),
             _ => return Err(ClipboardError::NothingShared.into()),
         };
         (room, item, files)
@@ -226,9 +227,15 @@ pub(crate) async fn paste(house: &House, resume: bool) -> Result<Reply, DaemonEr
         () = attempt.stop.notified() => Err(ClipboardError::Replaced.into()),
     };
     let result = match gathered {
-        Ok(paths) => {
+        Ok((texts, files)) => {
+            let text = collect::joined(&texts);
+            let content = match (texts.is_empty(), files.is_empty()) {
+                (true, _) => Pasted::Files(files),
+                (false, true) => Pasted::Text(text),
+                (false, false) => Pasted::Both { text, files },
+            };
             let ended = attempt.end();
-            ended.map(|()| answer(&room, &item, Pasted::Files(paths)))
+            ended.map(|()| answer(&room, &item, content, texts.len()))
         }
         Err(DaemonError::FileUnavailable) if is_near(&room, &item) => {
             attempt.end()?;
@@ -248,8 +255,10 @@ pub(crate) async fn paste(house: &House, resume: bool) -> Result<Reply, DaemonEr
 async fn gather(
     house: &House,
     room: &Arc<Room>,
-    files: &[Attachment],
-) -> Result<Vec<PathBuf>, DaemonError> {
+    parts: &[Attachment],
+) -> Result<(Vec<String>, Vec<PathBuf>), DaemonError> {
+    let texts = collect::texts(room, parts).await?;
+    let files: Vec<_> = parts.iter().filter(|part| !part.is_text()).collect();
     let folder = house.pastes.profile.path(FOLDER);
     let names: Vec<_> = files.iter().map(|file| pasted::name(&file.hash)).collect();
     block_in_place(|| pasted::clean(&folder, &names, SystemTime::now()));
@@ -265,7 +274,7 @@ async fn gather(
         block_in_place(|| std::fs::create_dir_all(&folder))?;
         paths.push(files::save(&room.hub, file, &folder, false)?);
     }
-    Ok(paths)
+    Ok((texts, paths))
 }
 
 pub(crate) fn forget(house: &House) -> Result<(), DaemonError> {

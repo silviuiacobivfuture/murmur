@@ -173,6 +173,8 @@ pub enum LogAsk {
     Look { day: bool },
     /// By the part of murmur that notifies: nothing could show this notice.
     NotShown { failure: Failure },
+    /// By the same part: notices can be shown again.
+    CanShow,
     /// By `murmur copy` and `murmur paste`: what they found on the clipboard of the system.
     Clipboard(ClipboardUse),
 }
@@ -196,6 +198,12 @@ pub struct ClipboardUse {
     pub offered: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub failure: Option<Failure>,
+    /// How the Human was told, such as "in a notification". Empty without a hotkey.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub told: String,
+    /// Why no notification was shown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub untold: Option<Failure>,
 }
 
 impl ClipboardUse {
@@ -207,6 +215,8 @@ impl ClipboardUse {
             keys: String::new(),
             offered: Vec::new(),
             failure: None,
+            told: String::new(),
+            untold: None,
         }
     }
 }
@@ -218,7 +228,7 @@ impl LogAsk {
             Self::Open { .. } => rule(Needs::Proof),
             Self::Close => rule(Needs::Nothing),
             // Its handler wants an agent of this machine.
-            Self::ByAgent { .. } | Self::NotShown { .. } | Self::Clipboard(_) => {
+            Self::ByAgent { .. } | Self::NotShown { .. } | Self::CanShow | Self::Clipboard(_) => {
                 rule(Needs::Nothing)
             }
             // No secret, and the page shows it too. `murmur status` has the same machines.

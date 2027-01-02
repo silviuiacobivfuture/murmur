@@ -308,7 +308,7 @@ fn one(app: &mut App, ui: &mut Ui, name: &Label, line: &PersonLine, all: &[Perso
     match wish {
         Some((file_line::Wish::Open, index)) => app.view_files(&line.attachments, index, None),
         Some((file_line::Wish::Save, index)) => messages::save(app, &line.attachments[index]),
-        None => {}
+        Some((file_line::Wish::Remove, _)) | None => {}
     }
     kit::small_controls(ui, |ui| {
         let when = text::when(time, text::now());

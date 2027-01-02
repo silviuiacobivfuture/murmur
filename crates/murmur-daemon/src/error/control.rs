@@ -35,6 +35,8 @@ pub enum ControlError {
     Unknown,
     /// This machine does not find the Claude session.
     NoClaude,
+    /// No machine is surely the one that Moonlight shows.
+    NoStream,
 }
 
 impl fmt::Display for ControlError {
@@ -59,6 +61,7 @@ impl fmt::Display for ControlError {
             Self::Full => f.write_str("too many changes wait already"),
             Self::NoClaude => f.write_str("that Claude session is not there"),
             Self::Unknown => f.write_str("no such change waits"),
+            Self::NoStream => f.write_str("murmur did not find the machine in the stream"),
         }
     }
 }
@@ -85,6 +88,7 @@ impl Diagnostic for ControlError {
             Self::Full => "control.full",
             Self::Unknown => "control.unknown",
             Self::NoClaude => "control.no_claude",
+            Self::NoStream => "stream.not_found",
         }
     }
 
@@ -109,6 +113,7 @@ impl Diagnostic for ControlError {
             Self::Full => "a machine was away for a long time",
             Self::NoClaude => "it was closed, or is an agent of that room already",
             Self::Unknown => "it is done, was taken back or is too old",
+            Self::NoStream => "no machine of yours is surely the one that Moonlight shows",
         }
         .into()
     }
@@ -143,6 +148,7 @@ impl Diagnostic for ControlError {
             Self::Full => "take some back: `murmur machines waiting`",
             Self::NoClaude => "run `murmur room agents` for that machine again",
             Self::Unknown => "run `murmur machines waiting` to see them",
+            Self::NoStream => "press the keys for copy and paste of the program in the stream",
         }
         .into()
     }

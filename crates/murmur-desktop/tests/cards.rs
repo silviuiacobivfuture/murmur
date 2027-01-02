@@ -46,6 +46,7 @@ fn settings(spot: Spot) -> ScreenSettings {
         style: BoxStyle::Murmur,
         progress: true,
         paste: true,
+        streams: true,
         boxes: place,
         files: place,
     }
@@ -121,7 +122,11 @@ fn file(done: u64) -> Activity {
 #[test]
 fn a_box_is_where_the_human_wants_it_and_a_press_opens_murmur() {
     let mut setup = setup(Spot::BottomRight);
-    assert!(setup.notifier.show_for("api answered you", "All done."));
+    assert!(
+        setup
+            .notifier
+            .show_for("api answered you", "All done.", false)
+    );
     let (id, window) = card(&setup.server.state()).unwrap();
     assert_eq!(window.x + window.width as i32, 1920 - 20);
     assert_eq!(window.y + window.height as i32, 1080 - 20);
@@ -149,7 +154,7 @@ fn the_screen_with_the_pointer_has_it() {
         state.monitors = vec![(0, 0, 1920, 1080), (1920, 200, 1280, 720)];
         state.pointer = (2500, 400);
     }
-    assert!(setup.notifier.show_for("murmur", "Copied."));
+    assert!(setup.notifier.show_for("murmur", "Copied.", false));
     let (_, window) = card(&setup.server.state()).unwrap();
     assert_eq!((window.x, window.y), (1940, 220));
 }
@@ -163,7 +168,11 @@ fn nothing_lies_on_a_locked_screen_or_on_a_film() {
         (lock.width, lock.height) = (1920, 1080);
         (lock.override_redirect, lock.mapped) = (true, true);
     }
-    assert!(!setup.notifier.show_for("api answered you", "All done."));
+    assert!(
+        !setup
+            .notifier
+            .show_for("api answered you", "All done.", false)
+    );
     assert!(setup.server.state().cards().is_empty());
 }
 
@@ -185,7 +194,7 @@ fn files_have_a_card_until_the_daemon_ends() {
 #[test]
 fn nothing_stays_when_murmur_ends() {
     let mut setup = setup(Spot::Bottom);
-    assert!(setup.notifier.show_for("murmur", "Copied."));
+    assert!(setup.notifier.show_for("murmur", "Copied.", false));
     assert_eq!(setup.server.state().cards().len(), 1);
     drop(setup.notifier);
     until(&setup.server, "going away", |state| {
@@ -209,6 +218,6 @@ fn without_a_display_the_program_tells_it_in_another_way() {
         }),
     };
     let mut notifier = Notifier::new(options, |_| {});
-    assert!(!notifier.show_for("murmur", "Copied."));
+    assert!(!notifier.show_for("murmur", "Copied.", false));
     assert!(notifier.sample().is_err());
 }

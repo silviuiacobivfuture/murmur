@@ -124,21 +124,11 @@ fn conflicts(hotkeys: &Hotkeys, existing: &parse::Config) -> Vec<Conflict> {
         };
         let same = existing.bindings.iter().filter(|b| b.combo == *combo);
         found.extend(same.map(|binding| conflict(With::Binding(binding.clone()))));
-        if existing.mentions_moonlight && is_moonlight(combo) {
+        if existing.mentions_moonlight && combo.is_of_moonlight() {
             found.push(conflict(With::Moonlight));
         }
     }
     found
-}
-
-/// Moonlight's own shortcuts are Ctrl+Alt+Shift and one of these letters.
-fn is_moonlight(combo: &Combo) -> bool {
-    let shortcuts = "Q Z X S M V D C L E";
-    shortcuts.split(' ').any(|key| {
-        format!("Ctrl+Alt+Shift+{key}")
-            .parse()
-            .is_ok_and(|shortcut: Combo| shortcut == *combo)
-    })
 }
 
 fn render(setup: &Setup) -> Result<String, DesktopError> {

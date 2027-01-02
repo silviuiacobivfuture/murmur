@@ -1,6 +1,7 @@
 //! Reading the clipboard from whichever X11 program owns it.
 
 use std::{
+    sync::Arc,
     thread,
     time::{Duration, Instant},
 };
@@ -18,7 +19,7 @@ use x11rb::{
     rust_connection::RustConnection,
 };
 
-use super::{Clip, MAX_BYTES, Source, formats, x11_times};
+use super::{Clip, MAX_BYTES, Source, formats, x11_times, x11_write::Format};
 use crate::{
     DesktopError,
     x11::{self, XError},
@@ -29,8 +30,8 @@ const PATIENCE: Duration = Duration::from_secs(2);
 /// How long it may take to say when it was copied. Without that, it counts as old.
 const BRIEFLY: Duration = Duration::from_millis(300);
 
-const COPIED: &str = "CLIPBOARD";
-const MARKED: &str = "PRIMARY";
+pub(super) const COPIED: &str = "CLIPBOARD";
+pub(super) const MARKED: &str = "PRIMARY";
 
 impl From<XError> for DesktopError {
     fn from(error: XError) -> Self {
@@ -85,18 +86,18 @@ fn is_newer(marked: Option<u32>, copied: Option<u32>) -> bool {
     }
 }
 
-struct Reader {
+pub(super) struct Reader {
     connection: RustConnection,
     window: Window,
     selection: Atom,
-    patience: Duration,
+    pub patience: Duration,
     /// Where the owner puts its answer.
     landing: Atom,
     incremental: Atom,
 }
 
 impl Reader {
-    fn new(display: Option<&str>, selection: &str) -> Result<Self, DesktopError> {
+    pub fn new(display: Option<&str>, selection: &str) -> Result<Self, DesktopError> {
         let (connection, root) = x11::connect(display)?;
         Ok(Self::on(connection, root, selection)?)
     }
@@ -131,15 +132,18 @@ impl Reader {
         formats::choose(&self.formats()?, |format| self.get(format))
     }
 
-    fn owner(&self) -> Option<Window> {
+    pub fn owner(&self) -> Option<Window> {
         let asked = self.connection.get_selection_owner(self.selection).ok()?;
         Some(asked.reply().ok()?.owner).filter(|owner| *owner != NONE)
     }
 
     /// When it was marked or copied. Many terminals do not say it, so murmur's desktop part
     /// watches as well.
-    fn taken(&self, display: Option<&str>) -> Option<u32> {
+    pub fn taken(&self, display: Option<&str>) -> Option<u32> {
         let owner = self.owner()?;
+        if let Some(time) = x11_times::said(&self.connection, owner) {
+            return Some(time).filter(|time| *time != CURRENT_TIME);
+        }
         if let Some(time) = x11_times::seen(&self.connection, self.selection, owner) {
             return Some(time);
         }
@@ -156,7 +160,7 @@ impl Reader {
     }
 
     /// The names of all formats on offer. Empty if the clipboard is.
-    fn formats(&self) -> Result<Vec<String>, DesktopError> {
+    pub fn formats(&self) -> Result<Vec<String>, DesktopError> {
         let targets = x11::atom(&self.connection, "TARGETS").map_err(XError::from)?;
         let Some(bytes) = self.convert(targets)? else {
             return Ok(Vec::new());
@@ -187,6 +191,12 @@ impl Reader {
         self.convert(format)
     }
 
+    /// One format as it is, with the kind of its values.
+    pub fn whole(&self, name: &str) -> Result<Option<Format>, DesktopError> {
+        let name = x11::atom(&self.connection, name).map_err(XError::from)?;
+        self.ask(name)
+    }
+
     /// Asks the owner for one format. `None` if it has nothing to give.
     fn answer(&self, format: Atom) -> Result<Option<GetPropertyReply>, DesktopError> {
         let ask = || -> Result<(), XError> {
@@ -215,11 +225,23 @@ impl Reader {
     }
 
     fn convert(&self, format: Atom) -> Result<Option<Vec<u8>>, DesktopError> {
-        let Some(first) = self.answer(format)? else {
+        let found = self.ask(format)?;
+        Ok(found.map(|found| Arc::unwrap_or_clone(found.bytes)))
+    }
+
+    fn ask(&self, name: Atom) -> Result<Option<Format>, DesktopError> {
+        let Some(first) = self.answer(name)? else {
             return Ok(None);
         };
+        let format = |reply: &GetPropertyReply, bytes| Format {
+            name,
+            kind: reply.type_,
+            unit: reply.format.max(8),
+            bytes: Arc::new(bytes),
+        };
         if first.type_ != self.incremental {
-            return Ok(Some(first.value));
+            let bytes = first.value.clone();
+            return Ok(Some(format(&first, bytes)));
         }
 
         // Large contents arrive in parts. Deleting each part, as `take` does,
@@ -239,7 +261,7 @@ impl Reader {
                 continue;
             }
             if part.value.is_empty() {
-                return Ok(Some(contents));
+                return Ok(Some(format(&part, contents)));
             }
             if contents.len() + part.value.len() > MAX_BYTES {
                 return Err(DesktopError::ClipboardTooLarge);

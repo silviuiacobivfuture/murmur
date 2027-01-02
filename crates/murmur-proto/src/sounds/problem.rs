@@ -14,6 +14,9 @@ pub enum ProblemKind {
 impl ProblemKind {
     /// The one place that tells them apart. The page has the same codes.
     pub fn of(code: &str) -> Self {
+        if code == "machine.no_notices" {
+            return Self::Warning;
+        }
         match NewsKind::of_problem(code) {
             NewsKind::DiskFull | NewsKind::TooHot | NewsKind::MemoryShort => Self::Warning,
             _ => Self::Fault,
@@ -31,6 +34,7 @@ mod tests {
             "machine.disk_full",
             "machine.too_hot",
             "machine.memory_short",
+            "machine.no_notices",
         ] {
             assert_eq!(ProblemKind::of(code), ProblemKind::Warning, "{code}");
         }

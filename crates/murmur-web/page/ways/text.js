@@ -2,15 +2,16 @@
 // on it had no way to a computer.
 
 // The keys of the machine that serves this page, by what they do. They are asked for once.
-const keysHere = { of: null, all: null };
+const keysHere = { of: null, all: null, stream: null };
 
 async function learnKeys() {
   const machine = thisMachine();
   if (!machine || keysHere.of === machine) return;
-  Object.assign(keysHere, { of: machine, all: null });
+  Object.assign(keysHere, { of: machine, all: null, stream: null });
   try {
     const { local } = await call('asks/control', { ask: 'look', machine }, 80000);
     const { keys: found } = local || {};
+    keysHere.stream = (found && found.stream) || null;
     if (found && found.installed && found.loaded !== false) keysHere.all = new Map(found.keys.map((one) => [one.action, one.keys]));
   } catch {
     // The words then name no keys.
@@ -22,6 +23,12 @@ async function learnKeys() {
 function keysFor(what) {
   learnKeys();
   return (keysHere.all && keysHere.all.get(what)) || null;
+}
+
+// What to know about them, if Moonlight or Sunshine is used on that machine.
+function streamHere() {
+  learnKeys();
+  return keysHere.stream;
 }
 
 const howToPaste = () => {

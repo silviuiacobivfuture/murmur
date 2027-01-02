@@ -1,6 +1,6 @@
 //! macOS and Windows, where the system stores the clipboard.
 
-use std::io::Cursor;
+use std::{io::Cursor, sync::mpsc::Receiver, time::Duration};
 
 use arboard::{Error, ImageData};
 
@@ -46,12 +46,45 @@ impl Owner {
             Content::Text(text) => set.text(stored(text, cfg!(windows)))?,
             Content::Image(png) => set.image(from_png(&png)?)?,
             Content::Files(files) => set.file_list(&files)?,
+            // One of the two is all that can be set here. Files can be saved in another way.
+            Content::Both { text, .. } => set.text(stored(text, cfg!(windows)))?,
         }
         Ok(())
     }
 
     /// The system already has the contents.
     pub fn wait(&self) {}
+}
+
+/// What was there before cannot be put back yet.
+pub(super) struct Passing(Owner);
+
+impl Passing {
+    pub fn new(display: Option<&str>, _and_marked: bool) -> Result<Self, DesktopError> {
+        Owner::new(display).map(Self)
+    }
+
+    pub fn save(&mut self) -> Result<bool, DesktopError> {
+        Ok(false)
+    }
+
+    pub fn reads(&self, _by: Option<u64>) -> Option<Receiver<()>> {
+        None
+    }
+
+    pub fn offer(&mut self, clip: Clip) -> Result<(), DesktopError> {
+        self.0.write(clip)
+    }
+
+    pub fn put_back(&mut self, _seen: Option<u64>) -> Result<bool, DesktopError> {
+        Ok(false)
+    }
+
+    pub fn is_secret(&self) -> bool {
+        false
+    }
+
+    pub fn wait(&self, _limit: Option<Duration>) {}
 }
 
 pub(super) fn read() -> Result<Clip, DesktopError> {

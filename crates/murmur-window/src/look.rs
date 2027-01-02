@@ -233,7 +233,7 @@ pub fn source(because: Line) -> &'static str {
 pub fn attachment(file: &Attachment) -> String {
     format!(
         "{}, {}",
-        crate::text::one_line(&file.name, 80),
+        crate::text::one_line(file.title(), 80),
         crate::text::size(file.size)
     )
 }

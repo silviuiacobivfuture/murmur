@@ -1814,7 +1814,21 @@ them.
 - A folder travels as one tar archive, so it resumes and is checked like any file. While
   unpacking, no entry can leave the folder: names are checked, links are made last, and
   only links that stay inside are made. It gets its name once it is complete.
-- Adding (`murmur copy --add`) records a new clip with the old files and the new ones.
+- The keys of murmur leave the clipboard of the system as it was (`clipboard/passing.rs` in
+  murmur-desktop, `clip/passing.rs` in murmur). Where a key of another program is needed, the helper
+  `murmur hold --passing` saves all formats in its own memory (at most 64 MB and 2 seconds), offers
+  the new contents, and offers the saved ones after the last read. On X11 only reads of the program
+  in front count: its window and the reading one belong to the same X client or process. So a
+  clipboard manager does not count. The saved contents keep the time of their first copy, so that
+  marked text stays the newest. If `murmur paste` ends early, the helper still puts them back. If the
+  helper itself is killed, X11 has nothing any more, as with every program that copied.
+- Adding (`murmur copy --add`) records a new clip with all parts (`clipboard/collect.rs`). A text in
+  it is an attachment of the type `Attachment::TEXT`, named after its first line, so an older murmur
+  sees a text file. An empty clip says that the clipboard was cleared. `ClipAsk` adds a text, takes
+  a part out and clears. Texts never become files on the machine that pastes them.
+- Most programs take only texts or only files from one paste. With `--notify`, murmur pastes the
+  texts, waits until the program has read them, and then pastes the files (`clip/collected.rs`). On
+  X11 the helper that holds the clipboard says when it is read. Elsewhere murmur waits a fixed time.
 - A paste of files is written to `paste.json` until it ends. If it was cut off, the status
   says how much is here and whether the machine that has the rest is online. The desktop
   part asks the Human as soon as it can continue.
@@ -1824,6 +1838,19 @@ them.
   since it stops programs in a terminal. macOS and Windows have no PRIMARY, so
   the keys for copy are pressed there, and never Ctrl+C in a terminal. Paste presses the keys of the window with the focus
   (`murmur_desktop::press`), once all keys are released and only if the focus did not move.
+- With Moonlight in front, the key belongs to the computer that it shows (`clip/there.rs`). The near
+  program reads the host from Moonlight's command line and its window title, and asks its daemon with
+  `ControlAsk::Press`. The daemon asks all machines of the same Human with `PeerControl::Streams`, and
+  goes on only if exactly one says yes. That one compares the name and the addresses with its own, and
+  looks for an open UDP port 47998, which Sunshine has only during a stream. Then `PeerControl::Press`
+  makes it run its own `murmur copy` or `murmur paste`. The answer has only the amount, such as
+  "1 file", and never what was copied. Nothing changes on the near clipboard.
+- This request is refused for agents, for the page and for machines of other Humans. It is limited to
+  30 keys a minute, and `streams` in `ScreenSettings` turns it off. It needs no login, because the
+  program that a key starts has none. Sunshine does not say who looks at it. So a machine of the same
+  Human could press a key on a machine that somebody else streams at that moment.
+- A key that reaches both computers counts once: `copy.lock` and `paste.lock` say which way the last
+  press came (`clip/turn.rs`).
 - A held key starts its command again and again. A lock lets only the first one work.
 - What is pasted is the copy that was made when it was copied, so later changes to the
   original do not matter.
@@ -2907,10 +2934,9 @@ clipboard (`clipboard/portable.rs`).
 | Cursor badge | yes | no | no | no |
 | Own boxes, progress card | yes | with X11 or layer shell | yes | yes |
 
-Default hotkeys: `Ctrl+Alt+Shift` with `C` (share the clipboard), `+` (add files to it),
+Default hotkeys: `Ctrl+Alt+Super` with `C` (share the clipboard), `+` (add to it),
 `V` (paste what was copied last) and `M` (open or hide the window). Setup suggests the
-first set that nothing else uses, Moonlight included, and accepts others. Cmd is not used
-on a Mac, since Cmd+Shift+Option+V already pastes without formatting there.
+first set that nothing else uses, and accepts others. They are the same on all systems.
 
 How they are set depends on the desktop (`murmur_desktop::hotkeys::Place`):
 
@@ -2925,9 +2951,9 @@ uses this: while it runs, a file `hotkeys-test` with its end time is in the data
 commands then add a line to it and do nothing else. So one test covers the whole way of a key
 on every desktop, and a test that was killed ends by itself.
 
-Whoever has exactly the Super+Alt+Shift set, which setup suggests beside Moonlight, gets the
-usual set as well (`Hotkeys::also`). Portals hold one combination for each action, so not
-there. It is stored beside the four that every version reads, so older versions leave it out.
-`murmur hotkeys refresh` adds it after an update. The desktop part runs that once for each
+Older versions set up Ctrl+Alt+Shift, Super+Alt+Shift or both (`Hotkeys::are_old`).
+`murmur hotkeys refresh` changes exactly these to the usual set after an update. If one of the new
+keys is taken, the old set stays whole. `is_settled` in `hotkeys-update.json` then keeps later
+updates from doing it again, so the old keys can be a choice. The desktop part runs that once for each
 installed version, since an update from an older version or another machine may have no
 desktop. What became of it is in `hotkeys-update.json`, for `murmur update` and `doctor`.

@@ -25,6 +25,8 @@ pub use programs::Kind;
 /// How long the Human may still hold the keys of the hotkey.
 const RELEASE: Duration = Duration::from_secs(3);
 const LOOK: Duration = Duration::from_millis(10);
+/// To press and release the keys takes no longer than this.
+pub const PRESSING: Duration = Duration::from_millis(100);
 
 /// The window with the focus.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -78,9 +80,35 @@ fn keys(act: Act, kind: Kind) -> &'static [Key] {
         (Act::Paste, Kind::Terminal) => &[Control, Shift, V],
         (Act::Copy, Kind::OldTerminal | Kind::Editor) => &[Control, Insert],
         (Act::Paste, Kind::OldTerminal | Kind::Editor) => &[Shift, Insert],
-        (Act::Copy, Kind::Files | Kind::TextOnly | Kind::Other) => &[Control, C],
-        (Act::Paste, Kind::Files | Kind::TextOnly | Kind::Other) => &[Control, V],
+        (
+            Act::Copy,
+            Kind::Files
+            | Kind::TextOnly
+            | Kind::OneFile
+            | Kind::Remote
+            | Kind::Stream
+            | Kind::Other,
+        ) => &[Control, C],
+        (
+            Act::Paste,
+            Kind::Files
+            | Kind::TextOnly
+            | Kind::OneFile
+            | Kind::Remote
+            | Kind::Stream
+            | Kind::Other,
+        ) => &[Control, V],
     }
+}
+
+/// Such as Ctrl+V: what pastes in most programs here, if the window is not known.
+pub fn usual_paste() -> String {
+    joined(Act::Paste, Kind::Other)
+}
+
+fn joined(act: Act, kind: Kind) -> String {
+    let names: Vec<_> = keys(act, kind).iter().map(|key| key.name()).collect();
+    names.join("+")
 }
 
 /// Why no key was pressed.
@@ -142,8 +170,12 @@ impl fmt::Display for Unpressed {
 impl Focus {
     /// The keys that do this in this window, such as "Ctrl+V".
     pub fn keys(&self, act: Act) -> String {
-        let names: Vec<_> = keys(act, self.kind).iter().map(|key| key.name()).collect();
-        names.join("+")
+        joined(act, self.kind)
+    }
+
+    /// Its window, for the clipboard, which tells when its program reads.
+    pub fn window(&self) -> u64 {
+        self.id
     }
 
     /// For tests in other crates. No window has this number.
@@ -158,7 +190,12 @@ impl Focus {
     /// Whether the keys for copy do nothing else there. On Linux, text that is marked can be
     /// read without a key, and an unknown window can be a terminal.
     pub fn can_press_copy(&self) -> bool {
-        self.kind == Kind::Files || cfg!(any(target_os = "macos", windows))
+        match self.kind {
+            Kind::Files => true,
+            // They would go to the other computer.
+            Kind::Stream => false,
+            _ => cfg!(any(target_os = "macos", windows)),
+        }
     }
 }
 
@@ -177,6 +214,21 @@ pub fn focus(display: Option<&str>) -> Result<Focus, Unpressed> {
         #[cfg(windows)]
         return windows::focus();
     }
+}
+
+/// The words on top of the window.
+#[cfg(any(target_os = "linux", windows))]
+pub(crate) fn title(focus: &Focus) -> Option<String> {
+    #[cfg(target_os = "linux")]
+    return (!is_on_wayland()).then(|| x11::title(focus)).flatten();
+    #[cfg(windows)]
+    windows::title(focus)
+}
+
+/// The process that opened it.
+#[cfg(target_os = "linux")]
+pub(crate) fn process(focus: &Focus) -> Option<u32> {
+    (!is_on_wayland()).then(|| x11::process(focus)).flatten()
 }
 
 /// Why murmur can press no keys on this desktop, if that is so for every window.

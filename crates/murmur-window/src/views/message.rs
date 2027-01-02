@@ -130,7 +130,7 @@ pub fn draw(app: &App, ui: &mut Ui, with: &Recipient, entry: &Entry, wish: &mut 
                 match ui.push_id(index, line).inner {
                     Some(file_line::Wish::Open) => *wish = Some(Wish::See(entry.id(), index)),
                     Some(file_line::Wish::Save) => *wish = Some(Wish::Save(file.clone())),
-                    None => {}
+                    Some(file_line::Wish::Remove) | None => {}
                 }
             }
         };

@@ -149,8 +149,9 @@ pub fn summary(names: &Names, item: &Item) -> String {
             format!("{who} moved the room to {}", clean(&net.tailnet))
         }
         Event::ClipText(_) => format!("{who} shared text"),
+        Event::ClipFiles(files) if files.is_empty() => format!("{who} cleared the clipboard"),
         Event::ClipFiles(files) => {
-            format!("{who} shared {}", count(files.len(), "file", "files"))
+            format!("{who} shared {}", Attachment::counted(files))
         }
         Event::MachineJoined { name, .. } => format!("{name} joined the room"),
         Event::MachineOf { machine, .. } => {
@@ -345,7 +346,7 @@ fn file_line(look: &Look, file: &Attachment) -> String {
 }
 
 pub fn file_name(file: &Attachment) -> String {
-    let name = clean(&file.name);
+    let name = clean(file.title());
     if name.trim().is_empty() {
         "unnamed file".into()
     } else if file.is_folder() {

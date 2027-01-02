@@ -120,6 +120,7 @@ async fn agents_can_be_steered_from_the_page() {
             "send",
             json!({"to": "docs@laptop", "text": "hi", "reply_to": message}),
         ),
+        ("asks/clip", json!({"ask": "clear"})),
     ] {
         let answer = setup
             .post(&format!("/api/{path}"), &cookie, &body.to_string())
@@ -149,6 +150,7 @@ async fn agents_can_be_steered_from_the_page() {
             ..
         }
     ));
+    assert_eq!(asked[10], Request::Clip(murmur_proto::ClipAsk::Clear));
 }
 
 #[tokio::test]

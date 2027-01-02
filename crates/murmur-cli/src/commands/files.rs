@@ -22,7 +22,9 @@ pub async fn run(env: &mut Env, command: Option<Files>) -> Outcome {
     let mut daemon = Daemon::connect(env).await?;
     match command.unwrap_or(Files::List(Limit { limit: 20 })) {
         Files::List(limit) => {
-            let has_files = |item: &Item| !attachments(&item.event).is_empty();
+            // A text that was copied with files is no file.
+            let has_files =
+                |item: &Item| attachments(&item.event).iter().any(|file| !file.is_text());
             let found = daemon.search(limit.limit.into(), has_files).await?;
             list(env, &found.items, limit.limit.into())
         }
@@ -43,6 +45,7 @@ fn list(env: &mut Env, items: &[Item], limit: usize) -> Outcome {
         .flat_map(|item| {
             attachments(&item.event)
                 .iter()
+                .filter(|file| !file.is_text())
                 .map(move |file| (item, file))
         })
         .take(limit)

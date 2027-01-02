@@ -59,6 +59,7 @@ pub fn rows(screen: &LocalScreen) -> Vec<(&'static str, String)> {
         ("box place", place(settings.place(ScreenPart::Boxes))),
         ("progress card", switch(settings.progress)),
         ("paste-at-cursor", switch(settings.paste)),
+        ("stream-keys", switch(settings.streams)),
         (
             "progress place",
             place(settings.place(ScreenPart::Progress)),

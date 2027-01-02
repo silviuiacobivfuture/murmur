@@ -28,7 +28,10 @@ use tokio::{
     time::{Instant, sleep, timeout},
 };
 
-pub(crate) use self::{measure::run, warn::heard};
+pub(crate) use self::{
+    measure::run,
+    warn::{heard, notices},
+};
 use crate::{
     DaemonError, MachineError,
     hub::{Hub, lock, now},

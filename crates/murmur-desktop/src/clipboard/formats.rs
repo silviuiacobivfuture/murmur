@@ -9,6 +9,12 @@ use crate::DesktopError;
 /// Set by KeePassXC, KWallet and others on contents they consider secret.
 const SECRET_HINT: &str = "x-kde-passwordManagerHint";
 
+/// CopyQ keeps no copy of what has these, and does not take it over.
+pub(super) const UNRECORDED: [(&str, &str); 2] = [
+    ("application/x-copyq-owner", "murmur"),
+    ("application/x-copyq-hidden", "1"),
+];
+
 const URI_LIST: &str = "text/uri-list";
 const GNOME_FILES: &str = "x-special/gnome-copied-files";
 const PNG: &str = "image/png";
@@ -22,6 +28,11 @@ const TEXTS: [&str; 5] = [
     "STRING",
 ];
 
+/// Whether a password manager marked it.
+pub(super) fn is_secret(formats: &[String]) -> bool {
+    formats.iter().any(|name| name == SECRET_HINT)
+}
+
 type Get<'a> = &'a dyn Fn(&str) -> Result<Option<Vec<u8>>, DesktopError>;
 
 /// Files if there are any, else text, else an image. `get` returns the contents
@@ -30,7 +41,7 @@ pub(super) fn choose(
     formats: &[String],
     get: impl Fn(&str) -> Result<Option<Vec<u8>>, DesktopError>,
 ) -> Result<Clip, DesktopError> {
-    let sensitive = formats.iter().any(|name| name == SECRET_HINT);
+    let sensitive = is_secret(formats);
     let offered = |wanted: &[&'static str]| -> Vec<&'static str> {
         let has = |name: &&'static str| formats.iter().any(|format| format == name);
         wanted.iter().copied().filter(has).collect()
@@ -91,25 +102,32 @@ fn image(get: Get<'_>, formats: &[&str]) -> Result<Option<Vec<u8>>, DesktopError
     Ok(None)
 }
 
+type Offered = Vec<(&'static str, Arc<Vec<u8>>)>;
+
+fn of_text(text: String) -> Offered {
+    let text = Arc::new(text.into_bytes());
+    ["UTF8_STRING", "text/plain;charset=utf-8", "text/plain"]
+        .map(|name| (name, text.clone()))
+        .to_vec()
+}
+
+fn of_files(files: &[PathBuf]) -> Offered {
+    let uris: Vec<_> = files.iter().map(|file| uri::encode(file)).collect();
+    let list: String = uris.iter().map(|uri| format!("{uri}\r\n")).collect();
+    let gnome = format!("copy\n{}", uris.join("\n"));
+    vec![
+        (URI_LIST, Arc::new(list.into_bytes())),
+        (GNOME_FILES, Arc::new(gnome.into_bytes())),
+    ]
+}
+
 /// Everything to offer for a clip.
-pub(super) fn of(clip: Clip) -> Vec<(&'static str, Arc<Vec<u8>>)> {
+pub(super) fn of(clip: Clip) -> Offered {
     let mut formats = match clip.content {
-        Content::Text(text) => {
-            let text = Arc::new(text.into_bytes());
-            ["UTF8_STRING", "text/plain;charset=utf-8", "text/plain"]
-                .map(|name| (name, text.clone()))
-                .to_vec()
-        }
+        Content::Text(text) => of_text(text),
         Content::Image(png) => vec![(PNG, Arc::new(png))],
-        Content::Files(files) => {
-            let uris: Vec<_> = files.iter().map(|file| uri::encode(file)).collect();
-            let list: String = uris.iter().map(|uri| format!("{uri}\r\n")).collect();
-            let gnome = format!("copy\n{}", uris.join("\n"));
-            vec![
-                (URI_LIST, Arc::new(list.into_bytes())),
-                (GNOME_FILES, Arc::new(gnome.into_bytes())),
-            ]
-        }
+        Content::Files(files) => of_files(&files),
+        Content::Both { text, files } => [of_files(&files), of_text(text)].concat(),
     };
     if clip.sensitive {
         formats.push((SECRET_HINT, Arc::new(b"secret".to_vec())));
@@ -159,6 +177,24 @@ mod tests {
             };
             assert_eq!(choose(&formats, get).unwrap(), clip);
         }
+    }
+
+    #[test]
+    fn texts_and_files_are_offered_together() {
+        let content = Content::Both {
+            text: "a word".into(),
+            files: vec!["/p/plan.txt".into()],
+        };
+        let offered = of(Clip {
+            content,
+            sensitive: false,
+        });
+        let bytes = |wanted: &str| {
+            let found = offered.iter().find(|(name, _)| *name == wanted);
+            String::from_utf8(found.unwrap().1.to_vec()).unwrap()
+        };
+        assert_eq!(bytes("text/plain"), "a word");
+        assert_eq!(bytes(URI_LIST), "file:///p/plan.txt\r\n");
     }
 
     #[test]

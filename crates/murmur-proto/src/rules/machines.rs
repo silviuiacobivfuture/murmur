@@ -34,6 +34,8 @@ impl ControlAsk {
             // It opens nothing.
             Self::NotNow => OPEN,
             Self::Waiting => OPEN,
+            // As the key itself. Its handler refuses agents and the page.
+            Self::Press { .. } => OPEN.refused(),
             Self::TakeBack { .. } => LOGIN,
         }
     }
@@ -54,6 +56,8 @@ impl LocalAsk {
             | Self::Repair
             | Self::Restart
             | Self::Rollback => LOGIN.manages(),
+            // Its handler refuses everybody.
+            Self::InStream { .. } => LOGIN.manages(),
         }
     }
 }

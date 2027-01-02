@@ -27,6 +27,8 @@ shown = until("the display", lambda: [name for name in glob.glob(runtime + "/way
                                       if not name.endswith(".lock")])[0]
 os.environ.update(SWAYSOCK=socket, WAYLAND_DISPLAY=os.path.basename(shown))
 murmur = common.Murmur()
+# Without a keyboard, no window gets the focus. wtype takes its own away when it ends.
+start(["wtype", "-s", "7200000"], env=murmur.env)
 start([common.PROGRAM, "desktop"], env=murmur.env)
 time.sleep(2)
 
@@ -44,7 +46,7 @@ for key, act in [("c", "copy"), ("v", "paste")]:
                    f"os.execve({common.PROGRAM!r}, ['murmur', {act!r}, '--notify'], "
                    f"{murmur.env!r})\n")
     os.chmod(script, 0o755)
-    sway("bindsym", f"Ctrl+Alt+Shift+{key}", "exec", script)
+    sway("bindsym", f"Ctrl+Alt+Mod4+{key}", "exec", script)
 
 
 def hotkey(key):
@@ -68,6 +70,7 @@ def opened(command):
                     stderr=subprocess.DEVNULL)
     until(f"a window of {command[0]}", lambda: in_front() not in (None, before), 40)
     time.sleep(1.5)
+    common.say(f"in front: {in_front()}")
     return process
 
 
@@ -78,10 +81,18 @@ def mark():
 
 def files(folder, name):
     process = opened(["dbus-run-session", "thunar", folder])
+    # Its list has the focus only after a click.
+    for act in [("set", "1000", "700"), ("press", "button1"), ("release", "button1")]:
+        common.say(sway("seat", "-", "cursor", *act).strip())
     if name:
         mark()
 
     def end():
+        if name and "1 file" not in murmur.clips():
+            subprocess.run(["wtype", "-M", "ctrl", "c", "-m", "ctrl"], env=murmur.env, check=True)
+            time.sleep(1)
+            said = murmur.run("copy")
+            common.say(f"Ctrl+C by hand there gives: {said.stdout + said.stderr}")
         subprocess.run(["pkill", "-f", "thunar"], check=False)
         common.close(process)
     return end

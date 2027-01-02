@@ -9,7 +9,7 @@ use murmur_proto::{
     Invitation, LocalAsk, NetChange, PeerControl, READS, Reply, Request, Secret,
 };
 
-use super::{again, look, moves, permit, trial};
+use super::{again, look, moves, permit, stream, trial};
 use crate::{
     ControlError, DaemonError, InvitationError,
     clients::By,
@@ -45,6 +45,10 @@ pub(crate) async fn answer(
         PeerControl::Permits => {
             let machines = vec![permit::own(hub)?];
             Ok((ControlReply::Permits { machines }, None))
+        }
+        PeerControl::Streams(of) => Ok((stream::answer(house, hub, None, &of).await?, None)),
+        PeerControl::Press { act, of } => {
+            Ok((stream::answer(house, hub, Some(act), &of).await?, None))
         }
         PeerControl::Keep { id } => {
             trial::keep(house, &id, Some(asker))?;

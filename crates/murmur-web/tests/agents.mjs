@@ -173,7 +173,7 @@ run('state.overlay = null');
 sent();
 
 // A text for the clipboard, with the keys of this machine.
-answers['asks/control'] = () => [200, { local: { keys: { installed: true, loaded: true, keys: [{ action: 'paste', keys: 'Super+Alt+Shift+V' }] } } }];
+answers['asks/control'] = () => [200, { local: { keys: { installed: true, loaded: true, keys: [{ action: 'paste', keys: 'Ctrl+Alt+Super+V' }] } } }];
 answers.clip = () => [400, { code: 'clipboard.full', message: 'there is no room', why: 'w', fix: 'f' }];
 run('state.overlay = null; ways.made.openText()');
 sheet();

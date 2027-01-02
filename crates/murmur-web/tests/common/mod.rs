@@ -345,7 +345,7 @@ fn answer(request: &Request, world: &mut World) -> Reply {
             }
         }
         Request::RestartAgent { .. } | Request::ContinuePaste | Request::MarkRead { .. } => {}
-        Request::ChangeNets { .. } | Request::CopyFiles { .. } => {}
+        Request::ChangeNets { .. } | Request::CopyFiles { .. } | Request::Clip(_) => {}
         Request::PhonePasses { .. } => return people::passes(),
         other => {
             return managed::answer(other, status).unwrap_or_else(|| people::answer(other, status));

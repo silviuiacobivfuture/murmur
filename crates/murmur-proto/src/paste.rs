@@ -12,6 +12,11 @@ pub enum Pasted {
     Text(String),
     /// Copies of the shared files and folders on this machine.
     Files(Vec<PathBuf>),
+    /// Texts, joined, and files. Most programs take only one of the two from one paste.
+    Both {
+        text: String,
+        files: Vec<PathBuf>,
+    },
 }
 
 /// Text on a clipboard can be a secret.
@@ -20,6 +25,7 @@ impl fmt::Debug for Pasted {
         match self {
             Self::Text(_) => f.write_str("Text(..)"),
             Self::Files(files) => f.debug_tuple("Files").field(files).finish(),
+            Self::Both { files, .. } => f.debug_tuple("Both").field(files).finish(),
         }
     }
 }

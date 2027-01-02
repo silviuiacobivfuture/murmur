@@ -35,8 +35,18 @@ pub enum Clip {
         #[arg(long = "file", short, value_name = "PATH")]
         files: Vec<PathBuf>,
     },
-    /// Print the full text of a clip
-    Show { id: String },
+    /// Print the full text of a clip, or the parts of what you copied last
+    Show {
+        /// Leave it out for what you copied last
+        id: Option<String>,
+    },
+    /// Take one part out of what you copied last
+    Remove {
+        /// Its number in `murmur clip show`
+        part: usize,
+    },
+    /// Empty the shared clipboard; the history stays
+    Clear,
     /// Save the files of a clip
     Save {
         id: String,

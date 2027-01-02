@@ -301,12 +301,9 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &["Run `murmur paste` for what you copied last."],
     ),
     entry(
-        "clipboard.only_files",
-        "Only files and folders can be added to what you copied before. The clipboard holds text.",
-        &[
-            "Copy files in your file manager first.",
-            "Share the text with `murmur copy`.",
-        ],
+        "clipboard.no_part",
+        "This part is not on the shared clipboard any more. You removed it, or you copied something else since.",
+        &["Run `murmur clip show` to see what is there now."],
     ),
     entry(
         "file.unreadable",

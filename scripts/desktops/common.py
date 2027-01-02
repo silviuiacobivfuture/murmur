@@ -21,6 +21,7 @@ WORK = tempfile.mkdtemp(prefix="murmur-desktop-")
 PASSWORD = b"correct horse battery\n"
 TEXT = "žluťoučký kůň 🐎\nsecond line\n  third, with \"quotes\""
 NAME = "a plan ž.txt"
+LINE = "a line with ž and 🐎"
 results = []
 
 
@@ -83,6 +84,9 @@ class Murmur:
         self.env = dict(os.environ)
         self.env["PATH"] = stand_in() + os.pathsep + self.env["PATH"]
         self.env["MURMUR_SILENT"] = "1"
+        if os.name != "nt" and sys.platform != "darwin":
+            # Without a language, xterm drops a part of each letter such as "ž".
+            self.env.setdefault("LANG", "C.UTF-8")
         if WINDOWS:
             self.env["LOCALAPPDATA"] = os.path.join(home, "data")
         else:
@@ -155,15 +159,41 @@ const timer = setInterval(ready, 200);
 </script>"""
 
 
+INPUT = PAGE.replace("<textarea id=t", "<input id=t").replace("></textarea>", ">") \
+    .replace("=== '/source'", "=== '/source-input'").replace("SOURCE;", "LINE;")
+
+RICH = """<!doctype html><meta charset=utf-8><title>murmur-rich</title>
+<body style="margin:0"><div id=t contenteditable=plaintext-only style="width:100%;height:90vh"></div>
+<script>
+// As the input of a chat does: files become attachments, and a text goes where the cursor is.
+const t = document.getElementById('t'), got = [];
+const say = (kind, what) => fetch('/say' + location.pathname, {method: 'POST', body: JSON.stringify({kind, what})});
+t.onpaste = async e => {
+  const data = e.clipboardData, files = [...data.files], text = data.getData('text/plain');
+  const one = {types: [...data.types], text, files: []};
+  got.push(one);
+  if (files.length) e.preventDefault();
+  for (const file of files) one.files.push([file.name, file.type, file.size < 1000 ? await file.text() : '']);
+  setTimeout(() => say('rich', {pastes: got, field: t.innerText}), 50);
+};
+const timer = setInterval(() => { t.focus();
+  if (document.hasFocus()) { say('ready', true); clearInterval(timer); } }, 200);
+</script>"""
+
+
 class Field:
     """A page in a browser. What arrives in it is in `said`."""
 
     def __init__(self, browser):
         self.said, field = {}, self
+        # Brings the page to the front, where the system does not do that.
+        self.front = lambda: None
 
         class Answers(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
-                body = PAGE.replace("SOURCE", json.dumps(TEXT)).encode()
+                page = {"/rich": RICH, "/input": INPUT, "/source-input": INPUT}.get(self.path, PAGE)
+                page = page.replace("SOURCE", json.dumps(TEXT)).replace("LINE", json.dumps(LINE))
+                body = page.encode()
                 self.send_response(200)
                 self.send_header("content-type", "text/html; charset=utf-8")
                 self.end_headers()
@@ -195,9 +225,15 @@ class Field:
                        "--disable-search-engine-choice-screen", "--password-store=basic",
                        "--use-mock-keychain", f"--user-data-dir={profile}", f"--app={url}"]
             if not (WINDOWS or MAC):
-                command += ["--no-sandbox", "--ozone-platform-hint=auto"]
+                shown = "wayland" if os.environ.get("WAYLAND_DISPLAY") else "x11"
+                command += ["--no-sandbox", f"--ozone-platform={shown}"]
         process = start(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        until("the page has the focus", lambda: self.get(page, "ready"), 60)
+        def is_ready():
+            if not self.get(page, "ready"):
+                self.front()
+                time.sleep(0.5)
+            return self.get(page, "ready")
+        until("the page has the focus", is_ready, 60)
         time.sleep(0.5)
         return process
 

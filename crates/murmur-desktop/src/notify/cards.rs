@@ -148,9 +148,11 @@ impl Cards {
 
     /// Returns whether the Human can see it. If not, the system has to show it.
     pub fn show(&mut self, notice: &Notice, popups: Popups) -> bool {
-        if self.settings.style != BoxStyle::Murmur {
-            return false;
-        }
+        self.settings.style == BoxStyle::Murmur && self.show_anyway(notice, popups)
+    }
+
+    /// Also if the Human chose the notifications of the system, for when those fail.
+    pub fn show_anyway(&mut self, notice: &Notice, popups: Popups) -> bool {
         let subject = notice.approval;
         let buttons = subject.filter(|_| popups == Popups::Buttons);
         let buttons = buttons.and_then(Subject::labels);
@@ -265,7 +267,8 @@ impl Notifier {
 
     /// Shows a box of murmur for a program that ends at once. `false`: that program has to
     /// tell it in another way.
-    pub fn show_for(&mut self, title: &str, body: &str) -> bool {
+    /// `anyway`: also if the Human chose the notifications of the system, which failed.
+    pub fn show_for(&mut self, title: &str, body: &str, anyway: bool) -> bool {
         let notice = Notice {
             news: None,
             title: one_line(title, 200),
@@ -274,7 +277,13 @@ impl Notifier {
             approval: None,
             asks: false,
         };
-        !self.is_paused() && self.cards.show(&notice, self.popups)
+        if self.is_paused() {
+            return false;
+        }
+        match anyway {
+            true => self.cards.show_anyway(&notice, self.popups),
+            false => self.cards.show(&notice, self.popups),
+        }
     }
 
     /// Tells about a file on its way. Returns whether the card does it.

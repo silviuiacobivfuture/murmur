@@ -9,6 +9,7 @@ mod i3;
 pub(crate) mod listener;
 pub(crate) mod refresh;
 mod setup;
+pub(crate) mod stream;
 pub(crate) mod test;
 
 use std::path::PathBuf;
@@ -17,7 +18,7 @@ use clap::{Arg, ArgAction, ArgMatches, Command};
 use murmur_cli::{Env, Look, Tone, exit};
 use murmur_desktop::{
     DesktopError,
-    hotkeys::{Action, Desktop, Hotkeys, Place, cosmic, gnome},
+    hotkeys::{Action, Desktop, Hotkeys, Place, cosmic, gnome, others},
     press,
 };
 use murmur_proto::Failure;
@@ -25,7 +26,7 @@ use murmur_proto::Failure;
 pub(crate) use self::afar::for_afar;
 pub use self::health::report;
 pub use self::setup::{any_installed, apply, take_out};
-use self::{health::Health, listener::State};
+use self::{health::Health, listener::State, refresh::Refreshed};
 use crate::{
     Outcome, failure,
     settings::{self, Settings},
@@ -43,13 +44,13 @@ const KEYS: [(Action, &str, &str, &str); 4] = [
         Action::AddFiles,
         "add",
         "Equal",
-        "Add the files you copied to those before (the key with + and =)",
+        "Add a text or files to what you copied before (the key with + and =)",
     ),
     (
         Action::History,
         "paste",
         "V",
-        "Get what you copied last on any machine, to paste it as usual",
+        "Get what you copied last on any machine, and paste it",
     ),
     (
         Action::Window,
@@ -59,11 +60,20 @@ const KEYS: [(Action, &str, &str, &str); 4] = [
     ),
 ];
 
+/// What the keyboard says instead of Super.
+const SUPER: Option<&str> = if cfg!(target_os = "macos") {
+    Some("Super is the Command key, and Alt is the Option key.")
+} else if cfg!(windows) {
+    Some("Super is the key with the Windows sign.")
+} else {
+    None
+};
+
 pub fn command() -> Command {
     let mut install = Command::new("install").about("Set up the hotkeys on this desktop");
     for (_, option, _, what) in KEYS {
         let combo = Arg::new(option).long(option).value_name("KEYS");
-        install = install.arg(combo.help(format!("{what}, such as Super+Alt+Shift+C")));
+        install = install.arg(combo.help(format!("{what}, such as Ctrl+Alt+Super+C")));
     }
     Command::new("hotkeys")
         .about("Show the hotkeys, or set them up")
@@ -142,13 +152,6 @@ fn rows(hotkeys: &Hotkeys, place: Place) -> Vec<(String, &'static str)> {
     rows
 }
 
-/// What to know about the second set of keys, if there is one.
-pub fn both_sets() -> Option<&'static str> {
-    let health = Health::look(Settings::load());
-    let both = "Both sets of keys work. The second set is for a Moonlight stream.";
-    health.has_second().then_some(both)
-}
-
 fn show() -> Outcome {
     let health = Health::look(Settings::read()?);
     let place = health.place;
@@ -175,16 +178,25 @@ fn show() -> Outcome {
     if let Some(command) = health::usual(&health.settings.hotkeys) {
         text += &look.hint(
             "This machine has its own keys. The guide names the usual ones, with \
-             Ctrl+Alt+Shift. To get those, run:",
+             Ctrl+Alt+Super. To get those, run:",
         );
         // Not wrapped, so that it can be copied.
         text += &format!("  {}\n", look.paint(Tone::Strong, &command));
     }
-    if let Some(about) = health.second_set() {
+    if let Some(change) = Refreshed::read().change.filter(|_| health.installed) {
+        text += &look.hint(&change);
+    }
+    if let Some(name) = SUPER {
+        text += &look.hint(name);
+    }
+    if let Some(about) = stream::about() {
         text += &look.hint(&about);
     }
     if let Some(why) = press::problem().filter(|_| health.installed) {
-        text += &look.hint(&format!("{why} Paste as usual after the key for paste."));
+        text += &look.hint(&format!(
+            "{why} After the key for paste, press {} yourself.",
+            press::usual_paste()
+        ));
     }
     if health.installed {
         text += &look.hint("If a key does nothing, run `murmur hotkeys test`.");
@@ -208,11 +220,8 @@ fn table(look: &Look, rows: &[(String, &'static str)]) -> String {
 /// The keys with what they do, for people.
 pub fn listed(hotkeys: &Hotkeys) -> Vec<(String, &'static str)> {
     let keys = KEYS.iter();
-    keys.map(|(action, _, _, what)| {
-        let combos: Vec<_> = hotkeys.of(*action).map(ToString::to_string).collect();
-        (combos.join(" or "), *what)
-    })
-    .collect()
+    keys.map(|(action, _, _, what)| (hotkeys.get(*action).to_string(), *what))
+        .collect()
 }
 
 pub fn with_modifiers(modifiers: &str) -> Result<Hotkeys, Failure> {
@@ -237,12 +246,14 @@ pub fn for_window() -> Vec<(String, &'static str)> {
 }
 
 /// What already uses one of the combinations, as far as that can be known.
-fn taken(place: Place, hotkeys: &Hotkeys) -> Result<Option<String>, Failure> {
+/// With `must_block`, only what stops one of them for sure.
+fn taken(place: Place, hotkeys: &Hotkeys, must_block: bool) -> Result<Option<String>, Failure> {
     Ok(match place {
         Place::I3 => {
             let conflicts = i3::plan(hotkeys)?.conflicts;
-            let first = conflicts.first();
-            first.map(|c| format!("{} is already used by {}", c.combo, c.describe()))
+            let mut all = conflicts.iter();
+            let found = all.find(|it| !must_block || it.is_blocking());
+            found.map(|c| format!("{} is already used by {}", c.combo, c.describe()))
         }
         Place::Gnome => match gnome::conflict(&gnome::gsettings, hotkeys) {
             Some(DesktopError::HotkeyTaken { combo, by }) => {
@@ -250,27 +261,42 @@ fn taken(place: Place, hotkeys: &Hotkeys) -> Result<Option<String>, Failure> {
             }
             _ => None,
         },
+        Place::Cosmic => {
+            let mut all = hotkeys.all().map(|(_, combo)| combo);
+            let found = all.find(|combo| cosmic::is_taken(&config_folder(), combo));
+            found.map(|combo| format!("{combo} is already used by COSMIC"))
+        }
+        Place::System => {
+            others::powertoys(hotkeys).map(|(combo, by)| format!("{combo} is already used by {by}"))
+        }
         _ => None,
     })
+}
+
+/// The keys of before. Those that an older version chose and never set up do not count.
+fn before() -> Result<Hotkeys, Failure> {
+    let saved = Settings::read()?.hotkeys;
+    let is_choice = !saved.are_old() || installed_at(place()) || Refreshed::read().is_settled;
+    Ok(if is_choice { saved } else { Hotkeys::default() })
 }
 
 /// The keys to offer, and why they are not the usual ones. What was chosen
 /// before is kept. Otherwise it is the first set that nothing else uses.
 pub fn suggested() -> Result<(Hotkeys, Option<String>), Failure> {
     let place = place();
-    let saved = Settings::read()?.hotkeys;
+    let saved = before()?;
     let usual = Hotkeys::default();
     if saved != usual || installed_at(place) {
         return Ok((saved, None));
     }
-    let Some(first) = taken(place, &usual)? else {
+    let Some(first) = taken(place, &usual, false)? else {
         return Ok((usual, None));
     };
-    for modifiers in ["Super+Alt+Shift", "Super+Ctrl+Shift", "Super+Ctrl+Alt"] {
+    for modifiers in ["Super+Alt+Shift", "Super+Ctrl+Shift", "Ctrl+Alt+Shift"] {
         let other = with_modifiers(modifiers)?;
-        if taken(place, &other)?.is_none() {
+        if taken(place, &other, false)?.is_none() {
             let why =
-                format!("murmur normally uses Ctrl+Alt+Shift, but {first}. These keys are free:");
+                format!("murmur normally uses Ctrl+Alt+Super, but {first}. These keys are free:");
             return Ok((other, Some(why)));
         }
     }
@@ -281,7 +307,6 @@ fn install(options: &ArgMatches) -> Outcome {
     let hotkeys = chosen(|option| options.get_one::<String>(option).cloned())?;
     let mut env = Env::real();
     let _ = env.print(&preview(&env.look(), &hotkeys)?);
-    let hotkeys = setup::complete(place(), &hotkeys);
     if options.get_flag("dry-run") {
         let place = place();
         if place == Place::I3 {
@@ -302,7 +327,7 @@ fn install(options: &ArgMatches) -> Outcome {
 /// The keys to set up: those that `chosen` has for an option, and else those of before,
 /// or a free set.
 pub(crate) fn chosen(chosen: impl Fn(&str) -> Option<String>) -> Result<Hotkeys, Failure> {
-    let mut hotkeys = Settings::read()?.hotkeys.own();
+    let mut hotkeys = before()?;
     if KEYS.iter().all(|(_, option, ..)| chosen(option).is_none()) {
         let (free, why) = suggested()?;
         hotkeys = free;
@@ -324,10 +349,9 @@ pub(crate) fn chosen(chosen: impl Fn(&str) -> Option<String>) -> Result<Hotkeys,
 /// The hotkeys, and whatever else already uses them.
 pub fn preview(look: &Look, hotkeys: &Hotkeys) -> Result<String, Failure> {
     let place = place();
-    let hotkeys = &setup::complete(place, hotkeys);
     let mut text = table(look, &listed(hotkeys));
     if place != Place::I3 {
-        if let Some(taken) = taken(place, hotkeys)? {
+        if let Some(taken) = taken(place, hotkeys, false)? {
             text += &format!("  {}  {taken}\n", look.paint(Tone::Bad, "✗ taken"));
         }
         return Ok(text);

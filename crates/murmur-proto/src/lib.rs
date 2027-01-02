@@ -13,6 +13,7 @@ mod backup_words;
 mod change;
 mod claude;
 mod claudes;
+mod clip;
 mod clock;
 mod codes;
 mod concepts;
@@ -87,6 +88,7 @@ mod ssh_problem;
 mod start;
 mod start_here;
 mod storage;
+mod stream;
 mod subagents;
 mod talk;
 mod task;
@@ -134,6 +136,7 @@ pub use claude::{
     tools_key,
 };
 pub use claudes::{ElsewhereAgent, FoundClaude};
+pub use clip::ClipAsk;
 pub use clock::{
     CheckRun, FlowTime, Loss, MAX_CHECK_RUNS, MAX_EXPECT_MILLIS, STALE_MILLIS, Spent, SpentOn,
     TaskTime, day_end, day_of, is_commit, length_of, length_typed, long, still_valid,
@@ -316,6 +319,7 @@ pub use start::{
 };
 pub use start_here::{ADD_CLAUDE, NEW_AGENT, StartLack};
 pub use storage::{FileLimits, Limits, Picture, Storage};
+pub use stream::{KeyAct, Pressed, StreamOf};
 pub use subagents::{
     EndedSubagent, MAX_SUBAGENT_TEXT, NamedSubagent, SUBAGENT_LINE, Subagent, SubagentAsk,
     SubagentEnd,

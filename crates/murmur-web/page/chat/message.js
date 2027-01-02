@@ -88,14 +88,15 @@ function messageBody({ key, item, message }) {
 }
 
 // A picture is shown, and each file opens in the viewer.
-function fileView(file, open) {
-  const name = oneLine(file.name, 80);
+// `more`: another button for it.
+function fileView(file, open, more) {
+  const name = oneLine(titleOf(file), 80);
   const picture = filePicture(file, 'inside');
   return [
     picture && h('button', { key: `see ${hex(file.hash)}`, type: 'button', class: 'see', 'aria-label': `Open the picture ${name}`, onclick: open }, picture),
     h('div', { key: `file ${hex(file.hash)} ${file.name}`, class: 'line file' },
-      h('button', { key: 'open', type: 'button', class: 'line grow file-open', 'aria-label': `Open ${name}`, onclick: open }, icon('FILE', 18),
-        h('span', { class: 'lines grow' }, word(name, 'medium', oneLine(file.name, 400)), faint(size(file.size)))),
+      h('button', { key: 'open', type: 'button', class: 'line grow file-open', 'aria-label': `Open ${name}`, onclick: open }, icon(isTextPart(file) ? 'TEXT_T' : 'FILE', 18),
+        h('span', { class: 'lines grow' }, word(name, 'medium', oneLine(file.name, 400)), faint(size(file.size)))), more,
       iconButton('DOWNLOAD_SIMPLE', `Save ${name}`, () => saveFile(file), { small: true, blocked: blocked() })),
   ];
 }

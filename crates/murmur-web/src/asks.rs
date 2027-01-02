@@ -5,10 +5,10 @@
 use std::time::Duration;
 
 use murmur_proto::{
-    AroundAsk, ArrangeAsk, BackupAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, DriveAsk,
-    FindAsk, HELP_SECONDS, LimitAsk, LogAsk, LoginAsk, PeopleAsk, PlaneAsk, Reply, Request,
-    RoomAsk, RouteAsk, Secret, Sender, ShareAsk, SoundAsk, SshAsk, StartAsk, SubagentAsk, TaskAsk,
-    UpdateAsk,
+    AroundAsk, ArrangeAsk, BackupAsk, ChangeAsk, ClipAsk, ContextAsk, ControlAsk, DefaultsAsk,
+    DriveAsk, FindAsk, HELP_SECONDS, LimitAsk, LogAsk, LoginAsk, PeopleAsk, PlaneAsk, Reply,
+    Request, RoomAsk, RouteAsk, Secret, Sender, ShareAsk, SoundAsk, SshAsk, StartAsk, SubagentAsk,
+    TaskAsk, UpdateAsk,
 };
 use serde::{Deserialize, de::DeserializeOwned};
 
@@ -34,7 +34,7 @@ const AFAR: Duration = Duration::from_secs(75);
 const BACKING: Duration = Duration::from_secs(30 * 60);
 
 /// The paths below `/api/asks/`.
-pub(crate) const GROUPS: [&str; 22] = [
+pub(crate) const GROUPS: [&str; 23] = [
     "room",
     "change",
     "task",
@@ -57,6 +57,7 @@ pub(crate) const GROUPS: [&str; 22] = [
     "backup",
     "people",
     "limits",
+    "clip",
 ];
 
 /// Access for another person, with the murmur password that was typed for it.
@@ -111,7 +112,7 @@ fn read<T: DeserializeOwned>(body: &[u8], group: fn(T) -> Request) -> Result<Req
         // The page is no place where the Human logs in or out: they signed in once.
         | Request::Login(LoginAsk::Key | LoginAsk::Use { .. } | LoginAsk::Out { .. })
         // What agents and the desktop part say of themselves. For the others see `log`.
-        | Request::Log(LogAsk::Open { .. } | LogAsk::Close | LogAsk::Read { .. } | LogAsk::ByAgent { .. } | LogAsk::NotShown { .. } | LogAsk::Clipboard(_))
+        | Request::Log(LogAsk::Open { .. } | LogAsk::Close | LogAsk::Read { .. } | LogAsk::ByAgent { .. } | LogAsk::NotShown { .. } | LogAsk::CanShow | LogAsk::Clipboard(_))
         | Request::Ssh(SshAsk::Connect { .. } | SshAsk::Close { .. } | SshAsk::Result { .. })
         // Only the router itself hands on. What the Human writes to it comes by `/api/say`,
         // where files are uploads and no paths of this machine.
@@ -171,6 +172,7 @@ pub(crate) async fn handle(
         "log" => read::<LogAsk>(body, Request::Log),
         "limits" => read::<LimitAsk>(body, Request::Limits),
         "backup" => read::<BackupAsk>(body, Request::Backup),
+        "clip" => read::<ClipAsk>(body, Request::Clip),
         _ => Err(WebError::NotOffered),
     }?;
     // The page cannot say that it is another device.

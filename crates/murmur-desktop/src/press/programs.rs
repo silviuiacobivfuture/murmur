@@ -14,6 +14,12 @@ pub enum Kind {
     Files,
     /// It takes only text, and its keys are the usual ones.
     TextOnly,
+    /// As [`Kind::Other`], but one paste gives only the first of several files.
+    OneFile,
+    /// It shows another computer, which reads what is on the clipboard only when it wants it.
+    Remote,
+    /// Moonlight. What is pressed there goes to another computer, which has keys of its own.
+    Stream,
     Other,
 }
 
@@ -124,6 +130,7 @@ const FILES: &[&str] = &[
     "org.gnome.nautilus",
     "org.kde.dolphin",
     "org.kde.krusader",
+    "org.xfce.thunar",
     "pcmanfm",
     "pcmanfm-qt",
     "peony",
@@ -149,6 +156,61 @@ const TEXT_ONLY: &[&str] = &[
     "xed",
 ];
 
+/// Firefox and its relatives on Linux. Seen with Firefox on X11, with files of any program.
+#[cfg(target_os = "linux")]
+const ONE_FILE: &[&str] = &[
+    "firefox",
+    "firefox-developer-edition",
+    "firefox-esr",
+    "firefox-nightly",
+    "firefoxdeveloperedition",
+    "floorp",
+    "icecat",
+    "librewolf",
+    "org.mozilla.firefox",
+    "org.mozilla.thunderbird",
+    "thunderbird",
+    "waterfox",
+    "zen",
+    "zen-browser",
+];
+#[cfg(not(target_os = "linux"))]
+const ONE_FILE: &[&str] = &[];
+
+const REMOTE: &[&str] = &[
+    "anydesk",
+    "com.parsecgaming.parsec",
+    "gnome-boxes",
+    "gnome-connections",
+    "krdc",
+    "looking-glass-client",
+    "nxplayer",
+    "nxplayer.bin",
+    "org.gnome.boxes",
+    "org.gnome.connections",
+    "org.kde.krdc",
+    "org.remmina.remmina",
+    "parsecd",
+    "remmina",
+    "remote-viewer",
+    "rustdesk",
+    "virt-manager",
+    "virt-viewer",
+    "virtualbox machine",
+    "virtualboxvm",
+    "vmware",
+    "vncviewer",
+    "wlfreerdp",
+    "xfreerdp",
+];
+
+const STREAM: &[&str] = &[
+    "com.moonlight-stream.moonlight",
+    "com.moonlight_stream.moonlight",
+    "moonlight",
+    "moonlight-qt",
+];
+
 /// By the names that the program gives its window.
 pub(super) fn kind<'a>(names: impl IntoIterator<Item = &'a str>) -> Kind {
     let lists = [
@@ -157,6 +219,9 @@ pub(super) fn kind<'a>(names: impl IntoIterator<Item = &'a str>) -> Kind {
         (EDITORS, Kind::Editor),
         (FILES, Kind::Files),
         (TEXT_ONLY, Kind::TextOnly),
+        (ONE_FILE, Kind::OneFile),
+        (REMOTE, Kind::Remote),
+        (STREAM, Kind::Stream),
     ];
     let names: Vec<_> = names.into_iter().map(str::to_ascii_lowercase).collect();
     let is_in = |list: &[&str]| names.iter().any(|name| list.contains(&name.as_str()));
@@ -182,17 +247,23 @@ mod tests {
             // A file manager in a terminal is a terminal.
             (["nautilus", "XTerm"], Kind::OldTerminal),
             (["emacs", "Emacs"], Kind::Editor),
-            (["Navigator", "firefox"], Kind::Other),
             (["com.apple.Terminal", "Terminal"], Kind::Terminal),
             (["com.apple.finder", "Finder"], Kind::Files),
             (["ConsoleWindowClass", "cmd"], Kind::OldTerminal),
             (["CabinetWClass", "explorer"], Kind::Files),
             (["Notepad", "Notepad"], Kind::TextOnly),
             (["kate", "org.kde.kate"], Kind::TextOnly),
+            (["moonlight", "Moonlight"], Kind::Stream),
+            (["", "com.moonlight_stream.Moonlight"], Kind::Stream),
             (["code", "Code"], Kind::Other),
             (["", ""], Kind::Other),
         ] {
             assert_eq!(kind(names), expected, "{names:?}");
         }
+        let firefox = match cfg!(target_os = "linux") {
+            true => Kind::OneFile,
+            false => Kind::Other,
+        };
+        assert_eq!(kind(["Navigator", "firefox"]), firefox);
     }
 }

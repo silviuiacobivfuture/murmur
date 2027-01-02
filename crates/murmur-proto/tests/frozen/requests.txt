@@ -433,3 +433,10 @@
 {"request":"drive","ask":"freshed","claude_session":"claude-1","id":"abcd","to":"claude-2"}
 {"request":"drive","ask":"freshed","claude_session":"claude-1","id":"abcd","why":"w"}
 {"request":"drive","ask":"tell","claude_session":"c","account":{"kind":"claude.ai","id":"a","answered":5},"parts":{"version":"2.1.358","mode":"default","servers":[{"name":"db","scope":"user","state":"connected"}],"plugins":[],"tools":{"db":["find"]}}}
+{"request":"log","ask":"can_show"}
+{"request":"clip","ask":"add_text","text":"t"}
+{"request":"clip","ask":"remove","hash":[6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6]}
+{"request":"clip","ask":"clear"}
+{"request":"control","ask":"press","act":"paste","of":{"names":["desk"],"addresses":["192.0.2.7"]}}
+{"request":"local","ask":"in_stream","act":"copy"}
+{"request":"local","ask":"screen","change":{"set":"streams","on":false}}

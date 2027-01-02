@@ -13,7 +13,7 @@ when you are away.
 murmur ui
 ```
 
-This opens the window, on macOS, Windows and Linux. Ctrl+Alt+Shift+M opens it from any program, and
+This opens the window, on macOS, Windows and Linux. Ctrl+Alt+Super+M opens it from any program, and
 hides it again. On a Mac, Alt is the Option key. If the keys do nothing, run
 `murmur hotkeys install`.
 

@@ -98,6 +98,7 @@ impl Request {
             | Self::CopyText { .. }
             | Self::CopyFiles { .. }
             | Self::AddFiles { .. }
+            | Self::Clip(_)
             | Self::ContinuePaste
             | Self::ForgetPaste
             | Self::SaveFile { .. }

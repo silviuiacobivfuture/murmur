@@ -20,7 +20,7 @@ def script(words):
 
 def hotkey(code):
     script(f'tell application "System Events" to key code {code} '
-           "using {control down, option down, shift down}")
+           "using {control down, option down, command down}")
 
 
 def copy_text():

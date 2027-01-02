@@ -1,3 +1,3 @@
 // Gives the page what it needs of these ways.
 
-ways.made = { openText, keysFor, explainPart, goOnPart };
+ways.made = { openText, keysFor, streamHere, explainPart, goOnPart };

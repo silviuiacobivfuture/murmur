@@ -144,7 +144,7 @@ impl Diagnostic for DesktopError {
             Self::Clipboard(_) => "try again; if it repeats, run `murmur doctor`",
             Self::Notifications(_) => "start a notification service, such as dunst",
             Self::InvalidHotkey { .. } => {
-                "use modifiers and one key, such as Ctrl+Alt+Shift+C or Super+F9"
+                "use modifiers and one key, such as Ctrl+Alt+Super+C or Super+F9"
             }
             Self::HotkeyTaken { .. } => "choose another combination, or free this one",
             Self::Hotkeys(_) => "choose another combination, or run `murmur doctor`",

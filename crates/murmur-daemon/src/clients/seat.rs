@@ -3,7 +3,9 @@
 use std::sync::Arc;
 
 use murmur_client::{Stream, process_of};
-use murmur_proto::{LogAsk, LoginAsk, LoginReply, Needs, Request, RouteAsk, Secret, TaskAsk};
+use murmur_proto::{
+    ControlAsk, LogAsk, LoginAsk, LoginReply, Needs, Request, RouteAsk, Secret, TaskAsk,
+};
 use tokio::sync::OwnedSemaphorePermit;
 
 use crate::{
@@ -223,6 +225,8 @@ fn needs_author(request: &Request) -> bool {
             | Request::People(_)
             // It has what other people ask for.
             | Request::Inbox
+            // It acts in the windows of another machine.
+            | Request::Control(ControlAsk::Press { .. })
             // To check less needs the Human.
             | Request::Task(TaskAsk::Levels { .. })
     );

@@ -95,6 +95,21 @@ fn names(connection: &RustConnection, window: Window) -> Result<Option<(String, 
     }))
 }
 
+pub(super) fn title(focus: &Focus) -> Option<String> {
+    let (connection, _) = connect(None).ok()?;
+    let window = Window::try_from(focus.id).ok()?;
+    let name = x11::atom(&connection, "_NET_WM_NAME").ok()?;
+    let kind = x11::atom(&connection, "UTF8_STRING").ok()?;
+    let asked = connection.get_property(false, window, name, kind, 0, 256);
+    String::from_utf8(asked.ok()?.reply().ok()?.value).ok()
+}
+
+pub(super) fn process(focus: &Focus) -> Option<u32> {
+    let (connection, _) = connect(None).ok()?;
+    let window = Window::try_from(focus.id).ok()?;
+    x11::process(&connection, window).ok().flatten()
+}
+
 pub(super) fn press(display: Option<&str>, focus: &Focus, act: Act) -> Result<(), Unpressed> {
     let (connection, root) = connect(display)?;
     let version = || -> Result<(), XError> {

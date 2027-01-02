@@ -140,11 +140,23 @@ pub fn progress(ui: &mut Ui, screen: &LocalScreen) -> Asked {
 /// Whether the key for paste does all of it.
 pub fn paste(ui: &mut Ui, screen: &LocalScreen) -> Asked {
     let name = "Paste where the cursor is";
-    let about = "The key for paste also pastes. If this is off, paste as usual after it.";
+    let about =
+        "The key for paste also pastes. If this is off, press Ctrl+V after it (Cmd+V on a Mac).";
     let now = screen.settings.paste;
     let on = choice(ui, name, about, &ON_OFF, now)?;
     (on != now)
         .then(|| change(ScreenChange::Paste { on }, "Paste changed"))
+        .flatten()
+}
+
+/// Whether the keys of murmur go to the computer in a stream, and come from there.
+pub fn streams(ui: &mut Ui, screen: &LocalScreen) -> Asked {
+    let name = "Keys in a stream";
+    let about = "When Moonlight shows another machine of yours, the keys of murmur work there.";
+    let now = screen.settings.streams;
+    let on = choice(ui, name, about, &ON_OFF, now)?;
+    (on != now)
+        .then(|| change(ScreenChange::Streams { on }, "Keys in a stream changed"))
         .flatten()
 }
 

@@ -176,7 +176,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "hotkey.invalid",
-        "A hotkey has modifiers and one key, such as Ctrl+Alt+Shift+C.",
+        "A hotkey has modifiers and one key, such as Ctrl+Alt+Super+C.",
         &["Correct the combination."],
     ),
     entry(

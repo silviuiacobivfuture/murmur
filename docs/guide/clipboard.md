@@ -4,7 +4,7 @@ Copy something on one machine, and paste it on another one. Use this when you ne
 picture, a file or a folder on another of your machines. murmur shares nothing by itself. You
 decide each time.
 
-1. On the first machine, copy something as usual.
+1. On the first machine, copy something with Ctrl+C (Cmd+C on a Mac).
 2. Share it:
 
 ```
@@ -17,7 +17,7 @@ murmur copy
 murmur paste
 ```
 
-4. Paste it there as usual.
+4. Press Ctrl+V there (Cmd+V on a Mac). For files, do it in a folder of the file manager.
 
 A phone has no keys for this. On the page or in the window, open Clipboard and press "Share a text".
 
@@ -28,16 +28,40 @@ rooms, and never asks you to accept something. Other Humans in a room never see 
 read it or put anything on it. Agents send files with their messages, and you allow or deny those
 as usual.
 
-## Collect files
+## Collect several things
 
-`murmur copy` replaces what you copied before. To add files to it instead, copy the next files as
-usual, then run:
+`murmur copy` replaces what you copied before. To add to it instead, mark or copy the next text,
+file or picture. Then press the key that adds, or run:
 
 ```
 murmur copy --add
 ```
 
-You can do this many times, also on different machines. One `murmur paste` gets all the files.
+You can do this many times, also on different machines. The notification says what you have now, for
+example "3 texts and 2 files". One paste gives all of it:
+
+- **Texts** come in the order in which you copied them, with an empty line between them.
+- **Texts and files** come one after the other. murmur presses the keys for paste two times, because
+  most programs take only one of the two. If you go to another window, murmur does not paste the
+  files there.
+- **In a terminal** you get the texts. The notification offers to save the files.
+- **In a file manager** you get the files. Press the keys in a text field to get the texts.
+- **Firefox on Linux** takes only one file from each paste. murmur pastes up to 20 files there, one
+  after the other. If there are more, the notification offers to save them.
+- **If murmur cannot press keys,** your own keys give the files in a browser or a file manager, and
+  the texts in most other programs. On macOS and Windows they always give the texts. `murmur paste
+  --save` saves the files.
+
+A normal copy starts again. To see what you collected, open Clipboard in the window or on the page.
+There you can remove one part, or press "Clear". In a terminal:
+
+```
+murmur clip show
+murmur clip remove 2
+murmur clip clear
+```
+
+murmur does not add a password that a password manager marked. `murmur copy --add --secret` adds it.
 
 ## Save files in a folder from a terminal
 
@@ -73,16 +97,17 @@ machine does not have its copy any more, murmur tells you. Then copy it again.
 
 | Keys | What they do |
 |---|---|
-| Ctrl+Alt+Shift+C | Share what you marked or copied |
-| Ctrl+Alt+Shift+Plus | Add the files you copied to those before |
-| Ctrl+Alt+Shift+V | Get what you copied last, and paste it |
-| Ctrl+Alt+Shift+M | Open murmur, or hide it again |
+| Ctrl+Alt+Super+C | Share what you marked or copied |
+| Ctrl+Alt+Super+Plus | Add what you marked or copied to what you copied before |
+| Ctrl+Alt+Super+V | Get what you copied last, and paste it |
+| Ctrl+Alt+Super+M | Open murmur, or hide it again |
 
 These are the usual keys. **Your machine can have other keys: run `murmur hotkeys`.** Each machine
 has its own, so run it on both. If yours are not the usual keys, it also shows the command that
 sets those.
 
-On a Mac, Alt is the Option key. If another program already uses one of these keys, murmur tells
+On Windows, Super is the key with the Windows sign. On a Mac, Super is the Command key, and Alt is
+the Option key. If another program already uses one of these keys, murmur tells
 you and does not change that key. You can choose other keys at any time, with `--copy`, `--add`,
 `--paste` and `--window`:
 
@@ -105,9 +130,10 @@ In murmur, open the page of the machine, or "This machine" in Settings. Press "C
 | macOS, after you allow it | Copies what you marked | Pastes where the cursor is |
 | Windows | Copies what you marked | Pastes where the cursor is |
 | sway and other desktops with the protocols of wlroots | Takes what you marked or copied last | Pastes where the cursor is |
-| GNOME, KDE and COSMIC with Wayland | Copy as usual first | Paste as usual after it |
+| GNOME, KDE and COSMIC with Wayland | Press Ctrl+C first | Press Ctrl+V after it |
 
-- **Nothing is marked.** murmur shares what you copied before.
+- **Nothing is marked.** murmur shares what you copied before. The notification says "Shared again",
+  and when you copied it.
 - **A terminal.** murmur never presses Ctrl+C there, because that stops programs. It uses the other
   keys of the terminal.
 - **Files in a program that takes only text,** such as a terminal or a text editor. murmur presses
@@ -120,15 +146,21 @@ In murmur, open the page of the machine, or "This machine" in Settings. Press "C
 - **A program that murmur does not know.** murmur presses the keys. Some programs then paste the address of the
   file, such as `file:///…/plan.txt`, and others paste nothing. Paste the files in a file manager,
   or where the program takes attachments.
+- **Another program replaces the clipboard.** This can be a screenshot tool, between the
+  notification and your Ctrl+V. Then Ctrl+V pastes the screenshot. Nothing is lost: press the key
+  for paste again. If you copied the screenshot on purpose, it stays on your clipboard.
 - **Another window.** If you go to another window before the files are here, murmur presses nothing.
-  Paste them as usual.
-- **A window of an administrator on Windows.** Windows lets murmur press no keys there. Paste as
-  usual.
+  Press Ctrl+V in the folder (Cmd+V on a Mac).
+- **A window of an administrator on Windows.** Windows lets murmur press no keys there.
+  Press Ctrl+V.
 
 On Wayland, marked text counts only if the background service saw you mark it after the last copy.
 
 murmur waits until you release the keys. If you hold them for more than 3 seconds, it presses
-nothing. Each notification says what murmur did, or why it pressed nothing.
+nothing.
+
+If nothing is left to do, the notification says "Pasted". If a step is left for you, it begins with
+that step, such as "Now press Ctrl+V in the folder: 1 file from laptop".
 
 **On a Mac,** macOS asks you once if murmur may press keys. Open System Settings, Privacy & Security,
 Accessibility, and switch murmur on. If it stops after an update, switch murmur off and on again.
@@ -140,6 +172,27 @@ in Settings, and on the page of the machine. Or run:
 ```
 murmur config set paste-at-cursor off
 ```
+
+### Your own clipboard stays as it is
+
+On Linux with X11, the keys of murmur do not change what you copied with Ctrl+C. After them, Ctrl+V
+pastes the same as before. murmur keeps what is on your clipboard, in all its formats, and puts it
+back. It does this only in memory, and sends it to no other machine.
+
+Your clipboard has the new contents in these cases, and the notification says so:
+
+- **You still have to paste.** murmur could press no key, or the program takes no files.
+- **The program did not ask for the contents** in 3 seconds.
+- **The program shows another computer,** such as Remmina or a virtual machine. It can read the
+  clipboard much later.
+- **Your clipboard holds too much.** murmur keeps up to 64 MB, and waits for it up to 2 seconds.
+
+If you or a program copy something at that moment, that stays. A password that a password manager
+marked stays on the clipboard for 10 more seconds, and then murmur removes it. On other systems, the
+keys of murmur replace what is on your clipboard.
+
+`murmur paste` in a terminal always puts the contents on your clipboard, because you paste them by
+yourself after it.
 
 ### Options and places
 
@@ -162,34 +215,67 @@ Some desktops have none of these ways. There, open the settings of the desktop a
 each of these commands: `murmur copy --notify`, `murmur copy --add --notify`,
 `murmur paste --notify` and `murmur ui --toggle --notify`.
 
-### Two sets of keys, for Moonlight and Sunshine
+### Keys of other programs
 
-murmur sets up two sets of keys:
+In older versions, the usual keys had Ctrl+Alt+Shift or Super+Alt+Shift. An update changes them to the
+new ones, and tells you once. Keys that you chose yourself stay. If another program uses one of the new
+keys, all four old keys stay on that machine. The notification names the key and that program.
 
-| Keys | When to use them |
+murmur looks for other users of its keys, as far as it can:
+
+| System | What to know |
 |---|---|
-| Ctrl+Alt+Shift with C, V, M, + | Always, but not during a stream: Moonlight takes them |
-| Super+Alt+Shift with C, V, M, + | During a stream, and at any other time |
+| i3, GNOME, COSMIC | murmur reads the settings of the desktop, and names what uses a key. |
+| sway, KDE | Their usual settings that we read use none of these keys. |
+| Hyprland | Not checked. |
+| Windows | Windows itself uses none of these keys. PowerToys uses Ctrl+Alt+Super+V in its part "Advanced Paste". |
+| macOS | macOS itself uses none of these keys. VoiceOver uses Ctrl+Option for its own keys. We did not check if it has the same ones. |
 
-Both sets work at the same time. Setup and the settings say so too, if this machine has both.
+If PowerToys has the key, `murmur doctor` tells you. Clear the key for "Paste as plain text directly"
+in PowerToys. Or choose another key: `murmur hotkeys install --paste <keys>`.
 
-To use the keys on the computer that you stream:
+### Moonlight and Sunshine
 
-1. Open the settings of Moonlight, on the computer in front of you.
-2. Set "Capture system keyboard shortcuts" to on. If it is off, the keys with Super stay on the
-   computer in front of you.
-3. Run `murmur hotkeys` on both computers. Each one must show the keys with Super.
-4. In the stream, press Super+Alt+Shift+V. Then paste as usual.
+When Moonlight shows another computer, the keys of murmur work on that computer. You do not have to
+change anything in Moonlight. For example:
 
-- An update adds the second set, if you have exactly one of the two sets.
-- murmur never adds keys to another set that you chose.
-- If another program uses one of the keys, murmur leaves it out. `murmur hotkeys` tells you.
-- On KDE and Hyprland with Wayland, the desktop holds only one set.
-- On macOS, murmur does not set up the keys with Super (Command), because most programs use
-  Command+Option+Shift+V. Choose other keys there if you stream that Mac.
+1. In the stream, mark a file on desk and press Ctrl+Alt+Super+C.
+2. Go to another window on laptop, and press Ctrl+Alt+Super+V.
 
-After each key, a notification says what happened. It shows how much you shared, such as "Shared:
-text, 24 characters", and never the content. A paste also says from which machine it is and how old, such as "1 file from
+Your desktop gives the key to murmur on the computer in front of you. murmur sees that Moonlight is in
+front, and asks the other computer to do it. The notification says what happened there, such as "Copied
+on desk: 1 file". The clipboard of the computer in front of you stays as it is.
+
+This works if:
+
+- both computers are machines of yours, in the same room, and both are online
+- both have this version of murmur
+- you started the stream with the address or the murmur name of that machine, or Sunshine shows the
+  machine by its murmur name
+- Sunshine uses its usual port; murmur sees no stream on another one
+
+If not, murmur does nothing on both computers, and the notification says why. Then set "Capture system
+keyboard shortcuts" to "always" in Moonlight, and press the key again. Moonlight then sends all keys to
+the other computer. Its choice "in fullscreen" counts only if Moonlight itself fills the screen, and
+not if your window manager does that.
+
+An agent and a machine of another person cannot use this. To switch it off on a machine, for the keys
+that go out and those that come in, run `murmur config set stream-keys off`. In the window and on the
+page, it is "Keys in a stream" in the settings of the machine.
+
+Moonlight has its own actions for Ctrl+Alt+Shift and some letters. Its V types the clipboard of the
+computer in front of you as text. Of a file, it types only the path. So do not choose these keys for
+murmur.
+
+murmur tells you about the stream here:
+
+- in the notification after a copy, once, on a computer with Moonlight
+- above the list in Clipboard, in `murmur hotkeys` and in `murmur doctor`
+- on the computer that you stream, when another machine copies something: "New from laptop:
+  plan.txt. Paste it on this computer with Ctrl+Alt+Super+V."
+
+After each key, a notification says what happened. It names the files, such as "Shared: plan.txt and
+2 more". Of a text it shows only how long it is, such as "Shared: text, 24 characters". A paste also says from which machine it is and how old, such as "1 file from
 laptop, 5 minutes ago". If a key fails, the notification says why and what to
 do. `murmur config set notifications off` hides the notifications, but not the errors.
 
@@ -204,6 +290,9 @@ Do these steps on both machines, because each one has its own keys:
    `murmur paste` on the other one. If one fails, it says why.
 4. Run `murmur doctor`. It checks the keys, the background service and the connection. `murmur fix`
    repairs what it can.
+5. No notification came? Run `murmur logs`. Each copy and paste says there how murmur told you. If
+   your system shows no notification, murmur uses a box of its own. The Inbox of your other machines
+   then says that this machine cannot show notifications.
 
 If the keys fail and the commands work, the problem is only in the keys. If the commands fail too,
 the keys are not the cause.
@@ -223,8 +312,11 @@ murmur clip show 3f9c2a-4
 murmur clip save 3f9c2a-5 --to ~/Downloads
 ```
 
-- `murmur clip` and `murmur clip list` show the last 20 clips. `--limit` changes this number.
-- `show` shows one clip.
+- `murmur clip` and `murmur clip list` show the last 20 clips. `--limit` changes this number. If you
+  shared the same thing several times after each other, it is one line with the last time. With
+  `--json`, you get each of them.
+- `show` shows one clip. Without an ID, it shows the parts of what you copied last, with numbers.
+- `remove` takes the part with this number out of what you copied last. `clear` takes out all.
 - `save` saves the files of a clip. It never replaces a file that exists.
 
 ## See all files

@@ -18,6 +18,7 @@ mod changes_move;
 #[cfg(unix)]
 mod claudes;
 mod clipboard;
+mod collect;
 mod commands;
 mod contexts;
 #[cfg(unix)]
@@ -38,6 +39,8 @@ mod control_net;
 mod control_permit;
 #[cfg(unix)]
 mod control_rooms;
+#[cfg(unix)]
+mod control_stream;
 mod cut_off;
 mod daemons;
 mod defaults;

@@ -36,6 +36,7 @@ pub async fn run(matches: ArgMatches) -> Outcome {
         preferences: Some(murmur_cli::data_folder().join("window.json")),
         downloads: home.join("Downloads"),
         hotkeys: hotkeys::for_window(),
+        stream: hotkeys::stream::about,
         copied,
         key: match is_held {
             true => companion::windows::held(),
@@ -74,7 +75,9 @@ pub async fn run(matches: ArgMatches) -> Outcome {
 fn copied() -> murmur_window::Copied {
     use murmur_desktop::clipboard::{Content, read};
     match read(None).map(|clip| clip.content) {
-        Ok(Content::Files(files)) => murmur_window::Copied::Files(files),
+        Ok(Content::Files(files) | Content::Both { files, .. }) => {
+            murmur_window::Copied::Files(files)
+        }
         Ok(Content::Image(png)) => murmur_window::Copied::Picture(png),
         Ok(Content::Text(_)) | Err(_) => murmur_window::Copied::Nothing,
     }

@@ -26,12 +26,12 @@ pub(super) fn current() -> Result<PathBuf, Failure> {
 }
 
 pub(super) fn run(content: &Pasted, folder: &Path) -> Result<(), Failure> {
-    let Pasted::Files(files) = content else {
+    let (Pasted::Files(files) | Pasted::Both { files, .. }) = content else {
         return Err(Failure {
             code: "clipboard.no_files".into(),
             message: "there are no files to save here".into(),
             why: "what you copied last is text".into(),
-            fix: "run `murmur paste`, then paste the text as usual".into(),
+            fix: "run `murmur paste`, then press the keys for paste in a text field".into(),
         });
     };
     for file in files {
