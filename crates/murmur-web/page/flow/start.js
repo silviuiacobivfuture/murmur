@@ -5,4 +5,4 @@ document.addEventListener('pointerdown', (event) => {
   const from = event.target.closest('[data-task]');
   if (from) pressTask(event, from);
 });
-flowScript.made = { way: wayView, checks: checksView, overview: overviewPart, goal: goalPart, load: flowsNow };
+flowScript.made = { way: wayView, checks: checksView, overview: overviewPart, goal: goalPart, gates: gatesPart, load: flowsNow };

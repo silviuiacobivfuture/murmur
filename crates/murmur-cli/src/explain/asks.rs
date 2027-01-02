@@ -236,6 +236,15 @@ pub(super) const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
+        "task.gate",
+        "You turned a check on or off for a task, or let it pass once. That would change nothing: the task is past this check, or murmur checks nothing in its project.",
+        &[
+            "Look at the task with `murmur tasks show SHOP-12`.",
+            "To end a task that is in review, finish it with `murmur tasks finish SHOP-12`.",
+            "Turn the checks on with `murmur room level SHOP normal` if the level is Off.",
+        ],
+    ),
+    entry(
         "task.pace_rule",
         "The phase or the rule cannot be like this. A test phase needs a task that is in work or in review, and each number has limits.",
         &[

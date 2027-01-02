@@ -6,8 +6,8 @@ use murmur_core::{Address, Label, Recipient};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    EntryId, Level, NamedAct, NamedChange, PaceSet, PlanePerson, Planned, RoomPatch, Secret,
-    Sender, Step, TaskPlan, TemplateFrom, UpdateAnswer,
+    Check, EntryId, GateSet, Level, NamedAct, NamedChange, PaceSet, PlanePerson, Planned,
+    RoomPatch, Secret, Sender, Step, TaskPlan, TemplateFrom, UpdateAnswer,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -128,6 +128,20 @@ pub enum TaskAsk {
         /// Changes this for that one project. Only by the Human.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         set: Option<PaceSet>,
+    },
+    /// Turns one check on or off for one task, or lets it pass once. For a goal, it counts
+    /// for all of its tasks. Only by the Human, and less than before needs the PIN.
+    Gate {
+        /// The key of a task or of a goal.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        task: Option<String>,
+        /// Or the key of a project, for each of its open tasks.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        project: Option<String>,
+        check: Check,
+        /// `None`: as the project says.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        set: Option<GateSet>,
     },
 }
 

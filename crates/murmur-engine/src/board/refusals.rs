@@ -72,6 +72,7 @@ fn participle(act: &TaskAct) -> &'static str {
         TaskAct::Plan { .. } | TaskAct::Risk { .. } => "planned",
         TaskAct::Checked { .. } | TaskAct::Ran { .. } => "checked",
         TaskAct::Written { .. } => "marked as written",
+        TaskAct::Gate { .. } => "given other checks",
         TaskAct::Time { .. } => "given another time",
         TaskAct::Follow { .. } => "moved along with its tasks",
         TaskAct::Carried { .. } | TaskAct::PutAway { .. } => "changed",

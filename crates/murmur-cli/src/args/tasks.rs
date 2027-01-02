@@ -1,7 +1,17 @@
 //! Tasks, and what the Human can do with them.
 
+use super::{CheckWord, TaskGate};
 use clap::{Args, Subcommand, ValueEnum};
 use murmur_proto::{Risk, TaskState, day_end, length_of};
+
+pub const CHECK: &str = "\
+Examples:
+  murmur tasks check SHOP-12 review off       Nobody has to review it
+  murmur tasks check SHOP-12 program once     It passes the check command one time
+  murmur tasks check SHOP-10 you-finish on    For a goal: all of its tasks
+  murmur tasks check SHOP-12 review project   As its project says
+
+To check less needs your PIN.";
 
 pub const TASKS: &str = "\
 Examples:
@@ -178,6 +188,13 @@ pub enum Tasks {
         task: String,
         #[command(flatten)]
         plan: PlanWords,
+    },
+    /// Turn one check on or off for a task or a goal, or let it pass once
+    #[command(after_help = CHECK)]
+    Check {
+        task: String,
+        check: CheckWord,
+        set: TaskGate,
     },
     /// Write a task again, if it was written in murmur
     Edit {

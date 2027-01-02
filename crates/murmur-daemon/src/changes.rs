@@ -56,10 +56,15 @@ pub(crate) fn heard(hub: &Hub, machine: MachineId) {
 /// Whether a yes over this connection is the Human's. In a room without a PIN the login
 /// shows it.
 pub(crate) fn check_yes(engine: &Engine, by: &By, outcome: &Outcome) -> Result<(), DaemonError> {
+    check_human(engine, by, outcome.loosens)
+}
+
+/// The same for what is no change of the room.
+pub(crate) fn check_human(engine: &Engine, by: &By, loosens: bool) -> Result<(), DaemonError> {
     match has_pin(engine)? {
-        true if by.gave_pin || (by.is_proven && !outcome.loosens) => Ok(()),
+        true if by.gave_pin || (by.is_proven && !loosens) => Ok(()),
         true => Err(DaemonError::Locked),
-        false if outcome.loosens && !by.is_in => Err(no_yes(engine, by)?),
+        false if loosens && !by.is_in => Err(no_yes(engine, by)?),
         false => Ok(()),
     }
 }

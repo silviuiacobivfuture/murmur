@@ -91,6 +91,7 @@ function checkLine(key, check, isSet, isForced, reason, project) {
     h('div', { class: 'lines grow' }, h('span', { id: `check-${check}`, class: 'medium' }, name), h('span', { class: 'small' }, isOn ? does : without),
       isOn && !isForced && h('span', { class: 'small soft' }, `Costs: ${cost.charAt(0).toLowerCase()}${cost.slice(1)}`),
       lacks && badge('WARNING', 'There is no command yet, so nothing is checked', 'warn'),
+      isSet && !why && line(button('Pass once', () => passOnce(key, check), { small: true, tip: 'The tasks that are open now do not need it', 'aria-label': `Pass once: ${name}` })),
       isForced && h('span', { class: 'line wraps small soft' }, 'The room says so for all projects.', button('Open the room', () => openPart('tasks'), { small: true }))),
     h('button', { type: 'button', class: `switch ${isOn ? 'on' : ''}`, role: 'switch', 'aria-checked': String(isOn), 'aria-labelledby': `check-${check}`, 'aria-disabled': why ? 'true' : null, 'data-tip': why, onclick: why ? null : () => toggleCheck(key, check) },
       h('span', { class: 'track-of' }, h('span', { class: 'knob' })), h('span', { class: 'small medium' }, isOn ? 'On' : 'Off')));

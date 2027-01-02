@@ -130,7 +130,7 @@ fn is_unexplained(task: &TaskInfo) -> bool {
 /// Names the task only by its key: its title was written by others.
 pub(crate) fn reminder(status: &Status, me: &Address) -> Option<String> {
     let reminds = |task: &&TaskInfo| {
-        let rules = status.settings.rules_of(&task.project);
+        let rules = status.settings.rules_at(task);
         rules.has(Check::Reminders) && is_unexplained(task)
     };
     let mut tasks = status.tasks.iter().filter(reminds);

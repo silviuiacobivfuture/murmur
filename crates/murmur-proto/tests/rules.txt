@@ -195,6 +195,7 @@ subscribe: nothing passes
 task act from="user": login waits
 task act from={"agent":"api"}: nothing waits
 task flow: nothing passes
+task gate: login passes
 task levels: nothing passes
 task list: nothing passes
 task pace: login passes

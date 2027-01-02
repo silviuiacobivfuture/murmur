@@ -23,6 +23,7 @@ impl Fold {
             counted: std::mem::take(&mut self.counted),
             plan: std::mem::take(&mut self.plan),
             paced: self.paced.again(),
+            gates: std::mem::take(&mut self.gates),
             ..Self::default()
         };
     }

@@ -3,7 +3,7 @@
 use murmur_core::{Address, Label};
 use serde::{Deserialize, Serialize};
 
-use crate::{AgentRef, Author, EntryId, PlaneId, Risk, room::is_false};
+use crate::{AgentRef, Author, Check, EntryId, GateSet, PlaneId, Risk, room::is_false};
 
 /// Open tasks that machines tell each other, and that a status has.
 pub const MAX_TASKS: usize = 500;
@@ -206,6 +206,14 @@ pub enum TaskAct<A = AgentRef, T = TaskId> {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         expect: Option<u64>,
     },
+    /// The Human turns one check on or off for this task, or lets it pass once. `None`: it
+    /// is as its project says.
+    Gate {
+        task: T,
+        check: Check,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        set: Option<GateSet>,
+    },
     /// By murmur: a goal goes where its tasks are.
     Follow {
         task: T,
@@ -343,6 +351,7 @@ impl<A, T> TaskAct<A, T> {
             (Self::Written { .. }, InWork) => (&[Worker], from),
             (Self::Ran { .. }, InWork | Review) => (&[Worker, Reviewer], from),
             (Self::Time { .. }, Later | ToDo | InWork | Review) => (LEADS, from),
+            (Self::Gate { .. }, Later | ToDo | InWork | Review) => (&[Human], from),
             (Self::Follow { to: InWork, .. }, Later | ToDo | Review) => (LEADS, InWork),
             (Self::Follow { to: Review, .. }, InWork) => (LEADS, Review),
             (Self::Stop { .. }, InWork) => (&[Human, Lead, Worker, Murmur], ToDo),

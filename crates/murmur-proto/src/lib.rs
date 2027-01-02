@@ -19,6 +19,7 @@ mod facts;
 mod failure;
 mod find;
 mod flow;
+mod gate;
 mod guide;
 mod held;
 mod help;
@@ -121,6 +122,7 @@ pub use flow::{
     FLOW_DAYS, FLOW_ENOUGH, FlowAgent, FlowGoal, FlowStage, FlowTask, ForYou, MAX_FLOW_TASKS,
     ProjectFlow, Stage, Stuck, StuckWhy, TaskFlows, Trend, Turn, Wanted,
 };
+pub use gate::{Gate, GateSet};
 pub use guide::{
     ASK, AUTO, ClaudeThere, GUIDE, Guide, GuideFacts, GuideLine, GuideMark, GuideStep, INSTALL,
     INSTALL_WINDOWS, Step, Tools,

@@ -227,6 +227,7 @@ impl Engine {
             not_ready: not_ready.map(|held| held.to_string()),
             parts,
             time: self.time_of(view),
+            gates: view.fold.gates.all(),
         }
     }
 

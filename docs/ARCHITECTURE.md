@@ -1807,6 +1807,11 @@ entries of one task in the order of their time, so every machine comes to the sa
   one step with `Finish`. Changes through a shell command such as `sed -i` are not seen.
 - **Which states are skipped** follows from the checks (`FlowRules::states`, `skips.rs`). The same
   function gives the words for the Human and for agents, so nobody waits for a state that is off.
+- **A check of one task** (`murmur_proto::gate`, `board/gates.rs`, `tasks/gate.rs`): `TaskAct::Gate` is on,
+  off or once, and wins over the project (`RoomSettings::rules_at`). Only the Human writes it. It comes
+  only through `TaskAsk::Gate`, which asks for the PIN if less is checked, and `TaskAsk::Act` refuses
+  it. `Once` ends when the task is past the check (`Check::is_past`). A goal keeps its own, and each
+  task that comes to it later gets them.
 - **Checks with a commit** (`murmur_proto::still_valid`): `TaskAct::Ran` names a command, a commit and
   how it ended. The tool `task_check` asks first, and says "still valid" if the same command passed on
   the same commit. Only the daemon can set `seen`, for a command that it saw end well.

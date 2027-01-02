@@ -7,7 +7,7 @@ use murmur_proto::{
     TaskInfo, TaskPlan, TaskState, TaskWish, WorkRole,
 };
 
-use super::{key, place, read, show, write};
+use super::{gate, key, place, read, show, write};
 use crate::{
     CliError, Env,
     args::{Place, Tasks},
@@ -66,6 +66,9 @@ pub async fn run(env: &mut Env, command: Tasks) -> Outcome {
         Tasks::Plan { task, plan } => {
             let plan = place::plan(&status, plan, false);
             place::change(env, daemon, find(&task), plan).await
+        }
+        Tasks::Check { task, check, set } => {
+            gate::task(env, daemon, find(&task), (check.check(), set.set())).await
         }
         Tasks::Edit { task, title, draft } => {
             let task = read(env, daemon, &find(&task)).await?.info;

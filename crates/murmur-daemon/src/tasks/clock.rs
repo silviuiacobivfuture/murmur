@@ -5,7 +5,7 @@
 //! the phase. An agent hears a token once, so nothing is said again without something new.
 
 use murmur_core::Address;
-use murmur_proto::{MayTest, ProjectPace, Task, TaskState, WorkPhase, day_of, long};
+use murmur_proto::{GateSet, MayTest, ProjectPace, Task, TaskState, WorkPhase, day_of, long};
 
 use super::{pace::threads, tell::hash};
 
@@ -146,6 +146,20 @@ fn of_phase(said: &mut Said, pace: &ProjectPace, tasks: &[&Task], me: &Address) 
     }
 }
 
+/// The Human changed what counts for one task.
+fn of_gates(said: &mut Said, task: &Task) {
+    for gate in &task.info.place.gates {
+        let (key, check) = (&task.info.key, gate.check.word());
+        let words = match gate.set {
+            GateSet::On => format!("turned \"{check}\" on for {key}"),
+            GateSet::Off => format!("turned \"{check}\" off for {key}, so do not do it"),
+            GateSet::Once => format!("lets {key} pass \"{check}\" once, so do not do it now"),
+        };
+        let token = format!("gate {:?} {:?}", task.id, gate);
+        said.say(&token, format!("The Human {words}."));
+    }
+}
+
 /// What this agent does not know yet, and which tokens it knows afterwards.
 pub(super) fn news(
     paces: &[ProjectPace],
@@ -170,6 +184,7 @@ pub(super) fn news(
         };
         if is_mine || leads {
             of_time(&mut said, task, is_mine, now);
+            of_gates(&mut said, task);
         }
     }
     let mut all: Vec<u64> = known.to_vec();

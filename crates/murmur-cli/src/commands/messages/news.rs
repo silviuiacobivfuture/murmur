@@ -117,6 +117,7 @@ fn task(act: &TaskAct) -> String {
         TaskAct::Written { .. } => "wrote a task that is not tested yet",
         TaskAct::Ran { passed: true, .. } => "ran a check that passed",
         TaskAct::Ran { .. } => "ran a check that failed",
+        TaskAct::Gate { .. } => "changed a check of a task",
         TaskAct::Time { .. } => "set the time of a task",
         TaskAct::Checked { .. } => "noted the checks of a task",
         TaskAct::Follow { .. } => "moved a goal along with its tasks",

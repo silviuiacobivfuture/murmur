@@ -44,6 +44,7 @@ impl fmt::Display for Refused {
             Self::TaskChanged(what) => write!(f, "the task changed in the meantime: {what}"),
             Self::TaskOwnWork => f.write_str("whoever worked on a task cannot review it"),
             Self::Held(held) => held.fmt(f),
+            Self::Gate(problem) => write!(f, "this check cannot be changed: {problem}"),
             Self::Pace(problem) => write!(f, "this is not possible: {problem}"),
             Self::TaskWrongAgent { agent, why } => write!(f, "{agent} cannot get it: {why}"),
             Self::TaskTooMany(most) => write!(f, "there were {most} new tasks within an hour"),

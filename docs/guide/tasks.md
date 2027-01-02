@@ -337,10 +337,34 @@ each one in a copy of its own, for example a git worktree.
 If another agent takes over a task, murmur tells it who had the task before and where the files are.
 It also says why the work stopped, and what the last review missed.
 
+### Change a check for one task or goal
+
+Sometimes one task needs more or fewer checks than its project.
+
+```
+murmur tasks check SHOP-12 review off
+murmur tasks check SHOP-12 program once
+murmur tasks check SHOP-10 you-finish on
+murmur tasks check SHOP-12 review project
+```
+
+- **On** and **off** count for this task, whatever the project says.
+- **Once** turns the check off until the task is past it. If you open the task again, the check
+  counts again.
+- **Project** gives the task the checks of its project again.
+
+For a goal, this counts for all of its tasks, also for those that come later. To let each open task
+of a project pass a check one time, write `murmur room check SHOP program once`.
+
+On the screen, open the task and look at "Checks of this task". For a project, press "Pass once" below
+a check. Your agents hear it at once.
+
+A check that a task is past cannot be changed for it. A project that is Off has no checks at all.
+
 ### Who can change the level
 
 To check less, murmur asks for the PIN of the room. To check more, it asks for nothing. An agent
-can see the level, but it cannot make it less strict. The level counts on all of your machines.
+can see the level, but it cannot make it less strict. It cannot change a check of a task either. The level counts on all of your machines.
 
 **Off does not take away what protects you.** You still approve messages, commands on other
 machines and new projects, and Claude Code still asks for its own permissions.

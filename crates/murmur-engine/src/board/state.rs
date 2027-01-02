@@ -13,6 +13,7 @@ use murmur_proto::{
 };
 
 use super::{
+    gates::Gates,
     pace::Paced,
     people::People,
     plan::Plan,
@@ -80,6 +81,8 @@ pub(super) struct Fold {
     pub(super) plan: Plan,
     /// When it is due, whether it is written, and which checks ran.
     pub(super) paced: Paced,
+    /// Checks that are not as its project says.
+    pub(super) gates: Gates,
     /// When somebody made it with murmur, as far as that is known.
     pub(super) made: Option<u64>,
     /// An agent created it, and may change its text and cancel it.
@@ -161,6 +164,7 @@ impl Fold {
         let part = part.or(who.first().copied()).unwrap_or(TaskPart::Human);
         self.apply(id, at, entry, (from, to), people);
         self.paced.take(&entry.act, at.0.millis, actor.as_ref());
+        self.gates.take(&entry.act, to, self.plan.is_goal);
         self.state = Some(to);
         self.last = Some(id);
         self.counted.insert(id);
@@ -275,6 +279,7 @@ impl Fold {
                 | TaskAct::Checked { .. }
                 | TaskAct::Ran { .. }
                 | TaskAct::Time { .. }
+                | TaskAct::Gate { .. }
         );
         if !is_remark {
             self.waits = None;
@@ -376,6 +381,7 @@ impl Fold {
             | TaskAct::Written { .. }
             | TaskAct::Ran { .. }
             | TaskAct::Time { .. }
+            | TaskAct::Gate { .. }
             | TaskAct::Follow { .. }
             | TaskAct::Cancel { .. }
             | TaskAct::Carried { .. }

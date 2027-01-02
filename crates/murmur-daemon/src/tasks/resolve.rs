@@ -123,6 +123,12 @@ pub(super) fn resolve(engine: &Engine, act: NamedAct) -> Result<TaskAct, EngineE
             due,
             expect,
         },
+        // `TaskAsk::Gate` asks for the PIN where murmur then checks less.
+        TaskAct::Gate { .. } => {
+            return Err(
+                Refused::TaskForm("a check is set with `murmur tasks check`".into()).into(),
+            );
+        }
         // Whoever plans says it with `TaskAsk::Plan`, which writes all of it at once.
         TaskAct::Plan { .. } => {
             return Err(Refused::TaskForm("it is no single step".into()).into());

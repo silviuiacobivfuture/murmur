@@ -18,6 +18,7 @@ mod consent;
 mod copy;
 mod flow;
 mod free;
+mod gates;
 mod moved;
 mod notes;
 mod pace;

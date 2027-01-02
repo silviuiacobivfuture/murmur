@@ -87,7 +87,7 @@ answers.status = () => [200, { now: Date.now(), phone: 'p', unlocked: run('state
 answers.inbox = () => [200, { items: run('inbox.items') || [], more: false }];
 answers.history = () => [200, []];
 
-for (const part of ['extra', 'flow', 'seek']) vm.runInContext(`(() => {\n${text(listed(`src/${part}.rs`))}\n;Object.assign(globalThis.inside = globalThis.inside || {}, { ${{ extra: 'TASK_WRITES, taskTimes: { long, lengthOf, dayEnd, saidTimes }', flow: 'movesOf, stepStage, isLooser, ALL_CHECKS, wayWords', seek: 'aroundWords' }[part]} }); })()`, context);
+for (const part of ['extra', 'flow', 'seek']) vm.runInContext(`(() => {\n${text(listed(`src/${part}.rs`))}\n;Object.assign(globalThis.inside = globalThis.inside || {}, { ${{ extra: 'TASK_WRITES, taskTimes: { long, lengthOf, dayEnd, saidTimes }', flow: 'movesOf, stepStage, isLooser, ALL_CHECKS, wayWords, gatesPart, isPastGate, setGate, passOnce', seek: 'aroundWords' }[part]} }); })()`, context);
 const { inside } = context;
 // Later parts of a room that are only named here.
 context.toggleMenu = (menu) => { context.menu = menu; };
@@ -250,6 +250,23 @@ for (const [typed, length] of [['90m', 90 * 60_000], ['2h', 7_200_000], ['61d', 
 assert.equal(taskTimes.dayEnd('2027-01-05'), 1_799_193_599_999);
 for (const wrong of ['2027-02-29', '2027-13-01', 'tomorrow', '']) assert.equal(taskTimes.dayEnd(wrong), null, wrong);
 assert.deepEqual({ ...taskTimes.saidTimes({ due: '', expect: '90m' }, { due: 1_799_193_599_999 }) }, { due: 0, expect: 5_400_000 });
+
+// One check of one task: more at once, less only after the sheet, and never one it is past.
+assert.ok(inside.isPastGate('order', 'in_work') && !inside.isPastGate('program', 'in_work') && inside.isPastGate('program', 'review'));
+const gatesSent = () => sent().filter(([, body]) => body.ask === 'gate').map(([, body]) => JSON.stringify(body));
+sent();
+inside.setGate(basket, 'you_finish', 'on', 'project', false);
+await settled();
+assert.deepEqual(gatesSent(), ['{"ask":"gate","task":"SHOP-14","check":"you_finish","set":"on"}']);
+inside.setGate(basket, 'review', 'once', 'project', true);
+assert.deepEqual(gatesSent(), [], 'nothing is sent before the Human saw it');
+run('state.overlay = null');
+inside.setGate(basket, 'review', 'project', 'off', true);
+await settled();
+assert.deepEqual(gatesSent(), ['{"ask":"gate","task":"SHOP-14","check":"review"}']);
+inside.passOnce('SHOP', 'program');
+assert.deepEqual(gatesSent(), []);
+run('state.overlay = null');
 
 // The level decides which states are skipped, in the words of murmur-proto.
 const withChecks = (...on) => inside.wayWords((check) => on.includes(check), false);

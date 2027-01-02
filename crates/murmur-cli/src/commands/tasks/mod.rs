@@ -2,6 +2,7 @@
 
 mod act;
 mod flow;
+pub mod gate;
 mod place;
 mod possible;
 mod show;

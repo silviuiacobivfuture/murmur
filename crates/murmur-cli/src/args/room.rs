@@ -7,7 +7,8 @@ use murmur_core::Label;
 use murmur_proto::{Language, Sender, WorkRole};
 
 use super::{
-    CheckWord, Entry, LevelWord, On, PaceWords, PhaseWord, Share, Switch, Templates, levels, share,
+    CheckWord, Entry, GateWord, LevelWord, On, PaceWords, PhaseWord, Share, Switch, Templates,
+    levels, share,
 };
 use crate::CliError;
 
@@ -230,13 +231,13 @@ pub enum Room {
         project: Option<String>,
         level: Option<LevelWord>,
     },
-    /// Turn one check of a project on or off
+    /// Turn one check of a project on or off, or let its open tasks pass it once
     #[command(after_help = levels::CHECK)]
     Check {
         /// Its key, such as SHOP
         project: String,
         check: CheckWord,
-        switch: Switch,
+        switch: GateWord,
     },
     /// Show or set the command that agents run before they finish a task
     #[command(after_help = levels::PROGRAM)]

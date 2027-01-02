@@ -19,7 +19,7 @@ use crate::{
 /// The command, if the check for it is on.
 fn command(engine: &Engine, task: &Task) -> Option<String> {
     let settings = engine.room_settings();
-    let is_on = settings.rules_of(&task.info.project).has(Check::Program);
+    let is_on = settings.rules_at(&task.info).has(Check::Program);
     let is_it = |one: &ProjectInfo| one.key == task.info.project;
     let found = settings.projects.into_iter().find(is_it);
     found.filter(|_| is_on)?.program

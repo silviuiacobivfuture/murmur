@@ -16,7 +16,7 @@ use crate::{
 /// Said with a task that arrives for review. `program`: what was seen of the command of
 /// the project.
 pub(super) fn how(engine: &Engine, task: &Task, program: Option<&TaskProgram>) -> String {
-    let rules = engine.room_settings().rules_of(&task.info.project);
+    let rules = engine.room_settings().rules_at(&task.info);
     if rules.is_off() || !rules.has(Check::Review) {
         return String::new();
     }
@@ -79,7 +79,7 @@ pub(super) fn check(
     agent: &Label,
     task: &Task,
 ) -> Result<(), DaemonError> {
-    let rules = engine.room_settings().rules_of(&task.info.project);
+    let rules = engine.room_settings().rules_at(&task.info);
     if !rules.has(Check::Proof) || task.info.state != TaskState::Review {
         return Ok(());
     }

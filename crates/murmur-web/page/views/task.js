@@ -117,6 +117,7 @@ function oneTask(id = board.key) {
       marksOf(task).map((mark, index) => markNotice(mark, task, index)),
       heldBack(task),
       timePart(task),
+      OPEN_STATES.includes(task.state) && latePart(flowScript, 'gates', task),
       isGoal(task) && latePart(flowScript, 'goal', task),
       !isPhone() && taskActs(task),
       failure && h('div', { key: 'failure', role: 'alert' }, failureLines(failure)),

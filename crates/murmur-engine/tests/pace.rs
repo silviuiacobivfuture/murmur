@@ -104,11 +104,8 @@ fn only_its_worker_says_that_a_task_is_written() {
     let (mut a, mut b) = shop();
     let (a, b) = (&mut a.engine, &mut b.engine);
     let task = begun(a, b);
-    for (engine, who) in [
-        (&mut *a, by("one")),
-        (&mut *a, Author::Human),
-        (&mut *b, by("eye")),
-    ] {
+    for who in [by("one"), Author::Human, by("eye")] {
+        let engine = if who == by("eye") { &mut *b } else { &mut *a };
         let refused = refused(engine, who.clone(), written(&task));
         assert!(
             matches!(refused, Refused::TaskNotAllowed { .. }),

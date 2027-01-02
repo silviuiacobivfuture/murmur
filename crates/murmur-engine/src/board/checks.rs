@@ -195,6 +195,7 @@ impl Engine {
                 let held = self.not_ready(view, all).unwrap_or(Held::Careful(None));
                 return Err(Refused::Held(held).into());
             }
+            TaskAct::Gate { check, set, .. } => self.check_gate(view, *check, *set)?,
             TaskAct::Plan { .. } | TaskAct::Risk { .. } => self.check_plan(view, entry, all)?,
             TaskAct::Written { .. } | TaskAct::Ran { .. } | TaskAct::Time { .. } => {
                 check_paced(&entry.act)?;

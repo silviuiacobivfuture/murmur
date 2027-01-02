@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{AgentRef, EntryId, TaskAct, TaskId, TaskTime, room::is_false};
+use crate::{AgentRef, EntryId, Gate, TaskAct, TaskId, TaskTime, room::is_false};
 
 /// Of one goal. More are two goals.
 pub const MAX_GOAL_TASKS: usize = 12;
@@ -134,6 +134,9 @@ pub struct TaskPlace {
     /// When it is due, and where its time went.
     #[serde(default, skip_serializing_if = "TaskTime::is_empty")]
     pub time: TaskTime,
+    /// The checks that are not as its project says.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gates: Vec<Gate>,
 }
 
 impl TaskPlace {
@@ -190,6 +193,7 @@ impl<A, T> TaskAct<A, T> {
             | Self::Written { task, .. }
             | Self::Ran { task, .. }
             | Self::Time { task, .. }
+            | Self::Gate { task, .. }
             | Self::Allow { task, .. } => Some(task),
             Self::New { .. } | Self::Carried { .. } => None,
         }
@@ -219,6 +223,7 @@ impl<A, T> TaskAct<A, T> {
             | Self::Written { task, .. }
             | Self::Ran { task, .. }
             | Self::Time { task, .. }
+            | Self::Gate { task, .. }
             | Self::Allow { task, .. } => Some(task),
             Self::New { .. } | Self::Carried { .. } => None,
         }

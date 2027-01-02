@@ -1,7 +1,7 @@
 //! How strictly murmur checks the work in a project.
 
 use clap::ValueEnum;
-use murmur_proto::{Check, PaceSet, Preset, WorkPhase};
+use murmur_proto::{Check, GateSet, PaceSet, Preset, WorkPhase};
 
 use super::Switch;
 
@@ -17,6 +17,7 @@ pub const CHECK: &str = "\
 Examples:
   murmur room check SHOP review off
   murmur room check SHOP you-finish on
+  murmur room check SHOP program once    Each task that is open now passes it once
 
 Then the project has your own choice of checks, and no level.";
 
@@ -130,6 +131,37 @@ pub enum CheckWord {
     YouFinish,
     /// Agents that say nothing are reminded, and stuck work is shown
     Reminders,
+}
+
+/// For one check.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum GateWord {
+    On,
+    Off,
+    /// Off until the task is past this check
+    Once,
+}
+
+/// For one check of one task.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum TaskGate {
+    On,
+    Off,
+    /// Off until the task is past this check
+    Once,
+    /// As its project says
+    Project,
+}
+
+impl TaskGate {
+    pub fn set(self) -> Option<GateSet> {
+        match self {
+            Self::On => Some(GateSet::On),
+            Self::Off => Some(GateSet::Off),
+            Self::Once => Some(GateSet::Once),
+            Self::Project => None,
+        }
+    }
 }
 
 impl CheckWord {

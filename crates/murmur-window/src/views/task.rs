@@ -58,6 +58,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             }
             task_proof::held(app, ui, &task);
             super::task_time::show(ui, &task);
+            super::task_gates::show(app, ui, &task);
             if task.place.goal {
                 way::plan(app, ui, &task);
             }

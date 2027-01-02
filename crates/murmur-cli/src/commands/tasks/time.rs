@@ -59,7 +59,7 @@ pub fn time(look: &Look, task: &TaskInfo) -> String {
         lines.push(format!("Time so far: {}", parts.join(", ")));
     }
     let lines = lines.iter().map(|line| indent(line, 2, look.width));
-    lines.collect()
+    lines.collect::<String>() + &super::gate::lines(look, &task.place)
 }
 
 /// The checks that agents ran, and on which commit.

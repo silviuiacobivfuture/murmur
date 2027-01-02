@@ -29,7 +29,7 @@ pub use context::{CONTEXT, Context, Text as ContextText, Which};
 pub use groups::*;
 pub use history::*;
 pub use humans::*;
-pub use levels::{CheckWord, LevelWord, PaceWords, PhaseWord};
+pub use levels::{CheckWord, GateWord, LevelWord, PaceWords, PhaseWord, TaskGate};
 pub use login::*;
 pub use machines::*;
 pub use on::On;

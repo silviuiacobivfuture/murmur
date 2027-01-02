@@ -1,6 +1,6 @@
 //! What was done to tasks.
 
-use murmur_proto::{PastKind, TaskAct, TaskEntry, TaskState};
+use murmur_proto::{GateSet, PastKind, TaskAct, TaskEntry, TaskState};
 
 use super::words::{Said, quoted, said, with};
 use crate::Engine;
@@ -55,6 +55,16 @@ impl Engine {
                 with(Task, format!("wrote {task}, and did not test it yet"), what)
             }
             TaskAct::Time { .. } => said(Task, format!("set the time of {task}")),
+            TaskAct::Gate { check, set, .. } => {
+                let check = check.word();
+                let words = match set {
+                    Some(GateSet::On) => format!("turned \"{check}\" on for {task}"),
+                    Some(GateSet::Off) => format!("turned \"{check}\" off for {task}"),
+                    Some(GateSet::Once) => format!("let {task} pass \"{check}\" once"),
+                    None => format!("gave {task} the check \"{check}\" of its project"),
+                };
+                said(Decision, words)
+            }
             TaskAct::Ran { .. }
             | TaskAct::Checked { .. }
             | TaskAct::Follow { .. }

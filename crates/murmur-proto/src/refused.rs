@@ -71,6 +71,8 @@ pub enum Refused {
     Held(Held),
     /// A rule for writing and testing that cannot be. This is why.
     Pace(String),
+    /// This check cannot be changed for a task. This is why.
+    Gate(String),
     /// Neither the role nor the project fits.
     TaskWrongAgent {
         agent: String,
@@ -171,6 +173,7 @@ impl Diagnostic for Refused {
             Self::TaskOwnWork => "task.own_work",
             Self::Held(held) => held.code(),
             Self::Pace(_) => "task.pace_rule",
+            Self::Gate(_) => "task.gate",
             Self::TaskWrongAgent { .. } => "task.wrong_agent",
             Self::TaskTooMany(_) => "task.too_many",
             Self::TaskPrivate(_) => "task.private",
@@ -226,6 +229,7 @@ impl Diagnostic for Refused {
             Self::TaskOwnWork => "somebody else has to look at it",
             Self::Held(held) => return held.why(),
             Self::Pace(_) => "agents could then not work",
+            Self::Gate(_) => "it would change nothing",
             Self::TaskWrongAgent { .. } => {
                 "a worker needs that role, and the project of the task"
             }
@@ -297,6 +301,7 @@ impl Diagnostic for Refused {
             Self::TaskChanged(_) => "read the task again, and decide then",
             Self::TaskOwnWork => "ask the lead to name another reviewer",
             Self::Held(held) => return held.fix(),
+            Self::Gate(_) => "look at the checks of the task with `murmur tasks show`, or finish it yourself",
             Self::Pace(_) => "look at the phase with `murmur room pace`, and choose something else",
             Self::TaskWrongAgent { .. } => "choose another agent, or give this one the role and the project",
             Self::TaskTooMany(_) => "wait, or ask the Human to create it",

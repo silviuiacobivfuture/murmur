@@ -25,6 +25,7 @@ mod around;
 pub(crate) mod chosen;
 mod clock;
 mod flow;
+mod gate;
 mod give;
 mod handover;
 mod lead;
@@ -56,6 +57,7 @@ use murmur_proto::{
 
 pub(crate) use self::{
     flow::flows,
+    gate::gate,
     give::act,
     levels::levels,
     pace::paces,
