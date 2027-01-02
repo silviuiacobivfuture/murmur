@@ -345,7 +345,9 @@ impl Desk {
         let rewritten = || changed("somebody wrote its text anew in Plane");
         for _ in 0..TRIES {
             let shelf = self.shelves.get(&project);
-            let expected = match shelf.and_then(|shelf| shelf.items.get(&item)) {
+            let known = shelf.and_then(|shelf| shelf.items.get(&item));
+            let is_known = known.is_some();
+            let expected = match known {
                 Some(known) => known.clone(),
                 None => {
                     let found = self.board.item(project, item)?;
@@ -355,7 +357,22 @@ impl Desk {
                     found
                 }
             };
-            let change = self.change(project, &expected, entry, later, orders)?;
+            let change = match self.change(project, &expected, entry, later, orders) {
+                // Another own machine may have moved it since the last look.
+                Err(Stop::Refused(why)) if is_known => {
+                    let now = self.board.item(project, item)?;
+                    if now.updated == expected.updated {
+                        return Err(Stop::Refused(why));
+                    }
+                    let is_text = texts.is_some_and(|texts| self.is_by_others(&now, texts));
+                    self.is_newer(project, now);
+                    if is_text && depends {
+                        return Err(rewritten());
+                    }
+                    continue;
+                }
+                change => change?,
+            };
             if change == WorkItemChange::default() {
                 return Ok(());
             }
@@ -369,11 +386,7 @@ impl Desk {
                     // Another machine of the Human may have written it.
                     let is_text =
                         is_text && texts.is_none_or(|texts| self.is_by_others(&now, texts));
-                    if let Some(shelf) = self.shelves.get_mut(&project) {
-                        shelf.items.insert(item, *now);
-                        // The next look tells everybody.
-                        shelf.looked = None;
-                    }
+                    self.is_newer(project, *now);
                     if is_text && depends {
                         return Err(rewritten());
                     }

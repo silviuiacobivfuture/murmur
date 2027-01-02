@@ -96,6 +96,12 @@ pub(super) fn asks(name: &'static str) -> impl Fn(&Status) -> bool {
     }
 }
 
+/// The one that reads is chosen, and the machines have new names for that each time.
+pub(super) fn somebody_asks(status: &Status) -> bool {
+    let plane = status.plane.as_ref();
+    plane.is_some_and(|plane| plane.asker.is_some() && plane.at.is_some())
+}
+
 pub(super) fn has_problem(code: &'static str) -> impl Fn(&Status) -> bool {
     move |status| {
         let problem = status

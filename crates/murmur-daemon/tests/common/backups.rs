@@ -94,19 +94,22 @@ impl Machine {
 
     /// As `until`, while murmur opens everything again and ends each connection.
     pub async fn until_again(&self, what: &str, done: impl Fn(&Status) -> bool) -> Status {
+        let last = std::sync::Mutex::new(String::new());
         let search = async {
             loop {
-                if let Ok(mut client) = murmur_client::Client::connect(&self.socket()).await
-                    && let Ok(Reply::Status(status)) = client.request(&Request::Status).await
-                    && done(&status)
-                {
-                    return status;
+                let said = match murmur_client::Client::connect(&self.socket()).await {
+                    Ok(mut client) => client.request(&Request::Status).await,
+                    Err(error) => Err(error),
+                };
+                match said {
+                    Ok(Reply::Status(status)) if done(&status) => return status,
+                    said => *last.lock().unwrap() = format!("{said:?}"),
                 }
                 tokio::time::sleep(Duration::from_millis(20)).await;
             }
         };
         let found = timeout(PATIENCE, search).await;
-        found.unwrap_or_else(|_| panic!("never happened: {what}"))
+        found.unwrap_or_else(|_| panic!("never happened: {what}; {}", last.lock().unwrap()))
     }
 
     pub async fn logs_in(&self) {

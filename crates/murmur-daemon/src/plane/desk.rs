@@ -334,6 +334,14 @@ impl Desk {
         }
     }
 
+    /// Plane has a newer one than the last look found. The next look tells everybody.
+    pub(super) fn is_newer(&mut self, project: Id, item: murmur_plane::WorkItem) {
+        if let Some(shelf) = self.shelves.get_mut(&project) {
+            shelf.items.insert(item.id, item);
+            shelf.looked = None;
+        }
+    }
+
     /// Remembers what murmur wrote, so that it is no news.
     pub(super) fn wrote(&mut self, project: Id, item: murmur_plane::WorkItem) {
         let Some(given) = self.given.iter().find(|given| given.id == project) else {

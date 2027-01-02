@@ -11,7 +11,7 @@ use tokio::{sync::oneshot, time::timeout};
 
 use super::{
     common::{Machine, PATIENCE, raw::Raw},
-    daemons::{ask, asks, connect, pair},
+    daemons::{ask, connect, pair, somebody_asks},
     log::Log,
     *,
 };
@@ -139,7 +139,7 @@ async fn a_task_goes_from_the_log_to_plane_and_back() {
     lock(&log).is_real = true;
     on(&log, &a, set_up).await;
     ask(&a, connect(&fake)).await.unwrap();
-    b.until("alpha asks", asks("alpha")).await;
+    b.until("somebody asks", somebody_asks).await;
 
     // The lead makes it, and gives it before Plane has it.
     let web = AgentRef {

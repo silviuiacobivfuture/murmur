@@ -6,7 +6,7 @@ use murmur_proto::Event;
 
 use super::{
     super::write::external,
-    daemons::{ask, asks, connect, pair, until_key},
+    daemons::{ask, connect, pair, somebody_asks, until_key},
     engine::{enable, on, set_up},
     *,
 };
@@ -123,7 +123,7 @@ async fn each_machine_brings_to_plane_what_was_done_on_it() {
     lock(&log).is_real = true;
     on(&log, &a, set_up).await;
     ask(&a, connect(&fake)).await.unwrap();
-    b.until("alpha asks", asks("alpha")).await;
+    b.until("somebody asks", somebody_asks).await;
     until_key(&b, true).await;
     for (one, title) in [(&a, "One can log in"), (&b, "Cards are red")] {
         on(&log, one, move |engine| {
