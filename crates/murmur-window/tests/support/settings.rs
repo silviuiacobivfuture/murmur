@@ -4,6 +4,8 @@ use murmur_proto::{Lack, PlaneId, ProjectInfo, RoomSettings, Status, Work, WorkR
 
 fn project(id: &str, key: &str, name: &str) -> ProjectInfo {
     ProjectInfo {
+        missing: Vec::new(),
+        off: Vec::new(),
         program: None,
         level: murmur_proto::Level::default(),
         id: PlaneId(id.into()),

@@ -56,6 +56,7 @@ mod plan;
 mod plane;
 mod plane_rules;
 mod points;
+mod priority;
 mod proof;
 mod proposal;
 mod reach;
@@ -224,6 +225,7 @@ pub use points::{
     DONE_WHEN, MAX_TRIED, MIN_TRIED, MOST_POINTS, NOT_PART, TaskProof, TriedPoint, as_done_when,
     points,
 };
+pub use priority::{Estimate, Priority};
 pub use proof::{Area, Knows, Opening, PeerAnswer, PeerAsked, PinMark, ProofProblem, ProofStep};
 pub use proposal::{Judged, MAX_PROPOSALS, Proposal, ProposalAnswer};
 pub use reach::{
@@ -243,8 +245,8 @@ pub use room::{
 };
 pub use route::{HandedOn, MAX_PLACES, RouteAsk, RoutePlace, Routed};
 pub use router::{
-    HandOn, Handed, MAX_ROUTER_NOTE, ROUTER, RouteTarget, RouterInfo, RouterSet, RouterState,
-    RouterStep,
+    HandOn, Handed, MAX_ROUTER_NOTE, Quick, ROUTER, RouteTarget, RouterInfo, RouterSet,
+    RouterState, RouterStep,
 };
 pub use rules::{Needs, Rule};
 pub use scope::{Scope, Secret};

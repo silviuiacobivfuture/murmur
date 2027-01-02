@@ -8,6 +8,7 @@
 
 mod claude;
 mod hand;
+mod quick;
 mod targets;
 mod told;
 
@@ -16,20 +17,22 @@ use std::sync::{Arc, Mutex};
 use murmur_core::Recipient;
 use murmur_engine::{Draft, Engine};
 use murmur_proto::{
-    Activity, Area, HandedOn, Reply, Request, RouteAsk, RouterInfo, RouterState, Sender,
+    Activity, Area, DriveAsk, EntryId, HandedOn, Item, Reply, Request, RouteAsk, RouterInfo,
+    RouterState, Sender,
 };
 use tokio::{sync::Mutex as AsyncMutex, task::block_in_place};
 
 pub(crate) use self::{
-    claude::{BEGIN, MODEL, NAME, options, write},
+    claude::{BEGIN, NAME, options, tune, write},
     hand::{bring, take_back},
+    quick::{found, went},
     targets::here as targets_here,
     told::{handover, news, run},
 };
 use crate::{
     DaemonError, OwnError, RoleError, RouteError, files, guard,
     house::{House, Room},
-    hub::{Hub, lock, now},
+    hub::{Active, Hub, lock, now},
     human, own, route, start,
 };
 
@@ -39,6 +42,7 @@ pub(crate) struct State {
     info: Mutex<RouterInfo>,
     /// Held while a message is handed on, so that none goes out twice.
     handing: AsyncMutex<()>,
+    found: quick::Found,
 }
 
 impl House {
@@ -117,12 +121,40 @@ pub(crate) fn check(hub: &Hub, request: &Request) -> Result<(), DaemonError> {
             | Request::DialogDone { .. }
             | Request::Transcript { .. }
             | Request::Title(_)
+            // Its plugin gets the model of the Human this way. Commands never come.
+            | Request::Drive(DriveAsk::Listen { .. } | DriveAsk::Tell { .. })
             | Request::Route(RouteAsk::Places { .. } | RouteAsk::HandOn { .. })
     );
     match is_its || !own::is_group(hub) {
         true => Ok(()),
         false => Err(RouteError::NotForRouter.into()),
     }
+}
+
+/// What the router answered or asked back and the Human did not read.
+pub(crate) fn unread(house: &House) -> Vec<Item> {
+    let group = house.group();
+    let unread = group.map(|group| {
+        let read =
+            |active: &mut Active| Ok::<_, DaemonError>(active.engine.unread_of_router(now()));
+        group.hub.with(read).unwrap_or_default()
+    });
+    unread.unwrap_or_default()
+}
+
+/// Notes that the Human read these, if they are of the router. Returns whether any was new.
+pub(crate) fn mark(house: &House, answers: &[EntryId]) -> Result<bool, DaemonError> {
+    let Some(group) = house.group() else {
+        return Ok(false);
+    };
+    let mark = |active: &mut Active| active.engine.mark_read(answers, now());
+    let is_new = group.hub.with(mark)?;
+    if is_new {
+        // In `Facts::read`. Screens only follow rooms.
+        group.hub.changed();
+        house.tell_all(&Activity::HistoryChanged);
+    }
+    Ok(is_new)
 }
 
 /// Only the router itself says something about a message of the Human.

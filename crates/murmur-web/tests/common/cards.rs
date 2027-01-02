@@ -206,6 +206,7 @@ pub fn answer(request: &Request, status: &mut Status) {
             }
         }
         Request::AllowStart { allowed } => {
+            status.roles.tells_starts = false;
             let own = status.machines.iter_mut().filter(|machine| machine.is_this);
             for roles in own.filter_map(|own| own.facts.as_mut()?.roles.as_mut()) {
                 roles.start_allowed = *allowed;

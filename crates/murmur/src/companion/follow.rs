@@ -7,8 +7,8 @@ use std::{
 
 use murmur_client::{Client, ClientError};
 use murmur_proto::{
-    Activity, Event, Item, LoginAsk, Reply, Request, ShareAsk, ShareInfo, ShareReply, SharedView,
-    Status,
+    Activity, EntryId, Event, InboxItem, Item, LoginAsk, ROUTER, Reply, Request, ShareAsk,
+    ShareInfo, ShareReply, SharedView, Status, Waiting,
 };
 use tokio::{
     sync::{Notify, oneshot},
@@ -21,6 +21,8 @@ pub(super) enum News {
     Activity(Box<Activity>),
     /// An agent answered the Human.
     Answer(Box<Item>),
+    /// The router answered or asked back. It is in no room.
+    Router(Box<Item>),
     Status(Box<Status>),
     /// What other people share with this Human there.
     Shared(Vec<ShareInfo>, Vec<SharedView>),
@@ -65,6 +67,7 @@ pub(super) async fn all(news: &Sender) -> Result<(), ClientError> {
             // Something can go wrong before there is one as well.
             rooms.insert(String::new());
         }
+        rooms.insert(ROUTER.into());
         followers.retain(|room, follower| {
             let is_there = rooms.contains(room);
             if !is_there {
@@ -77,7 +80,10 @@ pub(super) async fn all(news: &Sender) -> Result<(), ClientError> {
                 let (news, ended) = (news.clone(), ended.clone());
                 Follower(tokio::spawn(async move {
                     // Started again if the room is still there.
-                    let _ = one(&room, &news).await;
+                    let _ = match room == ROUTER {
+                        true => router(&news).await,
+                        false => one(&room, &news).await,
+                    };
                     ended.notify_one();
                 }))
             });
@@ -163,6 +169,47 @@ async fn one(room: &str, news: &Sender) -> Result<(), ClientError> {
                 _ => return Err(ClientError::Malformed),
             }
         };
+    }
+}
+
+/// Follows what the router says, which the Inbox has until it is read.
+async fn router(news: &Sender) -> Result<(), ClientError> {
+    let mut stream = connect("").await?;
+    let mut client = connect("").await?;
+    stream.request(&Request::Subscribe).await?;
+    // What waits already is no news.
+    let mut known: HashSet<_> = of_router(&mut client).await?.iter().map(id).collect();
+    loop {
+        let Reply::Activity(Activity::HistoryChanged) = stream.next().await? else {
+            continue;
+        };
+        for item in of_router(&mut client).await? {
+            if known.insert(item.id) {
+                let sent = news.send((String::new(), News::Router(Box::new(item))));
+                sent.map_err(|_| ClientError::Disconnected)?;
+            }
+        }
+    }
+}
+
+fn id(item: &Item) -> EntryId {
+    item.id
+}
+
+async fn of_router(client: &mut Client) -> Result<Vec<Item>, ClientError> {
+    match client.request(&Request::Inbox).await {
+        Ok(Reply::Inbox { items, .. }) => {
+            let items = items.into_iter().filter(InboxItem::is_of_router);
+            let item = |entry: InboxItem| match entry.what {
+                Waiting::Answer { item } => Some(item),
+                _ => None,
+            };
+            Ok(items.filter_map(item).collect())
+        }
+        // This machine is in no room yet.
+        Err(ClientError::Refused(_)) => Ok(Vec::new()),
+        Ok(_) => Err(ClientError::Malformed),
+        Err(error) => Err(error),
     }
 }
 

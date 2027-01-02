@@ -362,3 +362,29 @@ await settled();
 await settled();
 assert.equal(asked.filter(([name]) => name === 'say').length, says);
 has(overlay(), 'Who gets it?');
+
+// What the router asks back is in the Inbox, in no room, until its chat was on the screen.
+run('closeOverlay(); unaddressed.draft = null');
+const question = { id: id(7), machine: 'desk', timestamp: { millis: 7, counter: 0 }, event: { answer: { from: 'router', to: id(1), text: 'The shop or the office?' } } };
+const unread = { items: [{ session: '', session_name: 'router', what: { kind: 'answer', item: question } }], more: false };
+const quickly = { id: id(8), machine: 'desk', timestamp: { millis: 8, counter: 0 }, event: { routed: JSON.stringify({ quick: { text: 'Print the labels', files: 2, room: OFFICE, room_name: 'office', to: { agent: 'reports', machine: 'desk' }, entry: id(9) } }) } };
+talked = [quickly, question, ...talked];
+answers['asks/route'] = route;
+answers.inbox = () => [200, unread];
+answers.read = () => {
+  unread.items = [];
+  return [204];
+};
+run("openView('Home'); loadInbox()");
+await settled();
+assert.equal(run('newAnswers().length'), 1);
+assert.equal(run('newAnswers()[0].room'), '');
+run("openView('Router'); loadRouterTalk()");
+await settled();
+view = draw('currentView()');
+// What took the quick way stands there too, and cannot go elsewhere from here.
+has(view, 'The shop or the office?', 'Print the labels', '2 files', 'Sent to reports@desk in office without the router');
+await settled();
+assert.deepEqual(plain(last('read')), { answers: [id(7)] });
+await settled();
+assert.equal(run('newAnswers().length'), 0);

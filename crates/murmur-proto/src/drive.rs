@@ -41,8 +41,8 @@ pub const MODEL_NOTE: &str = "A new model reads the whole conversation again onc
 /// Why the terminal can show something else.
 pub const FOOTER_NOTE: &str = "The terminal of the agent can go on showing the old model.";
 /// What there is to say about the router in place of its commands.
-pub const ROUTER_NOTE: &str =
-    "The model counts from the next start of the router. It has no / commands.";
+pub const ROUTER_NOTE: &str = "The router of this machine uses the model from its next step. If its Claude Code is older \
+     than 2.1.287, the model counts from the next start. The router has no / commands.";
 
 /// How hard a model thinks, in the words of Claude Code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]

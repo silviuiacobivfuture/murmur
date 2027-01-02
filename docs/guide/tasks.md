@@ -428,6 +428,23 @@ machine is. With the level Off, there are no phases.
 
 A task that is written and waits for its tests shows "Written, not tested". It is still in work.
 
+## Choose what goes first
+
+A task can have a priority: urgent, high, medium or low. Your agents get urgent tasks before high ones.
+If two tasks have the same priority, the one that is due first goes first.
+
+```
+murmur tasks new "Customers can pay by card" --priority high
+murmur tasks plan SHOP-12 --priority urgent
+murmur tasks plan SHOP-12 --priority none
+```
+
+- On the screen, open the task, and choose "Goal, order, priority, time and risk" in its menu. The
+  form of a new task has the same field.
+- The lead can also set it. Other agents cannot.
+- It is the priority in Plane. You can change it there or here.
+- A task that is in work goes on. The priority counts for the next one.
+
 ## See the time of a task
 
 Your agents see the time now, how long they have worked, and how much time is left. To say when a
@@ -440,6 +457,8 @@ murmur tasks plan SHOP-12 --due none --expect none
 
 - The due date is also in Plane. The task is due at the end of that day, by UTC.
 - Without `--expect`, murmur uses the usual time of the project.
+- With `--expect`, murmur also sets the estimate in Plane, if the project uses estimates.
+- murmur writes the start date in Plane when an agent begins the task.
 - When a task is nearly late or late, murmur tells its agent and the lead once.
 - `murmur tasks show SHOP-12` and the open task on the screen say where the time of the task went:
   waiting, work, test, review, and waiting for you.

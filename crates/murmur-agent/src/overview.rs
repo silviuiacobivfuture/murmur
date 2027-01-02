@@ -305,6 +305,8 @@ mod tests {
 
     fn project(key: &str) -> murmur_proto::ProjectInfo {
         murmur_proto::ProjectInfo {
+            missing: Vec::new(),
+            off: Vec::new(),
             program: None,
             level: murmur_proto::Level::default(),
             id: murmur_proto::PlaneId(key.into()),

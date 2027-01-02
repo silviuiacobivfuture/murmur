@@ -85,6 +85,8 @@ fn info(key: &str, title: &str, state: TaskState, minutes: u64) -> TaskInfo {
 
 fn project(id: &str, key: &str, name: &str, open: usize) -> ProjectInfo {
     ProjectInfo {
+        missing: Vec::new(),
+        off: Vec::new(),
         program: None,
         level: murmur_proto::Level::default(),
         id: PlaneId(id.into()),
@@ -330,6 +332,7 @@ pub fn play(scene: &str, status: &mut Status) -> bool {
         "notice" => notice(status),
         "afar" => {
             status.offers_permits = true;
+            status.roles.tells_starts = true;
             let change = |machine: &MachineInfo| WaitingChange {
                 id: "0a".into(),
                 machine: machine.name.clone(),

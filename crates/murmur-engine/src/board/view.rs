@@ -209,13 +209,18 @@ fn is_missing(
 }
 
 impl Engine {
-    /// All tasks that are known, by state, then the longest waiting first.
+    /// All tasks that are known, by state. Those that wait are in the order of their turn,
+    /// and then the longest waiting first.
     pub fn tasks(&self) -> Vec<Task> {
         let views = self.board.views();
         let tasks = views.iter().filter_map(|view| self.task(view, &views));
         let mut tasks: Vec<_> = tasks.collect();
         tasks.sort_by(|a, b| {
-            let order = |task: &Task| (task.info.state, task.info.since);
+            let order = |task: &Task| {
+                let info = &task.info;
+                let turn = info.state.is_open().then(|| info.turn());
+                (info.state, turn, info.since)
+            };
             order(a)
                 .cmp(&order(b))
                 .then_with(|| a.info.key.cmp(&b.info.key))
@@ -266,12 +271,10 @@ impl Engine {
                     if let Some(task) = entry.act.task_mut() {
                         *task = view.id.clone();
                     }
-                    if let TaskAct::Plan {
-                        part_of: Some(goal),
-                        ..
-                    } = &mut entry.act
-                    {
-                        *goal = self.board.canonical(goal);
+                    if let TaskAct::Plan { part_of, after, .. } = &mut entry.act {
+                        for other in part_of.iter_mut().chain(after.iter_mut().flatten()) {
+                            *other = self.board.canonical(other);
+                        }
                     }
                     unsent.push((*at, *id, entry));
                 }

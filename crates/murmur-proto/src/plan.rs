@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{AgentRef, EntryId, Gate, TaskAct, TaskId, TaskTime, room::is_false};
+use crate::{AgentRef, EntryId, Gate, Priority, TaskAct, TaskId, TaskTime, room::is_false};
 
 /// Of one goal. More are two goals.
 pub const MAX_GOAL_TASKS: usize = 12;
@@ -79,6 +79,9 @@ pub struct TaskPlan<T = String> {
     /// How long the work should take, in milliseconds. 0 takes it away.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expect: Option<u64>,
+    /// How important it is. `Priority::None` takes it away.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub priority: Option<Priority>,
 }
 
 impl<T> Default for TaskPlan<T> {
@@ -91,6 +94,7 @@ impl<T> Default for TaskPlan<T> {
             questions: Vec::new(),
             due: None,
             expect: None,
+            priority: None,
         }
     }
 }
@@ -131,6 +135,8 @@ pub struct TaskPlace {
     /// Of a goal: how many of its tasks are done, and how many there are.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parts: Option<(usize, usize)>,
+    #[serde(default, skip_serializing_if = "Priority::is_none")]
+    pub priority: Priority,
     /// When it is due, and where its time went.
     #[serde(default, skip_serializing_if = "TaskTime::is_empty")]
     pub time: TaskTime,
@@ -194,6 +200,7 @@ impl<A, T> TaskAct<A, T> {
             | Self::Written { task, .. }
             | Self::Ran { task, .. }
             | Self::Time { task, .. }
+            | Self::Priority { task, .. }
             | Self::Gate { task, .. }
             | Self::Allow { task, .. } => Some(task),
             Self::New { .. } | Self::Carried { .. } | Self::Propose { .. } | Self::Judge { .. } => {
@@ -227,6 +234,7 @@ impl<A, T> TaskAct<A, T> {
             | Self::Written { task, .. }
             | Self::Ran { task, .. }
             | Self::Time { task, .. }
+            | Self::Priority { task, .. }
             | Self::Gate { task, .. }
             | Self::Allow { task, .. } => Some(task),
             Self::New { .. } | Self::Carried { .. } | Self::Propose { .. } | Self::Judge { .. } => {

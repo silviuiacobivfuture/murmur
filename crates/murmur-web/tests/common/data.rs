@@ -110,6 +110,8 @@ pub fn event(n: u64, author: (u8, &str), minutes: u64, event: Event) -> Item {
 
 pub fn project(id: &str, key: &str, name: &str, open: usize) -> ProjectInfo {
     ProjectInfo {
+        missing: Vec::new(),
+        off: Vec::new(),
         program: None,
         level: murmur_proto::Level::default(),
         id: PlaneId(id.into()),

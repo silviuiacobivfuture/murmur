@@ -79,7 +79,7 @@ pub(super) struct Fold {
     pub(super) cared: BTreeSet<String>,
     /// Goals, order, and what can go wrong.
     pub(super) plan: Plan,
-    /// When it is due, whether it is written, and which checks ran.
+    /// When it is due, how important it is, whether it is written, and which checks ran.
     pub(super) paced: Paced,
     /// Checks that are not as its project says.
     pub(super) gates: Gates,
@@ -217,6 +217,7 @@ impl Fold {
                 | TaskAct::Comment { .. }
                 | TaskAct::Ran { .. }
                 | TaskAct::Time { .. }
+                | TaskAct::Priority { .. }
                 | TaskAct::Gate { .. }
         );
         if !is_remark {
@@ -319,6 +320,7 @@ impl Fold {
             | TaskAct::Written { .. }
             | TaskAct::Ran { .. }
             | TaskAct::Time { .. }
+            | TaskAct::Priority { .. }
             | TaskAct::Gate { .. }
             | TaskAct::Follow { .. }
             | TaskAct::Cancel { .. }

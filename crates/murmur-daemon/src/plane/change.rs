@@ -5,15 +5,30 @@ use murmur_engine::task_text;
 use murmur_plane::{
     Board, BoardError, Change, Id, Lists, PlaneError, WorkItem, WorkItemChange, text_to_html,
 };
-use murmur_proto::{AgentRef, EntryId, Refused, TaskAct, TaskEntry, TaskId, TaskState, day_of};
+use murmur_proto::{AgentRef, EntryId, Refused, TaskAct, TaskEntry, TaskId, TaskState};
 
 use super::{
     desk::Desk,
-    labels,
+    fields, labels,
     orders::Orders,
     shelf::{state_for, state_of},
     write::{Stop, changed},
 };
+
+/// For what a project may not have. Nobody has to hear of it, and the act counts. Only if
+/// Plane is not there it is tried again.
+pub(super) fn softly<T>(result: Result<T, BoardError>) -> Result<Option<T>, PlaneError> {
+    match result {
+        Ok(done) => Ok(Some(done)),
+        Err(BoardError::Plane(
+            error @ (PlaneError::Unreachable { .. }
+            | PlaneError::Timeout { .. }
+            | PlaneError::RateLimit { .. }
+            | PlaneError::WrongKey),
+        )) => Err(error),
+        Err(_) => Ok(None),
+    }
+}
 
 impl Desk {
     pub(super) fn change(
@@ -89,21 +104,14 @@ impl Desk {
             let parent = parent.filter(|id| *id != item.id && item.parent != Some(*id));
             change.parent = parent.map_or(Change::Keep, Change::To);
         }
-        if let TaskAct::Time { due: Some(due), .. } = &entry.act {
-            let day = (*due > 0).then(|| day_of(*due).parse().ok()).flatten();
-            change.target = match day {
-                _ if day == item.target => Change::Keep,
-                Some(day) => Change::To(day),
-                None => Change::Clear,
-            };
-        }
+        fields::set(&mut change, item, &entry.act, &lists.points);
         if !labels::is_same(&wanted, &item.labels) {
             change.labels = Some(wanted);
         }
         Ok(change)
     }
 
-    fn item_of(&self, task: &TaskId) -> Option<Id> {
+    pub(super) fn item_of(&self, task: &TaskId) -> Option<Id> {
         match task {
             TaskId::Plane { item, .. } => item.0.parse().ok(),
             TaskId::New(entry) => self.find_new(*entry).map(|(_, item)| item),

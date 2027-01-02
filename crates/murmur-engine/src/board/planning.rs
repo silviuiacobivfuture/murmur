@@ -33,6 +33,7 @@ impl Engine {
             ))?);
         }
         let is_loose = !plan.goal && plan.part_of.is_none();
+        let is_new = matches!(task, Planned::New(_));
         self.transact(now, |engine| {
             let task = match task {
                 Planned::New(act) => {
@@ -71,6 +72,13 @@ impl Engine {
                     task: task.clone(),
                     due: plan.due,
                     expect: plan.expect,
+                };
+                engine.act(by.clone(), act, None, sure, now)?;
+            }
+            if let Some(priority) = plan.priority.filter(|one| !is_new || !one.is_none()) {
+                let act = TaskAct::Priority {
+                    task: task.clone(),
+                    priority,
                 };
                 engine.act(by.clone(), act, None, sure, now)?;
             }

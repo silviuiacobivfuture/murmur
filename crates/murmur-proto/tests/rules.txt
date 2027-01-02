@@ -238,6 +238,7 @@ start allow: proof refused
 start answer: login refused
 start browse: login refused
 start desktop: nothing passes
+start keep: login passes
 start look: login refused
 start new: login refused
 start opened: nothing passes

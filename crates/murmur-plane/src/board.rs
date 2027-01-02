@@ -9,8 +9,9 @@ mod fake;
 use std::{collections::BTreeSet, fmt};
 
 use crate::{
-    Changes, Comment, Created, External, Id, InProject, InWorkspace, Label, Member, Module,
-    NewWorkItem, PlaneError, Project, State, Watch, WorkItem, WorkItemChange, Written,
+    Changes, Comment, Created, EstimatePoint, External, Id, InProject, InWorkspace, Label, Member,
+    Module, NewModule, NewWorkItem, PlaneError, Project, Relation, RelationKind, State, Watch,
+    WorkItem, WorkItemChange, Written,
 };
 
 #[cfg(any(test, feature = "false-board"))]
@@ -19,8 +20,9 @@ pub use fake::FalseBoard;
 /// All calls block, and answer with [`BoardError::NotAllowed`] before anything is
 /// sent if the project is not one of those of the agents.
 pub trait Board: Send + Sync {
-    /// The names that work items refer to by ID. One request for each list.
-    fn lists(&self, project: Id) -> Result<Lists, BoardError>;
+    /// The names that work items refer to by ID. One request for each list, and none for
+    /// what the project has turned off.
+    fn lists(&self, project: &Project) -> Result<Lists, BoardError>;
 
     /// See [`InProject::changes`], without comments.
     fn changes(&self, project: Id, since: &Watch) -> Result<Changes, BoardError>;
@@ -54,7 +56,24 @@ pub trait Board: Send + Sync {
     /// The label with this name, which is created if there is none.
     fn label(&self, project: Id, name: &str, color: &str) -> Result<Label, BoardError>;
 
-    fn add_to_module(&self, project: Id, module: Id, item: Id) -> Result<(), BoardError>;
+    fn add_to_module(&self, project: Id, module: Id, items: &[Id]) -> Result<(), BoardError>;
+
+    /// The module with this external ID or name, which is created if there is none.
+    fn module(&self, project: Id, new: &NewModule) -> Result<Created<Module>, BoardError>;
+
+    fn set_module_status(
+        &self,
+        project: Id,
+        module: Id,
+        status: &str,
+    ) -> Result<Module, BoardError>;
+
+    /// Says that `item` comes after the `first` ones. If two have another relation
+    /// already, that one stays, and this is [`PlaneError::Conflict`].
+    fn comes_after(&self, project: Id, item: Id, first: &[Id]) -> Result<(), BoardError>;
+
+    /// All relations of a work item, also to other projects.
+    fn relations(&self, project: Id, item: Id) -> Result<Vec<Relation>, BoardError>;
 
     /// The project itself, for finding out why the rest fails. One that was
     /// deleted, or is private and lost its member, is [`PlaneError::NotFound`].
@@ -70,6 +89,10 @@ pub struct Lists {
     pub labels: Vec<Label>,
     pub modules: Vec<Module>,
     pub members: Vec<Member>,
+    /// The project has modules turned on.
+    pub has_modules: bool,
+    /// Empty if the project uses no estimates.
+    pub points: Vec<EstimatePoint>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -102,8 +125,8 @@ impl fmt::Display for BoardError {
 
 impl std::error::Error for BoardError {}
 
-/// What of a work item is different, in words. Its priority, dates and module do
-/// not count, since nothing that murmur does depends on them.
+/// What of a work item is different, in words. Its priority, dates, estimate and module do
+/// not count, since no step of a task depends on them.
 pub fn differs(expected: &WorkItem, now: &WorkItem) -> Vec<&'static str> {
     let is_same =
         |a: &[Id], b: &[Id]| a.iter().collect::<BTreeSet<_>>() == b.iter().collect::<BTreeSet<_>>();
@@ -151,6 +174,15 @@ fn check_new(new: &NewWorkItem) -> Result<(), BoardError> {
     }
 }
 
+/// A server without this list, or that keeps it from the account, has no estimates for
+/// murmur. That is no reason to leave out the rest.
+fn points(at: &InProject, estimate: Id) -> Result<Vec<EstimatePoint>, PlaneError> {
+    match at.estimate_points(estimate) {
+        Err(PlaneError::NotFound(_) | PlaneError::Forbidden { .. }) => Ok(Vec::new()),
+        other => other,
+    }
+}
+
 pub struct PlaneBoard {
     workspace: InWorkspace,
     allowed: Allowed,
@@ -171,13 +203,21 @@ impl PlaneBoard {
 }
 
 impl Board for PlaneBoard {
-    fn lists(&self, project: Id) -> Result<Lists, BoardError> {
-        let at = self.at(project)?;
+    fn lists(&self, project: &Project) -> Result<Lists, BoardError> {
+        let at = self.at(project.id)?;
         Ok(Lists {
             states: at.states()?,
             labels: at.labels()?,
-            modules: at.modules()?,
+            modules: match project.has_modules {
+                true => at.modules()?,
+                false => Vec::new(),
+            },
             members: at.members()?,
+            has_modules: project.has_modules,
+            points: match project.estimate {
+                Some(estimate) => points(&at, estimate)?,
+                None => Vec::new(),
+            },
         })
     }
 
@@ -244,8 +284,31 @@ impl Board for PlaneBoard {
         Ok(self.at(project)?.create_label(name, color)?.value)
     }
 
-    fn add_to_module(&self, project: Id, module: Id, item: Id) -> Result<(), BoardError> {
-        Ok(self.at(project)?.add_to_module(module, &[item])?)
+    fn add_to_module(&self, project: Id, module: Id, items: &[Id]) -> Result<(), BoardError> {
+        Ok(self.at(project)?.add_to_module(module, items)?)
+    }
+
+    fn module(&self, project: Id, new: &NewModule) -> Result<Created<Module>, BoardError> {
+        Ok(self.at(project)?.create_module(new)?)
+    }
+
+    fn set_module_status(
+        &self,
+        project: Id,
+        module: Id,
+        status: &str,
+    ) -> Result<Module, BoardError> {
+        Ok(self.at(project)?.set_module_status(module, status)?)
+    }
+
+    fn comes_after(&self, project: Id, item: Id, first: &[Id]) -> Result<(), BoardError> {
+        Ok(self
+            .at(project)?
+            .relate(item, RelationKind::BlockedBy, first)?)
+    }
+
+    fn relations(&self, project: Id, item: Id) -> Result<Vec<Relation>, BoardError> {
+        Ok(self.at(project)?.relations(item)?)
     }
 
     fn about(&self, project: Id) -> Result<Project, BoardError> {

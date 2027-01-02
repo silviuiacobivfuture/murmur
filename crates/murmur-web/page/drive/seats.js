@@ -5,7 +5,7 @@
 const DRIVE_PATIENCE = 80000;
 const MODEL_NOTE = 'A new model reads the whole conversation again once. That costs more than a usual step.';
 const FOOTER_NOTE = 'The terminal of the agent can go on showing the old model.';
-const ROUTER_NOTE = 'The model counts from the next start of the router. It has no / commands.';
+const ROUTER_NOTE = 'The router of this machine uses the model from its next step. If its Claude Code is older than 2.1.287, the model counts from the next start. The router has no / commands.';
 
 // By the key of a seat: { state, failure, isBusy, mark, at }.
 const known = new Map();

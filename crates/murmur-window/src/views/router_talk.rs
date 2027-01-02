@@ -7,8 +7,8 @@ use eframe::egui::{
     Frame, Id, Key, KeyboardShortcut, Margin, Modifiers, RichText, Role, ScrollArea, TextEdit, Ui,
     WidgetInfo,
 };
-use murmur_core::Recipient;
-use murmur_proto::{Event, Handed, Item, RouterInfo, RouterState};
+use murmur_core::{Address, Recipient};
+use murmur_proto::{Event, Handed, Item, Quick, RouterInfo, RouterState};
 
 use super::{given_cards, painted, pasted};
 use crate::{
@@ -17,7 +17,7 @@ use crate::{
     kit::{self, Button, icon_button},
     overlays::{self, Overlay, files::FilePicker},
     place::Spot,
-    router_talk::step,
+    router_talk::{quick, step},
     text,
     theme::{self, Palette, Tone},
     viewer::Goal,
@@ -163,14 +163,30 @@ fn line(app: &mut App, ui: &mut Ui, item: &Arc<Item>) {
         }
         return;
     }
+    if let Some(one) = quick(item) {
+        return went(app, ui, item, &one);
+    }
     let (said, files, is_mine) = match &item.event {
         Event::Message(message) => (&message.text, message.attachments.as_slice(), true),
         Event::Answer(answer) => (&answer.text, [].as_slice(), false),
         _ => return,
     };
+    words_of(app, ui, item, if is_mine { "You" } else { "Router" }, said);
+    for file in files {
+        let name = text::one_line(&file.name, 80);
+        kit::faint(ui, format!("{name}, {}", text::size(file.size)));
+    }
+    if is_mine && app.router.talk.handed(item.id).is_none() {
+        let own = Button::new("Send it myself").small();
+        if ui.add(own.blocked(app.model.blocked())).clicked() {
+            app.choose_elsewhere(item.id);
+        }
+    }
+}
+
+fn words_of(app: &mut App, ui: &mut Ui, item: &Item, who: &str, said: &str) {
     ui.spacing_mut().item_spacing.y = 4.0;
     ui.horizontal_wrapped(|ui| {
-        let who = if is_mine { "You" } else { "Router" };
         kit::text(ui, who, theme::medium(theme::SMALL), None);
         let time = item.timestamp.millis;
         kit::faint(ui, text::when(time, text::now())).on_hover_text(text::exact(time));
@@ -182,16 +198,25 @@ fn line(app: &mut App, ui: &mut Ui, item: &Arc<Item>) {
     if let Some(goes) = goes {
         painted::go(app, ui, goes);
     }
-    for file in files {
-        let name = text::one_line(&file.name, 80);
-        kit::faint(ui, format!("{name}, {}", text::size(file.size)));
+}
+
+/// What took the quick way. Its room has it, so it cannot go elsewhere from here.
+fn went(app: &mut App, ui: &mut Ui, item: &Item, one: &Quick) {
+    words_of(app, ui, item, "You", &one.text);
+    if one.files > 0 {
+        kit::faint(ui, text::plural(one.files as u64, "file", "files"));
     }
-    if is_mine && app.router.talk.handed(item.id).is_none() {
-        let own = Button::new("Send it myself").small();
-        if ui.add(own.blocked(app.model.blocked())).clicked() {
-            app.choose_elsewhere(item.id);
+    ui.horizontal_wrapped(|ui| {
+        kit::icon(ui, icons::ARROWS_LEFT_RIGHT, theme::ICON, Tone::Accent);
+        let words = format!("Sent to {} in {} without the router", one.to, one.room_name);
+        kit::text(ui, words, theme::medium(theme::SMALL), None);
+    });
+    kit::small_controls(ui, |ui| {
+        let name = format!("Open the chat with {}", one.to);
+        if ui.add(Button::new("Open").named(&name).small()).clicked() {
+            open(app, ui, (&one.room, &one.to));
         }
-    }
+    });
 }
 
 /// Where a message went, and why.
@@ -211,7 +236,7 @@ fn sent(app: &mut App, ui: &mut Ui, one: &Handed) {
     kit::small_controls(ui, |ui| {
         let name = format!("Open the chat with {}", one.to);
         if ui.add(Button::new("Open").named(&name).small()).clicked() {
-            open(app, ui, one);
+            open(app, ui, (&one.room, &one.to));
         }
         let other = Button::new("Send elsewhere").icon(icons::ARROWS_LEFT_RIGHT);
         let other = other.small().blocked(app.model.blocked());
@@ -221,18 +246,18 @@ fn sent(app: &mut App, ui: &mut Ui, one: &Handed) {
     });
 }
 
-fn open(app: &mut App, ui: &Ui, one: &Handed) {
+fn open(app: &mut App, ui: &Ui, (room, to): (&str, &Address)) {
     let status = app.model.status.as_ref();
     let mut rooms = status.into_iter().flat_map(|status| &status.rooms);
-    if !rooms.any(|room| room.id == one.room) {
+    if !rooms.any(|one| one.id == room) {
         let words = "This machine is not in that room, so its chats are not here";
         app.notices.done(words.into(), None);
         return;
     }
     let spot = Spot {
-        room: one.room.clone(),
+        room: room.to_owned(),
         view: View::Messages,
-        who: Some(Recipient::Agent(one.to.clone())),
+        who: Some(Recipient::Agent(to.clone())),
     };
     app.go_to(ui.ctx(), spot);
 }

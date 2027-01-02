@@ -7,7 +7,9 @@ mod allowed;
 
 pub use allowed::TaskPart;
 
-use crate::{AgentRef, Author, Check, EntryId, GateSet, Judged, PlaneId, Risk, room::is_false};
+use crate::{
+    AgentRef, Author, Check, EntryId, GateSet, Judged, PlaneId, Priority, Risk, room::is_false,
+};
 
 /// Open tasks that machines tell each other, and that a status has.
 pub const MAX_TASKS: usize = 500;
@@ -210,6 +212,11 @@ pub enum TaskAct<A = AgentRef, T = TaskId> {
         /// In milliseconds.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         expect: Option<u64>,
+    },
+    /// How important it is.
+    Priority {
+        task: T,
+        priority: Priority,
     },
     /// The Human turns one check on or off for this task, or lets it pass once. `None`: it
     /// is as its project says.

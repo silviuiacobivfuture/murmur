@@ -664,6 +664,9 @@ group of their machines, see `own`. That group is a hidden room with its own enc
 - It is off until the Human turns it on, and it starts when it is needed first.
 - Its Claude has no built-in tools. `murmur mcp --router` gives it two: `places` and `hand_on`.
   `router/router.md` says what it does. `clients.rs` refuses all other requests from its session.
+- A new model or effort reaches the one that runs as an order for its plugin, see `drive`. Each
+  machine keeps its own choice in `router.json`, and it counts where the router runs. Commands never
+  reach it. murmur does not wake a router in its conversation, as it would get the tools of an agent.
 - `hand_on` names the entry of the Human in the chat of the router, and the daemon copies the
   words from there. So the router cannot write in the name of the Human. Each entry goes out once.
   An entry that is not from the Human is refused.
@@ -676,6 +679,10 @@ group of their machines, see `own`. That group is a hidden room with its own enc
 - `Elsewhere` is only for the Human. It takes the first copy back if its agent did not read it.
 - No agent can write to the router, and its name is reserved, as `lead` is.
 - Each `Routed` entry in the chat says where a message went. Screens show the newest one for each.
+- `RouterStep::Quick` is a copy of what took the quick way while the router is on. No client reports
+  it: `router/quick.rs` remembers what `Find` was asked, and knows the message again in `Send`.
+- What the router answers is in the inbox with no room (`InboxItem::is_of_router`), for clients that
+  read 7. An answer to a message that was handed on is left out. `MarkRead` looks in the group first.
 
 **Ready.** A room needs a lead and at least one worker, which is any other agent of it,
 also while it is offline. Nothing is refused without them, since every room begins empty.
@@ -1305,6 +1312,11 @@ is open on each machine. It does not tell the folders, since no proof was given.
 `Status::offers_permits` is true once: when the room has a PIN, a part is closed, and the Human did not
 answer yet. The answer is in `offered.json`. A yes to `Permit` or `NotNow` writes it. Any program can say
 `NotNow`, which opens nothing.
+
+`Roles::tells_starts` is true once as well: a yes for starts counts here, and the Human did not read yet
+that it also starts a lead (`start/told.rs`). `starts_told.json` holds that they did. `StartAsk::Keep`, a
+new yes and a no write it, so a new machine never tells it. `Keep` needs the login, because an agent must
+not put this away. Each machine tells it only on its own screens.
 
 **Agents.** A Claude is added from afar only if the machine finds it itself. The title and the folder come
 from there, and not from the request. If not, somebody could name a folder and start agents in it later. If
@@ -2090,7 +2102,23 @@ entries of one task in the order of their time, so every machine comes to the sa
 - **Which states are skipped** follows from the checks (`FlowRules::states`, `skips.rs`). The same
   function gives the words for the Human and for agents, so nobody waits for a state that is off.
 - **What each part of a task in Plane means** is one table (`plane_rules.rs`), for agents and the guide.
-  murmur writes no module, priority or start date of a task that exists.
+  murmur writes all of them (`plane/fields.rs`, `goals.rs`, `order.rs` in the daemon), and what Plane
+  says counts (`Paced::meet`). Each act writes its fields in the same request as the state. What
+  follows a new task at once goes into the request that makes it (`Desk::said_with`).
+  - **Goal and module**: the machine that reads keeps them the same, whoever made the goal. The
+    module has an external ID from the goal, so two machines make only one. An item goes into the
+    module once, so that what the Human takes out stays out as long as that daemon runs.
+  - **Order**: Plane tells relations only with one request for each task. So the reader asks for one
+    at a time, when nothing else is due, for tasks that changed and that nobody began
+    (`PlaneTiming::order`). A difference becomes an act of the Human (`Engine::ordered_in_plane`).
+    `Plan::ever` holds all that ever came before a task: version 1 of the API cannot remove a
+    relation, so one that the lead took back is still there and is not new.
+  - **Estimate**: a step of the scale stands for a range of time (`Estimate`). The expected time in
+    the log stays if it fits into the range, and else the time of the step counts.
+  - **What a project has turned off** is in `PlaneLack::off`. A refusal about modules or relations
+    never refuses the act itself (`softly`).
+- **Which task goes first** (`TaskInfo::turn`): the priority, then the due date. The message with a
+  task waits while the same worker has one that goes before it and that nothing holds back.
 - **A check of one task** (`murmur_proto::gate`, `board/gates.rs`, `tasks/gate.rs`): `TaskAct::Gate` is on,
   off or once, and wins over the project (`RoomSettings::rules_at`). Only the Human writes it. It comes
   only through `TaskAsk::Gate`, which asks for the PIN if less is checked, and `TaskAsk::Act` refuses
@@ -2107,7 +2135,7 @@ entries of one task in the order of their time, so every machine comes to the sa
   only the message with a new task. It cannot hold back a command, and no text may say so.
 - **Time** (`murmur_proto::clock`, `board/spent.rs`, `tasks/clock.rs`): `TaskTime` has the due date, the
   expected time, and where the time went (`SpentOn`). A day ends by UTC, so it ends at the same moment
-  on all machines. The due date is the target date in Plane. The expected time is only in the log.
+  on all machines. The due date is the target date in Plane. The expected time is exact only in the log.
   Each reminder about time has a token that is kept in `tasks_told`, so it is told once.
   `FlowTime` adds the times up for a project, and `Loss` names the largest one besides the work.
 - **Two agents in one copy of the files** (`board/copy.rs`): the machine of a worker holds its task

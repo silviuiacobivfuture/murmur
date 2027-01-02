@@ -122,7 +122,8 @@ const isKnown = ({ what: { kind, item } }) => ({
 
 // With a single room the status names none, so the page does not know its ID.
 const isOnlyOne = () => Boolean(state.status) && !rooms().length;
-const ofThisRoom = (entry) => (isOnlyOne() ? { ...entry, room: here.id } : entry);
+// An answer of the router is in no room.
+const ofThisRoom = (entry) => (entry.room && isOnlyOne() ? { ...entry, room: here.id } : entry);
 const waitingItems = () => (inbox.items || ownItems()).filter(isKnown).map(ofThisRoom);
 
 // The status of the shown room can be newer than the list.

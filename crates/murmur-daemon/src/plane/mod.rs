@@ -10,6 +10,8 @@
 //! - `alone`: the same for a machine that only writes.
 //! - `publish`: the list for all machines, from what the desk read.
 //! - `labels`: who a task belongs to, as Plane shows it.
+//! - `fields`, `goals`, `order`: priority, dates and size, the module of a goal, and what
+//!   comes before a task.
 //! - `shelf`: what is known of a project.
 //! - `news`: how much fits into that list, and what somebody did in Plane.
 //! - `share`: what machines tell each other about all that.
@@ -29,10 +31,13 @@ mod choose;
 mod comment;
 mod desk;
 mod elect;
+mod fields;
+mod goals;
 mod kept;
 mod labels;
 mod news;
 mod old;
+mod order;
 mod orders;
 mod port;
 mod problem;

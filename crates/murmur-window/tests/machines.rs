@@ -9,6 +9,7 @@ use eframe::egui::Key;
 use egui_kittest::kittest::Queryable;
 use murmur_proto::{
     Area, Change, ChangeInfo, ControlAsk, DiskAsk, LocalAsk, MachineTopic, Request, SshAsk,
+    StartAsk,
 };
 use support::{
     State, data,
@@ -282,6 +283,26 @@ fn the_offer_is_made_once() {
     stage.wait_for("Not asked again");
     assert!(!stage.shows("Work here from your other machines?"));
     assert!(permits(&stage).is_empty());
+}
+
+#[test]
+fn that_starts_now_bring_leads_too_is_told_once() {
+    let title = "murmur can start a lead on desk by itself";
+    for (answer, request) in [
+        ("Keep", Request::Start(StartAsk::Keep)),
+        ("Turn off", Request::AllowStart { allowed: false }),
+    ] {
+        let mut state = state();
+        state.status.roles.tells_starts = true;
+        let mut stage = Stage::new(Some(state), TALL);
+        stage.view("Machines");
+        assert!(stage.shows(title));
+        stage.view("Inbox");
+        assert!(stage.shows(title));
+        stage.reach(answer);
+        stage.wait_until_gone(title);
+        assert!(stage.seen().contains(&request), "{answer}");
+    }
 }
 
 #[test]

@@ -387,3 +387,6 @@
 {"request":"people","ask":"around","around":"no","knock":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"why":"t"}
 {"request":"people","ask":"around","around":"no","knock":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"why":"t","block":true}
 {"request":"people","ask":"around","around":"unblock","source":"s"}
+{"request":"task","ask":"act","from":"user","act":{"act":"priority","task":"SHOP-12","priority":"urgent"},"sure":false}
+{"request":"task","ask":"plan","from":"user","task":{"known":"SHOP-12"},"plan":{"priority":"high"},"sure":false}
+{"request":"start","ask":"keep"}

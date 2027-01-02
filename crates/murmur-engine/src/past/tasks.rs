@@ -68,6 +68,13 @@ impl Engine {
                 with(Task, format!("wrote {task}, and did not test it yet"), what)
             }
             TaskAct::Time { .. } => said(Task, format!("set the time of {task}")),
+            TaskAct::Priority { priority, .. } => said(
+                Task,
+                format!(
+                    "set the priority of {task}: {}",
+                    priority.word().to_lowercase()
+                ),
+            ),
             TaskAct::Gate { check, set, .. } => {
                 let check = check.word();
                 let words = match set {

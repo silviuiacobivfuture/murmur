@@ -99,6 +99,21 @@ assert.equal(run('state.overlay.kind'), 'pin');
 run('closeOverlay()');
 assert.ok(run('state.overlay === below'));
 
+// Once after an update: the yes for starts now also starts a lead. Keep, or turn it off.
+run("state.unlocked = true; state.overlay = null; var acts = []; var realAct = act; act = (action) => acts.push([action.path, action.body])");
+assert.ok(!run('machinesScript.made.toldPart()'), 'nobody is told without a reason');
+run('state.status.roles = { ...rolesNow(), tells_starts: true }');
+const told = () => run("h('div', null, machinesScript.made.toldPart())");
+assert.match(told().text, /murmur can start a lead on desk by itself/);
+const press = (text) => {
+  const find = (node) => (node.onclick && node.text.trim() === text ? node : node.kids.map(find).find(Boolean));
+  find(told()).onclick();
+};
+press('Keep');
+press('Turn off');
+assert.equal(run('JSON.stringify(acts)'), JSON.stringify([['asks/start', { ask: 'keep' }], ['allow', { allowed: false }]]));
+run('act = realAct; delete state.status.roles');
+
 // A move that needs the yes: "Allow it" opens it, and then the move goes out by itself.
 run(`(() => { ${listed('src/map.rs').slice(0, -1).map((path) => fs.readFileSync(path, 'utf8')).join('\n')} Object.assign(window, { openMove }); })()`);
 asked.length = 0;

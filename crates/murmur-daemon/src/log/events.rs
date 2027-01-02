@@ -3,7 +3,9 @@
 use std::{net::IpAddr, time::Duration};
 
 use murmur_core::Label;
-use murmur_proto::{Failure, LogLevel, LogPart, LogRecord, LoginAsk, LoginReply, Update};
+use murmur_proto::{
+    Failure, LogLevel, LogPart, LogRecord, LoginAsk, LoginReply, PlaneLack, Update,
+};
 
 use super::{fault, record, span};
 use crate::{DaemonError, house::House, hub::Hub};
@@ -96,6 +98,17 @@ pub(crate) fn plane_lost(hub: &Hub, why: &Failure) {
 
 pub(crate) fn plane_back(hub: &Hub, after: Duration) {
     let text = format!("Plane answers again after {}", span(after));
+    hub.log(record(LogLevel::Info, LogPart::Tasks, text));
+}
+
+/// Said once, when murmur learns it, and not for each task.
+pub(crate) fn plane_leaves_out(hub: &Hub, lack: &PlaneLack) {
+    let off: Vec<_> = lack.off.iter().map(|part| part.word()).collect();
+    let name: String = lack.name.chars().filter(|c| !c.is_control()).collect();
+    let text = format!(
+        "{name} has this turned off in Plane, so murmur leaves it out: {}",
+        off.join(", ")
+    );
     hub.log(record(LogLevel::Info, LogPart::Tasks, text));
 }
 

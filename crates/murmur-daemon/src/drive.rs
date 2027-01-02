@@ -25,7 +25,7 @@ pub(crate) use self::{
     kept::{State, flags, tuned},
     listen::listen,
     rooms::{heard, stored as start_tune, with_defaults},
-    set::set,
+    set::{of_router, set},
 };
 use crate::{
     DaemonError, DriveError,

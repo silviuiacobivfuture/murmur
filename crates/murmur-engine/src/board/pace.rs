@@ -2,12 +2,16 @@
 //! and a task says itself whether it is written. So all machines come to the same answer
 //! of whose turn it is.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    cmp::Reverse,
+    collections::{BTreeMap, BTreeSet},
+};
 
 use murmur_core::Address;
 use murmur_proto::{
-    AgentRef, CheckRun, Held, MAX_CHECK_RUNS, MAX_EXPECT_MILLIS, MAX_PROGRAM, Mark, ProjectPace,
-    Refused, Task, TaskAct, TaskState, TaskTime, WorkPhase, is_commit,
+    AgentRef, CheckRun, Held, MAX_CHECK_RUNS, MAX_EXPECT_MILLIS, MAX_PROGRAM, Mark, Priority,
+    ProjectPace, Refused, Task, TaskAct, TaskPlace, TaskState, TaskTime, WorkPhase, day_end,
+    day_of, is_commit,
 };
 
 use super::view::View;
@@ -18,6 +22,9 @@ use crate::Engine;
 pub(super) struct Paced {
     pub(super) due: Option<u64>,
     pub(super) expect: Option<u64>,
+    /// The day on which the work began, or should begin.
+    pub(super) start: Option<u64>,
+    pub(super) priority: Priority,
     /// Since when it is written and not tested, and the commit.
     pub(super) written: Option<(u64, Option<String>)>,
     /// The latest last. Names of agents can change, so they are not in the runs.
@@ -30,8 +37,26 @@ fn or_none(value: u64) -> Option<u64> {
 }
 
 impl Paced {
+    /// As `TaskInfo::turn`.
+    pub(super) fn turn(&self) -> (Reverse<Priority>, u64) {
+        (Reverse(self.priority), self.due.unwrap_or(u64::MAX))
+    }
+
     pub(super) fn is_written(&self) -> bool {
         self.written.is_some()
+    }
+
+    /// What Plane says. The Human can change all of it there. An estimate is only a size,
+    /// so a time that fits into it stays as somebody said it.
+    pub(super) fn meet(&mut self, place: &TaskPlace) {
+        self.due = place.time.due;
+        self.start = place.time.start;
+        self.priority = place.priority;
+        if let Some(size) = &place.time.estimate
+            && !self.expect.is_some_and(|expect| size.fits(expect))
+        {
+            self.expect = Some(size.expect);
+        }
     }
 
     /// For a task that is opened again.
@@ -45,8 +70,15 @@ impl Paced {
     pub(super) fn take(&mut self, act: &TaskAct, at: u64, by: Option<&AgentRef>) {
         match act {
             TaskAct::Written { commit, .. } => self.written = Some((at, commit.clone())),
-            TaskAct::Begin { .. }
-            | TaskAct::Finish { .. }
+            TaskAct::Begin { .. } => {
+                self.written = None;
+                let today = day_end(&day_of(at));
+                // Work that begins sooner than it should begins today.
+                if self.start.is_none_or(|start| Some(start) > today) {
+                    self.start = today;
+                }
+            }
+            TaskAct::Finish { .. }
             | TaskAct::GiveBack { .. }
             | TaskAct::Stop { .. }
             | TaskAct::Accept { .. }
@@ -74,6 +106,7 @@ impl Paced {
                 self.due = due.map_or(self.due, or_none);
                 self.expect = expect.map_or(self.expect, or_none);
             }
+            TaskAct::Priority { priority, .. } => self.priority = *priority,
             _ => {}
         }
     }
@@ -288,7 +321,11 @@ impl Engine {
         });
         TaskTime {
             due: paced.due,
+            start: paced.start,
             expect: paced.expect,
+            estimate: view
+                .plane
+                .and_then(|task| task.info.place.time.estimate.clone()),
             usual: None,
             written: written.map(|(at, _)| *at),
             commit: written.and_then(|(_, commit)| commit.clone()),

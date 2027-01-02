@@ -117,7 +117,7 @@ impl Caller<'_> {
         let is_lead = me.status.lead.as_ref() == Some(&me.address);
         let is_goal = asked.goal;
         let place = (asked.part_of, asked.after);
-        let time = (asked.due, asked.expected_minutes);
+        let time = (asked.due, asked.expected_minutes, asked.priority);
         let plan = plan_of(is_goal, place, asked.can_go_wrong, asked.questions, time)?;
         let is_new = asked.rewrite.is_none();
         let needs_risk = is_new && is_lead && !is_free && !is_goal;

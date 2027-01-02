@@ -37,6 +37,8 @@ fn status() -> Status {
                 counts: false,
             }],
             projects: vec![ProjectInfo {
+                missing: Vec::new(),
+                off: Vec::new(),
                 program: None,
                 level: murmur_proto::Level::default(),
                 id: PlaneId("p1".into()),

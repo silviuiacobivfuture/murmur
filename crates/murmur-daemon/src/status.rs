@@ -126,6 +126,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
             page: Some(served),
             page_url,
             leading: start::leading(house, hub, active),
+            tells_starts: hub.fleet.starts.is_untold(engine),
             ..Roles::default()
         };
         let own = engine.human_of(engine.id());

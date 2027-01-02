@@ -235,7 +235,7 @@ pub fn its_work_below(app: &mut App, ui: &mut Ui, room: &str, who: Option<Addres
 
 /// Names the room of something, if there are several.
 pub fn whose(app: &App, ui: &mut Ui, entry: &InboxItem) {
-    if app.rooms().len() < 2 {
+    if app.rooms().len() < 2 || entry.is_of_router() {
         return;
     }
     let room = app.rooms().iter().find(|s| s.id == entry.room);

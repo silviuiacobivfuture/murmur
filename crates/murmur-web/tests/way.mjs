@@ -87,7 +87,7 @@ answers.status = () => [200, { now: Date.now(), phone: 'p', unlocked: run('state
 answers.inbox = () => [200, { items: run('inbox.items') || [], more: false }];
 answers.history = () => [200, []];
 
-for (const part of ['extra', 'flow', 'seek']) vm.runInContext(`(() => {\n${text(listed(`src/${part}.rs`))}\n;Object.assign(globalThis.inside = globalThis.inside || {}, { ${{ extra: 'TASK_WRITES, taskTimes: { long, lengthOf, dayEnd, saidTimes }', flow: 'movesOf, stepStage, isLooser, ALL_CHECKS, wayWords, gatesPart, isPastGate, setGate, passOnce', seek: 'aroundWords' }[part]} }); })()`, context);
+for (const part of ['extra', 'flow', 'seek']) vm.runInContext(`(() => {\n${text(listed(`src/${part}.rs`))}\n;Object.assign(globalThis.inside = globalThis.inside || {}, { ${{ extra: 'TASK_WRITES, taskTimes: { long, lengthOf, dayEnd, saidTimes, priorityBadge, hasPlan }', flow: 'movesOf, stepStage, isLooser, ALL_CHECKS, wayWords, gatesPart, isPastGate, setGate, passOnce', seek: 'aroundWords' }[part]} }); })()`, context);
 const { inside } = context;
 // Later parts of a room that are only named here.
 context.toggleMenu = (menu) => { context.menu = menu; };
@@ -250,6 +250,14 @@ for (const [typed, length] of [['90m', 90 * 60_000], ['2h', 7_200_000], ['61d', 
 assert.equal(taskTimes.dayEnd('2027-01-05'), 1_799_193_599_999);
 for (const wrong of ['2027-02-29', '2027-13-01', 'tomorrow', '']) assert.equal(taskTimes.dayEnd(wrong), null, wrong);
 assert.deepEqual({ ...taskTimes.saidTimes({ due: '', expect: '90m' }, { due: 1_799_193_599_999 }) }, { due: 0, expect: 5_400_000 });
+
+// How important a task is: shown with its state, and alone enough for a plan.
+const badgeOf = (priority) => (taskTimes.priorityBadge({ priority }) || { text: '' }).text;
+assert.deepEqual(['urgent', 'high', 'medium', 'low', 'none', 'constructor', undefined].map(badgeOf), ['Urgent priority', 'High priority', 'Medium priority', 'Low priority', '', '', '']);
+const stated = (state, priority) => { context.task = { state, place: { priority } }; return run("timedState(task, 'To do')"); };
+assert.deepEqual([stated('to_do', 'urgent'), stated('to_do', 'low'), stated('done', 'urgent')], ['To do, urgent', 'To do', 'To do']);
+const empty = { goal: false, part_of: null, after: [], risk: null, due: '', expect: '', priority: 'none' };
+assert.deepEqual([taskTimes.hasPlan(empty), taskTimes.hasPlan({ ...empty, priority: 'high' })], [false, true]);
 
 // Each kind of request has a sign of its own, and what can go wrong comes first.
 const signOf = (what) => { context.what = what; return run('signOf(what)'); };

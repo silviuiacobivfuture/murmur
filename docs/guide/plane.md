@@ -197,10 +197,12 @@ somebody rewrote it, murmur takes that change for yours.
 
 - It makes tasks, and moves them between the states.
 - It sets one label on each task that an agent has, such as `murmur/api`.
+- It sets the priority, the dates, the estimate, the parent and the order of a task.
+- It makes one module for each goal, and ends it with the goal.
 - It writes comments, such as the result of a task.
 - It changes the text only of tasks that murmur made.
 
-It cannot delete anything. It does not touch members, states or settings.
+murmur never deletes anything. It does not touch members, states or settings.
 
 **Set these labels in murmur, not in Plane,** because murmur corrects them. If somebody sets such a
 label in Plane, murmur takes it as a wish. It records the wish, removes the label, and tells the
@@ -229,22 +231,46 @@ murmur room project api@desk SHOP --review "QA"
 
 ### What each part of a task in Plane means
 
-murmur uses each part of a task the same way each time. Your agents know these rules.
+murmur writes all these parts itself, the same way each time. So an agent cannot forget one.
 
-| Part | Meaning | Who sets it |
+| Part | Meaning | murmur takes it from |
 |---|---|---|
-| State | Where the task is now. A state that the checks skip is never set. | murmur |
-| Parent | The goal that the task is a part of. | murmur |
-| Label of an agent | The agent that works on the task. | murmur |
-| Label of a goal | The task is a goal, with tasks of its own. | murmur |
-| Label `murmur review` | The task is in review, and the project has no state for that. | murmur |
-| Target date | The last day for the task. | murmur |
-| Module | Tasks that belong together for you. | You, in Plane |
-| Priority | How important the task is to you. | You, in Plane |
-| Start date | The day when you want the work to start. | You, in Plane |
+| State | Where the task is now. A state that the checks skip is never set. | each step of the task |
+| Parent | The goal that the task is a part of. | the goal in the plan |
+| Blocked by | The tasks that must be done before this one. | the order in the plan |
+| Module | The goal, with all its tasks. It ends with the goal. | the goal in the plan |
+| Priority | How important the task is. Urgent goes before high. | the priority in the plan |
+| Start date | The day when the work began. | the moment when the worker begins |
+| Due date | The last day for the task. | the due date in the plan |
+| Estimate | How long the work should take, on the scale of the project. | the expected time in the plan |
+| Label of an agent | The agent that works on the task. | the agent that gets the task |
+| Label of a goal | The task is a goal, with tasks of its own. | the goal in the plan |
+| Label `murmur review` | The task is in review, and the project has no state for that. | each step of the task |
 
-murmur does not change what you set yourself. An agent that misses a module or a priority tells you,
-because it cannot set one.
+**What you change in Plane counts.** murmur reads all these parts, and your agents follow them. For
+example, set the priority of a task to Urgent in Plane. Its agent then gets it before the other tasks.
+
+- **Priority and due date** give the order of the work. Urgent goes before high. If two tasks have the
+  same priority, the one that is due first goes first. A task that cannot begin yet holds no other
+  task back.
+- **Start date.** murmur writes the day when the work begins. It does not write a start after the due
+  date, because Plane refuses that.
+- **Estimate.** murmur uses the scale of your project. If the scale has numbers, they are hours. If it
+  has words, such as S, M and L, the first one is 1 hour, and each next one is twice as long. murmur
+  chooses the smallest one that is long enough.
+- **Module.** murmur makes one module for each open goal, with the name of the goal, and puts the goal
+  and its tasks into it. When the goal is done, the module gets the status Completed. murmur does not
+  move a task that is in another module.
+- **Blocked by.** murmur adds the order of the plan. Plane gives murmur no way to remove a link. If
+  the lead changes the order, remove the old link in Plane yourself. murmur does not use the old link.
+  If you add or remove a link in Plane, your agents follow it. murmur reads these links one task after
+  the other, so this can take some minutes.
+
+### When a project does not use all parts
+
+You can turn off modules and estimates in the settings of a project in Plane. murmur then leaves
+them out. All other parts go on, and no task fails. `murmur plane` and the page "Plane" name what is
+off, and the log names it once. If you turn a part on later, murmur uses it after its next full look.
 
 ### When you and an agent change the same task
 

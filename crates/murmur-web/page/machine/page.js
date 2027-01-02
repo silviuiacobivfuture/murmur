@@ -178,4 +178,4 @@ function settingsPart(machine, known) {
 Object.assign(CARD_TEXTS, { 'gauge-limits': [({ machine }) => `The warnings of ${machine} are unchanged`, ({ machine }) => `The warnings of ${machine} are changed`] });
 
 // What the page needs of these screens.
-machinesScript.made = { machinesView, machinePage, permitSheet, offerPart, tendMachines, restartAgent, dismissAgent, ownPart };
+machinesScript.made = { machinesView, machinePage, permitSheet, offerPart, toldPart, tendMachines, restartAgent, dismissAgent, ownPart };

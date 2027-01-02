@@ -6,8 +6,8 @@
 //! - Any answer can be lost, and another machine can do the same at any moment. So
 //!   everything here can be done again: a new task and a comment carry an ID that
 //!   follows from the entry, and a state that is reached already is not written.
-//! - Only the state, murmur's own labels and comments are written, and the text of
-//!   tasks that murmur created.
+//! - Only the fields in `murmur_proto::PlanePart` and comments are written, and the text
+//!   of tasks that murmur created.
 
 use murmur_engine::{task_text, text_mark};
 use murmur_plane::{
@@ -55,6 +55,12 @@ impl From<BoardError> for Stop {
 fn error_text(error: &PlaneError) -> String {
     let failure = Failure::from(error);
     format!("{}: {}", failure.message, failure.why)
+}
+
+impl From<PlaneError> for Stop {
+    fn from(error: PlaneError) -> Self {
+        Self::from(BoardError::Plane(error))
+    }
 }
 
 pub(super) fn changed(what: impl Into<String>) -> Stop {
@@ -215,15 +221,21 @@ impl Desk {
         if let TaskAct::New {
             draft,
             module,
-            later,
+            later: is_later,
             ..
         } = &entry.act
         {
-            let state = match later {
+            let state = match is_later {
                 true => TaskState::Later,
                 false => TaskState::ToDo,
             };
-            let item = self.create(project, id, &draft.title, task_text(draft), state)?;
+            let new = NewWorkItem {
+                title: draft.title.clone(),
+                description: Some(text_to_html(&task_text(draft))),
+                external: Some(external(id)),
+                ..self.said_with(project, id, later)
+            };
+            let item = self.create(project, id, new, state)?;
             if let Some(module) = module {
                 self.put_into(project, module.0.parse().ok(), item)?;
             }
@@ -245,6 +257,12 @@ impl Desk {
             return Ok(None);
         }
         self.write(project, item, entry, later, orders)?;
+        if let TaskAct::Plan {
+            after: Some(after), ..
+        } = &entry.act
+        {
+            self.comes_after(project, item, after)?;
+        }
         // The same reason again, right after the first one, is one that everybody read.
         let last = self.said.remove(&item);
         if let Some(text) = comment(entry) {
@@ -263,8 +281,7 @@ impl Desk {
         &mut self,
         project: Id,
         entry: EntryId,
-        title: &str,
-        text: String,
+        new: NewWorkItem,
         state: TaskState,
     ) -> Result<Id, Stop> {
         let given = self.given.iter().find(|given| given.id == project);
@@ -277,11 +294,8 @@ impl Desk {
             .zip(lists)
             .and_then(|(given, lists)| state_for(given, lists, state));
         let new = NewWorkItem {
-            title: title.into(),
-            description: Some(text_to_html(&text)),
             state: state.map(|(id, _)| id),
-            external: Some(external(entry)),
-            ..NewWorkItem::default()
+            ..new
         };
         let made = self.board.create(project, &new)?.value.item;
         if !self.is_by_us(&made) {
@@ -295,7 +309,7 @@ impl Desk {
 
     /// One that does not exist is no reason to lose the task.
     fn put_into(&mut self, project: Id, module: Option<Id>, item: Id) -> Result<(), Stop> {
-        let Some(shelf) = self.shelves.get_mut(&project) else {
+        let Some(shelf) = self.shelves.get(&project) else {
             return Ok(());
         };
         let modules = shelf.lists.iter().flat_map(|lists| &lists.modules);
@@ -303,11 +317,8 @@ impl Desk {
         if let Some(module) = known
             && shelf.modules.get(&item) != Some(&module)
         {
-            self.board.add_to_module(project, module, item)?;
-            shelf.modules.insert(item, module);
-            if let Some(item) = shelf.items.get(&item).cloned() {
-                self.wrote(project, item);
-            }
+            self.board.add_to_module(project, module, &[item])?;
+            self.put(project, module, &[item]);
         }
         Ok(())
     }

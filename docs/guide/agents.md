@@ -130,8 +130,9 @@ murmur agents model api@laptop haiku --subagent a3f0
   in the terminal of the agent.
 - **New agents:** choose the model when you start one, or set one for all new agents of the room with
   `murmur room model opus --effort high`. `murmur room model` shows it.
-- **The router** has a model too: `murmur router --model haiku --effort low`. The model
-  counts from the next start of the router. It has no / commands.
+- **The router** has a model too: `murmur router --model haiku --effort low`. The router
+  of this machine uses the model from its next step. If its Claude Code is older than 2.1.287, the
+  model counts from the next start. The router has no / commands.
 
 ## The commands of an agent
 
@@ -206,6 +207,13 @@ murmur agents start --on laptop --folder ~/code/shop --name api
 
 This permission also lets murmur start a new lead there, if the lead of a room is gone. See
 `murmur docs work`.
+
+Did you give this permission before murmur started leads? Then murmur tells you once after the
+update, on that machine. You find it in the Inbox, under Machines, and when you type `murmur`:
+
+- **Keep:** the permission stays as it is.
+- **Turn off:** no Claude starts on that machine any more, also not from your other machines. To
+  allow it again, run `murmur agents allow-start on`.
 
 murmur shows each step: the window is open, Claude runs, the agent joined. If it stops, murmur
 says why and what to do.

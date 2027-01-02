@@ -6,8 +6,8 @@ mod common;
 
 use common::{Fake, PROJECT, id};
 use murmur_plane::{
-    Board, BoardError, External, FalseBoard, Lists, NewWorkItem, PlaneBoard, PlaneError, Watch,
-    WorkItemChange,
+    Board, BoardError, External, FalseBoard, Lists, Module, NewModule, NewWorkItem, PlaneBoard,
+    PlaneError, Project, RelationKind, Watch, WorkItemChange,
 };
 
 fn external(id: &str) -> External {
@@ -22,6 +22,15 @@ fn new(title: &str) -> NewWorkItem {
         title: title.into(),
         external: Some(external(title)),
         ..NewWorkItem::default()
+    }
+}
+
+fn module(name: &str) -> NewModule {
+    NewModule {
+        name: name.into(),
+        status: Module::PLANNED,
+        target: None,
+        external: external(name),
     }
 }
 
@@ -49,7 +58,12 @@ fn a_project_of_no_agent_is_never_reached() {
         fake.seen();
         let other = id(77);
         let refused = BoardError::NotAllowed(other);
-        assert_eq!(board.lists(other), Err(refused.clone()));
+        let about = Project {
+            id: other,
+            ..board.about(id(PROJECT)).unwrap()
+        };
+        fake.seen();
+        assert_eq!(board.lists(&about), Err(refused.clone()));
         assert_eq!(board.changes(other, &Watch::new()), Err(refused.clone()));
         assert_eq!(board.item(other, item.id), Err(refused.clone()));
         assert_eq!(board.create(other, &new("x")), Err(refused.clone()));
@@ -58,7 +72,16 @@ fn a_project_of_no_agent_is_never_reached() {
         let comment = board.comment(other, item.id, "<p>x</p>", &external("c"));
         assert_eq!(comment, Err(refused.clone()));
         assert_eq!(board.label(other, "x", "#3f76ff"), Err(refused.clone()));
-        assert_eq!(board.add_to_module(other, id(5), item.id), Err(refused));
+        assert_eq!(
+            board.add_to_module(other, id(5), &[item.id]),
+            Err(refused.clone())
+        );
+        assert_eq!(board.module(other, &module("x")), Err(refused.clone()));
+        let status = board.set_module_status(other, id(5), Module::COMPLETED);
+        assert_eq!(status, Err(refused.clone()));
+        let after = board.comes_after(other, item.id, &[id(6)]);
+        assert_eq!(after, Err(refused.clone()));
+        assert_eq!(board.relations(other, item.id), Err(refused));
         assert!(fake.seen().is_empty(), "something was sent");
     }
 }
@@ -104,6 +127,37 @@ fn nothing_is_made_twice() {
         let refused = board.create(project, &without);
         let is_input = matches!(refused, Err(BoardError::Plane(PlaneError::Input(_))));
         assert!(is_input, "{refused:?}");
+    }
+}
+
+#[test]
+fn a_goal_has_one_module_and_an_order() {
+    let fake = Fake::start();
+    for board in boards(&fake) {
+        let project = id(PROJECT);
+        let [first, second] = ["Login", "Logout"]
+            .map(|title| board.create(project, &new(title)).unwrap().value.item.id);
+        let made = [(); 2].map(|()| board.module(project, &module("Accounts")).unwrap());
+        assert_eq!(made.each_ref().map(|one| one.is_new), [true, false]);
+        let of_goal = made[0].value.id;
+        assert_eq!(of_goal, made[1].value.id);
+        board
+            .add_to_module(project, of_goal, &[first, second])
+            .unwrap();
+        let mut inside = board.module_items(project, of_goal).unwrap();
+        inside.sort();
+        assert_eq!(inside, [first, second]);
+        let closed = board.set_module_status(project, of_goal, Module::COMPLETED);
+        assert_eq!(closed.unwrap().status, Module::COMPLETED);
+        board.comes_after(project, second, &[first]).unwrap();
+        let of = |item| {
+            let all = board.relations(project, item).unwrap();
+            all.iter()
+                .map(|one| (one.kind, one.item))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(of(second), [(RelationKind::BlockedBy, first)]);
+        assert_eq!(of(first), [(RelationKind::Blocking, second)]);
     }
 }
 

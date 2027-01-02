@@ -274,6 +274,7 @@ pub fn answer(request: &Request, status: &mut Status) {
             }
         }
         Request::AllowStart { allowed } => {
+            status.roles.tells_starts = false;
             let own = status.machines.iter_mut().find(|m| m.id == DESK);
             let facts = own.and_then(|own| own.facts.as_mut());
             if let Some(roles) = facts.and_then(|facts| facts.roles.as_mut()) {

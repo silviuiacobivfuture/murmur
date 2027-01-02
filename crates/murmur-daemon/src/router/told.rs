@@ -244,6 +244,12 @@ pub(crate) fn handover(engine: &Engine) -> String {
                     one.to,
                     one.room_name
                 )),
+                Ok(RouterStep::Quick(one)) => Some(format!(
+                    "The Human wrote this, and it went to {} in {} without you:\n{}",
+                    one.to,
+                    one.room_name,
+                    quote::block(&one.text, MAX_TEXT).text
+                )),
                 _ => None,
             },
             _ => None,

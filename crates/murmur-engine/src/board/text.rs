@@ -2,7 +2,9 @@
 //! left of what somebody said about it.
 
 use murmur_core::Address;
-use murmur_proto::{AgentRef, COMMENTED, DONE_WHEN, GateSet, NOT_PART, TaskAct, TaskDraft};
+use murmur_proto::{
+    AgentRef, COMMENTED, DONE_WHEN, GateSet, NOT_PART, Priority, TaskAct, TaskDraft,
+};
 
 /// A task's text, as it is shown and as Plane gets it.
 pub fn task_text(draft: &TaskDraft) -> String {
@@ -86,6 +88,13 @@ impl Did {
             TaskAct::Ran { passed: true, .. } => Self::Other("A check passed"),
             TaskAct::Ran { .. } => Self::Other("A check failed"),
             TaskAct::Time { .. } => Self::Other("Set its time"),
+            TaskAct::Priority { priority, .. } => Self::Other(match priority {
+                Priority::Urgent => "Made urgent",
+                Priority::High => "Priority: high",
+                Priority::Medium => "Priority: medium",
+                Priority::Low => "Priority: low",
+                Priority::None => "Took the priority away",
+            }),
             TaskAct::Gate { set, .. } => Self::Other(match set {
                 Some(GateSet::On) => "Turned a check on for it",
                 Some(GateSet::Off) => "Turned a check off for it",

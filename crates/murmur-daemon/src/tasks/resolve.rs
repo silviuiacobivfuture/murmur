@@ -149,6 +149,10 @@ pub(super) fn resolve(engine: &Engine, act: NamedAct) -> Result<TaskAct, EngineE
             due,
             expect,
         },
+        TaskAct::Priority { task, priority } => TaskAct::Priority {
+            task: id(task)?,
+            priority,
+        },
         // `TaskAsk::Gate` asks for the PIN where murmur then checks less.
         TaskAct::Gate { .. } => {
             return Err(

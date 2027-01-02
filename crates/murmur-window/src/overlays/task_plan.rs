@@ -2,7 +2,7 @@
 //! it, and what can go wrong with it. And its text, taken apart into its fields.
 
 use eframe::egui::{Ui, vec2};
-use murmur_proto::{MAX_AFTER, Risk, TaskDraft, TaskInfo, TaskPlace, TaskPlan};
+use murmur_proto::{MAX_AFTER, Priority, Risk, TaskDraft, TaskInfo, TaskPlace, TaskPlan};
 
 use super::task_times::Times;
 use crate::{
@@ -32,7 +32,7 @@ impl Writes {
     pub fn word(self) -> &'static str {
         match self {
             Self::Text => "Change the text",
-            Self::Place => "Goal, order, time and risk",
+            Self::Place => "Goal, order, priority, time and risk",
         }
     }
 
@@ -40,7 +40,8 @@ impl Writes {
         match self {
             Self::Text => "What it is about, and when it is done.",
             Self::Place => {
-                "What it belongs to, what comes before it, when it is due, and what can go wrong."
+                "What it belongs to, what comes before it, how important it is, when it is due, \
+                 and what can go wrong."
             }
         }
     }
@@ -74,6 +75,7 @@ pub struct Plan {
     part_of: Option<String>,
     after: Vec<String>,
     risk: Option<Risk>,
+    priority: Priority,
     times: Times,
 }
 
@@ -85,6 +87,8 @@ const CHOICES: [(Option<Risk>, &str, &str); 5] = [
     (Some(Risk::NoWayBack), "It cannot be undone", ""),
 ];
 
+const PRIORITY: &str = "How important is it?";
+
 impl Plan {
     pub fn of(place: &TaskPlace) -> Self {
         Self {
@@ -92,6 +96,7 @@ impl Plan {
             part_of: place.part_of.clone(),
             after: place.after.clone(),
             risk: place.careful,
+            priority: place.priority,
             times: Times::of(&place.time),
         }
     }
@@ -101,6 +106,7 @@ impl Plan {
             && self.part_of.is_none()
             && self.after.is_empty()
             && self.risk.is_none()
+            && self.priority.is_none()
             && self.times.is_empty()
     }
 
@@ -109,9 +115,11 @@ impl Plan {
         let had_after = before.is_some_and(|place| !place.after.is_empty());
         let had_risk = before.is_some_and(|place| place.careful.is_some());
         let time = before.map(|place| &place.time);
+        let priority = before.map_or(Priority::None, |place| place.priority);
         TaskPlan {
             due: self.times.due(time),
             expect: self.times.expect(time),
+            priority: Some(self.priority).filter(|one| *one != priority),
             goal: self.is_goal,
             part_of: self.part_of.clone(),
             after: (had_after || !self.after.is_empty()).then(|| self.after.clone()),
@@ -138,6 +146,11 @@ impl Plan {
             let about = "It takes several tasks. The lead plans them, and you finish the goal at \
                          the end.";
             kit::small(ui, about);
+        }
+        let options = Priority::ALL.map(|one| (one.word().to_owned(), String::new()));
+        let now = Priority::ALL.iter().position(|one| *one == self.priority);
+        if let Some(chosen) = choice(ui, PRIORITY, &options, now) {
+            self.priority = Priority::ALL[chosen];
         }
         self.times.show(ui, self.is_goal);
         if self.is_goal {
@@ -280,6 +293,11 @@ mod tests {
         let said = Plan::default().said(Some(&place));
         assert_eq!(said.after, Some(Vec::new()));
         assert_eq!(said.risk, Some(Risk::Nothing));
+        assert_eq!(said.priority, None);
+        place.priority = Priority::High;
+        let said = Plan::default().said(Some(&place));
+        assert_eq!(said.priority, Some(Priority::None), "taken away");
+        assert_eq!(Plan::of(&place).said(None).priority, Some(Priority::High));
     }
 
     #[test]
@@ -288,6 +306,7 @@ mod tests {
         for (_, name, _) in CHOICES {
             assert!(page.contains(&format!("'{name}'")), "{name}");
         }
+        assert!(page.contains(PRIORITY));
         let page = include_str!("../../../murmur-web/page/views/task-proof.js");
         for one in Writes::ALL {
             assert!(page.contains(one.word()) && page.contains(one.about()));

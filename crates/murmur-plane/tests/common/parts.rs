@@ -107,8 +107,21 @@ impl World {
             (_, ["comments", rest @ ..]) => self.on_comment(method, own, rest, query, body),
             ("GET", ["relations"]) => {
                 let mut all = json!({"blocking": [], "blocked_by": []});
-                for (from, kind, to) in self.relations.iter().filter(|one| one.0 == item) {
-                    let _ = from;
+                let other = |kind: &str| match kind {
+                    "blocked_by" => "blocking".to_owned(),
+                    "blocking" => "blocked_by".to_owned(),
+                    other => other.to_owned(),
+                };
+                let of_item = self.relations.iter().filter_map(|(from, kind, to)| {
+                    if from == item {
+                        return Some((kind.clone(), to));
+                    }
+                    (to == item).then(|| (other(kind), from))
+                });
+                for (kind, to) in of_item {
+                    if all[&kind].is_null() {
+                        all[&kind] = json!([]);
+                    }
                     let end = json!({"project_id": id(PROJECT), "issue_id": to});
                     all[kind].as_array_mut().unwrap().push(end);
                 }

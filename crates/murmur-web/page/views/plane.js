@@ -284,6 +284,13 @@ const unusedPart = () => block({ key: 'unused' }, badge('CIRCLE_DASHED', 'This r
 const pickedNow = () => roomNow().projects.map(({ id }) => id);
 const isUsed = ({ key }) => inGroup(groupOfKey(key)).length > 0;
 
+// As `plane_lacks` in murmur-proto.
+const PLANE_PARTS = { module: 'Module', estimate: 'Estimate' };
+const planeLacks = (off = [], missing = []) => [
+  off.length > 0 && `Turned off in Plane, so murmur leaves it out: ${off.map((one) => PLANE_PARTS[one] || oneLine(one, 40)).join(', ')}.`,
+  missing.length > 0 && `Plane has no state for: ${missing.map((one) => (TASK_STATES[one] || ['', oneLine(one, 40)])[1]).join(', ')}. No task can go there.`,
+].filter(Boolean);
+
 function projectsHere() {
   const { projects, picked, busy, failure } = setup;
   const used = roomNow().projects;
@@ -294,7 +301,7 @@ function projectsHere() {
   };
   const wide = projects && projects.some(({ id }) => !used.some((one) => one.id === id));
   return section('projects', 'Projects of this room', null, block({},
-    !picked && used.map(({ id, key, name, open }) => h('p', { key: id, class: 'line wraps' }, word(key, 'strong'), word(oneLine(name, 60)), faint(`${open} open`), !isUsed({ key }) && faint('no agent yet'))),
+    !picked && used.map(({ id, key, name, open, off, missing }) => h('div', { key: id, class: 'lines' }, h('p', { class: 'line wraps' }, word(key, 'strong'), word(oneLine(name, 60)), faint(`${open} open`), !isUsed({ key }) && faint('no agent yet')), planeLacks(off, missing).map((lack) => note(lack)))),
     !picked && !used.length && note('There is none yet. Choose them here, then give one to an agent, and turn tasks on in the room.'),
     picked && projects && pickList(projects, picked),
     !picked && projects && [h('p', { key: 'opens', class: 'medium' }, wide ? 'The key also opens projects that this room does not use' : 'The key opens only what this room uses'), projectLines(projects),

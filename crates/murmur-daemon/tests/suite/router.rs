@@ -3,12 +3,17 @@
 
 use std::time::Duration;
 
+use murmur_client::{Lines, connect};
 use murmur_daemon::Timing;
 use murmur_proto::*;
 use tokio::time::sleep;
 
-use super::own::together;
-use crate::common::{claude::*, *};
+use super::{drive::Plugin, own::together};
+use crate::common::{
+    claude::*,
+    inbox::{inbox, item, until},
+    *,
+};
 
 const SESSION: &str = NEW;
 
@@ -201,6 +206,41 @@ async fn a_message_goes_on_word_for_word_with_the_note_beside_it() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_new_model_counts_for_the_router_that_runs() {
+    let (a, b, claude) = routed().await;
+    let tune = |tune| route(RouteAsk::Tune { tune });
+    let chosen = |tunes: Tunes| (tunes.agent.model, tunes.agent.effort);
+    let haiku = Tune {
+        model: Some("haiku".into()),
+        effort: Some(Effort::Low),
+    };
+    // Before its plugin is there. It gets the choice when it connects.
+    human(&b, tune(haiku.clone())).await.unwrap();
+    let (mut plugin, first) = Plugin::listen(&b, SESSION).await;
+    assert_eq!(chosen(first), (Some("haiku".into()), Some(Effort::Low)));
+    // While it runs, and nothing starts again for it.
+    let opus = Tune {
+        model: Some("opus".into()),
+        effort: None,
+    };
+    human(&b, tune(opus)).await.unwrap();
+    let DriveOrder::Tune(next) = plugin.next().await else {
+        panic!("no model");
+    };
+    assert_eq!(chosen(next), (Some("opus".into()), None));
+    // Without a choice it uses what a router usually has.
+    human(&b, tune(Tune::default())).await.unwrap();
+    let DriveOrder::Tune(next) = plugin.next().await else {
+        panic!("no model");
+    };
+    assert_eq!(chosen(next), (Some("sonnet".into()), None));
+    // The choice belongs to a machine, and the router runs on another one.
+    human(&a, tune(haiku)).await.unwrap();
+    plugin.silence().await;
+    assert_eq!(claude.calls("--bg").len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn turned_off_it_ends_and_the_quick_way_stays() {
     let (a, b, claude) = routed().await;
     let info = turn_on(&a, false).await;
@@ -230,4 +270,100 @@ async fn a_closed_router_is_replaced_only_when_something_waits() {
     assert_eq!(claude.calls("--bg").len(), 1, "nobody needs one now");
     a.ask(find("the login is broken")).await.unwrap();
     claude.until_called("--bg", 2).await;
+}
+
+/// What the inbox has of the router, with what it says.
+async fn from_router(machine: &Machine) -> Vec<(EntryId, String)> {
+    let all = inbox(machine).await.into_iter();
+    let all = all.filter(InboxItem::is_of_router);
+    let said = all.map(|entry| {
+        let (_, item) = item(&entry);
+        let Event::Answer(answer) = &item.event else {
+            panic!("unexpected {item:?}");
+        };
+        (item.id, answer.text.clone())
+    });
+    said.collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_question_of_it_is_in_the_inbox_of_each_machine_until_it_is_read() {
+    let (a, b, _claude) = routed().await;
+    say(&a, "Fix it").await;
+    let mut client = b.client().await;
+    let wait = Request::Wait {
+        claude_session: SESSION.into(),
+    };
+    client.request(&wait).await.unwrap();
+    for working in [true, false] {
+        let mut ended = turn(SESSION, working);
+        if let Request::Turn { answer, .. } = &mut ended {
+            *answer = Some("The shop or the office?".into());
+        }
+        client.request(&ended).await.unwrap();
+    }
+    for machine in [&a, &b] {
+        until(machine, "the question", |all| {
+            all.iter().any(InboxItem::is_of_router)
+        })
+        .await;
+    }
+    let asked = from_router(&a).await;
+    assert_eq!(asked[0].1, "The shop or the office?");
+    // An older client could not show it, and would lose its whole inbox.
+    let mut old = Lines::new(connect(&a.socket()).await.unwrap());
+    let request = Asked {
+        reads: 6,
+        request: Request::Inbox,
+    };
+    old.write(&request).await.unwrap();
+    let Reply::Inbox { items, .. } = old.read().await.unwrap().unwrap() else {
+        panic!("no inbox");
+    };
+    assert!(!items.iter().any(InboxItem::is_of_router));
+
+    let read = Request::MarkRead {
+        answers: vec![asked[0].0],
+    };
+    a.ask(read).await.unwrap();
+    assert!(from_router(&a).await.is_empty());
+    until(&b, "read there too", |all| {
+        !all.iter().any(InboxItem::is_of_router)
+    })
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_took_the_quick_way_is_in_its_chat_and_nothing_else_is() {
+    let (a, _b, _claude) = routed().await;
+    let send = |text: &str| Request::Send {
+        from: Sender::User,
+        to: "one@alpha".parse().unwrap(),
+        text: text.into(),
+        files: Vec::new(),
+        reply_to: None,
+        why: String::new(),
+        next: String::new(),
+        together: true,
+    };
+    a.ask(find("Look at the index")).await.unwrap();
+    for text in [
+        "Look at the index",
+        "Only for one@alpha",
+        "Look at the index",
+    ] {
+        human(&a, send(text)).await.unwrap();
+    }
+    sleep(Duration::from_millis(300)).await;
+    let all = chat(&a).await.into_iter();
+    let quick = all.filter_map(|item| match item.event {
+        Event::Routed(step) => match step.read() {
+            Ok(RouterStep::Quick(quick)) => Some((quick.text, quick.to.to_string())),
+            _ => None,
+        },
+        _ => None,
+    });
+    let quick: Vec<_> = quick.collect();
+    let only = ("Look at the index".to_owned(), "one@alpha".to_owned());
+    assert_eq!(quick, [only]);
 }

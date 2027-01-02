@@ -125,12 +125,14 @@ fn view(look: &Look, status: &Status, plane: &PlaneInfo) -> String {
         lines.push("`murmur room tasks on` turns them on.".into());
     }
     let projects = status.settings.projects.iter();
-    lines.extend(
-        projects.map(|one| match workers(status, &one.key).join(", ") {
+    for one in projects {
+        lines.push(match workers(status, &one.key).join(", ") {
             none if none.is_empty() => format!("{}: no agent yet", clean(&one.key)),
             agents => format!("{}: {agents}", clean(&one.key)),
-        }),
-    );
+        });
+        let lacks = one.plane_lacks().into_iter();
+        lines.extend(lacks.map(|lack| format!("  {lack}")));
+    }
     if status.settings.projects.is_empty() {
         lines.push(
             "The room has no project yet. `murmur plane projects` chooses them, and `murmur room \

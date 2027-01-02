@@ -1,7 +1,7 @@
 //! The time of tasks for a terminal: when one is due, where its time went, and which
 //! checks ran on which commit.
 
-use murmur_proto::{FLOW_DAYS, FlowTime, SpentOn, TaskInfo, day_of, long};
+use murmur_proto::{FLOW_DAYS, FlowTime, Priority, SpentOn, TaskInfo, day_of, long};
 
 use crate::{
     look::{Look, Tone},
@@ -14,6 +14,12 @@ pub fn short(look: &Look, task: &TaskInfo) -> Vec<String> {
     let mut all = Vec::new();
     if time.written.is_some() {
         all.push("written, not tested".into());
+    }
+    // Only these two change what anybody does next.
+    match task.place.priority {
+        Priority::Urgent if task.state.is_open() => all.push("urgent".into()),
+        Priority::High if task.state.is_open() => all.push("high priority".into()),
+        _ => {}
     }
     let now = look.now();
     if let Some(due) = time.due.filter(|_| task.state.is_open()) {
@@ -47,8 +53,15 @@ pub fn time(look: &Look, task: &TaskInfo) -> String {
         };
         lines.push(format!("Due on {}{left}", day_of(due)));
     }
+    if let Some(start) = time.start {
+        lines.push(format!("Started on {}", day_of(start)));
+    }
     if let Some(expect) = time.expect {
-        lines.push(format!("Should take {}", long(expect)));
+        let size = time.estimate.as_ref();
+        let size = size.map_or_else(String::new, |one| {
+            format!(", {} in Plane", clean(&one.word))
+        });
+        lines.push(format!("Should take {}{size}", long(expect)));
     }
     let spent = time.spent_until(now);
     let parts = SpentOn::ALL.into_iter().filter(|on| spent.on(*on) > 0);

@@ -29,6 +29,7 @@ fn known(engine: &Engine, plan: TaskPlan) -> Result<TaskPlan<TaskId>, EngineErro
         questions: plan.questions,
         due: plan.due,
         expect: plan.expect,
+        priority: plan.priority,
     })
 }
 

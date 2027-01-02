@@ -127,8 +127,14 @@ murmur router agents
 murmur router move 3f9c2a-7 api@desk
 ```
 
+**When the router answers or asks back,** you get a notification, and the answer is in the Inbox
+under "New answers". It stays there until you open the chat of the router. That it handed a message
+on is no news: the agent that has the message answers you. To turn these notifications off, see "An
+agent answered you" in the settings.
+
 **While no router runs,** murmur finds the agent as in "Without an address". The same happens if you
-turned on "Always show me who gets a message first", or if you use `--ask-each` or `--dry-run`.
+turned on "Always show me who gets a message first", or if you use `--ask-each` or `--dry-run`. Such a message also stands in the chat of the router, with the
+agent that got it.
 
 **If it says "Cannot run",** its chat says why. Choose "Start it again", or run `murmur router on`.
 `murmur router off` closes it. Its chat stays.

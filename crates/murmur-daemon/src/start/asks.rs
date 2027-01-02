@@ -23,6 +23,7 @@ use super::{
     options::check_model,
     places,
     state::{Wanted, What},
+    told,
 };
 use crate::{
     DaemonError, RoleError, StartError,
@@ -54,6 +55,10 @@ pub(crate) async fn handle(
             StartAsk::Take { id } => StartReply::Run(starts.take(&id)?),
             StartAsk::Ran { id, failure } => {
                 begin::ran(house, &id, failure);
+                StartReply::Done
+            }
+            StartAsk::Keep => {
+                told::keep(house)?;
                 StartReply::Done
             }
             // `clients` keeps that connection itself.
@@ -175,6 +180,7 @@ pub(crate) async fn answer(
             answered
         }
         StartAsk::Allow { .. }
+        | StartAsk::Keep
         | StartAsk::Desktop { .. }
         | StartAsk::Opened { .. }
         | StartAsk::Take { .. }

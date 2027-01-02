@@ -4,7 +4,7 @@ use murmur_core::{Label, MachineId};
 use murmur_engine::EngineError;
 use murmur_proto::{Area, PinMark, Reply, StartAsk, StartFolders, StartReply};
 
-use super::{note_folders, places};
+use super::{note_folders, places, told};
 use crate::{
     DaemonError, RoleError, StartError,
     house::House,
@@ -75,6 +75,7 @@ pub(crate) async fn allow(
         }
         return Err(error);
     }
+    told::keep(house)?;
     look_again(house);
     Ok(())
 }
@@ -82,6 +83,7 @@ pub(crate) async fn allow(
 pub(crate) fn forbid(house: &House) -> Result<(), DaemonError> {
     human::forbid(house, Area::Starts)?;
     places::forget(house)?;
+    told::keep(house)?;
     look_again(house);
     Ok(())
 }

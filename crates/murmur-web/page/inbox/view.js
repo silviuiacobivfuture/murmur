@@ -53,7 +53,7 @@ function waitsView(entry, first, isTop) {
 
 // What a group has besides its cards: what can wait, and what leads to another place.
 function besideCards(id) {
-  if (id === 'change') return [state.status.offers_permits && latePart(machinesScript, 'offerPart'), linesPart('wishes', wishLines())];
+  if (id === 'change') return [rolesNow().tells_starts && latePart(machinesScript, 'toldPart'), state.status.offers_permits && latePart(machinesScript, 'offerPart'), linesPart('wishes', wishLines())];
   return id === 'murmur' ? [rolesNow().leading.state === 'starting' && leadCard(rolesNow()), updatesPart(), needsLook()] : [];
 }
 
@@ -151,6 +151,16 @@ function oldLines() {
     ['DOWNLOAD_SIMPLE', `${machine} has an old murmur`, `It has ${oneLine(versionName(version), 40)}, the newest is ${oneLine(target, 40)}`, () => openMachine(machine)]) : [];
 }
 
+const MAX_HOME_TASKS = 5;
+// On Home, below what waits for the Human, which has cards of its own.
+function tasksPart() {
+  // Those that do not go on are above, see `needsLook`.
+  const all = byGroup(openTasks()).filter(([group]) => group !== 'stuck').flatMap(([, , list]) => list);
+  if (!all.length) return null;
+  return section('tasks', 'Tasks', button(`All ${all.length}`, () => openView('Tasks'), { 'aria-label': `All ${all.length} tasks` }),
+    block({ class: 'rows' }, all.slice(0, MAX_HOME_TASKS).map((task) => taskLine(task))));
+}
+
 function answersPart(all) {
   if (!all.length) return null;
   const shown = all.slice(0, FIRST_ANSWERS + unfolded.answers);
@@ -166,14 +176,16 @@ function answerRow(entry) {
   const { room, room_name: name, what: { item } } = entry;
   const who = answererOf(entry);
   const { team: group, text } = item.event.answer;
-  const title = `${nameIn(who, room)} answered you`;
+  const isRouter = !room;
+  const title = `${isRouter ? 'The router' : nameIn(who, room)} answered you`;
   return homeRow(room, { key: keyOf(entry), name: `${title}, ${name}: ${oneLine(text, 200)}` }, () => {
     markRead([entry], true);
-    goTo({ room, view: group ? 'Messages' : 'Work', who: group ? `@${group}` : who });
+    if (isRouter) openView('Router');
+    else goTo({ room, view: group ? 'Messages' : 'Work', who: group ? `@${group}` : who });
   }, icon('ROBOT', 18, 'agent'),
   h('span', { class: 'lines grow' },
-    h('span', { class: 'line' }, agentName(who, { room, after: 'answered you', grow: true }), h('span', { class: 'faint' }, when(item.timestamp.millis))),
-    h('span', { class: 'small soft two-lines' }, oneLine(text, 240)), whoseRoom(room, name)));
+    h('span', { class: 'line' }, isRouter ? h('span', { class: 'grow medium' }, title) : agentName(who, { room, after: 'answered you', grow: true }), h('span', { class: 'faint' }, when(item.timestamp.millis))),
+    h('span', { class: 'small soft two-lines' }, oneLine(text, 240)), !isRouter && whoseRoom(room, name)));
 }
 
 // Where the Human was last. On a phone one line has to do while something waits.

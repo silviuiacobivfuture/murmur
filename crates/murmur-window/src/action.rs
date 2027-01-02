@@ -132,6 +132,8 @@ pub enum Action {
     SshWindow(Label),
     /// The offer to open this machine is not made again.
     NotNow,
+    /// Starts stay allowed, now that murmur also starts leads.
+    KeepStarts,
     /// What is open on the machines of the Human.
     Permits,
     /// One yes for what the other machines may do on one, or its end.
@@ -237,7 +239,7 @@ impl Action {
             Self::Warnings(machine) => format!("The warnings of {machine} are unchanged"),
             Self::Afar { machine, .. } => format!("Nothing was changed on {machine}"),
             Self::SshWindow(on) => format!("No terminal opened on {on}"),
-            Self::NotNow => "The question stays".into(),
+            Self::NotNow | Self::KeepStarts => "The question stays".into(),
             Self::Permits => "What is allowed on your machines is not known".into(),
             Self::Permit { machine, .. } => format!("What is allowed on {machine} is unchanged"),
             Self::Own(own) => own.failed(),
@@ -361,6 +363,7 @@ impl Action {
             Self::Afar { machine, done, .. } => format!("{done} on {machine}"),
             Self::SshWindow(on) => format!("The terminal opens on {on}"),
             Self::NotNow => "Not asked again. You find it on the page of the machine".into(),
+            Self::KeepStarts => "The permission stays".into(),
             Self::Permits => String::new(),
             Self::Permit { machine, allowed } => match allowed {
                 true => format!("Your other machines can work on {machine}"),

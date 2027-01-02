@@ -5,7 +5,7 @@ use eframe::egui::{Align, CornerRadius, Id, Layout, Sense, Ui, vec2};
 use murmur_core::{Label as Name, MachineId};
 use murmur_proto::{Area, MachineInfo, Request, Status, Update, Warning, WarningKind};
 
-use super::{fleet, home, offer, overview::ALONE, updates};
+use super::{fleet, home, offer, overview::ALONE, told, updates};
 use crate::{
     action::Action,
     app::App,
@@ -44,6 +44,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                 });
             });
         }
+        told::show(app, ui);
         offer::show(app, ui);
         let (own, others): (Vec<_>, Vec<_>) = status.machines.iter().partition(|m| !m.is_foreign);
         for machine in in_order(app, ui, &status, own) {

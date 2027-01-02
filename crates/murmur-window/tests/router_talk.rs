@@ -5,9 +5,12 @@
 mod support;
 
 use eframe::egui::Key;
-use murmur_proto::{Event, Message, Packed, Request, RouteAsk, RouterState, RouterStep, Sender};
+use murmur_proto::{
+    EntryId, Event, Message, Packed, Quick, Request, RouteAsk, RouterState, RouterStep, Sender,
+};
 use support::{
     State, data,
+    inbox::answer,
     look::{SIZE, hides, shows},
     people::{HOME, OFFICE, shared},
     routing::{found, handed},
@@ -120,4 +123,49 @@ fn it_is_turned_on_in_the_settings() {
     stage.wait_for("The router is on");
     let turned = asks(&stage, |ask| matches!(ask, RouteAsk::Turn { on: true }));
     assert_eq!(turned, 1);
+}
+
+#[test]
+fn what_it_asks_back_is_in_the_inbox_until_its_chat_was_open() {
+    let mut given = state(RouterState::Here);
+    let question = answer(903, "router", 7, "Do you mean the shop or the office?");
+    given.routing.chat.insert(0, question.clone());
+    let mut stage = Stage::new(Some(given), SIZE);
+    stage.view("Inbox");
+    stage.wait_for("The router answered you");
+    shows(&stage, &["Do you mean the shop or the office?"]);
+    stage.click_on("The router answered you");
+    stage.wait_for("Write to the router");
+    let is_read =
+        |one: &Request| matches!(one, Request::MarkRead { answers } if *answers == [question.id]);
+    stage.view("Inbox");
+    stage.wait_until_gone("The router answered you");
+    assert!(stage.seen().iter().any(is_read));
+}
+
+#[test]
+fn what_took_the_quick_way_is_in_its_chat() {
+    let mut given = state(RouterState::Ready);
+    let quick = Quick {
+        text: "Print the labels".into(),
+        files: 2,
+        room: OFFICE.into(),
+        room_name: "office".parse().unwrap(),
+        to: "reports@desk".parse().unwrap(),
+        entry: EntryId {
+            author: data::DESK,
+            sequence: 5,
+        },
+    };
+    let step = Event::Routed(Packed::new(&RouterStep::Quick(quick)).unwrap());
+    let step = data::item(data::DESK, "desk", 904, 7_000, step);
+    given.routing.chat.insert(0, step);
+    let mut stage = Stage::new(Some(given), SIZE);
+    stage.ctrl(Key::K);
+    stage.write("open the router");
+    stage.key(Key::Enter);
+    stage.wait_for("Sent to reports@desk in office without the router");
+    shows(&stage, &["Print the labels", "2 files"]);
+    stage.click_on("Open the chat with reports@desk");
+    stage.wait_for("office");
 }

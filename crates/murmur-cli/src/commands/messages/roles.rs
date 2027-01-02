@@ -3,7 +3,10 @@
 use murmur_proto::{Ask, Closed, DialogReply, Event, Item, LeadStep, Role, RoleEnd, RouterStep};
 
 use super::{Names, short};
-use crate::text::clean;
+use crate::text::{clean, count, fit};
+
+/// The room has the whole text.
+const MAX_QUICK: usize = 300;
 
 /// Empty for any other event.
 pub(super) fn summary(names: &Names, item: &Item) -> String {
@@ -70,6 +73,18 @@ pub(super) fn summary(names: &Names, item: &Item) -> String {
                 format!(
                     "{by} sent {message} to {} in {}{note}",
                     one.to, one.room_name
+                )
+            }
+            Ok(RouterStep::Quick(one)) => {
+                let files = match one.files {
+                    0 => String::new(),
+                    files => format!(" ({})", count(files, "file", "files")),
+                };
+                format!(
+                    "You wrote to {} in {} without the router{files}: {}",
+                    one.to,
+                    one.room_name,
+                    fit(&clean(&one.text), MAX_QUICK)
                 )
             }
             Ok(RouterStep::Needed) => "a router is needed".into(),

@@ -127,6 +127,16 @@ const [[, ran]] = sent();
 assert.deepEqual(ran, { ask: 'run', agent: { agent: 'api', machine: 'desk' }, command: 'release', words: '1.2', conversation: 'ab12' });
 assert.equal(written(), '');
 
+// The chat shows what came of it, so only the layout herdr says that it runs.
+assert.ok(!run('notices.done && notices.done.text || ""').includes('/release'));
+run('layout.isOpen = true');
+type('/release 1.3');
+key('Enter');
+await settled();
+run('layout.isOpen = false');
+assert.match(run('notices.done.text'), /\/release runs\. The chat shows what comes of it/);
+sent();
+
 // One that does not run stays in the field, and nothing is sent.
 type('/log');
 key('Enter');

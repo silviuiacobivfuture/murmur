@@ -96,6 +96,7 @@ pub(crate) fn create(at: &InProject, new: &NewWorkItem) -> Result<Created<Writte
     set("parent", json!(new.parent));
     set("start_date", json!(new.start));
     set("target_date", json!(new.target));
+    set("estimate_point", json!(new.estimate));
     if let Some(external) = &new.external {
         set("external_source", json!(external.source));
         set("external_id", json!(external.id));
@@ -167,6 +168,7 @@ fn is_done(item: &WorkItem, change: &WorkItemChange) -> bool {
         && same(&change.parent, &item.parent)
         && same(&change.start, &item.start)
         && same(&change.target, &item.target)
+        && same(&change.estimate, &item.estimate)
 }
 
 pub(crate) fn change(
@@ -197,6 +199,7 @@ pub(crate) fn change(
         ("parent", changed(&change.parent)),
         ("start_date", changed(&change.start)),
         ("target_date", changed(&change.target)),
+        ("estimate_point", changed(&change.estimate)),
     ];
     let body: Map<_, _> = properties
         .into_iter()

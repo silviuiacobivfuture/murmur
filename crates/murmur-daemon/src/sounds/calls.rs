@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 
 use murmur_core::MachineId;
 use murmur_proto::{
-    Activity, AgentStatus, Author, DIALOG_MILLIS, Direction, EntryId, LastTurn, Mark, Moving,
+    Activity, AgentStatus, Author, DIALOG_MILLIS, Direction, EntryId, Item, LastTurn, Mark, Moving,
     NewsKind, ProblemKind, SignIn, SoundCall, TaskState, TurnEnd, Waiting, WarningKind,
 };
 
@@ -15,7 +15,7 @@ use crate::{
     DaemonError,
     house::House,
     hub::{Active, Hub, lock, now},
-    inbox, page, tasks,
+    inbox, own, page, tasks,
 };
 
 /// What is older than this when it is heard of is from a time of absence.
@@ -307,13 +307,21 @@ impl Watch {
         let mut news = News::default();
         let mut there = HashSet::new();
         let signed_in = of_page(house);
-        for place in house.rooms() {
+        // What the router says is in the group, and in no room.
+        for place in house.rooms_and_group() {
             let hub = &place.hub;
             let Some(id) = hub.room_id() else { continue };
             there.insert(id);
             let is_new = !self.rooms.contains_key(&id);
             let room = self.rooms.entry(id).or_default();
+            let is_group = own::is_group(hub);
             let found = hub.with(|active| {
+                if is_group {
+                    let unread = active.engine.unread_of_router(now()).into_iter();
+                    let of =
+                        |item: Item| Open::entry(NewsKind::Answer, &item.id, item.timestamp.millis);
+                    return Ok(unread.map(of).collect());
+                }
                 let foreign = active.engine.machines().into_iter();
                 let foreign = foreign.filter(|(id, _)| !active.engine.is_same_human(*id));
                 let foreign: Vec<_> = foreign.map(|(_, name)| name.to_string()).collect();
