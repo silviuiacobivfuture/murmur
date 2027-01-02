@@ -225,9 +225,14 @@ pub fn show(rows: &mut Rows, status: &Status) {
         restartable,
         failure,
         missing,
+        removed,
     } = &status.roles.leading
     {
-        let gone = format!("The lead {agent} is gone for {}", rows.look.since(*since));
+        let since = rows.look.since(*since);
+        let gone = match removed {
+            true => format!("This room has no lead. You removed {agent} {since} ago"),
+            false => format!("The lead {agent} is gone for {since}"),
+        };
         let line = rows.line().put(Tone::Warn, "? ").put(Tone::Strong, &gone);
         rows.push(line, None);
         if let Some(failure) = failure {
@@ -247,9 +252,18 @@ pub fn show(rows: &mut Rows, status: &Status) {
             let restart = format!("`murmur agents restart {agent}` starts the same one again.");
             rows.text(Tone::Quiet, 2, &restart);
         }
-        let answer = "`murmur lead <agent@machine>` chooses another one. With \
-                      `--start <machine>` instead, a new one starts, and with `--wait` murmur \
-                      stops asking.";
+        let answer = match removed {
+            true => {
+                "`murmur lead --start` starts a new lead here, or on another machine with its \
+                 name after it. `murmur lead <agent@machine>` chooses an agent. With `--wait`, \
+                 nobody leads for now and murmur stops asking."
+            }
+            false => {
+                "`murmur lead --start` starts a new lead here, or on another machine with its \
+                 name after it. `murmur lead <agent@machine>` chooses an agent, and with \
+                 `--wait` murmur stops asking."
+            }
+        };
         rows.text(Tone::Quiet, 2, answer);
     }
     for room in elsewhere {

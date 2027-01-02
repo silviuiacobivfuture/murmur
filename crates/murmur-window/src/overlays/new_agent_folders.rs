@@ -8,7 +8,8 @@ use super::{
     Next,
     new_agent::NewAgent,
     new_agent_allow::Allow,
-    new_agent_form::{homely, plain_row, two_lines},
+    new_agent_form::homely,
+    parts::{plain_row, two_lines},
 };
 use crate::{
     app::App,

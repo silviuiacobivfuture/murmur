@@ -23,7 +23,7 @@ class Node {
   get all() { return [this, ...this.kids.flatMap((kid) => kid.all)]; }
 }
 const asked = [];
-const answers = {};
+const answers = { status: () => [200, context.given] };
 const later = () => new Promise((ok) => { setTimeout(ok, 2); });
 const settled = () => quiet(8);
 const fetch = async (path, { body }) => {
@@ -73,7 +73,7 @@ const now = Date.now();
 context.given = {
   room: 'home', version: '0.9.0', problems: [], transfers: [], phones: [], approvals: [], questions: [], lead: null, pin_set: true,
   machines: [
-    { id: [1], name: 'desk', online: true, is_this: true, agents: [agent('api')],
+    { id: [1], name: 'desk', online: true, is_this: true, is_foreign: false, agents: [agent('api')],
       facts: { starts: { now: [], asked_for: [] }, tunes: { api: { tune: { model: 'sonnet' }, mark: 1 } },
         subagents: { api: [{ id: 'a1', kind: 'Explore', task: 'Look', doing: '', since: now }] }, ended_subagents: {} } },
     { id: [2], name: 'laptop', online: true, is_this: false, is_foreign: true, human: 'bob', agents: [agent('web')], facts: { subagents: {} } },

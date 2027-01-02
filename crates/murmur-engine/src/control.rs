@@ -69,7 +69,8 @@ impl Engine {
         Ok(())
     }
 
-    pub fn dismiss_agent(&mut self, address: &Address, now: u64) -> Result<(), EngineError> {
+    /// Without a word about the lead, see `dismiss_agent`.
+    pub(crate) fn remove_agent(&mut self, address: &Address, now: u64) -> Result<(), EngineError> {
         self.require_agent(address)?;
         let machine = self.require_machine(&address.machine)?;
         self.require_same_human(machine)?;

@@ -323,7 +323,7 @@ for (const [old, now] of [['Overview', 'Agents'], ['Conversations', 'Messages'],
   context.old = old;
   assert.ok(run('find({ purpose: "go", query: old })').some(({ view }) => view === now), old);
 }
-assert.deepEqual(run('TABS.map(([view]) => view).join()'), 'Home,Messages,Tasks,Agents,Rooms,Machines,Log,Clipboard,Settings');
+assert.deepEqual(run('TABS.map(([view]) => view).join()'), 'Home,Messages,Tasks,Machines,Rooms,Agents,Clipboard,Log,Settings');
 context.innerWidth = 390;
 assert.deepEqual(run('tabs().map(([view]) => view).join()'), 'Home,Messages,Tasks,Agents,More');
 assert.equal(run("['Tasks', 'Rooms', 'Machines', 'Log', 'Transfers', 'Settings', 'Plane'].map(placeOfView).join()"), 'Tasks,More,More,More,More,More,More');

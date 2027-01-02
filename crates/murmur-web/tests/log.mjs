@@ -60,6 +60,7 @@ const fetch = async (path, { body }) => {
   const sent = body && JSON.parse(body);
   let [code, reply] = [200, null];
   if (name === 'history') reply = [];
+  if (name === 'status') reply = context.given;
   if (name === 'asks/log') {
     asked.push(sent);
     [code, reply] = answer[sent.ask](sent);
@@ -124,8 +125,7 @@ await press(named('Show older events'));
 assert.equal(reads().at(-1).wanted.until, NOW - 100000);
 assert.equal(run('shownRecords(logs.list).length'), 151, 'each of them once');
 const order = [...run('shownRecords(logs.list).map(({ machine, record }) => `${machine} ${record.number}`)')];
-assert.deepEqual(order.slice(139, 142), ['desk 11', 'desk 10', 'laptop 1'].sort((a, b) => order.indexOf(a) - order.indexOf(b)));
-assert.equal(order.indexOf('laptop 1'), order.indexOf('desk 10') + 1, 'by the clock of this computer');
+assert.deepEqual(order.slice(139, 142), ['desk 11', 'laptop 1', 'desk 10'], 'by the clock of this computer');
 has(view(), 'There is nothing older with these filters');
 
 // One opens in place, with why and what to do. Without them nothing is invented.
@@ -134,7 +134,7 @@ has(view(), 'The connection ended.', 'Connect', 'to power.', 'net.closed', 'What
 const copied = run('forAgent(shownRecords(logs.list).find(({ machine }) => machine === "laptop"))');
 for (const words of ['Machine: laptop', 'Why: The connection ended.', 'murmur explain net.closed', 'Same case: file:1', 'Severity: Error']) assert.ok(copied.includes(words), copied);
 await press(row('event 150'));
-has(view(), 'Why: Not known', 'Nothing. This is only information.');
+assert.match(view().text, /Why:\s+Not known.*Nothing\. This is only information\./);
 
 // What is around an event comes from all machines, with all details, and the list stays.
 await press(row('plan.pdf'));

@@ -109,8 +109,6 @@ pub enum Action {
         agent: String,
         reply: DialogReply,
     },
-    /// A new lead on this machine.
-    Start(Label),
     /// For the lead to come back.
     Wait,
     /// Whether a Claude may be started on this machine.

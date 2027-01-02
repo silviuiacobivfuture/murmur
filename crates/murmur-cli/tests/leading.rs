@@ -6,8 +6,9 @@ mod common;
 
 use common::*;
 use murmur_proto::{
-    Facts, Failure, LeadChange, LeadGone, LeadLack, Leading, NewAgent, Reply, Request, RoleFacts,
-    RoomAsk, Sender, ShownNotes, StartAsk, StartInfo, StartReply, StartStep, Starts, Status,
+    Facts, Failure, LeadChange, LeadGone, LeadLack, Leading, NewAgent, NextLead, Reply, Request,
+    RoleFacts, RoomAsk, Sender, ShownNotes, StartAsk, StartInfo, StartReply, StartStep, Starts,
+    Status,
 };
 
 fn start(machine: &str, folder: Option<&str>) -> Request {
@@ -87,6 +88,7 @@ async fn waiting_choosing_and_the_wrong_mix() {
     let mut state = with_roles();
     let agent: murmur_core::Address = "builder@desk".parse().unwrap();
     state.roles.leading = Leading::Away {
+        removed: false,
         agent: agent.clone(),
         since: NOW - 300_000,
         restartable: true,
@@ -198,6 +200,7 @@ async fn why_another_one_leads_and_what_is_missing_is_said() {
     assert!(text.contains("laptop cannot be reached"), "{text}");
 
     state.roles.leading = Leading::Away {
+        removed: false,
         agent: "builder@desk".parse().unwrap(),
         since: NOW - 300_000,
         restartable: false,
@@ -235,4 +238,59 @@ async fn the_notes_of_the_leads_are_shown() {
     let text = world.out.text();
     assert!(text.contains("Ann wants cards first."), "{text}");
     assert!(text.contains("builder@desk") && !text.contains('\u{1b}'));
+}
+
+#[tokio::test]
+async fn a_removed_lead_is_not_gone_for_a_while() {
+    let mut state = with_roles();
+    state.roles.leading = Leading::Away {
+        removed: true,
+        agent: "builder@desk".parse().unwrap(),
+        since: NOW - 360_000,
+        restartable: false,
+        failure: None,
+        missing: None,
+    };
+    let mut world = World::new();
+    world.env.width = Some(200);
+    world.run(&["status"], daemon(state, vec![])).await;
+    let text = world.out.text();
+    let says = "This room has no lead. You removed builder@desk";
+    assert!(text.contains(says), "{text}");
+    assert!(text.contains("murmur lead --start") && !text.contains("is gone for"));
+}
+
+#[tokio::test]
+async fn who_removes_the_lead_says_who_leads_next() {
+    let mut state = with_roles();
+    let agent: murmur_core::Address = "builder@desk".parse().unwrap();
+    state.lead = Some(agent.clone());
+    state.roles.leading = Leading::Here;
+    let base = ["agents", "remove", "builder@desk", "--yes"];
+    let next = NextLead::Agent("reviewer@desk".parse().unwrap());
+    for (more, next) in [
+        (&["--next", "nobody"][..], Some(NextLead::Nobody)),
+        (&["--next", "reviewer@desk"], Some(next)),
+        // A script that says nothing gets what it asked for, and the card asks.
+        (&[], None),
+    ] {
+        let mut world = World::new();
+        let line = [&base[..], more].concat();
+        let code = world.run(&line, daemon(state.clone(), vec![])).await;
+        assert_eq!(code, 0, "{}", world.err.text());
+        let agent = agent.clone();
+        assert_eq!(world.changes(), [Request::DismissAgent { agent, next }]);
+    }
+    // The old one stays if no new one came.
+    let mut world = World::new();
+    let line = [&base[..], &["--next", "new"]].concat();
+    world.run(&line, starts(state.clone())).await;
+    assert_eq!(world.changes(), [start("desk", None)]);
+    assert!(world.err.text().contains("stays in the room"));
+    // Only a lead has a next one.
+    state.lead = None;
+    let mut world = World::new();
+    let line = [&base[..], &["--next", "nobody"]].concat();
+    assert_eq!(world.run(&line, daemon(state, vec![])).await, 2);
+    assert!(world.changes().is_empty());
 }

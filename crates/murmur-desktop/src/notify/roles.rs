@@ -85,6 +85,7 @@ impl Told {
             agent,
             since,
             restartable,
+            removed,
             ..
         } = &status.roles.leading
         else {
@@ -95,6 +96,15 @@ impl Told {
         };
         if self.away.insert(room.to_owned(), *since) == Some(*since) {
             return None;
+        }
+        if *removed {
+            return Some((
+                "This room has no lead".into(),
+                format!(
+                    "You removed {agent}. Nobody gives out work here now. In murmur you can start \
+                     a new lead or choose another agent."
+                ),
+            ));
         }
         let how = match restartable {
             true => "start it again, choose another one, or wait",

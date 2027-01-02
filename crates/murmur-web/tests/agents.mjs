@@ -23,7 +23,7 @@ class Node {
   get all() { return [this, ...this.kids.flatMap((kid) => kid.all)]; }
 }
 const asked = [];
-const answers = {};
+const answers = { status: () => [200, context.given] };
 const later = () => new Promise((ok) => { setTimeout(ok, 2); });
 const settled = () => quiet(8);
 const fetch = async (path, { body }) => {
@@ -65,7 +65,8 @@ const press = (tree, name) => {
 const byId = (tree, id) => tree.all.find((node) => node.attributes.id === id) || assert.fail(`nothing is called ${id}`);
 const write = (tree, id, value) => byId(tree, id).oninput({ target: { value } });
 const buttons = (tree) => tree.all.filter(({ nodeName }) => nodeName === 'button').map(nameOf);
-const sent = () => asked.splice(0);
+// What the page asks about an error is not what the Human sends.
+const sent = () => asked.splice(0).filter(([name]) => name !== 'explain');
 
 
 const agent = (name) => ({ name, title: '', activity: '', folder: '/w', since: 5, status: 'idle', policy: { policy: 'ask', source: 'default' } });

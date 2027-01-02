@@ -20,7 +20,9 @@ const MORE: &str = r#"{"request":"send","from":{"agent":"api"},"to":"@shop","tex
 {"request":"enable_agent","claude_session":"c","name":null,"title":null,"folder":"/a","switch":false}
 {"request":"context","ask":"set","from":{"agent":"api"},"of":"room","text":"t"}
 {"request":"context","ask":"propose","from":{"agent":"api"},"of":"room","way":"add","text":"t"}
-{"request":"context","ask":"refuse","id":{"author":[ID],"sequence":3},"note":" "}"#;
+{"request":"context","ask":"refuse","id":{"author":[ID],"sequence":3},"note":" "}
+{"request":"dismiss_agent","agent":{"agent":"api","machine":"desk"},"next":{"agent":{"agent":"web","machine":"desk"}}}
+{"request":"dismiss_agent","agent":{"agent":"api","machine":"desk"},"next":"nobody"}"#;
 
 /// `rules.txt` has one line for each request in `frozen/requests.txt`.
 #[test]
@@ -37,7 +39,7 @@ fn every_request_has_its_rule() {
         let word = |key: &str| json[key].as_str().unwrap_or_default().to_owned();
         let mut name = format!("{} {}", word("request"), word("ask"));
         // Where it depends on what is in it.
-        for key in ["allow", "switch", "from", "note", "reply", "around"] {
+        for key in ["allow", "switch", "from", "note", "reply", "around", "next"] {
             if let Some(value) = json.get(key).filter(|_| depends(&request)) {
                 name += &format!(" {key}={value}");
             }
@@ -65,6 +67,7 @@ fn depends(request: &Request) -> bool {
             | Request::AnswerDialog { .. }
             | Request::People(murmur_proto::PeopleAsk::Around(_))
             | Request::AnswerRole { .. }
+            | Request::DismissAgent { .. }
             | Request::EnableAgent { .. }
             | Request::Task(murmur_proto::TaskAsk::Act { .. } | murmur_proto::TaskAsk::Plan { .. })
             | Request::Change(murmur_proto::ChangeAsk::Answer { .. })
@@ -82,6 +85,7 @@ fn nothing_that_loosens_is_open() {
     for line in [
         r#"{"request":"set_policy","scope":{"machine":"desk"},"policy":"auto"}"#,
         r#"{"request":"set_orchestrator","agent":{"agent":"api","machine":"desk"}}"#,
+        r#"{"request":"dismiss_agent","agent":{"agent":"api","machine":"desk"},"next":{"agent":{"agent":"web","machine":"desk"}}}"#,
         r#"{"request":"start_orchestrator","machine":"desk","folder":null}"#,
         r#"{"request":"enable_agent","claude_session":"c","name":null,"title":null,"folder":"/a","switch":true}"#,
     ] {

@@ -104,6 +104,7 @@ mod setup;
 // Its stand-in for Claude Code is a shell script.
 mod groups;
 mod guide;
+mod lead_removed;
 #[cfg(unix)]
 mod share;
 mod sounds;

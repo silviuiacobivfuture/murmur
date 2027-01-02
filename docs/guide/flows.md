@@ -243,6 +243,12 @@ I want an agent to leave, so that nobody writes to it.
 murmur agents remove web@laptop
 ```
 
+If it is the lead, murmur asks who leads next: another agent, a new lead, or nobody for now.
+
+```
+murmur agents remove api@desk --next web@laptop
+```
+
 ### Give an agent another name
 
 I want a clear name, so that I know who does what.

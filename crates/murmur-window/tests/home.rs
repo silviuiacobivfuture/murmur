@@ -94,6 +94,7 @@ fn leaderless(is_own: bool) -> State {
     let mut state = office(|other| {
         other.status.roles.leading = Leading::Away {
             missing: None,
+            removed: false,
             agent: "docs@desk".parse().unwrap(),
             since: data::now() - 5 * data::MINUTE,
             restartable: false,
@@ -108,7 +109,7 @@ fn leaderless(is_own: bool) -> State {
 fn another_room_without_an_lead_can_wait_or_be_opened() {
     let stage = listed(leaderless(false));
     shows(&stage, &["The lead is away", "who alone decides about it"]);
-    hides(&stage, &["Wait for it", "Choose another"]);
+    hides(&stage, &["Wait for it", "Choose who leads"]);
 
     let mut stage = listed(leaderless(true));
     stage.click("Wait for it");
@@ -116,7 +117,7 @@ fn another_room_without_an_lead_can_wait_or_be_opened() {
     assert_eq!(seen_in(&stage, OFFICE), [Request::WaitForLead]);
 
     let mut stage = listed(leaderless(true));
-    stage.click("Choose another");
+    stage.click("Choose who leads");
     stage.wait_for("Choose a room, 2 waiting in others");
     shows(&stage, &["From murmur", "The lead is away"]);
 }

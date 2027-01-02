@@ -22,6 +22,7 @@ fn full() -> State {
     let question = "Should the report round the numbers?";
     office.status.questions = vec![inbox::question(303, "reports", question)];
     office.status.roles.leading = Leading::Away {
+        removed: false,
         missing: None,
         agent: "frontend@laptop".parse().unwrap(),
         since: data::now() - 5 * data::MINUTE,

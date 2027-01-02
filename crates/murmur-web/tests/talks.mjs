@@ -9,6 +9,7 @@ class Node {
   append(...kids) { this.kids.push(...kids); }
   setAttribute(name, value) { this.attributes[name] = value; }
   getAttribute(name) { return this.attributes[name] ?? null; }
+  hasAttribute(name) { return name in this.attributes; }
   addEventListener() {}
   getBoundingClientRect() { return { left: 7, right: 200, top: 30, bottom: 90 }; }
   querySelectorAll() { return []; }
@@ -104,7 +105,7 @@ const clicked = (who, more = {}) => {
 const byPointer = clicked('docs@desk');
 assert.deepEqual(byPointer.menu.at, { left: 50, right: 50, top: 60, bottom: 60 });
 assert.ok(byPointer.isStopped);
-assert.deepEqual(byPointer.menu.names, ['Open the chat', 'See its work', 'Open its settings', 'Copy its address', 'Rename', 'Move to a room', 'Hide chat', 'Remove from the room']);
+assert.deepEqual(byPointer.menu.names, ['Open the chat', 'See its work', 'Open its settings', 'Model and effort', 'Copy its address', 'Rename', 'Move to a room', 'Hide chat', 'Remove from the room']);
 const byKey = clicked('docs@desk', { pointerType: '', clientX: 0, clientY: 0 });
 assert.deepEqual(byKey.menu, { ...byPointer.menu, at: { left: 7, right: 200, top: 30, bottom: 90 } });
 run("onKey({ key: 'Escape' })");
@@ -127,8 +128,8 @@ run("selectConversation('old@desk'); talk.drafts.set('old@desk', { ...newDraft()
 const block = run("composer('old@desk')");
 assert.ok(block.text.includes(WHY) && block.text.includes('A new agent can go on with its work.') && block.text.includes('Start a new agent'), block.text);
 assert.equal(block.find(({ tag }) => ['textarea', 'input'].includes(tag)).length, 0);
-assert.deepEqual(buttons(block).map(({ text }) => text), ['Copy the text']);
-buttons(block)[0].onclick();
+assert.deepEqual(buttons(block).map(({ text }) => text), ['Start a new agent', 'Copy the text']);
+buttons(block)[1].onclick();
 assert.equal(context.copied, 'Half a thought');
 const refused = [
   "attach('old@desk', [{ name: 'a.png', size: 1, file: {} }])", "attachTo('old@desk')", "dropped({ files: [], items: [] }, 'old@desk')",
@@ -232,7 +233,7 @@ run("notices.problems = []; prefs.seen = {}; globalThis.opened = null; openMachi
 const press = (node, name) => node.find(({ tag, text, attributes }) => tag === 'button' && (text === name || attributes['aria-label'] === name))[0].onclick();
 assert.deepEqual(told(full), { faults: [], warnings: ['The disk / on desk is almost full'] });
 assert.equal(run('topLine()'), null);
-assert.match(run('warningLine()').text, /^The disk \/ on desk is almost fullRun murmur machines disk to see what fills itShow the machine$/);
+assert.match(run('warningLine()').text, /^The disk \/ on desk is almost fullRun murmur machines disk to see what fills itShow the machineSee the log$/);
 press(run('warningLine()'), 'Show the machine');
 assert.equal(context.opened, 'desk');
 // The same one again is one line with the newest text, and a fault is never among them.

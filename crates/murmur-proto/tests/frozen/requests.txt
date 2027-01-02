@@ -23,6 +23,8 @@
 {"request":"remove_machine","machine":"desk"}
 {"request":"rename_machine","machine":"desk","name":"den"}
 {"request":"dismiss_agent","agent":{"agent":"api","machine":"desk"}}
+{"request":"dismiss_agent","agent":{"agent":"api","machine":"desk"},"next":{"agent":{"agent":"web","machine":"desk"}}}
+{"request":"dismiss_agent","agent":{"agent":"api","machine":"desk"},"next":"nobody"}
 {"request":"leave"}
 {"request":"enable_agent","claude_session":"claude-1","name":"api","title":"t","folder":"/work","switch":true}
 {"request":"disable_agent","claude_session":"claude-1"}

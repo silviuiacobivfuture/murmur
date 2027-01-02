@@ -2,7 +2,9 @@
 //! for, and what comes of it.
 
 use murmur_core::{Address, Label};
-use murmur_proto::{ControlReply, Failure, Reply, Request, StartAsk, StartReply, SubagentAsk};
+use murmur_proto::{
+    ControlReply, Failure, Reply, Request, StartAsk, StartLack, StartReply, SubagentAsk,
+};
 
 use crate::{
     action::Action,
@@ -15,6 +17,7 @@ use crate::{
         new_agent::{Leads, NewAgent},
     },
     text::one_line,
+    views::serving,
 };
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -104,6 +107,17 @@ impl App {
     /// Opens the sheet for a new agent.
     pub(crate) fn new_agent(&mut self) {
         self.new_agent_on(None, None);
+    }
+
+    /// For a new lead, on a machine where one can start now if there is any.
+    pub(crate) fn new_lead(&mut self, leads: Leads) {
+        let status = self.model.status.iter();
+        let own = status.flat_map(|status| serving::own(status));
+        let fit: Vec<_> = own.filter(|one| StartLack::of(one).is_none()).collect();
+        // This one comes first.
+        let this = fit.iter().find(|one| one.is_this);
+        let machine = this.or(fit.first()).map(|one| one.name.clone());
+        self.new_agent_on(machine, Some(leads));
     }
 
     /// The same on a machine that is chosen already, and for the place of the lead.

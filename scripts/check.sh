@@ -64,7 +64,14 @@ for step in "${steps[@]}"; do
 done
 
 # Steps run at once, so they share the cores.
-cores=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo "${NUMBER_OF_PROCESSORS:-2}")
+# A shared computer shows all its cores, but the job has only a part of them.
+# MURMUR_CHECK_CORES says how many, for the compiler and for the tests.
+cores=${MURMUR_CHECK_CORES:-}
+if [[ -n $cores ]]; then
+  export RUST_TEST_THREADS=$cores
+else
+  cores=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo "${NUMBER_OF_PROCESSORS:-2}")
+fi
 jobs=$cores
 (( ${#steps[@]} == 1 )) || jobs=$(( (cores + 1) / 2 ))
 

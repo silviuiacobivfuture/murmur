@@ -41,10 +41,12 @@ pub enum Waiting {
     Role {
         request: RoleRequest,
     },
-    /// The lead is away.
+    /// The lead is away, or the Human removed it.
     Leaderless {
         agent: Address,
         since: u64,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        removed: bool,
     },
     /// The newest answer of an agent, if the Human has not read it yet. Reading
     /// it covers the earlier ones. Of a long text only the beginning is here,

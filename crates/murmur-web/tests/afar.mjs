@@ -61,7 +61,7 @@ const listed = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/"\.\.\/(pag
 const main = listed('src/assets.rs').filter((path) => path !== 'page/start.js');
 run(main.map((path) => fs.readFileSync(path, 'utf8')).join('\n'));
 run(`(() => { ${listed('src/machines.rs').filter((path) => !path.includes('/terminal/')).map((path) => fs.readFileSync(path, 'utf8')).join('\n')}
-Object.assign(window, { afarPart, setThere, afarEdit, policyReach, moreAgents }); })()`);
+Object.assign(window, { afarPart, setThere, afarEdit, AFAR_FORMS, policyReach, moreAgents }); })()`);
 // The map waits for its style, which nobody loads here.
 for (const file of ['sheets', 'more', 'plane', 'map']) run(`(() => { ${listed(`src/${file}.rs`).map((path) => fs.readFileSync(path, 'utf8')).join('\n').replace(/^await [^]*?^\}\);$/m, '')} })()`);
 run(`draw = () => {}; load = async () => {};

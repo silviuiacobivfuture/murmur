@@ -307,7 +307,10 @@ that are gone, and for agents whose machine or Human left the room.
 
 You can read these chats, but you cannot write to them: there is no field for a message. If you had
 written something there, "Copy the text" gives it back to you. A message that the agent did not get
-says so, and you cannot send it again. To write to the agent again, type `/murmur` in its Claude.
+says so, and you cannot send it again. "Start a new agent" in that chat starts one that can go on with
+the work.
+
+If the agent leads the room, murmur asks who leads next. See `murmur docs work`.
 
 ## Machines
 

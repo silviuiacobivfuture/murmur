@@ -269,7 +269,7 @@ answers['asks/route'] = (body) => {
   return [204];
 };
 // The other files of this view do not matter here.
-run('for (const one of [ownScript, soundScript, sheets]) if (!one.made) Object.assign(one, { loading: null, failure: OFFLINE })');
+run('for (const one of [ownScript, soundScript, sheets, lazy, backupScript]) if (!one.made) Object.assign(one, { loading: null, failure: OFFLINE })');
 run(`(() => { ${listed('src/settings.rs')} })()`);
 run("openSettings('router')");
 await settled();
@@ -309,7 +309,7 @@ has(draw('currentView()'), 'Router', 'Ready', 'Finds who gets your message');
 // It gets the words, and no quick Claude is asked.
 const count = (ask) => asked.filter(([name, body]) => name === 'asks/route' && body.ask === ask).length;
 const quick = count('find');
-run('unaddressed.draft = null; routing.always = null');
+run('unaddressed.draft = null');
 await open();
 has(overlay(), 'Your router finds the room and the agent');
 write('the search is slow');
@@ -352,7 +352,7 @@ has(overlay(), 'Who gets it?', 'nothing was sent yet');
 assert.equal(run('unaddressed.draft.text'), 'and the filter');
 
 // Whoever wants to see each address first never gives it to the router.
-run('closeOverlay(); unaddressed.draft = null; routing.always = null');
+run('closeOverlay(); unaddressed.draft = null');
 always = true;
 const says = asked.filter(([name]) => name === 'say').length;
 await open();

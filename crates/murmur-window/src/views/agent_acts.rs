@@ -10,7 +10,7 @@ use crate::{
     icons,
     kit::{self, Entry},
     moving,
-    overlays::{Overlay, moving::MoveSheet, rename::Rename},
+    overlays::{Overlay, dismiss::Dismiss, moving::MoveSheet, rename::Rename},
     people,
 };
 
@@ -112,11 +112,10 @@ fn acts(app: &App, with: &Recipient) -> Vec<Act> {
         let is_leaving = app.model.outbox.is_leaving(machine.id, &agent.name);
         let leaving = is_leaving.then(|| "murmur removes it when its machine is back".to_owned());
         let about = "Its Claude keeps running and can join again.";
-        let dismiss = Overlay::Confirm(machines::dismiss(
-            machine,
-            &agent.name,
-            app.model.is_lead(who),
-        ));
+        let dismiss = match app.model.is_lead(who) {
+            true => Overlay::Dismiss(Dismiss::new(who.clone())),
+            false => Overlay::Confirm(machines::dismiss(machine, &agent.name)),
+        };
         let words = [icons::TRASH, "Remove from the room", about];
         add(words, own.or(leaving), Does::Open(Box::new(dismiss)));
     }

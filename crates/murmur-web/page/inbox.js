@@ -110,7 +110,7 @@ function ownItems() {
     ...(state.status.changes || []).map((change) => entry({ kind: 'change', change })),
     ...questions.map((item) => entry({ kind: 'question', item })),
     ...openDialogs().map((item) => entry({ kind: 'dialog', item })),
-    ...(leading.state === 'away' ? [entry({ kind: 'leaderless', agent: leading.agent, since: leading.since })] : []),
+    ...(leading.state === 'away' ? [entry({ kind: 'leaderless', agent: leading.agent, since: leading.since, removed: leading.removed })] : []),
   ];
 }
 
