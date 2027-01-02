@@ -11,7 +11,7 @@ use murmur_engine::EngineError;
 use murmur_net::NetError;
 use murmur_proto::{
     AgentStatus, Area, Author, Change, EntryId, Knows, NamedChange, NewAgent, PeerAnswer,
-    PeerAsked, Reply, Sender, StartAsk, StartReply, WishAnswer,
+    PeerAsked, Reply, Sender, StartAsk, StartReply, Tune, WishAnswer,
 };
 
 use super::{
@@ -120,7 +120,7 @@ pub(crate) async fn ordered(
         folder,
         what: What::Lead {
             replaces,
-            model: None,
+            tune: Tune::default(),
             why: None,
         },
         window: false,
@@ -210,7 +210,7 @@ fn new(house: &Arc<House>, room: &Room, agent: NewAgent) -> Result<StartReply, D
                 let chosen = active.engine.last_lead().map(|lead| lead.chosen);
                 Ok::<_, DaemonError>(chosen)
             })?,
-            model: agent.model.clone(),
+            tune: agent.tune(),
             why: None,
         },
         false => What::New(Box::new(agent.clone())),

@@ -13,8 +13,8 @@ pub use show::{agents_in, tasks};
 pub use work::{project_ref, role, unlock};
 
 use super::{
-    NO_ROOM, Outcome, changes, create, defaults, finish, members, settings, templates, there,
-    welcome,
+    NO_ROOM, Outcome, changes, create, defaults, drive, finish, members, settings, templates,
+    there, welcome,
 };
 use crate::{
     Env,
@@ -109,6 +109,7 @@ pub async fn run(env: &mut Env, command: Option<args::Room>) -> Outcome {
         Room::People {
             person: Some(person),
         } => share::done(env, &person).await,
+        Room::Model(args) => drive::room(env, args).await,
         Room::Unshare { person } => share::unshare(env, &person).await,
         Room::Template { command } => templates::run(env, command).await,
         Room::Rename {

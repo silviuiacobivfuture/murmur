@@ -31,7 +31,7 @@ use std::{path::Path, sync::Arc};
 
 use murmur_core::{Label, MachineId};
 use murmur_engine::{Engine, EngineError};
-use murmur_proto::{AgentStatus, Area, Knows, PeerAsked, Start};
+use murmur_proto::{AgentStatus, Area, Knows, PeerAsked, Start, Tune};
 use tokio::time::{Instant, sleep_until};
 
 pub use self::claude::{FindClaude, NOT_INHERITED, Starter};
@@ -44,6 +44,7 @@ pub(crate) use self::{
     follow::wants_first,
     joined::handover,
     open::{Open, claude_with, open_ones},
+    options::check_model,
     places::forget as forget_folders,
     run::{run_with, run_within},
     state::State,
@@ -149,7 +150,7 @@ pub(crate) fn check_start(
         folder,
         what: What::Lead {
             replaces,
-            model: None,
+            tune: Tune::default(),
             why: None,
         },
         window: false,

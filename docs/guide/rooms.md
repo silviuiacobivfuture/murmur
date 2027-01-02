@@ -287,7 +287,9 @@ with your own. You find it in Rooms, in Chats and at the end of the Inbox, under
   `d` only go to the button. Press Enter to do it.
   You cannot allow a message that you or your own agents wrote. Only the owner can.
 - With "Full access", you can also write. The three dots in the chat of an agent have "Stop",
-  "Start", "Rename", "Change the policy" and "Remove from the room".
+  "Start", "Rename", "Change the policy" and "Remove from the room". "Model and effort" is there too.
+- With "Full access", a `/` in the chat of an agent shows its commands. Of the commands of Claude Code
+  itself, you have only those that change nothing for the owner.
 - Some actions need the yes of the owner first. "Waits for Ann" shows them. "Hide" removes the line.
 - If you see "Log in to see it", type your murmur password. Before that, programs on your
   computer could read it too.

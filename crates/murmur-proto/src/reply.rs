@@ -7,13 +7,14 @@ use serde::{Deserialize, Deserializer, Serialize, de::IgnoredAny};
 
 use crate::{
     AccountInfo, BlockText, ChangeInfo, ContextReply, ControlReply, Delivery, Device, DialogReply,
-    EntryId, Facts, Failure, Findings, FoundClaude, GuideFacts, HumanInfo, InboxItem,
+    DriveReply, EntryId, Facts, Failure, Findings, FoundClaude, GuideFacts, HumanInfo, InboxItem,
     InvitationInfo, Item, LocalReply, LoginInfo, LoginReply, MachineLog, MachineReply, Nets,
     NewsKind, NoAnswer, Outcome, Paces, Pass, Past, PasteInfo, Pasted, Picture, PlaneCheck,
     PlaneInfo, PlaneProject, ProjectLevels, Ran, Reach, ReachRow, Release, RemovedTalk,
     RoleRequest, Roles, RoomInfo, RoomSettings, Routed, Secret, ShareReply, SoundReply, SshAccess,
     SshInfo, StartReply, Storage, Task, TaskFlows, TaskInfo, TaskList, TemplateInfo, TerminalReply,
-    Transfer, UpdateNotice, Versions, Visit, WaitingChange, WhyGone, WorkPage, room::is_false,
+    Transfer, Tune, UpdateNotice, Versions, Visit, WaitingChange, WhyGone, WorkPage,
+    room::is_false,
 };
 
 mod activity;
@@ -51,6 +52,9 @@ pub enum Reply {
     /// Answers `Launch`: the Claude session to continue, if it is known.
     Restart {
         claude_session: Option<String>,
+        /// What the Human chose for it, which comes before its first options.
+        #[serde(default, skip_serializing_if = "Tune::is_empty")]
+        tune: Tune,
     },
     /// Answers `Paste`.
     Pasted(Pasted),
@@ -155,11 +159,13 @@ pub enum Reply {
     Release {
         release: Option<Release>,
     },
-    /// Answers `RouteAsk::Find`.
     Routed(Routed),
     /// Answers `RouteAsk::Show`.
     Router {
         always_ask: bool,
+        /// Empty if the Human chose none.
+        #[serde(default, skip_serializing_if = "Tune::is_empty")]
+        tune: Tune,
     },
     Context(ContextReply),
     Machine(MachineReply),
@@ -193,6 +199,7 @@ pub enum Reply {
         machines: Vec<ReachRow>,
     },
     WhyGone(WhyGone),
+    Drive(DriveReply),
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -7,8 +7,8 @@ use murmur_core::Label;
 use murmur_proto::{Language, Sender, WorkRole};
 
 use super::{
-    CheckWord, Entry, GateWord, LevelWord, On, PaceWords, PhaseWord, Share, Switch, Templates,
-    levels, share,
+    CheckWord, Entry, GateWord, LevelWord, On, PaceWords, PhaseWord, RoomModel, Share, Switch,
+    Templates, levels, share,
 };
 use crate::CliError;
 
@@ -287,6 +287,8 @@ pub enum Room {
         /// Show what this person had your agents do
         person: Option<String>,
     },
+    /// Show or set the model and the effort with which new agents start
+    Model(RoomModel),
     /// End the access of a person at once
     Unshare { person: String },
     /// Until 0.6 each room had one. `murmur password` changes the one for all

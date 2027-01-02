@@ -2,17 +2,20 @@
 
 mod entry;
 mod removed;
+mod subagents;
 
 use std::collections::HashSet;
 
 use eframe::egui::{Align, Layout, Ui, UiBuilder};
-use murmur_core::Recipient;
+use murmur_core::{Address, Recipient};
 
 use super::{
     agent_acts, composer, find_here,
     joining::{self, Missing},
     map::WaitingAgents,
     messages, other_side, shared,
+    subagents::One,
+    tuning,
 };
 use crate::{
     app::App,
@@ -93,6 +96,9 @@ enum Line {
     /// Opens and closes what follows it: those of whom only messages are left.
     Removed(usize),
     Gone(Recipient),
+    /// Opens and closes the subagents of the agent above it.
+    Subagents(Address, subagents::Count),
+    Subagent(Address, Box<One>),
 }
 
 /// Everybody that is in the list right now, in its order.
@@ -100,7 +106,7 @@ pub fn listed(app: &App) -> Vec<Recipient> {
     let lines = lines(app).into_iter();
     let with = lines.filter_map(|line| match line {
         Line::With(with) | Line::Gone(with) => Some(with),
-        Line::Head(_) | Line::Removed(_) => None,
+        Line::Head(_) | Line::Removed(_) | Line::Subagents(..) | Line::Subagent(..) => None,
     });
     with.collect()
 }
@@ -135,7 +141,10 @@ fn lines(app: &App) -> Vec<Line> {
             lines.push(Line::Head("Agents"));
         }
     }
-    lines.extend(single.into_iter().map(Line::With));
+    for with in single {
+        lines.push(Line::With(with.clone()));
+        subagents::below(app, &with, &mut lines);
+    }
     if !removed.is_empty() {
         lines.push(Line::Removed(removed.len()));
         if app.talk.with_removed {
@@ -181,7 +190,7 @@ fn list(app: &mut App, ui: &mut Ui, split: bool) {
     );
     let reveal = chosen.filter(|_| std::mem::take(&mut app.talk.reveal));
     let mut opened = None;
-    let mut turned = false;
+    let (mut turned, mut folded, mut subagent) = (false, None, None);
     kit::marks::within(ui, Place::List, |ui| {
         ui.spacing_mut().item_spacing.y = BETWEEN;
         let waiting = WaitingAgents::of(app);
@@ -190,6 +199,8 @@ fn list(app: &mut App, ui: &mut Ui, split: bool) {
             Line::With(_) => entry::HEIGHT,
             Line::Removed(_) => theme::pressable(ui, removed::SWITCH),
             Line::Gone(_) => theme::pressable(ui, removed::HEIGHT),
+            Line::Subagents(..) => theme::pressable(ui, subagents::SWITCH),
+            Line::Subagent(..) => subagents::HEIGHT,
         });
         let heights: Vec<_> = heights.collect();
         kit::uneven(ui, "conversations", &heights, reveal, |ui, index| {
@@ -201,6 +212,18 @@ fn list(app: &mut App, ui: &mut Ui, split: bool) {
                 }
                 Line::With(with) => (with, entry::show(app, ui, with, &waiting)),
                 Line::Gone(with) => (with, removed::show(app, ui, with)),
+                Line::Subagents(who, count) => {
+                    if subagents::switch(app, ui, who, count) {
+                        folded = Some(who.clone());
+                    }
+                    return;
+                }
+                Line::Subagent(who, one) => {
+                    if subagents::show(app, ui, who, one) {
+                        subagent = Some((who.clone(), one.id().to_owned()));
+                    }
+                    return;
+                }
                 Line::Removed(count) => {
                     turned |= removed::switch(app, ui, *count);
                     return;
@@ -212,6 +235,14 @@ fn list(app: &mut App, ui: &mut Ui, split: bool) {
         });
     });
     app.talk.with_removed ^= turned;
+    if let Some(who) = folded
+        && !app.driving.unfolded.remove(&who)
+    {
+        app.driving.unfolded.insert(who);
+    }
+    if let Some((who, id)) = subagent {
+        app.open_subagent_of(who, id);
+    }
     if let Some(with) = opened {
         app.open(with);
     }
@@ -241,6 +272,11 @@ fn conversation(app: &mut App, ui: &mut Ui, with: &Recipient, alone: bool) {
                 ui.spacing_mut().item_spacing.x = 0.0;
             }
             agent_acts::button(app, ui, with);
+            // A phone has it in the menu beside.
+            if let Some(seat) = app.seat(with).filter(|_| !theme::is_small(ui)) {
+                let is_narrow = alone || theme::is_narrow(ui.ctx());
+                tuning::button(app, ui, &seat, is_narrow);
+            }
             if let Recipient::Agent(agent) = with
                 && app.model.agent(agent).is_some()
             {

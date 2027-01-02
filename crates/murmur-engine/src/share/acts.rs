@@ -17,6 +17,12 @@ fn without_folder(mut error: EngineError) -> EngineError {
 }
 
 impl Engine {
+    /// Whether a guest may see and use the commands of the agents here.
+    pub fn guest_may_drive(&self, asker: MachineId, now: u64) -> Result<Human, ShareRefusal> {
+        let (guest, share) = self.guest_share(asker, now)?;
+        share.may_drive(self.id(), now).map(|()| guest)
+    }
+
     /// Does for a guest what only changes the room: all but starting and stopping, which
     /// the daemon does. The access is checked in the same step. Everything is for agents
     /// of this machine only.
@@ -44,7 +50,14 @@ impl Engine {
         now: u64,
     ) -> Result<(), EngineError> {
         // The daemon does these, and notes them once they are done.
-        if matches!(act, GuestAct::Start { .. } | GuestAct::Stop { .. }) {
+        let is_outside = matches!(
+            act,
+            GuestAct::Start { .. }
+                | GuestAct::Stop { .. }
+                | GuestAct::Run { .. }
+                | GuestAct::Set { .. }
+        );
+        if is_outside {
             return Ok(());
         }
         self.transact(now, |engine| {
@@ -106,7 +119,10 @@ impl Engine {
             }
             GuestAct::Remove { agent } => self.dismiss_agent(&at(agent), now)?,
             // What these do is not in the log. Only that they were done is.
-            GuestAct::Start { .. } | GuestAct::Stop { .. } => {}
+            GuestAct::Start { .. }
+            | GuestAct::Stop { .. }
+            | GuestAct::Run { .. }
+            | GuestAct::Set { .. } => {}
         }
         Ok(None)
     }

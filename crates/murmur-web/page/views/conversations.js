@@ -3,7 +3,7 @@
 // Below this width the list and the messages are shown one at a time.
 const SPLIT = 620;
 // Three lines. What belongs to the removed agents has one.
-const heightOfTalk = (who) => (HEADS[who] ? 36 : typeof who === 'number' || isRemoved(who) ? 48 : 80);
+const heightOfTalk = (who) => (HEADS[who] ? 36 : who.of ? (who.one ? 56 : 40) : typeof who === 'number' || isRemoved(who) ? 48 : 80);
 
 // Of all rooms, since Home shows what waits in each of them.
 const notes = new Map();
@@ -15,6 +15,8 @@ const newTalk = () => ({
   filter: '',
   // Whether the list shows those too of whom only messages are left.
   withRemoved: false,
+  // Agents whose subagents stand below them.
+  unfolded: new Set(),
   // By recipient: { text, files, reply, sending, askEach }.
   drafts: new Map(),
   // By message or question: what the Human adds to the answer.
@@ -107,10 +109,10 @@ function conversationLines() {
   const removed = all.filter(isRemoved);
   const here = all.filter((who) => !removed.includes(who));
   const [several, single] = [here.filter(isGroup), here.filter((who) => !isGroup(who))];
-  return [...(several.length ? ['#several', ...several] : []), ...(several.length && single.length ? ['#agents'] : []), ...single,
+  return [...(several.length ? ['#several', ...several] : []), ...(several.length && single.length ? ['#agents'] : []), ...single.flatMap((who) => [who, ...(latePart(agentScript, 'subagentLines', who) || [])]),
     ...(removed.length ? [removed.length] : []), ...(removed.length && talk.withRemoved ? removed : [])];
 }
-const listedConversations = () => conversationLines().filter((who) => isNaN(who) && !HEADS[who]);
+const listedConversations = () => conversationLines().filter((who) => typeof who === 'string' && !HEADS[who]);
 
 // Alt with the arrow keys moves through the conversations.
 function stepConversation(by) {
@@ -163,6 +165,7 @@ function removedRow(who, css) {
 function conversationRow(who, css) {
   if (HEADS[who]) return h('h2', { key: who, class: 'talks-head small medium soft', css }, HEADS[who]);
   if (typeof who === 'number') return removedLine(who, css);
+  if (who.of) return latePart(agentScript, 'subagentLine', who, css);
   if (isRemoved(who)) return removedRow(who, css);
   const last = lastOf(who);
   const news = last && !(talk.selected === who && isSplit() && !talk.away) ? unreadOf(who, sorted.byName.get(who)).length : 0;
@@ -230,6 +233,7 @@ function conversation(who, alone) {
       isPhone() ? h('span', { class: `lines grow ${look.paint}` }, h('h1', { class: 'line title' }, whoIcon(look, 20), h('span', { class: 'cut who-name' }, title)), h('span', { class: 'line talk-state' }, conversationAbout(who)), h('span', { class: 'line where' }, ownerMark(look), whereFacts(who, false)))
         : [h('span', { class: `line grow ${look.paint}` }, h('h1', { class: 'line title', 'data-tip': who }, whoIcon(look, 20), h('span', { class: 'cut who-name' }, title)), h('span', { class: 'line where' }, ownerMark(look), whereFacts(who, false))), conversationAbout(who)],
       iconButton('MAGNIFYING_GLASS', 'Search in this chat', () => withScript(chat, ({ openFind }) => openFind()), { tip: 'Search here (F)' }),
+      latePart(driveScript, 'tuneButton', who, alone),
       !isGroup(who) && agentAt(who) && button('Its work', () => openAgent(who), { icon: 'WRENCH', bareIcon: alone, 'aria-label': `See the work of ${title}`, tip: 'What it did (V)' }), talkMenu(who)),
     // A phone has room for the messages only. The page of the agent tells the rest.
     !isPhone() && whereIs(who),

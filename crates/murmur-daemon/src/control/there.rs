@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use murmur_core::MachineId;
 use murmur_proto::{
-    Area, ArrangeAsk, ControlKind, ControlReply, DefaultsAsk, Errand, FirstPin, Invitation,
-    LocalAsk, NetChange, PeerControl, READS, Reply, Request, Secret,
+    Area, ArrangeAsk, ControlKind, ControlReply, DefaultsAsk, DriveAsk, Errand, FirstPin,
+    Invitation, LocalAsk, NetChange, PeerControl, READS, Reply, Request, Secret,
 };
 
 use super::{again, look, moves, permit, trial};
@@ -21,7 +21,7 @@ use crate::{
     join::Brought,
     login::Compared,
     requests::After,
-    web,
+    web, work,
 };
 
 /// What there is to do in which room once the answer is on its way.
@@ -109,6 +109,16 @@ async fn carry_out(
         allowed(&shared.hub, shown).await?;
     }
     let room = other_room(house, shared, room.as_deref())?;
+    if let Request::Drive(ask) = &change {
+        // An agent is named in the room that both machines are in.
+        if !Arc::ptr_eq(&room, shared) {
+            return Err(ControlError::NotOffered.into());
+        }
+        // It tells what came of commands, so it needs what the work of an agent needs.
+        if matches!(ask, DriveAsk::Look { .. }) && work::may_ask(&shared.hub, asker).is_err() {
+            return Err(ControlError::NoPin.into());
+        }
+    }
     // The PIN of one room is no way around that of another one.
     if kind != ControlKind::Reads {
         agrees(shared, &room)?;

@@ -18,7 +18,7 @@ use quinn::{RecvStream, SendStream};
 use tokio::time::{sleep_until, timeout};
 
 use crate::{
-    DaemonError, changes, dial, files,
+    DaemonError, changes, dial, drive, files,
     guard::{StoredPin, stored_pin},
     host::{hear, say},
     hub::{Hub, lock, now, trusted},
@@ -258,6 +258,7 @@ pub(crate) async fn receive_changes(
                 machine::heard(hub, peer.id);
                 sounds::heard(hub, peer.id)?;
                 log::heard(hub, peer.id)?;
+                drive::heard(hub, peer.id)?;
                 hub.changed();
             }
             PeerMessage::Secret(seat) => plane::take_seat(hub, peer.id, &seat)?,

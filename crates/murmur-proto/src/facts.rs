@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use crate::{
     EndedSubagent, EntryId, Failure, OwnFacts, Release, RoleFacts, Starts, Subagent, TaskId, Tools,
-    TurnEnd, Warning,
+    Tune, TurnEnd, Warning,
 };
 
 /// What a machine tells about itself. Fields may be added at any time, and kinds to
@@ -78,6 +78,27 @@ pub struct Facts {
     /// Whether agents may not read the log, and when that was set. Only in the group too.
     #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "readable")]
     pub log_closed: Option<(u64, bool)>,
+    /// The model and the effort of agents, as far as murmur knows them.
+    #[serde(
+        skip_serializing_if = "BTreeMap::is_empty",
+        deserialize_with = "readable_values"
+    )]
+    pub tunes: BTreeMap<Label, Tuned>,
+    /// With what new agents of the room start, and when that was set.
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "readable")]
+    pub start_tune: Option<(u64, Tune)>,
+}
+
+/// What a list shows of an agent. `DriveAsk::Look` has the rest.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Tuned {
+    pub tune: Tune,
+    /// Of its running subagents, by ID.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub subagents: BTreeMap<String, Tune>,
+    /// Another number means that there is something new to look at.
+    pub mark: u64,
 }
 
 /// Nothing instead of what this version cannot read.

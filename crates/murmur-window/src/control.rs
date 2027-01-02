@@ -104,9 +104,10 @@ impl Control {
             | Request::Join { .. } => (self.target.enter(request).await, None),
             Request::Context(ContextAsk::Help(_)) => (self.write(request).await, None),
             Request::Work(_) | Request::Block(_) => (self.work.ask(request).await, None),
-            Request::Machine(_) | Request::Control(_) | Request::Ssh(SshAsk::Look { .. }) => {
-                (self.machines.ask(request).await, None)
-            }
+            Request::Machine(_)
+            | Request::Control(_)
+            | Request::Drive(_)
+            | Request::Ssh(SshAsk::Look { .. }) => (self.machines.ask(request).await, None),
             Request::Login(LoginAsk::Out { .. }) => {
                 let result = self.target.send(request).await;
                 let has_ended = own::ends_login(request, &result);
@@ -308,7 +309,7 @@ fn is_controlled(request: &Request) -> bool {
                 ShareAsk::Show
                     | ShareAsk::Done { .. }
                     | ShareAsk::Guest {
-                        guest: GuestAsk::Look { .. },
+                        guest: GuestAsk::Look { .. } | GuestAsk::Drive { .. },
                         ..
                     }
             )

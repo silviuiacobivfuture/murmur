@@ -83,7 +83,12 @@ murmur router
 ```
 
 `unsure` is the default: murmur asks only if it is not sure. `murmur router` alone shows the
-setting. It is for this machine.
+setting. It is for this machine. You can also choose the model of that Claude, see
+`murmur docs agents`:
+
+```
+murmur router --model haiku --effort low
+```
 
 ## What happened to my message?
 

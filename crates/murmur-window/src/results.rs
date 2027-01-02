@@ -159,6 +159,7 @@ impl App {
                 };
                 failure = rest;
             }
+            Action::Driving(doing) => failure = self.driving_refused(doing, failure),
             Action::Telling(telling) => match self.telling_refused(telling, failure) {
                 Some(rest) => failure = rest,
                 None => return,
@@ -285,6 +286,11 @@ impl App {
             }
             Action::Telling(telling) => {
                 if !self.told_text(*telling, reply) {
+                    return;
+                }
+            }
+            Action::Driving(doing) => {
+                if !self.driven(*doing, reply) {
                     return;
                 }
             }

@@ -37,6 +37,35 @@ function subagentsView(who) {
       ended.map((one) => h('li', { key: one.id, class: 'over' }, branch(one, ENDS[one.how] || ENDS.done)))));
 }
 
+// One line for all subagents of an agent, and if it is open, each of them: those that
+// work first, then the newest that ended.
+function subagentLines(of) {
+  const { machine, agent } = agentAt(of) || {};
+  if (!agent || machine.is_foreign || !machine.online) return [];
+  const all = [...subagentsOf(machine, agent.name), ...[...((factsOf(machine)?.ended_subagents || {})[agent.name] || [])].reverse()];
+  return all.length ? [{ of, all }, ...(talk.unfolded.has(of) ? all.map((one) => ({ of, one })) : [])] : [];
+}
+
+// What stands for it there.
+function subagentLine({ of, all, one }, css) {
+  if (one) {
+    const [glyph, tone, how] = one.how ? ENDS[one.how] || ENDS.done : ['LIGHTNING', 'agent', 'Works'];
+    const name = oneLine(one.task || '', 80) || kindOf(one);
+    const time = one.at ? when(one.at) : `for ${span(one.since)}`;
+    return row({
+      key: `${of} ${one.id}`, height: 52, name: `Subagent of ${nameIn(of)}: ${name}, ${how} ${time}`, css: { ...css, 'padding-left': rem(36) },
+      selected: state.view === 'Work' && work.subagent === one.id,
+    }, () => openWork(of, 'subagents', one.id), icon(glyph, 16, tone), h('span', { class: 'lines grow' }, word(name, 'small medium'), h('span', { class: 'small soft cut' }, `${kindOf(one)} · ${how} ${time}`)));
+  }
+  const isOpen = talk.unfolded.has(of);
+  const busy = all.filter(({ how }) => !how).length;
+  const title = busy ? `${plural(busy, 'subagent works', 'subagents work')}` : `${plural(all.length, 'subagent', 'subagents')}, ended`;
+  return row({ key: `${of} subagents`, height: 36, name: `${title}, of ${nameIn(of)}`, 'aria-expanded': String(isOpen), css: { ...css, 'padding-left': rem(20) } }, () => {
+    if (!talk.unfolded.delete(of)) talk.unfolded.add(of);
+    draw();
+  }, icon('CARET_RIGHT', 14, isOpen ? 'plain down' : 'plain'), icon('TREE_STRUCTURE', 14, busy ? 'agent' : 'plain'), word(title, 'small soft'));
+}
+
 function branch(one, [glyph, tone, state]) {
   const { id, task, doing, since, at: end, said } = one;
   const time = end ? `${state} ${when(end)}, after ${tookOf(since, end)}` : `${state} for ${span(since)}`;
@@ -51,7 +80,7 @@ function branch(one, [glyph, tone, state]) {
 const tookOf = (since, end) => (end - since < MINUTE ? 'under a minute' : `${Math.floor((end - since) / MINUTE)} min`);
 
 function openSubagent(id) {
-  Object.assign(work, { subagent: id, shown: WORK_STEP });
+  Object.assign(work, { subagent: id, shown: WORK_STEP, direct: false });
   draw();
 }
 
@@ -87,7 +116,8 @@ function subagentView(who) {
   return h('div', { key: `subagent ${id}`, class: 'fills work' },
     h('header', { class: 'line head' }, iconButton('ARROW_LEFT', 'Back', goBack, { tip: 'Back (Esc)' }),
       h('div', { class: 'lines grow' }, h('h1', { class: 'title two-lines' }, oneLine(one.task || '', 200) || kindOf(one)),
-        h('p', { class: 'line small soft wraps' }, badge(glyph, `${state}${time}`, tone), h('span', null, `${kindOf(one)} of ${nameIn(who)}`)))),
+        h('p', { class: 'line small soft wraps' }, badge(glyph, `${state}${time}`, tone), h('span', null, `${kindOf(one)} of ${nameIn(who)}`))),
+      !isOver && latePart(driveScript, 'subagentTune', who, id)),
     !isOver && one.doing && h('p', { key: 'doing', class: 'small soft cut' }, `Last: ${oneLine(one.doing, 200)}`),
     reason ? h('div', { key: 'none', class: 'fills' }, reason) : workScroll('sub', 'What the subagent did',
       !(isOver && one.said && track.loaded && !track.entries.size) && trackView({ at: `sub ${id}`, track, name: kindOf(one) }, !isOver),

@@ -5,7 +5,8 @@ use std::path::PathBuf;
 use clap::{ArgGroup, Args, Subcommand};
 
 use super::{
-    ALLOW_START, AllowStart, Asker, Limit, On, POLICIES, Places, Resume, Start, Stop, Switch, Yes,
+    ALLOW_START, AllowStart, Asker, Limit, Model, On, POLICIES, Places, Resume, Run, Start, Stop,
+    Switch, Yes,
 };
 
 /// A PIN is always typed on a terminal, so none of these takes one.
@@ -143,6 +144,17 @@ pub enum Agents {
         #[command(flatten)]
         yes: Yes,
     },
+    /// Show or set the model and the effort of an agent
+    Model(Model),
+    /// List the / commands that an agent has, and which ones run from murmur
+    Commands {
+        #[arg(value_name = "AGENT@MACHINE")]
+        agent: String,
+        /// Only those with this in them
+        part: Option<String>,
+    },
+    /// Run a / command in an agent, as if you typed it in its terminal
+    Run(Run),
     /// Give an agent on any of your machines another name
     Rename {
         #[arg(value_name = "AGENT@MACHINE")]

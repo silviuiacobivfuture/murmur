@@ -13,13 +13,13 @@ use std::{
     sync::Arc,
 };
 
-use murmur_proto::{CONTEXT_MARKS, START_KEY, Secret, StartRun};
+use murmur_proto::{CONTEXT_MARKS, START_KEY, Secret, StartRun, Tune};
 use serde_json::json;
 use tokio::process::Command;
 
 use super::{
     open::{Listed, listed},
-    options::{WAKE, options},
+    options::{WAKE, flags, options},
     run::{run, started_id},
     state::What,
 };
@@ -144,12 +144,12 @@ impl Runner {
     /// Starts one that shows the daemon `key`, and returns its short ID.
     pub(super) async fn begin(
         &self,
-        what: &What,
+        (what, tune): (&What, &Tune),
         folder: &Path,
         key: &str,
         prompt: &Prompt,
     ) -> Result<String, DaemonError> {
-        let options = options(what, &self.settings, prompt, false)?;
+        let options = options(what, tune, &self.settings, prompt, false)?;
         let mut claude = self.apart(folder)?;
         claude.env(START_KEY, key).arg("--bg").args(options);
         if !prompt.marks.is_empty() {
@@ -164,7 +164,7 @@ impl Runner {
     /// background, the window only shows that one.
     pub(super) fn in_window(
         &self,
-        what: &What,
+        (what, tune): (&What, &Tune),
         folder: &Path,
         key: &str,
         shown: Option<&str>,
@@ -172,7 +172,7 @@ impl Runner {
     ) -> Result<StartRun, DaemonError> {
         let options = match shown {
             Some(id) => vec!["attach".into(), id.into()],
-            None => options(what, &self.settings, prompt, true)?,
+            None => options(what, tune, &self.settings, prompt, true)?,
         };
         let text = |text: &OsStr| {
             let text = text.to_str().map(String::from);
@@ -202,7 +202,7 @@ impl Runner {
     /// is ended again.
     pub(super) async fn wake(
         &self,
-        session: &str,
+        (session, tune): (&str, &Tune),
         folder: &Path,
         marks: &str,
     ) -> Result<(), DaemonError> {
@@ -210,7 +210,8 @@ impl Runner {
             return Err(RoleError::ClaudeFailed("the ID is not valid".into()).into());
         }
         let mut claude = self.apart(folder)?;
-        claude.args(["--resume", session, "--bg", WAKE]);
+        claude.args(["--resume", session, "--bg"]);
+        claude.args(flags(tune)?).arg(WAKE);
         if !marks.is_empty() {
             claude.env(CONTEXT_MARKS, marks);
         }

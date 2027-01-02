@@ -4,6 +4,7 @@
 
 mod clock;
 mod context;
+mod drive;
 mod error;
 mod form;
 mod frame;
@@ -42,6 +43,7 @@ mod wait;
 mod woken;
 
 pub use context::{Answer, Context, LAUNCHER, Output};
+pub use drive::listen as listen_for_orders;
 pub use error::AgentError;
 pub use form::{Fault, check_draft, check_note, example};
 pub use hook::{HookEvent, answer_hook, handle_hook, run_hook};

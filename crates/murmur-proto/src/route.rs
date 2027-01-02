@@ -3,7 +3,7 @@
 use murmur_core::{Address, Label};
 use serde::{Deserialize, Serialize};
 
-use crate::Failure;
+use crate::{Failure, Tune};
 
 /// Clients offer at most this many to choose from.
 pub const MAX_PLACES: usize = 6;
@@ -23,6 +23,8 @@ pub enum RouteAsk {
     Show,
     /// Whether the Human wants to see the address before every message.
     Set { always_ask: bool },
+    /// The model and the effort with which it chooses. Empty goes back to its own.
+    Tune { tune: Tune },
 }
 
 /// An agent that can get a message.

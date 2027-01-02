@@ -3,7 +3,7 @@
 
 use std::{ffi::OsString, path::Path};
 
-use murmur_proto::MAX_MODEL;
+use murmur_proto::{MAX_MODEL, Tune};
 
 use super::{claude::is_id, state::What};
 use crate::{DaemonError, RoleError, StartError, contexts::prompt::Prompt};
@@ -20,7 +20,7 @@ const BEGIN_AGENT: &str = "[murmur] The Human had murmur start this Claude sessi
 pub(super) const WAKE: &str = "[murmur] This Claude session was asleep and has to go on. If messages follow, they \
     are why. Otherwise finish what was open, or just finish.";
 /// What Claude Code can take for a model. It must not look like an option.
-pub(super) fn check_model(model: &str) -> Result<&str, StartError> {
+pub(crate) fn check_model(model: &str) -> Result<&str, StartError> {
     let is_plain = |c: char| c.is_ascii_alphanumeric() || "-._:/[]@".contains(c);
     let is_good = model.starts_with(|c: char| c.is_ascii_alphanumeric())
         && model.len() <= MAX_MODEL
@@ -28,38 +28,49 @@ pub(super) fn check_model(model: &str) -> Result<&str, StartError> {
     is_good.then_some(model).ok_or(StartError::Model)
 }
 
+/// What a model and an effort are on the command line.
+pub(super) fn flags(tune: &Tune) -> Result<Vec<&str>, StartError> {
+    let mut flags = Vec::new();
+    if let Some(model) = &tune.model {
+        flags.extend(["--model", check_model(model)?]);
+    }
+    if let Some(effort) = tune.effort {
+        flags.extend(["--effort", effort.word()]);
+    }
+    Ok(flags)
+}
+
 /// The options of every Claude that murmur starts, in the background or not. A resumed
 /// one in a window gets no first prompt, since somebody sits there.
 pub(super) fn options(
     what: &What,
+    tune: &Tune,
     settings: &Path,
     texts: &Prompt,
     window: bool,
 ) -> Result<Vec<OsString>, DaemonError> {
     let mut options: Vec<OsString> = Vec::new();
     let mut add = |all: &[&str]| options.extend(all.iter().map(OsString::from));
-    let (model, prompt) = match what {
-        What::Lead { model, .. } => {
+    let prompt = match what {
+        What::Lead { .. } => {
             add(&["--name", LEAD]);
-            (model, BEGIN)
+            BEGIN
         }
         What::New(agent) => {
             if let Some(name) = &agent.name {
                 add(&["--name", name.as_str()]);
             }
-            (&agent.model, BEGIN_AGENT)
+            BEGIN_AGENT
         }
         What::Again { claude_session, .. } | What::Show { claude_session, .. } => {
             if !is_id(claude_session) {
                 return Err(RoleError::ClaudeFailed("the ID is not valid".into()).into());
             }
             add(&["--resume", claude_session]);
-            (&None, if window { "" } else { WAKE })
+            if window { "" } else { WAKE }
         }
     };
-    if let Some(model) = model {
-        add(&["--model", check_model(model)?]);
-    }
+    add(&flags(tune)?);
     add(&["--permission-mode", "default", "--settings"]);
     options.push(settings.into());
     if let Some(file) = &texts.file {

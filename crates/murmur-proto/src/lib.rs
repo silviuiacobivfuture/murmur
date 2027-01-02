@@ -14,6 +14,7 @@ mod context;
 mod control;
 mod dialog;
 mod disk;
+mod drive;
 mod event;
 mod facts;
 mod failure;
@@ -116,11 +117,17 @@ pub use dialog::{
 pub use disk::{
     DiskAsk, DiskScan, Found, Group, GroupKind, MAX_LEVELS, MAX_PARTS, Measure, Part, Progress,
 };
+pub use drive::{
+    AgentCommand, AgentState, CommandRun, CommandSource, DriveAsk, DriveOrder, DriveReply,
+    DriveWay, Effort, FOOTER_NOTE, FoundCommand, KEPT_RUNS, MAX_COMMANDS, MAX_RUN_TEXT,
+    MAX_RUN_WORDS, MODEL_NOTE, MODELS, ROUTER_NOTE, RunAsk, RunEnd, RunState, SetAsk, Told, Tune,
+    TuneOf, Tunes, Typed, Usable, typed, usable,
+};
 pub use event::{
     Answer, Attachment, Delivery, EntryId, Event, HumanId, MAX_HOPS, Message, Order, Question,
     Reason, Sender,
 };
-pub use facts::{ChosenAgent, Facts, LastTurn, Update};
+pub use facts::{ChosenAgent, Facts, LastTurn, Tuned, Update};
 pub use failure::Failure;
 pub use find::{
     FOUND_AT_ONCE, FindAsk, Findings, MAX_FIND, MIN_FIND, Past, PastBy, PastKind, PastLine,

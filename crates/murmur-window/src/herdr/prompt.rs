@@ -17,7 +17,7 @@ use crate::{
     icons, kit,
     overlays::{Overlay, files::FilePicker},
     theme::{self, Palette},
-    views::{composer, composer_head, talk::Draft},
+    views::{commands, composer, composer_head, talk::Draft},
 };
 
 pub fn id(pane: PaneId) -> Id {
@@ -41,6 +41,12 @@ pub fn show(
     let is_typed_in = ui.memory(|memory| memory.has_focus(id));
     let is_open = app.overlay.is_none();
     let mut draft = app.talk.drafts.remove(&with).unwrap_or_default();
+    let seat = composer::command_seat(app, &with, &draft);
+    if let Some(seat) = seat.filter(|_| is_typed_in && is_open)
+        && let Some(cursor) = commands::keys(app, ui, &seat, &mut draft.text)
+    {
+        composer::place_cursor(ui, id, cursor);
+    }
     // `consume_key` alone would also take Shift+Enter.
     let mut send = is_typed_in
         && is_open
@@ -81,6 +87,12 @@ pub fn show(
     let is_begun = !draft.is_unused();
     ui.scope(|ui| composer_head::replying(app, ui, &mut draft));
     let stops_edit = ui.scope(|ui| composer_head::editing(ui, &draft)).inner;
+    if let Some(cursor) = ui
+        .scope(|ui| composer::commands(app, ui, &with, &mut draft))
+        .inner
+    {
+        composer::place_cursor(ui, id, cursor);
+    }
     let tallest = (tall / 3.0).max(LINE);
     ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
         ui.set_max_height(tallest);
@@ -98,7 +110,7 @@ pub fn show(
         if draft.edit.is_none() {
             composer::permission(ui, &mut draft.ask_each);
         }
-        let (line, tone) = composer::explain(app, &with);
+        let (line, tone) = composer::explain(app, &with, &draft.text);
         kit::text(ui, line, theme::regular(theme::SMALL), Some(tone));
     }
     let height = ui.min_rect().height() + 2.0 * margin;

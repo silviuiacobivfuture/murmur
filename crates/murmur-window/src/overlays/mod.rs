@@ -45,6 +45,7 @@ mod task_fields;
 pub mod task_plan;
 mod task_times;
 pub mod template_file;
+pub mod tune;
 
 use eframe::egui::{
     self, Align2, Color32, CornerRadius, Frame, Id, Key, Margin, Modal, Stroke, Ui, Vec2,
@@ -89,6 +90,8 @@ pub enum Overlay {
     AskFirst(Box<ask_first::AskFirst>),
     Afar(Box<afar::AfarEdit>),
     Limits(limits::LimitsEdit),
+    /// The model and the effort of an agent.
+    Tune(Box<tune::TuneSheet>),
     Net(net::NetEdit),
     Pair(pair::Pair),
     Permit(Box<permit::Permit>),
@@ -327,6 +330,7 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Change(sheet) => sheet.show(app, ui),
         Overlay::AskFirst(ask) => ask.show(app, ui),
         Overlay::Afar(sheet) => sheet.show(app, ui),
+        Overlay::Tune(sheet) => sheet.show(app, ui),
         Overlay::Limits(edit) => edit.show(app, ui),
         Overlay::Net(edit) => edit.show(app, ui),
         Overlay::Pair(pair) => pair.show(app, ui),

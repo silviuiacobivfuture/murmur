@@ -41,7 +41,7 @@ pub struct NewAgent {
     pub(super) is_named: bool,
     pub(super) roles: Vec<WorkRole>,
     pub(super) project: Option<ProjectRef>,
-    pub(super) model: String,
+    pub(super) model: crate::views::tuning::Edit,
     pub(super) window: bool,
     pub(super) is_more: bool,
     /// The wish that this answers.
@@ -109,7 +109,7 @@ impl NewAgent {
             is_named: false,
             roles: Vec::new(),
             project: None,
-            model: String::new(),
+            model: Default::default(),
             window: true,
             is_more: false,
             wish: None,

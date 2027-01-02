@@ -98,7 +98,72 @@ Plan     a77c02de  ✓ done     9m   Plan the new table   The plan has three ste
 - Only your own machines get this. Other people in the room do not see it.
 
 You can write to a subagent while it works. See `murmur docs messages`. In the window and on the page,
-open the agent and then "Subagents".
+open the agent and then "Subagents". In the list of Chats, a line below the agent shows how many
+there are. Press it to see each one.
+
+## The model and the effort
+
+The *model* is the Claude that an agent uses, for example Opus. The *effort* is how hard it thinks:
+`low`, `medium`, `high`, `xhigh` or `max`. You can change both from every machine of yours, and from
+your phone. It is the same for the lead.
+
+In the window and on the page, press the model at the top of the chat. Or open the settings of
+the agent, and press "Change" at "Model and effort". In a terminal:
+
+```
+murmur agents model api@laptop
+murmur agents model api@laptop opus --effort high
+murmur agents model api@laptop --usual
+murmur agents model api@laptop haiku --subagents
+murmur agents model api@laptop haiku --subagent a3f0
+```
+
+- The first command only shows what the agent uses. `--usual` goes back to what Claude Code uses there.
+- **When it counts:** from the next step of the agent. Nothing stops.
+- **What it costs:** a new model reads the whole conversation again once. That costs more than a usual
+  step.
+- **In the terminal of the agent,** the line at the bottom can go on showing the old model.
+- **Subagents** use their own model, until you choose one for all of them or for one that runs.
+- **If Claude Code is too old** (before 2.1.287), the agent has to start again. It keeps its
+  conversation. murmur asks you first, and does it only while the agent does not work.
+- If murmur did not start that Claude, it cannot start it again. It then tells you to type `/model`
+  in the terminal of the agent.
+- **New agents:** choose the model when you start one, or set one for all new agents of the room with
+  `murmur room model opus --effort high`. `murmur room model` shows it.
+- **The router** has a model too: `murmur router --model haiku --effort low`. It starts anew for each
+  message. So it has no conversation and no / commands.
+
+## The commands of an agent
+
+What you type after a `/` in Claude Code, you can also run from the chat of the agent: commands of
+Claude Code, your skills, the commands of plugins, and the prompts of MCP servers.
+
+1. Open the chat of the agent, and type `/`. The list shows the commands that this agent has now.
+2. Type more letters, or use the arrows. Press Tab to take one. On a phone, tap it.
+3. Add words if the command needs some.
+4. Press Enter, or "Send".
+
+The command stands in the chat with its state, and then with what it said. In a terminal:
+
+```
+murmur agents commands api@laptop
+murmur agents run api@laptop /compact
+murmur agents run api@laptop "/compact keep the API"
+```
+
+- **If the agent works,** the command runs when its turn is over.
+- **Commands that do not run from here** stay in the list, with the reason and what to do in place of
+  them. Most of them open a panel in the terminal. `/clear` is one too: the agent would leave the room.
+- **A message that starts with a slash:** put a space before it. A path, such as `/etc/hosts`, is always
+  a message.
+- **If the conversation is another one by now,** nothing runs, and murmur tells you. Look at the chat,
+  and run it again if you still want it.
+- **If its machine cannot be reached,** the command does not wait. You keep your text.
+- **If murmur does not know what came of a command,** it says so. It never runs a command twice by
+  itself.
+- This needs Claude Code 2.1.287 or newer on the machine of the agent.
+- Only you can do this, with the PIN of the room. An agent cannot: text from an agent that starts with a
+  slash stays text. A person with full access to the room can use it on your agents.
 
 ## What others see
 

@@ -31,6 +31,7 @@ mod codes;
 mod context;
 mod daemon;
 mod download;
+mod drive;
 mod early;
 mod error;
 mod extra;

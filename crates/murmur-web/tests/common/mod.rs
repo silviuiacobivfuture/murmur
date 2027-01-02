@@ -1,5 +1,4 @@
-//! A fake daemon that behaves like the real one towards its clients, and the
-//! pieces needed to run the page against it.
+//! A fake daemon that answers like the real one, and what is needed to run the page.
 #![allow(dead_code)]
 
 pub mod afar;
@@ -195,6 +194,7 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         Request::Control(_)
         | Request::Start(_)
         | Request::Subagents(_)
+        | Request::Drive(_)
         | Request::Context(_)
         | Request::Ssh(_) => {
             world.asked.push(request.clone());

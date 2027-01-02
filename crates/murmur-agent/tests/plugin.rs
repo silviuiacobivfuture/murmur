@@ -103,6 +103,9 @@ fn the_written_plugin_is_complete_and_matches_the_code() {
     let skill = fs::read_to_string(folder.path().join("murmur/skills/murmur/SKILL.md")).unwrap();
     assert_eq!(skill.matches(&format!("{MURMUR} skill")).count(), 2);
     let hooks = json(&folder.path().join("murmur/hooks/hooks.json"));
+    let module = hooks["modules"][0].as_str().unwrap();
+    let module = fs::read_to_string(folder.path().join("murmur/hooks").join(module)).unwrap();
+    assert!(module.contains(&format!("const MURMUR = \"{MURMUR}\"\n")));
     for (event, groups) in hooks["hooks"].as_object().unwrap() {
         let groups = groups.as_array().unwrap();
         let count = if event == "PostToolUse" { 2 } else { 1 };

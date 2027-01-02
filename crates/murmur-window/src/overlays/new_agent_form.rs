@@ -13,7 +13,7 @@ use crate::{
     kit::{self, Button, Checked, Refused, Row, Select},
     text::one_line,
     theme::{self, Palette, Tone},
-    views::fields::setting,
+    views::{fields::setting, tuning},
 };
 
 /// Folders that are shown without asking for more.
@@ -155,13 +155,13 @@ impl NewAgent {
     fn more(&mut self, app: &mut App, ui: &mut Ui) {
         let mut chosen: Vec<String> = self.roles.iter().map(|role| role.word().into()).collect();
         chosen.extend(self.project.iter().map(|project| project.key.clone()));
-        let model = one_line(self.model.trim(), 40);
+        let model = one_line(&self.model.tune.words(), 40);
         chosen.extend((!model.is_empty()).then_some(model));
         let about = match chosen.is_empty() {
             true => "You can also choose them later".to_owned(),
             false => chosen.join(" · "),
         };
-        let title = "Roles, project and model";
+        let title = "Roles, project, model and effort";
         let row = Row {
             id: Id::unique("start more"),
             height: 48.0,
@@ -207,9 +207,12 @@ impl NewAgent {
                 self.roles = WorkRole::ALL.into_iter().filter(wanted).collect();
             }
             self.projects(app, ui);
-            Checked::new("start model", "Model")
-                .help(Some("Such as opus or sonnet. Empty is the usual one."))
-                .show(ui, &mut self.model);
+            let asks = tuning::Lists {
+                id: "start",
+                usual: "What this room has set for new agents.",
+                blocked: None,
+            };
+            tuning::lists(ui, &asks, &mut self.model);
         });
     }
 

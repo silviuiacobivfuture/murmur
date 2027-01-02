@@ -4,7 +4,7 @@
 use eframe::egui::{Context, Id, Pos2, Ui};
 use murmur_core::Recipient;
 
-use super::{fleet, machines, starts};
+use super::{fleet, machines, starts, tuning};
 use crate::{
     app::App,
     icons,
@@ -24,6 +24,8 @@ enum Does {
     Open(Box<Overlay>),
     Remove,
     Run(starts::Does),
+    /// Its model and its effort.
+    Tune,
 }
 
 struct Act {
@@ -83,6 +85,14 @@ fn acts(app: &App, with: &Recipient) -> Vec<Act> {
         let moves = Overlay::Move(Box::new(MoveSheet::new(Some(who.clone()), None)));
         let words = [icons::STACK, moving::MOVE, moving::MOVE_ABOUT];
         add(words, own.clone(), Does::Open(Box::new(moves)));
+        if !machine.is_foreign {
+            let words = [
+                icons::LIGHTNING,
+                "Model and effort",
+                "Which model it uses, and how hard it thinks.",
+            ];
+            add(words, blocked.clone(), Does::Tune);
+        }
         if fleet::can_restart(machine, agent) {
             let about = "Its Claude continues the conversation.";
             let restart = Overlay::Confirm(fleet::restart(who));
@@ -161,6 +171,11 @@ fn carry_out(app: &mut App, with: &Recipient, does: Does) {
         Does::CopyAddress => {
             app.talk.copy = Some(with.to_string());
             app.notices.done(format!("Copied {with}"), None);
+        }
+        Does::Tune => {
+            if let Some(seat) = app.seat(with) {
+                tuning::open(app, seat, murmur_proto::TuneOf::Agent);
+            }
         }
         Does::Work | Does::Settings | Does::Run(_) => {
             let Recipient::Agent(who) = with else { return };

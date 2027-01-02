@@ -2,15 +2,16 @@
 //! who it is for, and it is sent like any other of the Human's.
 
 use murmur_core::Recipient;
-use murmur_proto::{Reply, Request, RouteAsk, RoutePlace, Routed, Sender};
+use murmur_proto::{ROUTER_NOTE, Reply, Request, RouteAsk, RoutePlace, Routed, Sender, Tune};
 
 use super::{Outcome, finish, send};
 use crate::{
     CliError, Env,
-    args::{AskFirst, Tell},
+    args::{AskFirst, Router, Tell},
     daemon::Daemon,
     error::exit,
     prompt::Offer,
+    text::clean,
 };
 
 /// What to do where nobody can be asked.
@@ -131,33 +132,57 @@ fn about(place: &RoutePlace) -> String {
     parts.collect::<Vec<_>>().join(", ")
 }
 
-pub async fn run(env: &mut Env, when: Option<AskFirst>) -> Outcome {
+pub async fn run(env: &mut Env, args: Router) -> Outcome {
     let mut daemon = Daemon::connect(env).await?;
-    if let Some(when) = when {
-        let always_ask = when == AskFirst::Always;
-        let set = Request::Route(RouteAsk::Set { always_ask });
+    let sets = args.wanted.over(args.model.as_ref(), &Tune::default());
+    if sets.is_some() || args.when.is_none() {
+        let show = Request::Route(RouteAsk::Show);
+        let Reply::Router { always_ask, tune } = daemon.request(env, &show).await? else {
+            return Err(CliError::UnexpectedReply);
+        };
+        let Some(tune) = args.wanted.over(args.model.as_ref(), &tune) else {
+            return shown(env, always_ask, tune);
+        };
+        let done = format!("The router uses {}.", used(&tune));
+        let set = Request::Route(RouteAsk::Tune { tune });
         let reply = daemon.perform(env, &set).await?;
-        return finish(env, &reply, meaning(always_ask));
+        if args.when.is_none() {
+            return finish(env, &reply, &done);
+        }
     }
-    let Reply::Router { always_ask } = daemon.request(env, &Request::Route(RouteAsk::Show)).await?
-    else {
-        return Err(CliError::UnexpectedReply);
-    };
+    let always_ask = args.when == Some(AskFirst::Always);
+    let set = Request::Route(RouteAsk::Set { always_ask });
+    let reply = daemon.perform(env, &set).await?;
+    finish(env, &reply, meaning(always_ask))
+}
+
+fn shown(env: &mut Env, always_ask: bool, tune: Tune) -> Outcome {
     if env.json {
-        env.print_json(&Reply::Router { always_ask })?;
+        env.print_json(&Reply::Router { always_ask, tune })?;
         return Ok(exit::OK);
     }
     let text = format!(
         "{}\n\nWith `murmur tell \"...\"` you write without an address. A small Claude on this \
-         machine finds the room and the agent for it, and murmur sends your own words.\n{}",
+         machine finds the room and the agent for it, and murmur sends your own words.\n\
+         It uses {}. {ROUTER_NOTE}\n{}",
         meaning(always_ask),
+        used(&tune),
         env.look().hint(
             "`murmur router always` shows you the address before every message, and \
-             `murmur router unsure` only if murmur is not sure."
+             `murmur router unsure` only if murmur is not sure. `murmur router --model haiku` \
+             changes the model."
         )
     );
     env.print(&text)?;
     Ok(exit::OK)
+}
+
+fn used(tune: &Tune) -> String {
+    let usual = Tune {
+        model: Some("sonnet".into()),
+        effort: None,
+    };
+    clean(&tune.or(&usual).words())
 }
 
 fn meaning(always_ask: bool) -> &'static str {

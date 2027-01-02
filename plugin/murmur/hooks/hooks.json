@@ -1,5 +1,8 @@
 {
   "description": "Reports what this instance is doing to murmur and delivers its messages. Does nothing until /murmur enables the instance.",
+  "modules": [
+    "./drive.js"
+  ],
   "hooks": {
     "SessionStart": [
       {

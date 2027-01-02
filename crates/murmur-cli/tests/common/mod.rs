@@ -262,6 +262,9 @@ impl World {
                     )
                     | Request::Defaults(DefaultsAsk::Show)
                     | Request::Plane(murmur_proto::PlaneAsk::Accounts)
+                    | Request::Drive(
+                        murmur_proto::DriveAsk::Look { .. } | murmur_proto::DriveAsk::Room
+                    )
                     | Request::Route(RouteAsk::Find { .. } | RouteAsk::Show)
                     | Request::Share(
                         murmur_proto::ShareAsk::Show | murmur_proto::ShareAsk::Done { .. }

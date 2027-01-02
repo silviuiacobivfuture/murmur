@@ -48,3 +48,33 @@ pub(super) fn none(app: &mut App, ui: &mut Ui, with: &Recipient) {
          policy is Inbox or Block.",
     );
 }
+
+pub fn load_older(app: &mut App) {
+    let history = &app.model.history;
+    // After an error it is up to the Human to try again.
+    if history.loading || history.failure.is_some() || !app.model.is_online() {
+        return;
+    }
+    if let Some(before) = app.model.history.oldest() {
+        app.model.history.loading = app.link.older(before);
+    }
+}
+
+/// Asks the daemon to write a file into the Human's folder. The daemon chooses
+/// the final name, so the sender's name is never used as a path here.
+pub fn save(app: &mut App, file: &Attachment) {
+    let folder = app.save_folder();
+    save_to(app, file, &folder);
+}
+
+fn save_to(app: &mut App, file: &Attachment, folder: &Path) {
+    app.act_for(
+        app.loaded.room_of(&file.hash),
+        Action::Save(text::one_line(&file.name, 80)),
+        Request::SaveFile {
+            hash: file.hash,
+            folder: folder.to_owned(),
+            packed: false,
+        },
+    );
+}

@@ -131,3 +131,7 @@
 {"reply":"lead_notes","notes":[{"by":{"agent":"api","machine":"desk"},"at":5,"text":"x"}]}
 {"reply":"paces","projects":[{"project":"SHOP","phase":"test","rule":{"on":true,"auto":true,"writers":5,"quiet_above":2,"testers":2,"processor":50},"since":5,"by_murmur":true,"writing":["web@desk"],"written":["SHOP-1"],"turns":["api@desk"]}],"load":125}
 {"reply":"paces","projects":[],"load":null}
+{"reply":"drive","drive":"set"}
+{"reply":"drive","drive":"began","id":"abcd"}
+{"reply":"drive","drive":"restarts","lines":["l"]}
+{"reply":"drive","drive":"nobody"}

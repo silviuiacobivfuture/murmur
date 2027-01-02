@@ -104,6 +104,7 @@ function composer(to, id = 'composer') {
     draft.note = null;
     change();
   };
+  const seat = seatHere(to, draft);
   // Where there is room it is on the line of the buttons.
   const isApart = isPhone() || layout.isOpen;
   // A phone shows less than the whole line, and the machine is at its end.
@@ -119,6 +120,7 @@ function composer(to, id = 'composer') {
       grow(faint(edit.files ? `Change your message. Its ${edit.files === 1 ? 'file stays' : 'files stay'}` : 'Change your message')),
       iconButton('X', 'Leave the message as it is', () => stopEdit(to))),
     more && more.namesOffered(to, id, write),
+    seat && driveScript.made.commandMenu(seat, draft.text, write),
     h('div', { key: 'text', class: 'writes' }, h('span', { class: 'who-to' }, whoIcon(look, 18)), h('textarea', {
       id, rows: resting || isPhone() ? 1 : 2, placeholder: isPhone() && !layout.isOpen ? 'Message' : hint, 'aria-label': hint, value: draft.text, readonly: sending,
       onfocus: () => {
@@ -136,6 +138,7 @@ function composer(to, id = 'composer') {
       },
       onkeydown: (event) => {
         if (more && more.nameKey(event, write)) return;
+        if (seat && driveScript.made.commandKey(event, seat, draft.text, write)) return;
         if (event.key === 'Escape' && draft.edit) {
           event.preventDefault();
           event.stopPropagation();
@@ -177,6 +180,11 @@ function stopEdit(to) {
   wantFocus('composer');
 }
 
+// What begins with a slash can be a command of this agent, see `drive/commands.js`.
+const seatHere = (to, { text, edit }) => (edit || !text.startsWith('/') ? null : latePart(driveScript, 'seatOf', to));
+const isCommand = (text) => /^\/[\p{L}\p{N}][\p{L}\p{N}_:.-]*(\s|$)/u.test(text);
+const isOwnCommand = (to, { text }) => isCommand(text) && !isGroup(to) && agentAt(to)?.machine.is_foreign === false;
+
 // Why a message would reach nobody.
 function whyNobody(to) {
   if (isGone(to)) return `${titleOf(to)} was removed from this room. You can read the chat, but you cannot write to it.`;
@@ -198,8 +206,12 @@ function whyNotReady(draft) {
 function sendDraft(to) {
   const draft = draftFor(to);
   if (whyNotSend(to, draft)) return;
-  draft.sending = true;
   talk.names = null;
+  if (!draft.edit && isOwnCommand(to, draft)) {
+    withScript(driveScript, ({ runDraft }) => runDraft(to, draft));
+    return;
+  }
+  draft.sending = true;
   if (draft.edit) {
     act({
       kind: 'again', to, path: 'again', body: { messages: draft.edit.messages, text: draft.text.trimEnd() },
@@ -228,6 +240,7 @@ function composerNote(to) {
   if (whyNobody(to)) return h('span', { class: 'small warn' }, whyNobody(to));
   if (isGroup(to)) return word(`Sent as you to ${aboutGroup(to).replace(/^[EA]/, (letter) => letter.toLowerCase())}`, 'small soft');
   const found = agentAt(to);
+  if (isOwnCommand(to, draftFor(to))) return word('Runs in the agent, as you', 'small soft');
   const policy = found && found.agent.policy.policy;
   if (policy === 'block') return word('This agent blocks messages, so it will be rejected', 'small warn');
   if (found && !found.machine.online) return word(`${found.machine.name} is offline, so it will wait`, 'small warn');

@@ -1,9 +1,9 @@
 //! `murmur agents`.
 
 use murmur_core::{Address, Line, NameCheck, Named, Policy, Verdict};
-use murmur_proto::{AgentInfo, ArrangeAsk, Cause, MachineInfo, NoAnswer, Request, Status};
+use murmur_proto::{AgentInfo, ArrangeAsk, Cause, MachineInfo, NoAnswer, Request, Status, Tune};
 
-use super::{NO_ROOM, Outcome, finish, leading, starting, subagents, there, when_back};
+use super::{NO_ROOM, Outcome, drive, finish, leading, starting, subagents, there, when_back};
 use crate::{
     Env,
     args::Agents,
@@ -38,6 +38,11 @@ pub async fn run(env: &mut Env, command: Option<Agents>) -> Outcome {
         Some(Agents::Window { agent }) => {
             return starting::window(env, &mut daemon, &agent).await;
         }
+        Some(Agents::Model(args)) => return drive::model(env, &mut daemon, args).await,
+        Some(Agents::Commands { agent, part }) => {
+            return drive::commands(env, &mut daemon, &agent, part.as_deref()).await;
+        }
+        Some(Agents::Run(args)) => return drive::run(env, &mut daemon, args).await,
         Some(Agents::Folders(args)) => {
             return starting::places(env, &mut daemon, &status, args).await;
         }
@@ -161,6 +166,9 @@ pub fn view(look: &Look, status: &Status) -> String {
                 state_cell(state),
                 cell(Tone::Quiet, look.since(agent.since)),
                 doing(machine, agent).into(),
+                tuned(machine, agent)
+                    .map_or_else(String::new, drive::words)
+                    .into(),
                 policy_text(&reach(status, machine, agent)).into(),
                 cell(Tone::Quiet, folder(machine, &agent.folder)),
             ]
@@ -175,6 +183,7 @@ pub fn view(look: &Look, status: &Status) -> String {
         column("STATE"),
         column("FOR").optional(3),
         column("ACTIVITY").flexible().optional(2),
+        column("MODEL").optional(6),
         column("POLICY").optional(4),
         column("FOLDER").flexible().optional(5),
     ];
@@ -221,6 +230,12 @@ fn no_answers(look: &Look, status: &Status) -> String {
         true => lines,
         false => format!("\n{lines}"),
     }
+}
+
+/// The model and the effort that it uses, if murmur knows them.
+fn tuned<'a>(machine: &'a MachineInfo, agent: &AgentInfo) -> Option<&'a Tune> {
+    let tuned = machine.facts.as_ref()?.tunes.get(&agent.name)?;
+    Some(&tuned.tune).filter(|tune| !tune.is_empty())
 }
 
 /// Its activity, and the subagents that work for it, such as "2 Explore".

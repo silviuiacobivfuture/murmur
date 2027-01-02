@@ -4,13 +4,8 @@ use std::{collections::BTreeMap, net::SocketAddr, path::PathBuf};
 use murmur_core::{Address, Label, Policy, Popups, Recipient, Timestamp};
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    AppAsk, ArrangeAsk, Ask, BlockAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, DialogReply,
-    EntryId, Failure, FileLimits, FindAsk, FirstPin, Limits, LocalAsk, LogAsk, LoginAsk,
-    MachineAsk, MessageAsk, NetChange, PhoneId, PlaneAsk, Role, RoomAsk, RouteAsk, Scope, Secret,
-    Sender, ShareAsk, SoundAsk, SshAsk, StartAsk, SubagentAsk, TaskAsk, TitleAsk, TransferAsk,
-    TurnEnd, UpdateAsk, WorkAsk,
-};
+// Nearly each of its parts has questions of its own.
+use crate::*;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "request", rename_all = "snake_case")]
@@ -216,7 +211,7 @@ pub enum Request {
     Receive {
         claude_session: String,
     },
-    /// As `Receive`, but waits for one. A newer wait of the agent replaces it.
+    /// Waits for a message, if `Receive` has none. A newer wait of the agent replaces it.
     Wait {
         claude_session: String,
     },
@@ -397,4 +392,5 @@ pub enum Request {
     Share(ShareAsk),
     Title(TitleAsk),
     Log(LogAsk),
+    Drive(DriveAsk),
 }

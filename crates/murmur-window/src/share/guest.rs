@@ -8,7 +8,7 @@ use murmur_proto::{
 };
 
 use super::{Borrowed, To, Wait, words};
-use crate::{action::Action, app::App, overlays::Overlay, text};
+use crate::{action::Action, app::App, driving::Seat, overlays::Overlay, text};
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Sharing {
@@ -266,6 +266,10 @@ impl App {
             Sharing::End(_) => return true,
             Sharing::Guest(guest) => guest,
         };
+        self.driving.read_again(&Seat {
+            who: guest.who.clone(),
+            shared: Some(guest.key.clone()),
+        });
         let one = self.shares.one(&guest.key);
         let owner = one.map_or_else(|| words::person(None), |one| one.owner());
         let room = one.map_or_else(String::new, |one| one.room_name.clone());

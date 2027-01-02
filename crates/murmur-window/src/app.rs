@@ -1,10 +1,11 @@
 //! The window's state, and what happens in each frame.
 
+mod saved;
+
 use std::{collections::HashMap, path::PathBuf, time::Duration};
 
 use eframe::egui::{self, Ui};
 use murmur_core::{Address, Recipient};
-use murmur_proto::Failure;
 
 use crate::{
     Options, WindowError,
@@ -12,6 +13,7 @@ use crate::{
     board::Board,
     chrome::Chrome,
     control, drafts,
+    driving::Driving,
     dropping::{self, Drag, Pointer},
     given::Given,
     herdr::Herdr,
@@ -36,7 +38,6 @@ use crate::{
     share::Shares,
     shell,
     sounds::Presence,
-    text,
     texts::Texts,
     theme,
     views::{cards, clipboard::Clips, home::Home, talk::Talk},
@@ -79,6 +80,7 @@ pub struct App {
     pub(crate) options: Options,
     pub(crate) talk: Talk,
     pub(crate) router: Router,
+    pub(crate) driving: Driving,
     pub(crate) presence: Presence,
     pub(crate) clips: Clips,
     pub(crate) work: Work,
@@ -153,6 +155,7 @@ impl App {
             options,
             talk,
             router,
+            driving: Driving::default(),
             presence: Presence::default(),
             clips: Clips::default(),
             work: Work::default(),
@@ -191,6 +194,7 @@ impl App {
                     && let Some(result) = self.machine_answered(id, result)
                     && let Some(result) = self.viewer_answered(ctx, id, result)
                     && let Some(result) = self.share_answered(id, result)
+                    && let Some(result) = self.driving_answered(id, result)
                 {
                     self.answered(id, result);
                 }
@@ -319,6 +323,7 @@ impl App {
         }
         self.finish_drop(ui.ctx());
         self.loaded.ask(&mut self.link);
+        self.tend_driving(ui.ctx());
         if let Some(copy) = self.talk.copy.take() {
             ui.ctx().copy_text(copy);
         }
@@ -362,33 +367,6 @@ impl App {
                 self.open_agent(who);
             }
             to => self.open(to),
-        }
-    }
-
-    pub(crate) fn save_folder(&self) -> PathBuf {
-        self.prefs
-            .folder
-            .clone()
-            .unwrap_or_else(|| self.options.downloads.clone())
-    }
-
-    pub(crate) fn save_prefs(&mut self) {
-        let Some(path) = &self.options.preferences else {
-            return;
-        };
-        if let Err(error) = self.prefs.save(path) {
-            self.notices.problem(
-                "Your window settings apply now but were not saved".into(),
-                Failure {
-                    code: "window.preferences".into(),
-                    message: "the settings file could not be written".into(),
-                    why: error.to_string(),
-                    fix: format!(
-                        "check that you can write to {}",
-                        text::one_line(&path.display().to_string(), 200)
-                    ),
-                },
-            );
         }
     }
 }

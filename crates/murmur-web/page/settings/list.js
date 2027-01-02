@@ -40,7 +40,7 @@ const tabsOfSettings = () => {
     ]],
     ['agents', 'ROBOT', 'Agents', [
       ['texts', 'Text for all agents', 'What each of your agents has to know.', textForAll, [['How your agents work', 'instructions prompt rules']]],
-      ['router', 'Messages without an address', `For ${own}: murmur finds the room and agent for your words.`, () => lateView(lazy, 'routeSettings'), [['Always show me who gets a message first', 'route send ask']]],
+      ['router', 'Messages without an address', `For ${own}: murmur finds the room and agent for your words.`, () => lateView(lazy, 'routeSettings'), [['Always show me who gets a message first', 'route send ask'], ['Model', 'router model effort opus sonnet haiku']]],
       ['logs', 'The log of murmur', 'What murmur did and what failed, on all your machines.', () => logSettings(!status.log_closed), [['Agents may read the log', 'logs records errors system permission']]],
       ['defaults', 'Defaults for new rooms', 'Changing them changes no room that is there.', defaultsSettings, [['Default PIN', 'security room']]],
     ]],

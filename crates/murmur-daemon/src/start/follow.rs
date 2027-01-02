@@ -7,7 +7,7 @@ use murmur_core::MachineId;
 use murmur_engine::{Engine, Lead};
 use murmur_proto::{
     AgentInfo, AgentRef, AgentStatus, EntryId, LastTurn, LeadGone, Leading, SeenGone, Start,
-    TaskState, TurnEnd,
+    TaskState, Tune, TurnEnd,
 };
 use tokio::time::Instant;
 
@@ -95,7 +95,7 @@ fn first(house: &House, hub: &Hub, steady: Option<Instant>) -> Result<(), Daemon
     hub.with(|active| Ok::<_, DaemonError>(active.engine.set_setting(FIRST, &[])?))?;
     let what = What::Lead {
         replaces: None,
-        model: None,
+        tune: Tune::default(),
         why: None,
     };
     let wanted = Wanted {
@@ -359,7 +359,7 @@ fn act(hub: &Hub, lead: &Lead, why: LeadGone, step: Step) -> Result<bool, Daemon
             });
             let what = What::Lead {
                 replaces: Some(lead.chosen),
-                model: None,
+                tune: Tune::default(),
                 why: Some(why),
             };
             let wanted = Wanted {

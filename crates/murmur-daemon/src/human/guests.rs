@@ -9,7 +9,9 @@ use murmur_net::Peer;
 use murmur_proto::{Activity, GuestAct, GuestAnswer, GuestAsk, ShareVerdict};
 
 use crate::{
-    DaemonError, fleet,
+    DaemonError,
+    drive::{self, Who},
+    fleet,
     house::House,
     hub::{Hub, now},
     start,
@@ -29,6 +31,15 @@ pub(super) async fn answer(
             })?;
             return Ok(match view {
                 Ok(view) => GuestAnswer::View(Box::new(view)),
+                Err(refusal) => GuestAnswer::Refused(refusal),
+            });
+        }
+        GuestAsk::Drive { agent } => {
+            let may = hub.with(|active| {
+                Ok::<_, DaemonError>(active.engine.guest_may_drive(peer.id, now()))
+            })?;
+            return Ok(match may {
+                Ok(_) => GuestAnswer::Drive(Box::new(drive::look(hub, &agent, Who::Guest(None))?)),
                 Err(refusal) => GuestAnswer::Refused(refusal),
             });
         }
@@ -61,6 +72,17 @@ pub(super) async fn answer(
             start::stop(house, hub, &here(hub, agent)?).await?;
             hub.update(|engine| engine.note_done(peer.id, &act, now()))?;
         }
+        GuestAct::Run { agent, run } => {
+            let name = name_of(hub, peer)?;
+            let at = here(hub, agent)?;
+            drive::run(house, hub, &at, run.clone(), Who::Guest(name.as_ref())).await?;
+            hub.update(|engine| engine.note_done(peer.id, &act, now()))?;
+        }
+        GuestAct::Set { agent, set } => {
+            let at = here(hub, agent)?;
+            drive::set(house, hub, &at, set.clone(), Who::Guest(None)).await?;
+            hub.update(|engine| engine.note_done(peer.id, &act, now()))?;
+        }
         GuestAct::Start { agent, .. } => {
             start_again(house, hub, agent)?;
             hub.update(|engine| engine.note_done(peer.id, &act, now()))?;
@@ -78,6 +100,13 @@ pub(crate) fn start_again(house: &House, hub: &Hub, agent: &Label) -> Result<(),
         start::wake(hub, ended);
     }
     Ok(())
+}
+
+fn name_of(hub: &Hub, peer: &Peer) -> Result<Option<Label>, DaemonError> {
+    hub.with(|active| {
+        let engine = &active.engine;
+        Ok::<_, DaemonError>(engine.human_name(engine.human_of(peer.id)))
+    })
 }
 
 fn here(hub: &Hub, agent: &Label) -> Result<Address, DaemonError> {

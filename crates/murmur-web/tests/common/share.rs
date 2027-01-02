@@ -107,6 +107,9 @@ fn as_guest(shares: &mut Shares, ask: &GuestAsk) -> GuestAnswer {
                 ..view.clone()
             }));
         }
+        GuestAsk::Drive { .. } => {
+            return GuestAnswer::Drive(Box::new(super::starts::drive::state()));
+        }
         GuestAsk::Act(act) => act,
     };
     if view.level < act.needs() {
@@ -128,6 +131,7 @@ fn as_guest(shares: &mut Shares, ask: &GuestAsk) -> GuestAnswer {
         }
         GuestAct::Policy { .. } => return GuestAnswer::AsksOwner(Danger::LooserPolicy),
         GuestAct::Start { .. } => unreachable!("the page says how it starts"),
+        GuestAct::Run { .. } | GuestAct::Set { .. } => {}
         GuestAct::Remove { .. } => return GuestAnswer::AsksOwner(Danger::RemoveAgent),
         GuestAct::Stop { agent } => {
             for one in view.agents.iter_mut().filter(|one| one.name == *agent) {

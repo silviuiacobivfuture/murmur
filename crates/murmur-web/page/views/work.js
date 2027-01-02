@@ -33,7 +33,7 @@ const newWork = () => ({
 const work = { ...newWork(), machine: null, agent: null, tab: 'work', turn: 0, poll: null };
 // `subagent` is the one that is open, by its ID.
 
-function openWork(who, wanted = null) {
+function openWork(who, wanted = null, subagent = null) {
   const found = agentAt(who);
   const machine = hex(found.machine.id);
   const tab = wanted || (found.machine.is_foreign ? 'with' : 'work');
@@ -41,6 +41,8 @@ function openWork(who, wanted = null) {
     forgetWork();
     Object.assign(work, { machine, agent: found.agent.name, tab, turn: here.turn, subagent: null });
   } else if (wanted) work.tab = wanted;
+  // One that was opened from elsewhere leads back there.
+  Object.assign(work, { direct: Boolean(subagent) }, subagent && { subagent, shown: WORK_STEP });
   openView('Work');
 }
 

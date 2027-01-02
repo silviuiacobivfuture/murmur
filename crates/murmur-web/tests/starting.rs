@@ -119,6 +119,15 @@ async fn what_belongs_to_programs_is_not_offered() {
         ("start", json!({"ask": "take", "id": "s1"})),
         ("start", json!({"ask": "ran", "id": "s1", "failure": null})),
         ("subagents", take),
+        ("drive", json!({"ask": "listen", "claude_session": "c"})),
+        (
+            "drive",
+            json!({"ask": "tell", "claude_session": "c", "dropped": true}),
+        ),
+        (
+            "drive",
+            json!({"ask": "ran", "claude_session": "c", "id": "r1", "how": "works"}),
+        ),
         ("subagents", stop),
     ] {
         let answer = setup.ask(&cookie, group, &body).await;

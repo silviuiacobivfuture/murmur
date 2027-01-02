@@ -23,6 +23,8 @@ pub enum Routing {
     Find,
     Send(RoutePlace),
     AlwaysAsk(bool),
+    /// Its model and effort.
+    Tune,
 }
 
 impl Routing {
@@ -33,6 +35,7 @@ impl Routing {
                 let to = named(&place.to, place.room_name.as_str());
                 format!("The message to {to} was not sent. Your text is kept")
             }
+            Self::Tune => "The router is unchanged".into(),
             Self::AlwaysAsk(_) => "When murmur asks you is unchanged".into(),
         }
     }
@@ -40,6 +43,7 @@ impl Routing {
     pub fn succeeded(&self) -> String {
         match self {
             Self::Find | Self::Send(_) => String::new(),
+            Self::Tune => "The router uses another model or effort now".into(),
             Self::AlwaysAsk(true) => "murmur always asks who gets a message".into(),
             Self::AlwaysAsk(false) => "murmur asks only when it is not sure".into(),
         }
@@ -196,7 +200,7 @@ impl App {
         match routing {
             Routing::Find => self.router.looking = false,
             Routing::Send(_) => self.router.draft.sending = false,
-            Routing::AlwaysAsk(_) => return Some(failure),
+            Routing::AlwaysAsk(_) | Routing::Tune => return Some(failure),
         }
         self.router.failure = Some(failure.clone());
         let is_shown = matches!(self.overlay, Some(Overlay::Router(_)));
@@ -217,7 +221,7 @@ impl App {
                 self.sent_to(place, &reply);
                 false
             }
-            Routing::AlwaysAsk(_) => {
+            Routing::AlwaysAsk(_) | Routing::Tune => {
                 self.loaded.want_router();
                 true
             }

@@ -6,14 +6,16 @@ mod seat;
 use std::sync::{Arc, atomic::Ordering};
 
 use murmur_client::ClientError;
-use murmur_proto::{Activity, Asked, Failure, Reply, Request, RoomInfo, SoundAsk, StartAsk};
+use murmur_proto::{
+    Activity, Asked, DriveAsk, Failure, Reply, Request, RoomInfo, SoundAsk, StartAsk,
+};
 use tokio::sync::broadcast::error::RecvError;
 
 pub(crate) use self::seat::{By, Visitor};
 use crate::{
     DaemonError, changes, contexts, control, dialogs,
     dispatch::instance,
-    fleet,
+    drive, fleet,
     handover::{Handed, next_request, wait},
     house::{House, Room},
     hub::Hub,
@@ -98,6 +100,13 @@ async fn serve(
             Request::Launch { launcher } => {
                 let waited = fleet::wait(hub, lines, launcher).await;
                 waited.map(|()| None)
+            }
+            Request::Drive(DriveAsk::Listen {
+                claude_session,
+                told,
+            }) => {
+                let served = drive::listen(hub, lines, &claude_session, told).await;
+                served.map(|()| None)
             }
             Request::Start(StartAsk::Desktop { terminal }) => {
                 let served = hub.fleet.starts.desk.serve(lines, terminal).await;

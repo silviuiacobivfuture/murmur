@@ -283,6 +283,38 @@ murmur send api@desk "Look only at the tests" --to-subagent a3f09b1c --through-a
 
 The subagent gets the message after its next tool. murmur says if it ended before that.
 
+### Use another model for an agent
+
+I want a stronger model for one hard task, so that the agent does not have to start again.
+
+1. Open the chat of the agent.
+2. Press the model at the top, for example "sonnet, high". On a phone, use the three dots.
+3. Choose the model and the effort. murmur shows what it means.
+4. Press "Set".
+
+```
+murmur agents model api@desk opus --effort high
+```
+
+The agent uses it from its next step on. If its Claude has to start again for that, murmur asks you
+first. See `murmur docs agents`.
+
+### Run a command of Claude Code from the chat
+
+I want to free up the context of an agent from my phone, so that I do not go to its terminal.
+
+1. Open the chat of the agent, and type `/`.
+2. Choose the command, for example `/compact`.
+3. Send it.
+
+```
+murmur agents commands api@desk
+murmur agents run api@desk /compact
+```
+
+You see in the chat when it runs, and what it said. If a command does not run from here, the list says
+why, and what to do in place of it.
+
 ### Write without an address
 
 I want to write only what I need, so that I do not search for the correct agent.
@@ -294,6 +326,17 @@ murmur tell "The search page is slow"
 ```
 
 murmur finds the room and the agent, and sends your own words. If it is not sure, it asks you.
+
+### Use another model for the router
+
+I want the router to be quicker, so that my message goes out sooner.
+
+- Screen: Settings, "Agents", "Messages without an address".
+
+```
+murmur router --model haiku --effort low
+murmur router --usual
+```
 
 ### See the address before each message
 

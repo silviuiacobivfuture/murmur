@@ -78,6 +78,11 @@ pub(super) fn show(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     if let Some(failure) = &settings.local_problem {
         failure_lines(ui, failure);
     }
+    title(ui, "Its router");
+    let id = format!("router of {}", machine.name);
+    let ask = super::super::tuning::router(app, ui, &id, &settings.router);
+    let done = "The router there uses another model or effort";
+    set(ask.map(|ask| Wish::Set(Request::Route(ask), done)));
     set(rooms(app, ui, &settings));
     set(tasks(app, ui, machine));
     set(nets(ui, &settings));

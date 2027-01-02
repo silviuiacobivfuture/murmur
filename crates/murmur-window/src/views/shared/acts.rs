@@ -3,16 +3,28 @@
 
 use eframe::egui::Ui;
 use murmur_core::{Address, Label, Policy};
-use murmur_proto::{AgentStatus, Danger, GuestAct, GuestAgent, GuestAsk, Request, ShareAsk};
+use murmur_proto::{
+    AgentStatus, Danger, GuestAct, GuestAgent, GuestAsk, Request, ShareAsk, TuneOf,
+};
 
 use crate::{
     app::App,
+    driving::Seat,
     icons,
     kit::{self, Entry},
     look,
     overlays::{Overlay, ask_first::AskFirst, guest_edit::GuestEdit},
     share::{Borrowed, Guesting, Sharing},
+    views::tuning,
 };
+
+/// What can be set and run in an agent of somebody else.
+pub fn seat(one: &Borrowed, who: &Address) -> Seat {
+    Seat {
+        who: who.clone(),
+        shared: Some(one.key.clone()),
+    }
+}
 
 /// The same for everything that is asked about an agent.
 fn asks(one: &Borrowed, who: &Address, wish: String, done: String) -> Guesting {
@@ -88,6 +100,11 @@ pub fn menu(app: &mut App, ui: &mut Ui, one: &Borrowed, agent: &GuestAgent, who:
         blocked: why,
     };
     let entries = [
+        entry(
+            icons::LIGHTNING,
+            "Model and effort",
+            "Which model it uses, and how hard it thinks.",
+        ),
         match is_off {
             true => entry(icons::ROBOT, "Start", &start),
             false => entry(icons::X, "Stop", "Its conversation stays."),
@@ -115,12 +132,13 @@ pub fn menu(app: &mut App, ui: &mut Ui, one: &Borrowed, agent: &GuestAgent, who:
     let chosen = kit::action_menu(ui, "shared menu", &name, &entries);
     let agent = who.agent.clone();
     match chosen {
-        Some(0) if is_off => {
+        Some(0) => tuning::open(app, seat(one, who), TuneOf::Agent),
+        Some(1) if is_off => {
             let guest = asks(one, who, format!("Start {who}"), format!("{who} starts"));
             let unasked = true;
             app.guest_act(guest, GuestAct::Start { agent, unasked });
         }
-        Some(0) => {
+        Some(1) => {
             let words = (
                 format!("Stop {who}?"),
                 format!(
@@ -132,8 +150,8 @@ pub fn menu(app: &mut App, ui: &mut Ui, one: &Borrowed, agent: &GuestAgent, who:
             let guest = asks(one, who, format!("Stop {who}"), format!("Stopped {who}"));
             app.overlay = Some(first(one, who, words, guest, GuestAct::Stop { agent }));
         }
-        Some(1) => app.overlay = Some(GuestEdit::name(one, who)),
-        Some(2) => app.overlay = Some(GuestEdit::policy(one, who)),
+        Some(2) => app.overlay = Some(GuestEdit::name(one, who)),
+        Some(3) => app.overlay = Some(GuestEdit::policy(one, who)),
         Some(_) => {
             let rest = "Its Claude keeps running.";
             let (line, yes) = match asks_remove {

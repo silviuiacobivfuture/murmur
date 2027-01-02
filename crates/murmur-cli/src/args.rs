@@ -3,6 +3,7 @@
 
 mod aside;
 mod context;
+mod drive;
 mod groups;
 mod history;
 mod humans;
@@ -28,6 +29,7 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 
 pub use aside::*;
 pub use context::{CONTEXT, Context, Text as ContextText, Which};
+pub use drive::*;
 pub use groups::*;
 pub use history::*;
 pub use humans::*;
@@ -137,12 +139,7 @@ pub enum Command {
     /// Write without an address: murmur finds the room and the agent for it
     Tell(Tell),
     /// Choose if murmur shows who gets a message of `murmur tell` first
-    Router {
-        #[arg(value_enum)]
-        when: Option<AskFirst>,
-        #[command(flatten)]
-        on: On,
-    },
+    Router(Router),
     /// Show messages for agents on this machine
     Inbox(Inbox),
     /// Show recent messages, clips and changes in the room

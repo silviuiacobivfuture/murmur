@@ -111,6 +111,11 @@ fn a_wish_to_somebody_else_says_what_became_of_it() {
 }
 
 #[test]
+fn commands_and_the_model_of_an_agent_are_set_from_its_chat() {
+    run("tests/drive.mjs");
+}
+
+#[test]
 fn the_texts_for_agents_are_written_and_never_lost() {
     run("tests/context.mjs");
 }

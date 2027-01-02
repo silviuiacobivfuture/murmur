@@ -11,7 +11,7 @@ use murmur_core::{Label, MachineId};
 use murmur_engine::Engine;
 use murmur_proto::{
     Area, EntryId, Failure, LeadGone, NewAgent, RoleFacts, Start, StartInfo, StartRun, StartStep,
-    Starts,
+    Starts, Tune,
 };
 use tokio::{sync::Notify, time::Instant};
 
@@ -53,7 +53,7 @@ pub(super) enum What {
     /// It takes over from the lead that was chosen in `replaces`.
     Lead {
         replaces: Option<EntryId>,
-        model: Option<String>,
+        tune: Tune,
         /// murmur starts it by itself, because the one before cannot lead.
         why: Option<LeadGone>,
     },
@@ -314,7 +314,7 @@ impl State {
         attempts.retain(|one| !one.is_lead());
         let what = What::Lead {
             replaces,
-            model: None,
+            tune: Tune::default(),
             why: None,
         };
         attempts.push(Attempt {

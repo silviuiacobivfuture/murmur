@@ -19,16 +19,23 @@ function dayName(millis) {
 
 function messageList(who) {
   const all = entriesOf(who);
-  if (!all.length) return noMessages(who);
+  const runs = latePart(driveScript, 'runsOf', who) || [];
+  if (!all.length && !runs.length) return noMessages(who);
   noteFresh(who, all);
   const entries = all.slice(-talk.shown);
   const more = all.length > entries.length || hasOlder();
   const rows = [];
   let day = null;
-  for (const entry of entries) {
-    const at = entry.item.timestamp.millis;
+  // Commands that are older than the loaded part come with it.
+  const since = more ? entries[0]?.item.timestamp.millis || 0 : 0;
+  const both = [...entries.map((entry) => ({ at: entry.item.timestamp.millis, entry })), ...runs.filter((run) => run.at >= since)].sort((a, b) => a.at - b.at);
+  for (const { at, entry, view } of both) {
     if (dayOf(at) !== day) rows.push(h('p', { key: `day ${dayOf(at)}`, class: 'faint day' }, dayName(at)));
     day = dayOf(at);
+    if (view) {
+      rows.push(view());
+      continue;
+    }
     if (talk.fresh.first === entry.key) rows.push(h('p', { key: 'new', id: 'first-new', class: 'first-new', role: 'separator' }, `${talk.fresh.count} new`));
     rows.push(part('article', entry.key, messageSign(who, entry), () => messageView(who, entry)));
   }
@@ -50,7 +57,7 @@ function messageList(who) {
       loadOlder();
     }, { small: true, blocked: blocked() })
     : faint('Loading earlier messages')),
-  rows, nowLine(who));
+  rows, latePart(driveScript, 'lockedRuns', who), nowLine(who));
 }
 
 // What was new when the conversation was opened keeps its line until it is left.

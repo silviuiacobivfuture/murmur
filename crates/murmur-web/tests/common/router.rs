@@ -11,6 +11,7 @@ use super::{
 pub struct Router {
     pub always_ask: bool,
     pub unsure: bool,
+    pub tune: murmur_proto::Tune,
     pub failure: Option<Failure>,
 }
 
@@ -29,7 +30,12 @@ pub fn answer(router: &mut Router, ask: &RouteAsk) -> Reply {
     match ask {
         RouteAsk::Show => Reply::Router {
             always_ask: router.always_ask,
+            tune: router.tune.clone(),
         },
+        RouteAsk::Tune { tune } => {
+            router.tune = tune.clone();
+            Reply::Done
+        }
         RouteAsk::Set { always_ask } => {
             router.always_ask = *always_ask;
             Reply::Done

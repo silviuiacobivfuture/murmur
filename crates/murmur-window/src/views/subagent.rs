@@ -3,13 +3,13 @@
 use eframe::egui::{
     Frame, Id, Key, Label, Layout, Margin, Modifiers, RichText, TextEdit, Ui, WidgetInfo,
 };
-use murmur_core::Address;
+use murmur_core::{Address, Recipient};
 use murmur_proto::{Delivery, Event, Item, MAX_SUBAGENT_TEXT, SUBAGENT_LINE};
 
 use super::{
     composer_phone, message,
     subagents::{self, One, small},
-    work,
+    tuning, work,
     work_entry::Wish,
     work_lines::{Lines, What, stamp},
     work_tree,
@@ -67,6 +67,9 @@ pub fn show(app: &mut App, ui: &mut Ui, who: &Address, id: &str) {
                 kit::badge(ui, glyph, &state, tone);
                 small(ui, &format!("{kind} of {agent}"), Tone::Plain);
             });
+            if !is_over && let Some(seat) = app.seat(&Recipient::Agent(who.clone())) {
+                tuning::subagent(app, ui, &seat, id);
+            }
             if let Some(One::Runs(one)) = &one
                 && !one.doing.is_empty()
             {

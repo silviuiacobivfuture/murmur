@@ -2,7 +2,9 @@
 
 mod drawn;
 mod edges;
+mod runs;
 
+pub use self::edges::{load_older, save};
 use self::{
     drawn::measure,
     edges::{jump, none},
@@ -51,6 +53,8 @@ pub struct Heights {
     anchor: Option<(EntryId, f32)>,
     /// What stands above each message, and for which history that is.
     above: (Option<(u64, usize)>, Vec<Above>),
+    /// The commands that ran in the agent.
+    runs: runs::Runs,
     /// The height of what the agent does now.
     tail: f32,
     pub is_away: bool,
@@ -65,7 +69,7 @@ impl Heights {
     }
 
     fn above(&self, index: usize) -> f32 {
-        self.above.1.get(index).map_or(0.0, Above::height)
+        self.above.1.get(index).map_or(0.0, Above::height) + self.runs.height(index)
     }
 
     pub fn forget(&mut self, id: EntryId) {
@@ -154,8 +158,10 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
         thread.is_none_or(|thread| thread.entries.is_empty())
     };
     if is_empty(app) {
-        none(app, ui, with);
-        return;
+        return match app.runs(with).to_vec() {
+            all if all.is_empty() => none(app, ui, with),
+            all => runs::alone(app, ui, with, &all),
+        };
     }
     let mut layout = std::mem::take(&mut app.talk.layout);
     begin(app, with, &mut layout);
@@ -228,11 +234,13 @@ fn list(app: &mut App, ui: &mut Ui, with: &Recipient, layout: &mut Heights, widt
     if (layout.width - width).abs() > 0.5 {
         layout.width = width;
         layout.known.clear();
+        layout.runs.forget_width();
     }
     let sign = (shown.model.history.version, entries.len());
     if layout.above.0 != Some(sign) {
         layout.above = (Some(sign), message_lines::above(entries, shown.talk.fresh));
     }
+    layout.runs.place(shown.runs(with), entries, more);
     let top = if more { EARLIER } else { 0.0 };
     let view = ui.available_height();
     let (places, offset) = arrange(shown, ui, with, entries, layout, (top, view));
@@ -245,6 +253,7 @@ fn list(app: &mut App, ui: &mut Ui, with: &Recipient, layout: &mut Heights, widt
         area = area.vertical_scroll_offset(offset);
     }
     let (mut wish, mut scrolled) = (None, offset);
+    let mut rerun = None;
     let (mut is_asked_again, mut is_sought) = (false, false);
     let output = area.show_viewport(ui, |ui, viewport| {
         kit::marks::follow(ui);
@@ -287,6 +296,10 @@ fn list(app: &mut App, ui: &mut Ui, with: &Recipient, layout: &mut Heights, widt
                     above,
                     Rect::from_min_size(place, Vec2::new(width, tall)),
                 );
+                let high = layout.runs.height(index);
+                let place = place - Vec2::new(0.0, high);
+                let place = Rect::from_min_size(place, Vec2::new(width, high));
+                rerun = layout.runs.draw(ui, index, place).or(rerun.take());
             }
             let place = Rect::from_min_size(corner, Vec2::new(width, tall));
             let builder = drawn::part(ui, entry, place);
@@ -305,7 +318,10 @@ fn list(app: &mut App, ui: &mut Ui, with: &Recipient, layout: &mut Heights, widt
         }
         let place = Rect::from_min_size(pos2(origin.x, origin.y + end), Vec2::new(width, 0.0));
         let builder = UiBuilder::new().id_salt("now").max_rect(place);
-        let tail = ui.scope_builder(builder, |ui| message_lines::now(shown, ui, with));
+        let tail = ui.scope_builder(builder, |ui| {
+            rerun = layout.runs.draw_rest(ui).or(rerun.take());
+            message_lines::now(shown, ui, with);
+        });
         let tail = tail.response.rect.height();
         if (layout.tail - tail).abs() > 0.5 {
             layout.tail = tail;
@@ -322,6 +338,9 @@ fn list(app: &mut App, ui: &mut Ui, with: &Recipient, layout: &mut Heights, widt
     let first = places.partition_point(|at| *at < offset);
     let first = first.min(entries.len() - 1);
     layout.anchor = Some((entries[first].id(), places[first] - offset));
+    if let Some(run) = rerun {
+        runs::put_again(app, with, &run);
+    }
     if let Some(wish) = wish {
         grant(app, ui, with, layout, wish);
     }
@@ -362,34 +381,4 @@ fn grant(app: &mut App, ui: &Ui, with: &Recipient, layout: &mut Heights, wish: W
             }
         }
     }
-}
-
-pub fn load_older(app: &mut App) {
-    let history = &app.model.history;
-    // After an error it is up to the Human to try again.
-    if history.loading || history.failure.is_some() || !app.model.is_online() {
-        return;
-    }
-    if let Some(before) = app.model.history.oldest() {
-        app.model.history.loading = app.link.older(before);
-    }
-}
-
-/// Asks the daemon to write a file into the Human's folder. The daemon chooses
-/// the final name, so the sender's name is never used as a path here.
-pub fn save(app: &mut App, file: &Attachment) {
-    let folder = app.save_folder();
-    save_to(app, file, &folder);
-}
-
-fn save_to(app: &mut App, file: &Attachment, folder: &Path) {
-    app.act_for(
-        app.loaded.room_of(&file.hash),
-        Action::Save(text::one_line(&file.name, 80)),
-        Request::SaveFile {
-            hash: file.hash,
-            folder: folder.to_owned(),
-            packed: false,
-        },
-    );
 }

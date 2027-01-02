@@ -77,6 +77,14 @@ impl PinPrompt {
         Self::new(Purpose::Unlock(Vec::new()))
     }
 
+    /// Opens this once the PIN was right.
+    pub fn before(overlay: Overlay) -> Self {
+        Self {
+            then: Some(Then::Open(Box::new(overlay))),
+            ..Self::unlock()
+        }
+    }
+
     pub fn edit(change: PinChange) -> Self {
         Self::new(Purpose::Edit(change))
     }

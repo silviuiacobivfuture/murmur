@@ -7,11 +7,16 @@
 mod candidates;
 mod choice;
 
-use murmur_proto::{Failure, MAX_PLACES, Reply, RouteAsk, Routed};
+use murmur_proto::{Failure, MAX_PLACES, Reply, RouteAsk, Routed, Tune};
 use serde::{Deserialize, Serialize};
 
 use self::candidates::Candidate;
-use crate::{DaemonError, RouteError, house::House, profile::ROUTER, start::FindClaude};
+use crate::{
+    DaemonError, RouteError,
+    house::House,
+    profile::ROUTER,
+    start::{FindClaude, check_model},
+};
 
 /// Any program here may ask, and each question costs something.
 pub(crate) const AT_ONCE: usize = 3;
@@ -21,31 +26,54 @@ pub(crate) const AT_ONCE: usize = 3;
 #[serde(default)]
 struct Kept {
     always_ask: bool,
+    tune: Tune,
 }
 
 pub(crate) async fn handle(house: &House, ask: RouteAsk) -> Result<Reply, DaemonError> {
     match ask {
         RouteAsk::Find { text, files } => find(house, &text, &files).await.map(Reply::Routed),
-        RouteAsk::Show => Ok(Reply::Router {
-            always_ask: always_asks(house)?,
-        }),
+        RouteAsk::Show => {
+            let Kept { always_ask, tune } = kept(house)?;
+            Ok(Reply::Router { always_ask, tune })
+        }
         RouteAsk::Set { always_ask } => {
-            house.profile()?.save(ROUTER, &Kept { always_ask })?;
+            let kept = Kept {
+                always_ask,
+                ..kept(house)?
+            };
+            house.profile()?.save(ROUTER, &kept)?;
+            Ok(Reply::Done)
+        }
+        RouteAsk::Tune { tune } => {
+            if let Some(model) = &tune.model {
+                check_model(model)?;
+            }
+            let kept = Kept {
+                tune,
+                ..kept(house)?
+            };
+            house.profile()?.save(ROUTER, &kept)?;
             Ok(Reply::Done)
         }
     }
 }
 
-pub(crate) fn always_asks(house: &House) -> Result<bool, DaemonError> {
+fn kept(house: &House) -> Result<Kept, DaemonError> {
     let kept: Option<Kept> = house.profile()?.load(ROUTER)?;
-    Ok(kept.unwrap_or_default().always_ask)
+    Ok(kept.unwrap_or_default())
+}
+
+/// Whether the Human sees each address first, and the model and effort that choose it.
+pub(crate) fn settings(house: &House) -> Result<(bool, Tune), DaemonError> {
+    let Kept { always_ask, tune } = kept(house)?;
+    Ok((always_ask, tune))
 }
 
 async fn find(house: &House, text: &str, files: &[String]) -> Result<Routed, DaemonError> {
     if text.trim().is_empty() && files.is_empty() {
         return Err(RouteError::Empty.into());
     }
-    let always_ask = always_asks(house)?;
+    let (always_ask, _) = settings(house)?;
     let all = tokio::task::block_in_place(|| candidates::all(house));
     let (chosen, sure, failure) = match all.as_slice() {
         [] => return Err(RouteError::Nobody.into()),
@@ -81,5 +109,6 @@ async fn choose(
     let find: &FindClaude = house.find_claude.as_ref().ok_or(RouteError::NoClaude)?;
     let recent = tokio::task::block_in_place(|| candidates::recent(house));
     let _place = house.routing.acquire().await;
-    choice::ask(find, &choice::input(text, files, all, &recent), all.len()).await
+    let input = choice::input(text, files, all, &recent);
+    choice::ask(find, &kept(house)?.tune, &input, all.len()).await
 }

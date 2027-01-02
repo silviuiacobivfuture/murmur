@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use clap::Args;
 
-use super::{Asker, RoleWord, Switch, Yes};
+use super::{Asker, EffortWord, RoleWord, Switch, Yes};
 
 pub const START: &str = "\
 Examples:
@@ -49,9 +49,12 @@ pub struct Start {
     /// The project it works in, by its key, such as SHOP
     #[arg(long, value_name = "KEY")]
     pub project: Option<String>,
-    /// The model it uses [default: that of Claude Code there]
+    /// The model it uses [default: that of the room]
     #[arg(long, value_name = "MODEL")]
     pub model: Option<String>,
+    /// How hard it thinks [default: that of the room]
+    #[arg(long, value_enum, value_name = "EFFORT")]
+    pub effort: Option<EffortWord>,
     /// Run it in the background instead of in a window
     #[arg(long)]
     pub no_window: bool,

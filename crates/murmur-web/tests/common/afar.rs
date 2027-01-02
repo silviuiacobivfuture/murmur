@@ -35,6 +35,7 @@ fn fresh(name: &Label, open: impl Fn(Area) -> Allowed) -> MachineSettings {
         fast_sending: false,
         update_check: true,
         always_ask: false,
+        router: Default::default(),
         storage: Storage {
             kept: 2_310,
             bytes: 18_000_000,
@@ -147,6 +148,7 @@ pub fn answer(
                 Request::SetFastSending { enabled } => now.fast_sending = *enabled,
                 Request::Updates(UpdateAsk::Look { enabled }) => now.update_check = *enabled,
                 Request::Route(RouteAsk::Set { always_ask }) => now.always_ask = *always_ask,
+                Request::Route(RouteAsk::Tune { tune }) => now.router = tune.clone(),
                 Request::SetLimits { limits } => now.storage.limits = *limits,
                 Request::SetFileLimits { limits } => now.storage.files = *limits,
                 Request::Defaults(DefaultsAsk::Password { new, .. }) => {

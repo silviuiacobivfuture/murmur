@@ -6,23 +6,27 @@ use eframe::egui::{
     text::{CCursor, CCursorRange},
     text_edit::TextEditState,
 };
-use murmur_core::{Policy, Recipient};
+use murmur_core::Recipient;
 use murmur_proto::{Request, Sender};
 
-pub use super::given_cards::files;
 use super::{
-    composer_closed,
+    commands, composer_closed,
     composer_head::{editing, replying},
     composer_phone, names_offered, pasted,
+};
+pub use super::{
+    composer_words::{cannot_send, explain},
+    given_cards::files,
 };
 use crate::{
     action::Action,
     app::App,
+    driving::Seat,
     icons,
     kit::{self, Button},
     looks::Whose,
     overlays::{Overlay, files::FilePicker},
-    theme::{self, Palette, Tone},
+    theme::{self, Palette},
     views::talk::Draft,
 };
 
@@ -40,10 +44,14 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
     let focused = ui.memory(|memory| memory.has_focus(id));
     let open = app.overlay.is_none();
     // The names take their keys first.
+    let seat = command_seat(app, with, &draft);
     let mut cursor = match focused && open {
         true => names_offered::keys(ui, &mut app.talk.names, &mut draft.text),
         false => None,
     };
+    if let Some(seat) = seat.as_ref().filter(|_| focused && open) {
+        cursor = commands::keys(app, ui, seat, &mut draft.text).or(cursor);
+    }
     if focused
         && draft.edit.is_some()
         && ui.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape))
@@ -133,7 +141,7 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
         if editing(ui, &draft) {
             stops_edit = true;
         }
-        cursor = names_offered::show(ui, &mut app.talk.names, &mut draft.text).or(cursor);
+        cursor = offered(app, ui, with, &mut draft).or(cursor);
         if let Some(cursor) = cursor {
             place_cursor(ui, id, cursor);
         }
@@ -155,7 +163,7 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
             }
             kit::right(ui, |ui| {
                 send |= send_button(app, ui, with, &draft);
-                let (line, tone) = explain(app, with);
+                let (line, tone) = explain(app, with, &draft.text);
                 kit::text(ui, line, theme::regular(theme::SMALL), Some(tone));
             });
         });
@@ -170,6 +178,30 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
     if stops_edit {
         app.talk.stop_edit(with);
     }
+}
+
+/// The agent whose commands the text can begin.
+pub fn command_seat(app: &App, with: &Recipient, draft: &Draft) -> Option<Seat> {
+    let is_one = draft.edit.is_none() && draft.text.starts_with('/');
+    is_one.then(|| app.seat(with)).flatten()
+}
+
+/// The names or the commands that fit to what is typed. Returns where the cursor goes if
+/// one was chosen.
+pub(super) fn offered(
+    app: &mut App,
+    ui: &mut Ui,
+    with: &Recipient,
+    draft: &mut Draft,
+) -> Option<usize> {
+    let cursor = names_offered::show(ui, &mut app.talk.names, &mut draft.text);
+    commands(app, ui, with, draft).or(cursor)
+}
+
+/// Only the commands.
+pub fn commands(app: &mut App, ui: &mut Ui, with: &Recipient, draft: &mut Draft) -> Option<usize> {
+    let seat = command_seat(app, with, draft)?;
+    commands::show(app, ui, &seat, &mut draft.text)
 }
 
 /// On a small window an empty field nobody writes in is one line. Leaving it
@@ -274,7 +306,7 @@ pub(super) fn send_button(app: &App, ui: &mut Ui, with: &Recipient, draft: &Draf
     ui.add(button.tip("Enter").blocked(blocked)).clicked()
 }
 
-pub(super) fn place_cursor(ui: &Ui, id: Id, cursor: usize) {
+pub fn place_cursor(ui: &Ui, id: Id, cursor: usize) {
     let mut state = TextEditState::load(ui.ctx(), id).unwrap_or_default();
     let at = CCursorRange::one(CCursor::new(cursor));
     state.cursor.set_char_range(Some(at));
@@ -289,6 +321,12 @@ pub fn deliver(app: &mut App, with: &Recipient, mut draft: Draft, send: bool) {
     let is_ready_edit = draft.edit.is_some() && cannot_send(app, with, &draft).is_none();
     if send && is_ready_edit {
         app.send_changed(with, &mut draft);
+    } else if send
+        && ready
+        && let Some((seat, name, words)) = app.command_in(with, &draft.text)
+    {
+        draft.sending = app.run_command(seat, name, words);
+        app.talk.focus = app.overlay.is_none();
     } else if send && ready {
         let request = Request::Send {
             from: Sender::User,
@@ -317,64 +355,4 @@ pub fn permission(ui: &mut Ui, ask_each: &mut bool) {
                those messages, as the receiving agent's policy says.";
     kit::tip(kit::check(ui, &mut together, label), tip);
     *ask_each = !together;
-}
-
-pub fn cannot_send(app: &App, with: &Recipient, draft: &Draft) -> Option<&'static str> {
-    if draft.sending {
-        Some("It is being sent")
-    } else if let Some(reason) = nobody(app, with) {
-        Some(reason)
-    } else if let Some(edit) = &draft.edit {
-        let is_empty = draft.text.trim().is_empty() && edit.files == 0;
-        is_empty
-            .then_some("Write something first")
-            .or(app.model.blocked())
-    } else if draft.is_empty() {
-        Some("Write something or attach a file first")
-    } else {
-        app.given.blocked(&draft.files).or(app.model.blocked())
-    }
-}
-
-/// Why a message would reach nobody.
-pub fn nobody(app: &App, with: &Recipient) -> Option<&'static str> {
-    match with {
-        Recipient::Agent(_) if !app.model.is_gone(with) => None,
-        Recipient::Agent(_) => Some("This agent was removed from this room"),
-        Recipient::Group(_) if app.model.status.is_none() => None,
-        Recipient::Group(name) if app.model.count_in(name) > 0 => None,
-        Recipient::Group(_) => Some("No agent gets this now"),
-    }
-}
-
-/// What will happen to the message, before it is sent.
-pub fn explain(app: &App, with: &Recipient) -> (String, Tone) {
-    if let Some(reason) = nobody(app, with) {
-        return (reason.into(), Tone::Warn);
-    }
-    let address = match with {
-        Recipient::Agent(address) => address,
-        Recipient::Group(name) => {
-            let about = app.model.about_group(name).to_lowercase();
-            return (format!("Sent as you to {about}"), Tone::Plain);
-        }
-    };
-    match app.model.agent(address) {
-        Some((_, agent)) if agent.policy.policy == Policy::Block => (
-            "This agent blocks messages, so it will be rejected".into(),
-            Tone::Warn,
-        ),
-        Some((machine, _)) if !machine.online => (
-            format!("{} is offline, so it will wait", machine.name),
-            Tone::Warn,
-        ),
-        Some((_, agent)) if agent.policy.policy == Policy::Inbox => (
-            "Sent as you. The agent reads it on its next turn".into(),
-            Tone::Plain,
-        ),
-        _ => (
-            "Sent as you. Shift+Enter for a new line".into(),
-            Tone::Plain,
-        ),
-    }
 }

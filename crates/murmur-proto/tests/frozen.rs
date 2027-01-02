@@ -9,9 +9,9 @@ use std::collections::BTreeSet;
 
 use murmur_proto::{
     AppAsk, ArrangeAsk, Asked, Change, ChangeAsk, ContextAsk, ContextEvent, ControlAsk,
-    DefaultsAsk, Event, Facts, FindAsk, Invitation, LocalAsk, LoginAsk, MessageAsk, OldChange,
-    Packed, PlaneAsk, Reply, Request, RoomAsk, RoomPatch, RouteAsk, ShareAsk, SoundAsk, SshAsk,
-    StartAsk, SubagentAsk, TaskAct, TaskAsk, TransferAsk, UpdateAsk, decode, encode,
+    DefaultsAsk, DriveAsk, Event, Facts, FindAsk, Invitation, LocalAsk, LoginAsk, MessageAsk,
+    OldChange, Packed, PlaneAsk, Reply, Request, RoomAsk, RoomPatch, RouteAsk, ShareAsk, SoundAsk,
+    SshAsk, StartAsk, SubagentAsk, TaskAct, TaskAsk, TransferAsk, UpdateAsk, decode, encode,
 };
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
@@ -171,6 +171,7 @@ fn every_kind_in_a_group_of_requests_has_a_line() {
     assert_eq!(kinds::<LocalAsk>(unknown), asks("local"));
     assert_eq!(kinds::<FindAsk>(unknown), asks("find"));
     assert_eq!(kinds::<LoginAsk>(unknown), asks("login"));
+    assert_eq!(kinds::<DriveAsk>(unknown), asks("drive"));
 }
 
 /// Somebody has to see what they allow.

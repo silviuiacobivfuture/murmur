@@ -1,11 +1,13 @@
 //! Things the Human asked for, and how their results are described.
 
+mod net;
 mod sent;
 
 use murmur_core::{Address, Label, Popups, Recipient};
 use murmur_proto::{DialogReply, EntryId, NetChange, Reply, UpdateAnswer};
 
 use crate::{
+    driving::Doing,
     look,
     manage::Manage,
     model::Model,
@@ -22,6 +24,8 @@ use crate::{
     views::{humans::invited, updates},
 };
 
+use net::net;
+pub use net::show_path;
 use sent::{again, sent};
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -156,6 +160,8 @@ pub enum Action {
     Telling(Box<Telling>),
     /// An agent that goes to another room.
     Move(Moved),
+    /// What is set or run in an agent.
+    Driving(Box<Doing>),
     /// A room that two people control.
     Share(Sharing),
 }
@@ -249,6 +255,7 @@ impl Action {
             Self::Starting(starting) => starting.failed(),
             Self::Telling(telling) => telling.failed(),
             Self::Move(moved) => moved.failed(),
+            Self::Driving(doing) => doing.failed(),
             Self::Share(sharing) => sharing.failed(),
         }
     }
@@ -370,29 +377,8 @@ impl Action {
             Self::Starting(starting) => starting.succeeded(),
             Self::Telling(telling) => telling.succeeded(),
             Self::Move(moved) => moved.succeeded(reply),
+            Self::Driving(doing) => doing.succeeded(),
             Self::Share(sharing) => sharing.succeeded(),
         }
     }
-}
-
-fn net(change: &NetChange) -> String {
-    match change {
-        NetChange::Add { name } => format!("{name} is a trusted net now"),
-        NetChange::Rename { net, name } => format!("Renamed the net {net} to {name}"),
-        NetChange::Remove { net } => format!("{net} is no longer trusted"),
-        NetChange::Allow {
-            net,
-            machine,
-            allowed: true,
-        } => format!("{machine} may work on {net} now"),
-        NetChange::Allow { net, machine, .. } => format!("Took {machine} off {net}"),
-        NetChange::Move { net } => {
-            format!("The room belongs to {net} now. Switch each machine to it")
-        }
-        NetChange::Use { net } => format!("This machine is on {net} now"),
-    }
-}
-
-pub fn show_path(path: &std::path::Path) -> String {
-    text::one_line(&path.display().to_string(), 200)
 }

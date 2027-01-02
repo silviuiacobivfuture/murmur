@@ -132,6 +132,16 @@ fn act_words(act: Option<&GuestAct>) -> String {
             format!("set the policy of {agent} to {}", policy_name(*policy))
         }
         GuestAct::Remove { agent } => format!("removed {agent}"),
+        GuestAct::Run { agent, run } => {
+            format!(
+                "ran /{} in {agent}: {}",
+                clean(&run.command),
+                clean(&run.words)
+            )
+        }
+        GuestAct::Set { agent, set } => {
+            format!("set what {agent} uses: {}", clean(&set.tune.words()))
+        }
     }
 }
 

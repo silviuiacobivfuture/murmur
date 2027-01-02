@@ -234,7 +234,9 @@ impl Engine {
             | GuestAct::Dialog { .. }
             | GuestAct::Write { .. }
             | GuestAct::Stop { .. }
-            | GuestAct::Rename { .. } => return Err(EngineError::Internal),
+            | GuestAct::Rename { .. }
+            | GuestAct::Run { .. }
+            | GuestAct::Set { .. } => return Err(EngineError::Internal),
         };
         let claude = self.session_named(agent).ok_or(EngineError::NotEnabled)?;
         let name = self

@@ -10,6 +10,7 @@ use super::{
 #[derive(Default)]
 pub struct Routing {
     pub always_ask: bool,
+    pub tune: murmur_proto::Tune,
     /// What is found, whatever was written.
     pub found: Option<Routed>,
 }
@@ -69,7 +70,12 @@ impl Routing {
             },
             RouteAsk::Show => Reply::Router {
                 always_ask: self.always_ask,
+                tune: self.tune.clone(),
             },
+            RouteAsk::Tune { tune } => {
+                self.tune = tune.clone();
+                Reply::Done
+            }
             RouteAsk::Set { always_ask } => {
                 self.always_ask = *always_ask;
                 Reply::Done

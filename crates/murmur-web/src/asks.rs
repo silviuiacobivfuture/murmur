@@ -5,9 +5,9 @@
 use std::time::Duration;
 
 use murmur_proto::{
-    ArrangeAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, FindAsk, HELP_SECONDS, LogAsk,
-    LoginAsk, PlaneAsk, Reply, Request, RoomAsk, RouteAsk, Secret, Sender, ShareAsk, SoundAsk,
-    SshAsk, StartAsk, SubagentAsk, TaskAsk, UpdateAsk,
+    ArrangeAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, DriveAsk, FindAsk, HELP_SECONDS,
+    LogAsk, LoginAsk, PlaneAsk, Reply, Request, RoomAsk, RouteAsk, Secret, Sender, ShareAsk,
+    SoundAsk, SshAsk, StartAsk, SubagentAsk, TaskAsk, UpdateAsk,
 };
 use serde::{Deserialize, de::DeserializeOwned};
 
@@ -30,7 +30,7 @@ const WRITING: Duration = Duration::from_secs(HELP_SECONDS + 60);
 const AFAR: Duration = Duration::from_secs(75);
 
 /// The paths below `/api/asks/`.
-pub(crate) const GROUPS: [&str; 18] = [
+pub(crate) const GROUPS: [&str; 19] = [
     "room",
     "change",
     "task",
@@ -49,6 +49,7 @@ pub(crate) const GROUPS: [&str; 18] = [
     "login",
     "share",
     "log",
+    "drive",
 ];
 
 /// Access for another person, with the murmur password that was typed for it.
@@ -85,6 +86,9 @@ fn read<T: DeserializeOwned>(body: &[u8], group: fn(T) -> Request) -> Result<Req
         )
         // They need a program with a key, or are for an agent.
         | Request::Subagents(SubagentAsk::Take { .. } | SubagentAsk::Stop { .. })
+        | Request::Drive(
+            DriveAsk::Listen { .. } | DriveAsk::Tell { .. } | DriveAsk::Ran { .. },
+        )
         | Request::Sounds(SoundAsk::Desk | SoundAsk::Used { .. })
         // The page is no place where the Human logs in or out: they paired it.
         | Request::Login(LoginAsk::Key | LoginAsk::Use { .. } | LoginAsk::Out { .. })
@@ -132,6 +136,7 @@ pub(crate) async fn handle(
         "start" => read::<StartAsk>(body, Request::Start),
         "ssh" => read::<SshAsk>(body, Request::Ssh),
         "subagents" => read::<SubagentAsk>(body, Request::Subagents),
+        "drive" => read::<DriveAsk>(body, Request::Drive),
         "share" => read::<ShareAsk>(body, Request::Share),
         "sounds" => read::<SoundAsk>(body, Request::Sounds),
         "find" => read::<FindAsk>(body, Request::Find),
@@ -170,12 +175,13 @@ pub(crate) async fn handle(
         | Request::Start(_)
         | Request::Ssh(_)
         | Request::Subagents(_)
+        | Request::Drive(_)
         | Request::Share(ShareAsk::Guest { .. }) => {
             owners.ask_within(daemon, &request, AFAR).await?
         }
         Request::Context(ContextAsk::Help(_)) => daemon.ask_within(&request, WRITING).await?,
         // The PIN of another room is no way around that of the page.
-        Request::Route(RouteAsk::Set { .. }) => {
+        Request::Route(RouteAsk::Set { .. } | RouteAsk::Tune { .. }) => {
             let status = daemon.status().await?;
             owners.check_page(daemon, &status, paired).await?;
             owners.ask(daemon, &request).await?
@@ -209,6 +215,7 @@ pub(crate) async fn handle(
         | Reply::Router { .. }
         | Reply::Sounds(_)
         | Reply::Share(_)
+        | Reply::Drive(_)
         | Reply::Terminal(_)
         | Reply::Found(_)
         | Reply::Past(_)) => json(&reply),

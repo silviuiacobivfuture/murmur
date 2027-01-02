@@ -122,6 +122,7 @@ function afarPart(machine) {
     choose('popups', 'Notifications', POPUP_WORDS[now.popups], [['simple', null, 'Simple'], ['buttons', null, 'With buttons'], ['off', null, 'Off']], now.popups, (popups) => set({ request: 'set_popups', popups }, 'Notifications changed')),
     choose('look', 'Look for new versions', 'It asks GitHub once a day which version is the newest.', ON_OFF, now.update_check, (enabled) => set({ request: 'updates', ask: 'look', enabled }, 'Setting changed')),
     choose('ask', 'Always show me who gets it', 'For a message without an address. Off: only if murmur is not sure.', ON_OFF, now.always_ask, (always_ask) => set({ request: 'route', ask: 'set', always_ask }, 'Setting changed')),
+    latePart(driveScript, 'routerTune', `router-${machine.name}`, now.router, (body) => set({ request: 'route', ...body }, 'The router there uses another model or effort')),
     choose('fast', 'Faster sending', 'Better on poor connections, and not proven yet.', ON_OFF, now.fast_sending, (enabled) => set({ request: 'set_fast_sending', enabled }, 'Setting changed')),
     choose('web', 'Web page', now.page ? 'Served there' : 'Not served', ON_OFF, Boolean(now.page), (enabled) => set({ request: 'set_web', enabled }, 'Web page changed')),
     settingLine('History', `Keeps ${of(limits.messages, 'messages')} for each agent, and ${of(limits.clips, 'clips')}`, press('limits', 'History', 'Change', () => edit('history', { old: limits }))),
