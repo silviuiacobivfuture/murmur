@@ -33,7 +33,7 @@ pub(crate) use self::{
     set::{of_router, set},
 };
 use crate::{
-    ControlError, DaemonError, DriveError,
+    DaemonError, DriveError,
     clients::By,
     control,
     house::{House, Room},
@@ -161,8 +161,7 @@ pub(crate) async fn handle(
             };
             parts::change(house, hub, &agent, *change, yes).await?
         }
-        // The screen for it comes later.
-        DriveAsk::Memory { .. } => return Err(ControlError::NotOffered.into()),
+        DriveAsk::Memory { agent, file } => parts::read(house, hub, &agent.agent, file).await?,
         // `clients` keeps that connection itself.
         DriveAsk::Listen { .. } => return Err(EngineError::Internal.into()),
     };

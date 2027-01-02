@@ -132,9 +132,9 @@ pub use change::{
 pub use claude::{
     ClaudeChange, ClaudeHook, ClaudeParts, ClaudePlugin, ClaudeRefused, ClaudeRule, ClaudeScope,
     ClaudeScreen, HOOKS_NOTE, KEY_MASK, LOGIN_NOTE, LivePart, LiveParts, MAX_LISTED, MAX_MEMORY,
-    MAX_SERVER_PARTS, McpDraft, McpKind, McpServer, McpShown, McpState, McpValue, MemoryFile,
-    MemoryInfo, NEXT_START, PluginState, RuleKind, SAVED_KEY, SERVERS_NOTE, hide_keys,
-    login_command, read_server, tools_key,
+    MAX_SERVER_PARTS, MEMORY_NOTE, McpDraft, McpKind, McpServer, McpShown, McpState, McpValue,
+    MemoryFile, MemoryInfo, NEXT_START, PluginState, RuleKind, SAVED_KEY, SERVERS_NOTE,
+    SKILLS_NOTE, hide_keys, login_command, read_server, tools_key,
 };
 pub use claudes::{ElsewhereAgent, FoundClaude};
 pub use clip::ClipAsk;

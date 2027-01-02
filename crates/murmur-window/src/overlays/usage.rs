@@ -7,7 +7,12 @@ use murmur_proto::{
     PlanUse, Spending, WindowNow,
 };
 
-use super::{Next, Overlay, failure_lines, pin::PinPrompt, servers, servers_row::sign};
+use super::{
+    Next, Overlay,
+    claude::{self, row::sign},
+    failure_lines,
+    pin::PinPrompt,
+};
 use crate::{
     app::App,
     driving::{Later, Seat},
@@ -80,7 +85,7 @@ impl UsageSheet {
             } else if let Some(state) = &state
                 && status(ui, state)
             {
-                servers::open(app, self.seat.clone());
+                claude::open(app, self.seat.clone(), ClaudeScreen::Servers);
                 return Next::Close;
             }
         }

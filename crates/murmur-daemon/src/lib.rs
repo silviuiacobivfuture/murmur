@@ -99,7 +99,7 @@ pub use sounds::Speaker;
 pub use ssh::TERMINAL_HELPER;
 #[cfg(unix)]
 pub use ssh::enter as enter_terminal;
-pub use start::{FindClaude, NOT_INHERITED, Starter};
+pub use start::{FindClaude, NOT_INHERITED, Starter, claude_around};
 pub use timing::{PlaneTiming, Timing};
 pub use versions::VERSION;
 pub use vitals::note_failures;

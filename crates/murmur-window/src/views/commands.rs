@@ -46,7 +46,7 @@ fn part_of(text: &str) -> Option<String> {
 }
 
 /// Those that begin so first, then those that have it in their name or in what they do.
-fn fitting<'a>(all: &'a [AgentCommand], part: &str) -> Vec<&'a AgentCommand> {
+pub fn fitting<'a>(all: &'a [AgentCommand], part: &str) -> Vec<&'a AgentCommand> {
     let rank = |one: &AgentCommand| {
         let name = one.name.to_lowercase();
         match () {
@@ -73,6 +73,8 @@ fn screen(one: &AgentCommand) -> Option<&'static str> {
         ClaudeScreen::Servers => {
             "Shows the MCP servers. You add, change, test and turn them off there."
         }
+        ClaudeScreen::Memory => "Shows the CLAUDE.md files. You read and change them there.",
+        ClaudeScreen::Skills => "Shows the skills and the commands that the agent has.",
         _ => return None,
     })
 }
@@ -82,7 +84,7 @@ fn is_blocked(one: &AgentCommand) -> bool {
 }
 
 /// Why it cannot run from here, and what to do in place of it.
-fn why_not(one: &AgentCommand) -> Option<String> {
+pub fn why_not(one: &AgentCommand) -> Option<String> {
     match &one.usable {
         _ if !is_blocked(one) => None,
         Usable::Blocked { why, instead } => Some(format!("{why} {instead}")),
@@ -90,7 +92,7 @@ fn why_not(one: &AgentCommand) -> Option<String> {
     }
 }
 
-fn about(one: &AgentCommand) -> String {
+pub fn about(one: &AgentCommand) -> String {
     if let Some(about) = screen(one) {
         return about.into();
     }
@@ -355,6 +357,8 @@ mod tests {
             ClaudeScreen::Usage,
             ClaudeScreen::Status,
             ClaudeScreen::Servers,
+            ClaudeScreen::Memory,
+            ClaudeScreen::Skills,
         ] {
             clear.screen = Some(one);
             assert!(page.contains(&about(&clear)), "{one:?}");

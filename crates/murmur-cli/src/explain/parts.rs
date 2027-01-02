@@ -17,11 +17,28 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &["Correct what it says.", "Then make the change again."],
     ),
     entry(
+        "parts.inside",
+        "murmur was started on that machine from inside a Claude. Claude Code takes no MCP server there, because its own question would not show it. Nothing changed.",
+        &[
+            "Open a terminal on that machine, outside of Claude Code.",
+            "Run `murmur service restart`.",
+            "Then save the server again.",
+        ],
+    ),
+    entry(
         "parts.key_in_project",
         "Everybody who has the project gets its files. A key in one of them would go to all of them.",
         &[
             "Choose \"This folder\" or \"All folders\" as the place.",
             "Or write a variable of that machine, such as ${SHOP_KEY}.",
+        ],
+    ),
+    entry(
+        "parts.lost",
+        "murmur took the old server out to put the new one in. Claude Code refused the new one, and then also the old one.",
+        &[
+            "Add the server again, with its keys.",
+            "If it repeats, add it with `claude mcp add` on that machine.",
         ],
     ),
     entry(

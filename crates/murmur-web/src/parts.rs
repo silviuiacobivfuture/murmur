@@ -7,8 +7,11 @@ use crate::short::{short_style, without_comments};
 
 /// A module like that of `more.rs`. Only `start.js`, which runs it, must be last.
 pub(crate) const SCRIPT: &str = concat!(
+    include_str!("../page/parts/sheet.js"),
     include_str!("../page/parts/servers.js"),
     include_str!("../page/parts/form.js"),
+    include_str!("../page/parts/memory.js"),
+    include_str!("../page/parts/skills.js"),
     include_str!("../page/parts/start.js"),
 );
 pub(crate) const STYLE: &str = include_str!("../page/parts/parts.css");

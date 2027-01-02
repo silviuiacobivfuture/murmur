@@ -4,14 +4,16 @@
 use murmur_proto::{
     AccountKind, AgentAbout, AgentCommand, AgentSpent, AgentState, ClaudeChange, ClaudeParts,
     ClaudeScope, ClaudeScreen, CommandRun, CommandSource, ContextUse, CostTold, DriveAsk,
-    DriveReply, DriveWay, Effort, McpServer, McpShown, McpState, Reply, RunState, Spending, Tokens,
-    Tune, TuneOf, Usable, read_server, usable,
+    DriveReply, DriveWay, Effort, McpServer, McpShown, McpState, MemoryFile, MemoryInfo, Reply,
+    RunState, Spending, Tokens, Tune, TuneOf, Usable, read_server, usable,
 };
 
 pub struct Driving {
     pub state: AgentState,
     pub room: Tune,
     pub parts: ClaudeParts,
+    /// In the `CLAUDE.md` of its folder.
+    pub text: String,
     /// Answers all but a look with this.
     pub refuse: Option<murmur_proto::Failure>,
 }
@@ -22,6 +24,7 @@ impl Default for Driving {
             state: state(),
             room: Tune::default(),
             parts: parts(),
+            text: "Use tabs.\n".into(),
             refuse: None,
         }
     }
@@ -60,6 +63,7 @@ pub fn state() -> AgentState {
         ("effort", "Set how hard it thinks", CommandSource::BuiltIn),
         ("mcp", "Manage MCP servers", CommandSource::BuiltIn),
         ("model", "Set the model", CommandSource::BuiltIn),
+        ("memory", "Edit CLAUDE.md files", CommandSource::BuiltIn),
         ("rename", "Rename the conversation", CommandSource::BuiltIn),
         ("release", "Prepare a release", CommandSource::Own),
         (
@@ -174,6 +178,18 @@ pub fn parts() -> ClaudeParts {
                 ..server("old-db", ClaudeScope::Folder, McpState::Disabled)
             },
         ],
+        memory: vec![
+            MemoryInfo {
+                file: MemoryFile::Project,
+                path: "/home/ann/shop/CLAUDE.md".into(),
+                bytes: Some(10),
+            },
+            MemoryInfo {
+                file: MemoryFile::Local,
+                path: "/home/ann/shop/CLAUDE.local.md".into(),
+                bytes: None,
+            },
+        ],
         ..ClaudeParts::default()
     }
 }
@@ -187,6 +203,7 @@ fn change(parts: &mut ClaudeParts, change: &ClaudeChange, sure: bool) -> DriveRe
         };
     }
     match change {
+        ClaudeChange::PutMemory { .. } => {}
         ClaudeChange::RemoveServer { name, .. } => parts.servers.retain(|one| one.name != *name),
         ClaudeChange::PutServer {
             name,
@@ -214,7 +231,7 @@ pub fn answer(driving: &mut Driving, ask: &DriveAsk) -> Reply {
     let state = &mut driving.state;
     let is_look = matches!(
         ask,
-        DriveAsk::Look { .. } | DriveAsk::Room | DriveAsk::Parts { .. }
+        DriveAsk::Look { .. } | DriveAsk::Room | DriveAsk::Parts { .. } | DriveAsk::Memory { .. }
     );
     if let Some(failure) = driving.refuse.clone().filter(|_| !is_look) {
         return Reply::Failed(failure);
@@ -277,6 +294,16 @@ pub fn answer(driving: &mut Driving, ask: &DriveAsk) -> Reply {
             DriveReply::Set
         }
         DriveAsk::Parts { .. } => DriveReply::Parts(Box::new(driving.parts.clone())),
+        DriveAsk::Memory { file, .. } if *file == MemoryFile::Project => DriveReply::Memory {
+            text: driving.text.clone(),
+            mark: Some(driving.text.len().to_string()),
+            path: "/home/ann/shop/CLAUDE.md".into(),
+        },
+        DriveAsk::Memory { .. } => DriveReply::Memory {
+            text: String::new(),
+            mark: None,
+            path: "/home/ann/shop/CLAUDE.local.md".into(),
+        },
         DriveAsk::ReadServer { text } => match read_server(&text.0) {
             Ok((name, scope, server)) => DriveReply::Server {
                 name,

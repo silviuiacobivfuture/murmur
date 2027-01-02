@@ -11,7 +11,7 @@ use super::{Later, Seat};
 use crate::{
     action::Action,
     app::App,
-    overlays::{Overlay, ask_first::AskFirst, pin::PinPrompt, servers},
+    overlays::{Overlay, ask_first::AskFirst, claude, pin::PinPrompt},
     share::{Guesting, To},
 };
 
@@ -81,7 +81,7 @@ impl Doing {
                 false => format!("/{command} did not run"),
             },
             Self::Fresh { seat, .. } => Later::Fresh.failed(seat),
-            Self::Parts { seat, .. } => format!("The MCP servers of {} are unchanged", seat.who),
+            Self::Parts { seat, .. } => format!("The Claude Code of {} is unchanged", seat.who),
             Self::NewAgents(_) => "What new agents start with is unchanged".into(),
         }
     }
@@ -103,7 +103,7 @@ impl Doing {
                 let who = &seat.who;
                 format!("{who} begins a new conversation when its turn is over")
             }
-            Self::Parts { seat, .. } => format!("The MCP servers of {} are changed", seat.who),
+            Self::Parts { seat, .. } => format!("The Claude Code of {} is changed", seat.who),
             Self::NewAgents(tune) => format!("New agents start with {}", said(tune)),
         }
     }
@@ -207,7 +207,7 @@ impl App {
     pub(crate) fn driving_refused(&mut self, doing: &Doing, failure: Failure) -> Option<Failure> {
         match doing {
             Doing::Parts { number, what, .. } => {
-                if let Some(Overlay::Servers(sheet)) = &mut self.overlay
+                if let Some(Overlay::Claude(sheet)) = &mut self.overlay
                     && sheet.asked_for(*number)
                 {
                     sheet.refused(failure);
@@ -305,14 +305,14 @@ impl App {
         };
         // The status of the agent names its servers too.
         self.driving.read_again(seat);
-        if let Some(Overlay::Servers(sheet)) = &mut self.overlay
+        if let Some(Overlay::Claude(sheet)) = &mut self.overlay
             && sheet.asked_for(number)
         {
             sheet.answered(reply);
             return false;
         }
         if matches!(reply, DriveReply::Began { .. }) {
-            self.notices.done(servers::began(seat), None);
+            self.notices.done(claude::began(seat), None);
             return false;
         }
         what == Parting::Change { sure: true }

@@ -5,8 +5,8 @@ use std::path::PathBuf;
 use clap::{ArgGroup, Args, Subcommand};
 
 use super::{
-    ALLOW_START, AllowStart, Asker, Clear, Compact, End, Limit, Mcp, Model, On, POLICIES, Places,
-    Resume, Run, Start, Stop, Yes,
+    ALLOW_START, AllowStart, Asker, Clear, Compact, End, Limit, Mcp, Memory, Model, On, POLICIES,
+    Places, Resume, Run, Skills, Start, Stop, Yes,
 };
 
 /// A PIN is always typed on a terminal, so none of these takes one.
@@ -181,6 +181,10 @@ pub enum Agents {
     },
     /// List, add, change and turn off the MCP servers of an agent
     Mcp(Mcp),
+    /// Show and change the CLAUDE.md files of an agent
+    Memory(Memory),
+    /// List the skills of an agent
+    Skills(Skills),
     /// Give an agent on any of your machines another name
     Rename {
         #[arg(value_name = "AGENT@MACHINE")]

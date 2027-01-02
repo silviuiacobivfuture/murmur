@@ -11,6 +11,7 @@ mod back;
 pub mod backup;
 pub mod bounds;
 pub mod change;
+pub mod claude;
 pub mod confirm;
 pub mod defaults;
 mod elsewhere;
@@ -48,10 +49,8 @@ pub mod room;
 mod room_first;
 mod room_found;
 pub mod router;
-pub mod servers;
-mod servers_form;
-mod servers_row;
 pub mod share_text;
+pub mod skills;
 pub mod task;
 mod task_fields;
 pub mod task_plan;
@@ -119,8 +118,9 @@ pub enum Overlay {
     /// The model and the effort of an agent.
     Tune(Box<tune::TuneSheet>),
     Usage(Box<usage::UsageSheet>),
-    /// The MCP servers of an agent.
-    Servers(Box<servers::ServersSheet>),
+    /// Its MCP servers and its files.
+    Claude(Box<claude::ClaudeSheet>),
+    Skills(Box<skills::SkillsSheet>),
     Net(net::NetEdit),
     NetMove(Box<net_move::MoveSheet>),
     OnPhone(on_phone::OnPhone),
@@ -178,7 +178,7 @@ impl Overlay {
                 | Self::LogIn(_)
                 | Self::Own(_)
                 | Self::Backup(_)
-                | Self::Servers(_)
+                | Self::Claude(_)
                 | Self::Permit(_)
                 | Self::Move(_)
                 | Self::Give(_)
@@ -359,7 +359,8 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Folders(sheet) => sheet.show(app, ui),
         Overlay::Tune(sheet) => sheet.show(app, ui),
         Overlay::Usage(sheet) => sheet.show(app, ui),
-        Overlay::Servers(sheet) => sheet.show(app, ui),
+        Overlay::Claude(sheet) => sheet.show(app, ui),
+        Overlay::Skills(sheet) => sheet.show(app, ui),
         Overlay::Limits(edit) => edit.show(app, ui),
         Overlay::Bounds(sheet) => sheet.show(app, ui),
         Overlay::Timed(sheet) => sheet.show(app, ui),

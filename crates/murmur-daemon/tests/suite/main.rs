@@ -48,8 +48,10 @@ mod dialogs;
 mod drive;
 mod drive_attacks;
 mod drive_fresh;
+mod drive_memory;
 mod drive_servers;
 mod drive_servers_afar;
+mod drive_servers_inside;
 mod files;
 mod files_shared;
 #[cfg(unix)]

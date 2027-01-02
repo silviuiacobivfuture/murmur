@@ -395,6 +395,22 @@ murmur agents restart api@desk
 The list shows if the server is connected, and what to do if it is not. To test it again, press
 "Connect again".
 
+### Tell an agent how to work, for all its conversations
+
+I want an agent to follow a rule of my project, so that I do not write it again and again.
+
+1. Open the chat of the agent, and type `/memory`.
+2. Press "Open" or "Write it" at "CLAUDE.md of this folder".
+3. Write the rule, and press "Go on".
+4. Type your murmur password, and press "Save it". Then press "Restart agent".
+
+```
+murmur agents memory api@desk project --edit
+murmur agents restart api@desk
+```
+
+Each new Claude in that folder reads the rule.
+
 ### Write without an address
 
 I want to write only what I need, so that I do not search for the correct agent.

@@ -7,12 +7,13 @@
 
 mod change;
 mod files;
+mod memory;
 mod servers;
 
 use std::path::PathBuf;
 
 use murmur_core::Label;
-use murmur_proto::{ClaudeParts, DriveWay};
+use murmur_proto::{ClaudeParts, DriveReply, DriveWay, MemoryFile};
 
 pub(crate) use self::change::{Yes, change};
 use self::files::Places;
@@ -43,9 +44,11 @@ pub(super) async fn look(
         let found = servers::found(&places, &mut unread);
         unread.sort();
         unread.dedup();
-        Ok((servers::with_live(found, live.as_ref()), unread, live))
+        let memory = memory::infos(&places);
+        let servers = servers::with_live(found, live.as_ref());
+        Ok((servers, memory, unread, live))
     });
-    let (servers, unread, live) = found.await?;
+    let (servers, memory, unread, live) = found.await?;
     let is_live = live.is_some();
     let live = live.unwrap_or_default();
     Ok(ClaudeParts {
@@ -56,9 +59,23 @@ pub(super) async fn look(
         mode: live.mode,
         is_live,
         servers,
+        memory,
         unread,
         ..ClaudeParts::default()
     })
+}
+
+/// One of the files with instructions.
+pub(super) async fn read(
+    house: &House,
+    hub: &Hub,
+    agent: &Label,
+    file: MemoryFile,
+) -> Result<DriveReply, DaemonError> {
+    find(hub, agent)?;
+    let (places, _) = places(house, hub, agent)?;
+    let (text, mark, path) = blocking(move || Ok(memory::open(&places, file))).await??;
+    Ok(DriveReply::Memory { text, mark, path })
 }
 
 /// Only for a folder that is there, since `claude` runs in it.

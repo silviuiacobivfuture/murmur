@@ -37,7 +37,7 @@ use murmur_engine::Engine;
 use murmur_proto::{AgentStatus, Held, Refused};
 use tokio::time::{Instant, sleep_until};
 
-pub use self::claude::{FindClaude, NOT_INHERITED, Starter};
+pub use self::claude::{FindClaude, NOT_INHERITED, Starter, claude_around};
 pub(crate) use self::{
     allowing::{allow, forbid},
     asks::{answer, handle, stop},

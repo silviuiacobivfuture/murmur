@@ -7,6 +7,7 @@
 //! no key.
 
 use std::{
+    env,
     ffi::{OsStr, OsString},
     path::{Path, PathBuf},
     process::Stdio,
@@ -53,6 +54,22 @@ pub const NOT_INHERITED: [&str; 12] = [
     "MAINPID",
 ];
 
+/// Those of them that show a program that it runs inside a Claude.
+const OF_A_CLAUDE: [&str; 5] = [
+    "CLAUDECODE",
+    "CLAUDE_PID",
+    "CLAUDE_PROJECT_DIR",
+    "CLAUDE_CODE_SESSION_ID",
+    "CLAUDE_CODE_ENTRYPOINT",
+];
+
+/// What of a Claude is in the environment of this program.
+pub fn claude_around() -> Vec<(&'static str, OsString)> {
+    let all = OF_A_CLAUDE.into_iter();
+    all.filter_map(|name| Some((name, env::var_os(name)?)))
+        .collect()
+}
+
 type Ask<T> = Arc<dyn Fn() -> T + Send + Sync>;
 /// Where `claude` is. It may take a moment.
 pub type FindClaude = Ask<Option<PathBuf>>;
@@ -68,6 +85,8 @@ pub struct Starter {
     pub trusted: Ask<Vec<PathBuf>>,
     /// The folders where somebody worked with Claude Code, the last one first.
     pub recent: Ask<Vec<PathBuf>>,
+    /// From `claude_around`. Empty if the daemon was started outside of Claude Code.
+    pub around: Vec<(&'static str, OsString)>,
     /// The Human's home folder.
     pub home: Option<PathBuf>,
     /// This program, by its full path.
