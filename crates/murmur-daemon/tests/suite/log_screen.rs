@@ -189,10 +189,13 @@ async fn a_read_ends_at_the_time_that_was_asked_for() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_machine_that_goes_says_why_and_what_to_do() {
     let (a, mut b) = pair().await;
-    until_look(&a, "both here", |look| {
-        look.machines.len() == 2 && look.machines.iter().all(|one| one.away.is_none())
-    })
-    .await;
+    // It can only say goodbye to a machine that it knows.
+    for machine in [&a, &b] {
+        until_look(machine, "both here", |look| {
+            look.machines.len() == 2 && look.machines.iter().all(|one| one.away.is_none())
+        })
+        .await;
+    }
     b.stop().await;
     let found = until_look(&a, "beta away", |look| {
         // Its goodbye can come a moment later, and then it counts.

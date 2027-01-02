@@ -37,6 +37,7 @@ const LIMITS: Limits = Limits {
 const CALM: Duration = Duration::from_millis(300);
 /// How long the others may take to hear that this machine stops.
 const LAST: Duration = Duration::from_secs(3);
+const AGAIN: Duration = Duration::from_millis(100);
 
 #[derive(Default)]
 pub(crate) struct Copies {
@@ -135,13 +136,20 @@ pub(super) async fn run(house: Arc<House>) {
 
 /// Before the connections end.
 pub(crate) async fn send_last(house: &House) {
-    let _ = timeout(LAST, send(house)).await;
+    // A connection that is new can refuse the first try.
+    let all = async {
+        while !send(house).await {
+            sleep(AGAIN).await;
+        }
+    };
+    let _ = timeout(LAST, all).await;
 }
 
 /// Gives each connected machine what it does not have yet. One that fails gets it later.
-async fn send(house: &House) {
+/// Returns whether all have it.
+async fn send(house: &House) -> bool {
     let Some(group) = house.own.group() else {
-        return;
+        return true;
     };
     let copies = &group.fleet.journal.copies;
     let machines: Vec<_> = lock(&group.links).keys().copied().collect();
@@ -152,7 +160,7 @@ async fn send(house: &House) {
         let group = group.clone();
         all.spawn(async move { send_to(&group, machine).await });
     }
-    all.join_all().await;
+    all.join_all().await.iter().all(Option::is_some)
 }
 
 async fn send_to(group: &Hub, machine: MachineId) -> Option<()> {
