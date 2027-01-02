@@ -135,6 +135,8 @@ pub struct LogWanted {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "ask", rename_all = "snake_case")]
+// These are sent at once and never stored in bulk, so their size is no concern.
+#[allow(clippy::large_enum_variant)]
 pub enum LogAsk {
     /// Opens the log on this connection, for `LOG_OPEN_SECONDS` after it was last used.
     Open { password: Secret },

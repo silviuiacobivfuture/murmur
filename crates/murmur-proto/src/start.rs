@@ -12,7 +12,7 @@ pub const MAX_MODEL: usize = 100;
 pub const MAX_FOLDERS: usize = 500;
 
 /// Which agent to start. The room is the one that the connection is with.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct NewAgent {
     /// On the machine where it starts, in full or with `~` for the home folder there.
@@ -40,22 +40,6 @@ pub struct NewAgent {
     /// It takes over as lead. Its name and roles are then given.
     #[serde(skip_serializing_if = "is_false")]
     pub lead: bool,
-}
-
-impl Default for NewAgent {
-    fn default() -> Self {
-        Self {
-            folder: None,
-            create: false,
-            name: None,
-            roles: Vec::new(),
-            project: None,
-            model: None,
-            effort: None,
-            window: None,
-            lead: false,
-        }
-    }
 }
 
 impl NewAgent {

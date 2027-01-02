@@ -64,7 +64,7 @@ impl Tokens {
 pub fn short(count: u64) -> String {
     let tenths = |unit: u64, letter: char| {
         let tenths = count / (unit / 10);
-        match tenths < 100 && tenths % 10 != 0 {
+        match tenths < 100 && !tenths.is_multiple_of(10) {
             true => format!("{}.{} {letter}", tenths / 10, tenths % 10),
             false => format!("{} {letter}", tenths / 10),
         }
