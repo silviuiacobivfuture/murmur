@@ -50,6 +50,7 @@ mod room;
 mod rooms;
 mod router;
 mod send;
+mod servers;
 mod service;
 pub(crate) mod settings;
 mod setup;

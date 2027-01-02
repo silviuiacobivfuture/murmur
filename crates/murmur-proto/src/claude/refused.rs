@@ -4,6 +4,8 @@ use murmur_core::Diagnostic;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ClaudeRefused {
+    /// The PIN is not enough for it.
+    Password,
     /// The name of a server.
     Name,
     /// With the part that is wrong.
@@ -37,6 +39,7 @@ impl Diagnostic for ClaudeRefused {
     fn code(&self) -> &'static str {
         match self {
             Self::Name => "parts.name",
+            Self::Password => "parts.password",
             Self::Server(_) => "parts.server",
             Self::Pasted(_) => "parts.pasted",
             Self::KeyInProject => "parts.key_in_project",
@@ -65,6 +68,9 @@ impl Diagnostic for ClaudeRefused {
                 "a name has up to 64 letters, digits, - and _. Claude Code keeps some names for \
                  itself"
             }
+            Self::Password => {
+                "something new can run on that machine after it, so the PIN is not enough"
+            }
             Self::KeyInProject => "others get the files of a project, and a key with them",
             Self::Secret(_) => "this version of murmur has no store for secrets",
             Self::Missing(_) => "somebody took it away meanwhile, or the name is another one",
@@ -87,6 +93,7 @@ impl Diagnostic for ClaudeRefused {
 
     fn fix(&self) -> String {
         match self {
+            Self::Password => "enter the murmur password as well",
             Self::Name => "choose another name, such as shop-db",
             Self::Server(_) => "correct it, then try again",
             Self::Pasted(_) => {
@@ -117,11 +124,12 @@ impl Diagnostic for ClaudeRefused {
 impl std::fmt::Display for ClaudeRefused {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::Password => f.write_str("this change needs your murmur password"),
             Self::Name => f.write_str("a server cannot have this name"),
             Self::Server(_) => f.write_str("Claude Code could not use this server"),
             Self::Pasted(_) => f.write_str("murmur cannot read this as one MCP server"),
             Self::KeyInProject => f.write_str("a key cannot be in a file of the project"),
-            Self::Secret(name) => write!(f, "murmur cannot read the secret £{name}"),
+            Self::Secret(name) => write!(f, "murmur cannot read the secret ~!{name}"),
             Self::Missing(name) => write!(f, "there is no {name} here"),
             Self::Exists(name) => write!(f, "there is a server {name} already"),
             Self::NotYours(name) => write!(f, "murmur cannot change {name}"),

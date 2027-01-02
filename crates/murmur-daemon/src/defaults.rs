@@ -17,7 +17,7 @@ use crate::{
     login::{Compared, LoginError},
     own,
     profile::{DEFAULTS, Profile},
-    web,
+    start, web,
 };
 
 /// One of the two, and how often a wrong one was given for it.
@@ -91,6 +91,10 @@ pub(crate) async fn handle(
                 password: kept.password.value.is_some(),
                 pin: kept.pin.value.is_some(),
             });
+        }
+        DefaultsAsk::Windows { shown, everywhere } => {
+            start::windows::set(house, shown, everywhere)?;
+            return Ok(Reply::Done);
         }
         DefaultsAsk::Password { new, current } => (Kind::Password, new, current),
         DefaultsAsk::Pin { new, current } => (Kind::Pin, new, current),

@@ -199,6 +199,7 @@ impl Fleet {
             starts: Some(self.starts.starts(engine)),
             sounds: sounds::facts(engine, own.as_ref().map(|own| own.group)),
             log_closed: log::closed(engine, own.as_ref().map(|own| own.group)),
+            start_windows: start::windows::facts(engine, own.as_ref().map(|own| own.group)),
             page: page::facts(engine, own.as_ref().map(|own| own.group)),
             own,
             tunes: drive::tuned(&self.drive, engine),

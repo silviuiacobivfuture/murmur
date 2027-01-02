@@ -154,6 +154,26 @@ function factsOfSpecs(specs) {
 
 const shares = (now, ...others) => [...new Set([0, ...others, now])].sort((a, b) => a - b).map((share) => [share, null, share ? percent(share) : 'Off']);
 
+// Which share is left when murmur warns: one of the usual ones, or another one from 1 to 90 %.
+function shareChoice(known, id, current, usual, choose) {
+  const typed = (known.typedShares ||= {})[id];
+  const isOther = typed !== undefined;
+  const set = (share) => {
+    delete known.typedShares[id];
+    choose(share);
+  };
+  const other = () => {
+    known.typedShares[id] = '';
+    wantFocus(`${id}-typed`);
+    draw();
+  };
+  const percents = /^\s*(\d{1,2})\s*%?\s*$/.exec(typed || '');
+  const share = percents && Number(percents[1]) >= 1 && Number(percents[1]) <= 90 ? Number(percents[1]) * 10 : null;
+  return h('div', { class: 'lines' }, segmented(id, [...shares(current, ...usual), ['other', null, 'Other']], isOther ? 'other' : current, (chosen) => (chosen === 'other' ? other() : set(chosen))),
+    isOther && checkedField(`${id}-typed`, 'Percent', typed, (value) => { known.typedShares[id] = value; }, { hint: '1 to 90', inputmode: 'numeric', maxlength: 4 }),
+    isOther && line(button('Warn at this share', () => set(share), { id: `${id}-set`, blocked: blocked() || (share ? null : 'Write a number from 1 to 90') })));
+}
+
 // Why the button for its update is off, with the way that works once.
 const tooOld = (machine) => machine.online && !machine.facts && h('div', { key: 'too old', class: 'lines' },
   note(`This murmur cannot be updated from here. Run this command on ${machine.name} once. Later versions update from here.`), commandLine('murmur update'));
@@ -171,13 +191,14 @@ function settingsPart(machine, known) {
   return [
     !machine.online && badge('WIFI_SLASH', 'Offline. Changes apply when it is back', 'plain'),
     h('div', { key: 'policy', class: 'line wraps setting' }, h('div', { class: 'lines grow' }, word('Receive policy', 'medium'), h('span', { class: 'small soft' }, policyReach(machine))), policyWaiting(machine, null), policyButton(machine, null, current, label)),
+    !machine.is_foreign && latePart(limitsScript, 'timedLines', { machine: machine.name }),
     setting('Version', versionOf(machine) || 'Not known while it is offline', updateButton(machine)),
     tooOld(machine),
     machine.is_this && rooms().length > 0 && note(inRooms()),
     waitingLines(machine),
     !noGauges(machine) && (known.limits ? block : (_, ...kids) => ghost('limits', ASKING, kids))({ key: 'limits' }, h('h3', { class: 'medium' }, 'Warn me'),
-      setting('When a disk is almost full', `Less than this is free, and less than ${size(limits.disk_bytes)}.`, segmented('limit-disk', shares(limits.disk, 50, 100, 200), limits.disk, (disk) => set({ disk }))),
-      setting('When little memory is left', 'Less than this is available.', segmented('limit-memory', shares(limits.memory, 50, 100), limits.memory, (memory) => set({ memory }))),
+      setting('When a disk is almost full', `Less than this is free, and less than ${size(limits.disk_bytes)}.`, shareChoice(known, 'limit-disk', limits.disk, [50, 100, 200], (disk) => set({ disk }))),
+      setting('When little memory is left', 'Less than this is available.', shareChoice(known, 'limit-memory', limits.memory, [50, 100], (memory) => set({ memory }))),
       setting('When it is too hot', 'A sensor is as hot as the system allows.', segmented('limit-heat', [[true, null, 'On'], [false, null, 'Off']], limits.heat, (heat) => set({ heat })))),
     !noGauges(machine) && afarPart(machine),
     !machine.is_this && lateView(backupScript, 'lostLine', machine),

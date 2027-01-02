@@ -224,6 +224,7 @@ machine has its own settings. To see or change those of another machine, see `mu
 |---|---|---|
 | `notifications` | `simple`, `buttons`, `off` | How murmur tells you that something waits. The default is `simple` |
 | `cursor` | `all`, `files`, `clips`, `off` | What the small badge beside the pointer shows, on Linux with i3. The default is `all` |
+| `agent-windows` | `on`, `off`, and with `--on` also `as-all` | If new agents get a terminal window. It is for all of your machines, and with `--on` for one. The default is `on` |
 | `terminal` | `auto`, or a program such as `kitty` | Which terminal opens for a new agent. The default is `auto`: murmur finds one |
 | `update-check` | `on`, `off` | If this machine looks for a new version once a day. The default is `on` |
 | `fast-sending` | `on`, `off` | Faster files over poor connections (experimental). The default is `off` |
@@ -234,6 +235,9 @@ murmur config set notifications buttons
 murmur config set cursor files
 murmur config set terminal kitty
 murmur config set update-check off
+murmur config set agent-windows off
+murmur config set agent-windows on --on desk
+murmur config set agent-windows as-all --on desk
 murmur config set fast-sending on
 ```
 

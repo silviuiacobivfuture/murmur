@@ -76,6 +76,8 @@ fn agent(
         folder: format!("/home/dev/projects/{name}"),
         activity: activity.into(),
         since: now() - minutes * MINUTE,
+        joined: 0,
+        hue: None,
     }
 }
 

@@ -34,6 +34,7 @@ mod guide;
 mod held;
 mod help;
 mod holds;
+mod hue;
 mod inbox;
 mod invitation;
 mod item;
@@ -89,6 +90,7 @@ mod ssh;
 mod ssh_problem;
 mod start;
 mod start_here;
+mod start_windows;
 mod storage;
 mod stream;
 mod subagents;
@@ -134,8 +136,8 @@ pub use claude::{
     ClaudeChange, ClaudeHook, ClaudeParts, ClaudePlugin, ClaudeRefused, ClaudeRule, ClaudeScope,
     ClaudeScreen, HOOKS_NOTE, KEY_MASK, LOGIN_NOTE, LivePart, LiveParts, MAX_LISTED, MAX_MEMORY,
     MAX_SERVER_PARTS, McpDraft, McpKind, McpServer, McpShown, McpState, McpValue, MemoryFile,
-    MemoryInfo, NEXT_START, PluginState, RuleKind, SAVED_KEY, SERVERS_NOTE, hide_keys, read_server,
-    tools_key,
+    MemoryInfo, NEXT_START, PluginState, RuleKind, SAVED_KEY, SERVERS_NOTE, hide_keys,
+    login_command, read_server, tools_key,
 };
 pub use claudes::{ElsewhereAgent, FoundClaude};
 pub use clip::ClipAsk;
@@ -197,6 +199,7 @@ pub use help::{
     HELP_SECONDS, HelpAsk, HelpText, HelpTurn, MAX_HELP_TURNS, MAX_HELP_WISH, PeerHelp,
 };
 pub use holds::Hold;
+pub use hue::{HUES, give_hues};
 pub use inbox::{INBOX_ITEMS, InboxItem, MAX_READ, Waiting};
 pub use invitation::{InvalidInvitation, Invitation};
 pub use item::Item;
@@ -323,6 +326,7 @@ pub use start::{
     WishAnswer, start_terms,
 };
 pub use start_here::{ADD_CLAUDE, NEW_AGENT, StartLack};
+pub use start_windows::{START_WINDOWS, StartWindows};
 pub use storage::{FileLimits, Limits, Picture, Storage};
 pub use stream::{KeyAct, Pressed, StreamOf};
 pub use subagents::{

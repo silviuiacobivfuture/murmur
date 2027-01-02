@@ -23,7 +23,7 @@ pub struct Place {
 }
 
 /// Each part with its tab.
-const PARTS: [(&str, usize); 21] = [
+const PARTS: [(&str, usize); 22] = [
     ("guide", 0),
     ("window", 0),
     ("news", 1),
@@ -37,6 +37,7 @@ const PARTS: [(&str, usize); 21] = [
     ("nets", 2),
     ("web", 2),
     ("texts", 3),
+    ("starts", 3),
     ("router", 3),
     ("logs", 3),
     ("defaults", 3),
@@ -48,7 +49,7 @@ const PARTS: [(&str, usize); 21] = [
 ];
 
 /// Titles as they are on the screen. The page has the same.
-const PLACES: [(&str, &str, &str); 48] = [
+const PLACES: [(&str, &str, &str); 49] = [
     ("guide", "First steps", "guide setup start begin help"),
     ("guide", GUIDE, "first steps"),
     ("window", "Theme", "dark light system colours look"),
@@ -129,6 +130,11 @@ const PLACES: [(&str, &str, &str); 48] = [
     ("web", "Signed-in devices", "phone end remove sign out"),
     ("web", "Served by", "page machine move never"),
     ("texts", "Text for all agents", "instructions prompt rules"),
+    (
+        "starts",
+        murmur_proto::START_WINDOWS,
+        "headless background start claude desktop spawn",
+    ),
     ("router", "Messages without an address", "router find agent"),
     (
         "router",

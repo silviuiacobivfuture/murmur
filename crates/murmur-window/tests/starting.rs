@@ -71,7 +71,7 @@ fn an_agent_starts_in_a_recent_folder() {
     assert_eq!(machine.as_str(), "desk");
     assert_eq!(agent.folder.as_deref(), Some("/home/dev/projects/shop"));
     assert_eq!(agent.name.as_ref().unwrap().as_str(), "shop");
-    assert!(agent.window && !agent.create && !agent.lead);
+    assert!(agent.window == Some(true) && !agent.create && !agent.lead);
 
     let step = |step, failure: Option<murmur_proto::Failure>| {
         move |state: &mut State| {

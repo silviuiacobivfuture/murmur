@@ -171,6 +171,9 @@ for (const [edit, isGood] of [
 settings.timed = [rule];
 await now();
 has(draw("part.timedLines('room')"), 'Then what was set before counts again.', 'Set for a time');
+// A machine has its own, and not that of the room.
+has(draw("part.timedLines({ machine: 'desk' })"), 'Set for a time');
+assert.ok(!draw("part.timedLines({ machine: 'desk' })").text.includes('Then what was set before'));
 
 // Money is always called an estimate, and a name is only text.
 run('state.overlay = null');

@@ -6,7 +6,7 @@ mod support;
 use murmur_proto::{Judged, NamedAct, Proposal, Request, TaskAct, TaskAsk};
 use support::{
     State, board, data,
-    look::{SIZE, enabled, hides, shows},
+    look::{SIZE, choose, enabled, hides, shows},
     stage::Stage,
 };
 
@@ -33,6 +33,23 @@ fn proposing() -> State {
         answer: None,
     }];
     state
+}
+
+#[test]
+fn a_proposal_can_be_joined_with_a_task_that_is_there() {
+    let state = proposing();
+    let mut tasks = state.status.tasks.iter();
+    let task = tasks.find(|task| task.state.is_open()).unwrap().clone();
+    let mut stage = Stage::new(Some(state), SIZE);
+    stage.view("Tasks");
+    choose(&mut stage, "Join it with a task that is there", &task.title);
+    let joined = TaskAct::Judge {
+        proposal: "1a2b3c4d".into(),
+        verdict: Judged::Joined,
+        task: Some(task.key),
+        note: String::new(),
+    };
+    assert_eq!(acts(&stage), [joined]);
 }
 
 #[test]

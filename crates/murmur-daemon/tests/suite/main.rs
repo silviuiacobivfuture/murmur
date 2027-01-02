@@ -48,6 +48,8 @@ mod dialogs;
 mod drive;
 mod drive_attacks;
 mod drive_fresh;
+mod drive_servers;
+mod drive_servers_afar;
 mod files;
 mod files_shared;
 #[cfg(unix)]
@@ -130,6 +132,8 @@ mod start_context;
 mod start_places;
 #[cfg(unix)]
 mod start_summary;
+#[cfg(unix)]
+mod start_windows;
 #[cfg(unix)]
 mod start_wishes;
 mod steering;

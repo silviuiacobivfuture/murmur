@@ -69,6 +69,18 @@ const WISH_STATES = {
   refused: ['X', 'Refused', 'bad'], lent: ['CHECK_CIRCLE', 'Lent', 'good'], over: ['CLOCK', 'The time is over', 'plain'], ended: ['LOCK', 'Ended', 'plain'],
 };
 
+// The same question as for the access of a person, see `endAccess`.
+const endsLent = (wish, room, end) => askChange({
+  title: wish.is_yours ? `End your use of ${wish.agent}?` : `End the access of ${personOf(wish.person)} to ${wish.agent}?`, yes: 'End access now', isDanger: true,
+  effects: { title: 'It counts at once:', lines: [
+    wish.is_yours ? `You cannot write to ${wish.agent} any more` : `${personOf(wish.person)} cannot write to ${wish.agent} any more`,
+    'What was read or sent cannot be taken back',
+    'Work that an agent began goes on. To stop it, stop the agent',
+    'To have it again, ask for it again',
+  ] },
+  run: () => act(wishAct('end-wish', { ask: 'end', wish: wish.id }, wish, room, end)),
+});
+
 function wishLine(wish) {
   const who = personOf(wish.person);
   const room = here.id || '';
@@ -92,7 +104,7 @@ function wishLine(wish) {
       isWaiting && button('Choose an agent', () => openOverlay(lending(wish, room)), { look: 'primary', blocked: blocked() }),
       isWaiting && button('Say no', () => openOverlay(refusing(wish, room)), { blocked: blocked() }),
       lent && button('Open', () => openShared(lent.key, wish.agent), { look: 'primary', 'aria-label': `Open ${wish.agent}` }),
-      isOpen && !isWaiting && button(wish.state === 'waits' ? 'Take back' : 'End', () => act(wishAct('end-wish', { ask: 'end', wish: wish.id }, wish, room, end)), { blocked: blocked() })));
+      isOpen && !isWaiting && button(wish.state === 'waits' ? 'Take back' : 'End', () => (wish.state === 'lent' ? openOverlay(endsLent(wish, room, end)) : act(wishAct('end-wish', { ask: 'end', wish: wish.id }, wish, room, end))), { blocked: blocked() })));
 }
 
 const FIRST_WISHES = 5;
@@ -143,15 +155,15 @@ const textOf_ = (edit, id, label, hint) => h('div', { key: id, class: 'checked' 
     },
   }));
 
-const WISH_TIMES = [['hour', HOUR, '1 hour'], ['hours', 8 * HOUR, '8 hours'], ['week', 7 * DAY, '7 days'], ['open', null, 'Until one of us ends it']];
-const timesOf = (edit, extra = []) => choiceOf('For how long?', 'radiogroup', [...extra, ...WISH_TIMES].map(([id, , label]) => offerOf('radio', 'time', id, edit.time === id, () => { edit.time = id; }, label)));
-const timeIn = (edit, extra = []) => [...extra, ...WISH_TIMES].find(([id]) => id === edit.time)[1];
+const WISH_TIMES = [['hour', HOUR, '1 hour'], ['hours', 8 * HOUR, '8 hours'], ['week', 7 * DAY, '7 days'], ['open', null, 'Until one of us ends it'], ['other', null, ANOTHER]];
+const timesOf = (edit, extra = []) => choiceOf('For how long?', 'radiogroup', [...extra, ...WISH_TIMES].map(([id, , label]) => offerOf('radio', 'time', id, edit.time === id, () => { edit.time = id; }, label)), edit.time === 'other' && lengthField(edit));
+const timeIn = (edit, extra = []) => (edit.time === 'other' ? readLength(edit.other).millis : [...extra, ...WISH_TIMES].find(([id]) => id === edit.time)[1]);
 
 // Asks a person of this room for an agent.
 function askForAgent(person) {
   const edit = wishForm({
     title: `Ask ${person} for an agent`, room: here.id || '', why: '', time: 'open', label: () => 'Ask',
-    missing: () => (edit.why.trim() ? null : 'Say what the agent is for first'),
+    missing: () => (!edit.why.trim() ? 'Say what the agent is for first' : lacksLength(edit) ? NO_LENGTH : null),
     body: () => [
       note(`${person} reads your reason. Then they say no, or choose one of their agents and what you can do with it.`),
       textOf_(edit, 'wish-why', 'What do you need the agent for?', 'For example: to check my plan for the shop'), timesOf(edit),

@@ -23,7 +23,7 @@ use super::{
     options::check_model,
     places,
     state::{Wanted, What},
-    told,
+    told, windows,
 };
 use crate::{
     DaemonError, RoleError, StartError,
@@ -123,7 +123,10 @@ pub(crate) async fn answer(
             StartReply::Folders(tokio::task::block_in_place(list)?)
         }
         StartAsk::New { agent, .. } => new(house, &room, agent)?,
-        StartAsk::Again { agent, window } => again(house, &room, &agent, window)?,
+        StartAsk::Again { agent, window } => {
+            let window = window.unwrap_or_else(|| windows::shows(house, hub));
+            again(house, &room, &agent, window)?
+        }
         StartAsk::Show { agent } => show(house, &room, &agent)?,
         StartAsk::Stop { agent } => stop(house, hub, &agent).await?,
         StartAsk::Wish {
@@ -183,7 +186,7 @@ fn new(house: &Arc<House>, room: &Room, agent: NewAgent) -> Result<StartReply, D
         machine: hub.key.id(),
         folder: agent.folder.clone(),
         what,
-        window: agent.window,
+        window: agent.window.unwrap_or_else(|| windows::shows(house, hub)),
     };
     check(house, hub, &wanted)?;
     if let Some(name) = &agent.name {

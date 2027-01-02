@@ -22,6 +22,11 @@ use crate::{
 /// How often to look how far a start is.
 const LOOK: Duration = Duration::from_millis(400);
 
+/// `None` is what the Human chose for the machine.
+pub fn way(window: bool, no_window: bool) -> Option<bool> {
+    (window || no_window).then_some(window)
+}
+
 fn machine(status: &Status, on: Option<&str>) -> Result<Label, CliError> {
     match on {
         Some(name) => Ok(name.parse()?),
@@ -96,7 +101,7 @@ pub async fn start(env: &mut Env, daemon: &mut Daemon, status: &Status, args: St
         project,
         model: args.model,
         effort: args.effort.map(EffortWord::effort),
-        window: !args.no_window,
+        window: way(args.window, args.no_window),
         lead: false,
     };
     begin(env, daemon, (machine, agent), args.wish).await
@@ -218,7 +223,7 @@ pub async fn resume(env: &mut Env, daemon: &mut Daemon, args: Resume) -> Outcome
     let on = agent.machine.clone();
     let again = StartAsk::Again {
         agent,
-        window: !args.no_window,
+        window: way(args.window, args.no_window),
     };
     follow(env, daemon, &on, again).await
 }

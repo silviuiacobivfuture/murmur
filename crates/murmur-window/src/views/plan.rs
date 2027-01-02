@@ -12,7 +12,7 @@ use crate::{
     app::App,
     driving::Seat,
     icons, kit,
-    overlays::{Overlay, usage::UsageSheet},
+    overlays::{Overlay, servers, usage::UsageSheet},
     text,
     theme::{self, Palette, Tone},
     views::machines,
@@ -175,6 +175,9 @@ fn draw(ui: &Ui, rect: Rect, (all, is_old): (&[Gauge], bool), response: &Respons
 }
 
 pub fn open(app: &mut App, seat: Seat, first: ClaudeScreen) {
+    if first == ClaudeScreen::Servers {
+        return servers::open(app, seat);
+    }
     if !app.seat_is_locked(&seat) {
         app.driving.read_again(&seat);
     }

@@ -23,6 +23,8 @@ enum What {
 pub struct Rename {
     what: What,
     name: String,
+    /// What a new template is for.
+    about: String,
     focused: bool,
 }
 
@@ -41,6 +43,7 @@ impl Rename {
         Self {
             what,
             name: name.into(),
+            about: String::new(),
             focused: false,
         }
     }
@@ -139,6 +142,11 @@ impl Rename {
             .help(Some(&about.help))
             .refused(refused.as_ref())
             .show(ui, &mut self.name);
+        if matches!(self.what, What::Template) {
+            Checked::new("template about", "What is it for?")
+                .help(Some("You can leave it empty."))
+                .show(ui, &mut self.about);
+        }
         // Enter takes the focus away, also when the name is refused.
         self.focused &= !enter;
         focus_once(&mut self.focused, &field);
@@ -179,7 +187,10 @@ impl Rename {
                 let room = app.room_called(&app.here());
                 let from = TemplateFrom::Room {
                     name: name.clone(),
-                    about: format!("Like {room}"),
+                    about: match self.about.trim() {
+                        "" => format!("Like {room}"),
+                        about => about.to_owned(),
+                    },
                 };
                 let replace = false;
                 let request = Request::Room(RoomAsk::SaveTemplate { from, replace });

@@ -8,6 +8,7 @@ use murmur_proto::{
     Allowed, Area, ControlAsk, LocalAsk, MachineInfo, MachineSettings, Request, RouteAsk, UpdateAsk,
 };
 
+use super::super::start_windows;
 use super::{
     afar_more::{desktop, nets, rooms, tasks},
     settings::{buttons, choice, row},
@@ -72,7 +73,7 @@ pub(super) fn show(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     }
     let mut wish = None;
     let mut set = |one: Option<Wish>| wish = one.or(wish.take());
-    set(usual(ui, &settings));
+    set(usual(ui, machine.name.as_str(), &settings));
     set(kept(ui, &settings));
     if let Some(local) = &settings.local {
         set(desktop(ui, local));
@@ -217,7 +218,7 @@ pub(super) fn forbid(machine: &MachineInfo, part: Area, name: &str) -> Overlay {
 pub(in crate::views) const ON_OFF: [(bool, &str); 2] = [(true, "On"), (false, "Off")];
 
 /// Settings with few choices.
-fn usual(ui: &mut Ui, now: &MachineSettings) -> Option<Wish> {
+fn usual(ui: &mut Ui, machine: &str, now: &MachineSettings) -> Option<Wish> {
     let mut wish = None;
     let popups = [
         (Popups::Simple, "Simple"),
@@ -234,6 +235,9 @@ fn usual(ui: &mut Ui, now: &MachineSettings) -> Option<Wish> {
     let name = "Look for new versions";
     if let Some(enabled) = choice(ui, name, about, &ON_OFF, now.update_check) {
         let request = Request::Updates(UpdateAsk::Look { enabled });
+        wish = Some(Wish::Set(request, "Setting changed"));
+    }
+    if let Some(request) = start_windows::of_machine(ui, machine, now) {
         wish = Some(Wish::Set(request, "Setting changed"));
     }
     let about = "For a message without an address. Off: only if murmur is not sure.";

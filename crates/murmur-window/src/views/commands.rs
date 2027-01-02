@@ -70,6 +70,9 @@ fn screen(one: &AgentCommand) -> Option<&'static str> {
         }
         ClaudeScreen::Usage => "Shows the context, the use of your plan and the cost.",
         ClaudeScreen::Status => "Shows the model, the folder, the account and the MCP servers.",
+        ClaudeScreen::Servers => {
+            "Shows the MCP servers. You add, change, test and turn them off there."
+        }
         _ => return None,
     })
 }
@@ -351,6 +354,7 @@ mod tests {
             ClaudeScreen::Context,
             ClaudeScreen::Usage,
             ClaudeScreen::Status,
+            ClaudeScreen::Servers,
         ] {
             clear.screen = Some(one);
             assert!(page.contains(&about(&clear)), "{one:?}");

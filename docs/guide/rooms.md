@@ -235,6 +235,7 @@ murmur room share ann --level full --machines desk --for 8h --room client-work
 3. Without `--level`, Ann can only view. Without `--machines`, it is for all of your machines
    in the room.
 4. Without `--for`, it ends after 8 hours. Write `30m`, `8h` or `7d`, or `until-ended`.
+   In the window and on the page, choose "Another time" to write a time such as `3h`.
 
 Three things still wait for your yes, also with `full`: a start of an agent, a policy that asks
 less, and the removal of an agent. To allow some of them before, use `--trust`:

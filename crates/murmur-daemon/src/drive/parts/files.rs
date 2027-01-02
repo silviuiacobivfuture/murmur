@@ -1,5 +1,4 @@
-//! The files of Claude Code: where they are, and how murmur reads and changes them. One
-//! that cannot be read is never written.
+//! The files of Claude Code: where they are, and how murmur reads them.
 
 use std::{
     env, fs,
@@ -7,11 +6,11 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use murmur_proto::{ClaudeRefused, ClaudeScope, MemoryFile};
+use murmur_proto::{ClaudeRefused, ClaudeScope};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::{DaemonError, house::House, start};
+use crate::{DaemonError, house::House};
 
 /// Claude Code keeps what it knows of every folder in one file.
 const MAX_FILE: u64 = 64 * 1024 * 1024;
@@ -97,15 +96,6 @@ impl Places {
             ClaudeScope::Other => return None,
         })
     }
-
-    pub(super) fn memory(&self, file: MemoryFile) -> PathBuf {
-        match file {
-            MemoryFile::All => self.config("CLAUDE.md"),
-            MemoryFile::Project => self.folder.join("CLAUDE.md"),
-            MemoryFile::Inside => self.folder.join(".claude").join("CLAUDE.md"),
-            MemoryFile::Local => self.folder.join("CLAUDE.local.md"),
-        }
-    }
 }
 
 pub(super) fn shown(file: &Path) -> String {
@@ -154,29 +144,6 @@ pub(super) fn look(file: &Path, unread: &mut Vec<String>) -> Value {
     }
 }
 
-/// In one step, so that a Claude never reads half of it. A link stays one.
-pub(super) fn write(file: &Path, text: &[u8]) -> Result<(), ClaudeRefused> {
-    let failed =
-        |error: std::io::Error| ClaudeRefused::Unwritable(shown(file), error.to_string());
-    let real = fs::canonicalize(file).unwrap_or_else(|_| file.to_owned());
-    if let Some(folder) = real.parent() {
-        fs::create_dir_all(folder).map_err(failed)?;
-    }
-    let letters = start::letters::<4>();
-    let letters = letters.map_err(|_| failed(ErrorKind::Other.into()))?;
-    let draft = real.with_extension(format!("{letters}.murmur"));
-    let written = fs::write(&draft, text)
-        .and_then(|()| match fs::metadata(&real) {
-            Ok(about) => fs::set_permissions(&draft, about.permissions()),
-            Err(_) => Ok(()),
-        })
-        .and_then(|()| fs::rename(&draft, &real));
-    written.map_err(|error| {
-        let _ = fs::remove_file(&draft);
-        failed(error)
-    })
-}
-
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]
@@ -201,24 +168,6 @@ mod tests {
         assert_eq!(of(&tree).main, Some(shop));
         // Without a project, nothing above it counts.
         assert_eq!(of(home.path()).above, [home.path()]);
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn a_link_and_the_rights_of_a_file_stay() {
-        use std::os::unix::fs::{PermissionsExt, symlink};
-
-        let home = tempfile::tempdir().unwrap();
-        let (real, link) = (home.path().join("real"), home.path().join("link"));
-        fs::write(&real, "a").unwrap();
-        fs::set_permissions(&real, fs::Permissions::from_mode(0o600)).unwrap();
-        symlink(&real, &link).unwrap();
-        write(&link, b"b").unwrap();
-        assert!(fs::symlink_metadata(&link).unwrap().is_symlink());
-        assert_eq!(fs::read_to_string(&real).unwrap(), "b");
-        let mode = fs::metadata(&real).unwrap().permissions().mode();
-        assert_eq!(mode & 0o777, 0o600);
-        assert_eq!(fs::read_dir(home.path()).unwrap().count(), 2);
     }
 
     #[test]

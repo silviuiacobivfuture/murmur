@@ -15,6 +15,7 @@ use self::words_of::{can, risk};
 use super::{
     Next, Overlay, focus_once,
     give::{about, choice, explain, has_password, one, refusal, tick},
+    length,
 };
 use crate::{
     app::App,
@@ -27,12 +28,16 @@ use crate::{
 };
 
 const HOUR: u64 = 3_600_000;
-pub(super) const TIMES: [(Option<u64>, &str); 4] = [
+const TIMES: [(Option<u64>, &str); 4] = [
     (Some(HOUR), "1 hour"),
     (Some(8 * HOUR), "8 hours"),
     (Some(7 * 24 * HOUR), "7 days"),
     (None, "Until one of us ends it"),
 ];
+
+pub(super) fn usual() -> impl Iterator<Item = (Option<u64>, String)> {
+    TIMES.iter().map(|(time, name)| (*time, (*name).to_owned()))
+}
 
 enum What {
     Ask(Label),
@@ -48,6 +53,8 @@ pub struct WishSheet {
     agent: Option<Address>,
     level: ShareLevel,
     millis: Option<u64>,
+    /// Another time, as it was typed.
+    other: Option<String>,
     trusted: Vec<Danger>,
     password: String,
     failure: Option<Failure>,
@@ -81,6 +88,7 @@ impl WishSheet {
             agent: None,
             level: ShareLevel::View,
             millis: None,
+            other: None,
             trusted: Vec::new(),
             password: String::new(),
             failure: None,
@@ -131,6 +139,7 @@ impl WishSheet {
                 Some("The text is too long")
             }
             What::Lend(_) if self.agent.is_none() => Some("Choose an agent first"),
+            _ if length::lacks(self.other.as_ref()) => Some(length::MISSING),
             What::Lend(_) if self.password.is_empty() => Some("Enter your murmur password first"),
             _ => None,
         }
@@ -249,19 +258,8 @@ impl WishSheet {
             let time = text::span(now, now + millis);
             (Some(millis), format!("{time}, as {who} asked"))
         });
-        let usual = TIMES.iter().map(|(time, name)| (*time, (*name).to_owned()));
-        let all: Vec<_> = asked.into_iter().chain(usual).collect();
-        choice(ui, "For how long?", |ui| {
-            // What was asked for can be one of the usual times, which is then there once.
-            let mut is_found = false;
-            for (time, name) in all {
-                let is_it = self.millis == time && !is_found;
-                is_found |= is_it;
-                if one(ui, false, is_it, &name, "") {
-                    self.millis = time;
-                }
-            }
-        });
+        let all: Vec<_> = asked.into_iter().chain(usual()).collect();
+        length::times(ui, &all, &mut self.millis, &mut self.other);
     }
 
     fn choose(&mut self, app: &mut App, ui: &mut Ui, wish: &WishInfo, who: &str) -> Next {

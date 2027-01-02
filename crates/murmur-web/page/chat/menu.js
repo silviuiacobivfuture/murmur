@@ -6,12 +6,12 @@ function talkEntries(who) {
   const facts = found && factsOf(found.machine);
   const withMachines = (name) => () => withScript(machinesScript, (made) => openOverlay(made[name](found.machine, found.agent.name)));
   return [
-    { name: 'Open the chat', about: 'Its messages.', icon: 'CHAT_TEXT', run: () => openConversation(who) },
+    { name: 'Open the chat', about: isGroup(who) ? 'The messages to all of them.' : 'Its messages.', icon: 'CHAT_TEXT', run: () => openConversation(who) },
     found && { name: 'See its work', about: 'What it did, and what it does now.', icon: 'WRENCH', run: () => openAgent(who) },
     found && { name: 'Open its settings', about: 'Role, project, text, and who can write to it.', icon: 'GEAR', run: () => openAbout(who) },
     found && !found.machine.is_foreign && { name: 'Model and effort', about: 'Which model it uses, and how hard it thinks.', icon: 'LIGHTNING', blocked: blocked(), run: () => withScript(driveScript, ({ openTune, seatOf }) => openTune(seatOf(who))) },
     ...driveEntries(found && !found.machine.is_foreign && who),
-    { name: 'Copy its address', about: who, icon: 'COPY', run: () => copyText(who, `Copied ${who}`) },
+    { name: 'Copy its address', about: isGroup(who) ? 'As you write it to an agent.' : 'As name@machine.', icon: 'COPY', run: () => copyText(who, `Copied ${who}`) },
     found && {
       name: 'Rename', about: 'Its chat, roles and settings stay.', icon: 'PENCIL_SIMPLE',
       blocked: blocked() || theirs(found.machine), run: () => openOverlay(renameAgent(found.machine, found.agent.name)),
@@ -41,6 +41,7 @@ const driveEntries = (who) => (who ? [
   ['New conversation', 'It forgets this one and keeps its name, tasks and notes (/clear).', 'PLUS', 'askFresh'],
   ['Usage', 'Its context, your plan and the cost (/usage).', 'COINS', 'openUsage'],
   ['Status', 'Its model, folder, account and MCP servers (/status).', 'CLIPBOARD_TEXT', 'openUsage', 'status'],
+  ['MCP servers', 'What gives it more tools (/mcp).', 'WRENCH', 'openServers'],
 ].map(([name, about, icon, does, ...more]) => ({ name, about, icon, blocked: blocked(), run: () => withScript(driveScript, (made) => made[does](made.seatOf(who), ...more)) })) : []);
 
 // For agents that ended, and for those that murmur started.
@@ -51,7 +52,7 @@ function startEntries(found) {
   const entry = (name, about, icon, does, ...more) => ({ name, about, icon, blocked: blocked(), run: () => withScript(agentScript, (made) => made[does](`${agent.name}@${machine.name}`, ...more)) });
   if (agent.status === 'offline') return [entry('Start again', 'In its folder, with its old conversation.', 'ARROWS_CLOCKWISE', 'startAgain'), entry('Start in the background', 'Without a window. You can open it later.', 'ROBOT', 'startAgain', true)];
   if (!known) return [];
-  return [!known.window && entry('Show its window', `It opens on ${machine.name}.`, 'DESKTOP', 'showWindow'), entry('Stop', 'Its conversation stays.', 'X', 'stopAgent')];
+  return [!known.window && entry('Show its window', 'It opens on its machine.', 'DESKTOP', 'showWindow'), entry('Stop', 'Its conversation stays.', 'X', 'stopAgent')];
 }
 
 async function removeTalk(who) {

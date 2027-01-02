@@ -31,7 +31,7 @@ function paneMenu(pane) {
   ].filter(Boolean) };
 }
 
-const globalMenu = () => ({ label: 'Menu', items: [
+const globalMenu = () => ({ label: 'murmur', items: [
   ['goto', openGoto],
   ['find anything, or do it', () => openOverlay(finder('go'))],
   ['views', () => openMenu(viewMenu(), middle())],

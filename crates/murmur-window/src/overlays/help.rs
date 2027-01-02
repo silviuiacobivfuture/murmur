@@ -14,7 +14,7 @@ use crate::{
     icons,
     keys::{self, Group},
     kit,
-    looks::Whose,
+    looks::{Kind, Whose},
     theme::{self, Palette},
 };
 
@@ -176,13 +176,17 @@ fn words(ui: &mut Ui) {
 /// Whose something is, by its colour and sign.
 const COLOURS: [(Whose, &str, &str); 5] = [
     (
-        Whose::Lead,
+        Whose::Agent(Kind::Lead, 0),
         "The lead",
         "It always has the crown. The lead of another person has the sign of that person too.",
     ),
-    (Whose::Own, "Your agents", "All others that belong to you."),
     (
-        Whose::Guest,
+        Whose::Agent(Kind::Own, 4),
+        "Your agents",
+        "All others that belong to you.",
+    ),
+    (
+        Whose::Agent(Kind::Guest, 7),
         "Agents of other people",
         "The name of the person is beside the name of the agent.",
     ),
@@ -209,6 +213,11 @@ fn colours(ui: &mut Ui) {
         });
         ui.add_space(8.0);
     }
+    kit::small(
+        ui,
+        "Each agent has one colour, the same on all screens. The sign says whose it is. With more \
+         than 8 agents, some have the same colour.",
+    );
     kit::small(ui, "Green, amber and red only say how something is going.");
     ui.add_space(20.0);
 }

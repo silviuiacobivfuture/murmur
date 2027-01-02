@@ -245,7 +245,7 @@ async fn one_in_a_window_ends_and_comes_back_in_its_conversation() {
     let mut launcher = in_window(&a, &b, &mut desktop).await;
     let again = Request::Start(StartAsk::Again {
         agent: api(),
-        window: true,
+        window: Some(true),
     });
     assert_eq!(human_code(&a, again.clone()).await, "start.online");
     human(&a, Request::Start(StartAsk::Stop { agent: api() }))

@@ -87,3 +87,23 @@ function doneWords(act) {
   }[kind];
   return found ? found() : [SIGN, 'Something that only a newer murmur knows'];
 }
+
+// For how long somebody gets something, other than the usual times: "3h", "90 min" or
+// "2 days". Longer than 90 days is a decision of its own, which has a choice of its own.
+const ANOTHER = 'Another time';
+const NO_LENGTH = 'Write how long first, such as 3h or 2d';
+const LENGTHS = [[/^(m|min|minutes?)$/, MINUTE, 'minute'], [/^(h|hours?)$/, HOUR, 'hour'], [/^(d|days?)$/, DAY, 'day']];
+function readLength(typed) {
+  const [, number, unit] = /^(\d{1,5})\s*([a-z]+)$/.exec((typed || '').trim().toLowerCase()) || [];
+  const [, each, name] = LENGTHS.find(([names]) => names.test(unit || '')) || [];
+  const millis = each ? Number(number) * each : 0;
+  return millis > 0 && millis <= 90 * DAY ? { millis, words: plural(Number(number), name, `${name}s`) } : null;
+}
+// Nothing is sent while the time is not clear: without one it would have no end.
+const lacksLength = (edit) => edit.time === 'other' && !readLength(edit.other);
+function lengthField(edit) {
+  const length = readLength(edit.other);
+  return checkedField('share-length', 'How long', edit.other || '', (value) => { edit.other = value; }, {
+    hint: '3h', maxlength: 20, help: length && `Until ${endOfAccess(now() + length.millis)}`, wrong: length ? null : { what: 'Write a number with m, h or d', why: 'For example 90m, 3h or 2d. At most 90d.' },
+  });
+}

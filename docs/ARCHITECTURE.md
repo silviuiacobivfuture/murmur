@@ -747,6 +747,10 @@ lead that murmur starts, an agent that comes back, and a window for one in the b
   is no lack: the sheet asks for it.
 - A request goes over the link to that machine and never into the log. So nothing starts later,
   when nobody expects it. If the machine is off, the Human learns that at once.
+- A window or none: `NewAgent::window` is what was said for this one agent. Without it, `start/windows.rs`
+  decides on the machine where it starts, and nothing else does. The choice for all machines is
+  shared through `Facts` of the group (`start_windows`, the newest wins), and a machine can keep one
+  of its own. `StartWindows` in `murmur-proto` has both, what the machine can do, and the words.
 - `Facts::starts` tells all own machines how far each start is: asked, opened, running, joined.
   One that stops keeps its step and has a `failure`. A `hint` tells what the Human can do
   meanwhile, such as trust the folder. Screens need nothing else.
@@ -1299,6 +1303,18 @@ never get it. In the code this is `drive`.
   agent hears of its tasks and notes again, since its Claude forgot them.
 - **Usage and status.** Screens open a panel of murmur for `/usage` and `/status`
   (`AgentCommand::screen`). Its data is in `AgentState::used` and `AgentState::about`. Guests get neither.
+- **MCP servers** (`drive/parts.rs`, `murmur-proto/src/claude`). `DriveAsk::Parts` puts together the files of
+  Claude Code and what its module says: the files know the command, the Claude knows the state. To add
+  or remove a server, the daemon starts `claude mcp add-json` or `claude mcp remove` in the folder of
+  the agent. The JSON goes to its input, because other programs can see arguments. On and off and a
+  new connection are the command `/mcp` in the running Claude.
+  - **Keys.** They stay in the files of Claude Code. An answer has only the names of variables and
+    headers. In arguments and addresses a key stands as `•••`. Who changes a server sends `Kept`, and
+    the daemon puts the old value back in. No key is in the log.
+  - **Who may.** To see the list needs the PIN. A server is a program that runs, so to save one needs
+    the password too, each time. From another machine, `ControlAsk::Do` proves the password, and it
+    does not go further. Agents and guests are refused. An agent of another person has no list.
+  - **If Claude Code refuses a change,** the daemon puts the old server back.
 - **New agents of a room** start with a setting of the room, which the newest stamp decides. It needs
   the login. The router has a setting on each machine.
 
@@ -2938,6 +2954,9 @@ The screen in the window is `crates/murmur-window/src/viewer`, with the same par
 - Every action shows its result: queued, received, awaiting approval, delivered,
   rejected or expired. Nothing fails silently.
 - Everything works from the keyboard, and state is never shown by colour alone.
+- Each agent has one of 8 colours. `give_hues` in `murmur-proto` chooses its number from the name, and
+  whoever joined later takes the next free one. The daemon puts it into the status, so that all
+  screens agree. `theme.rs` and `style/theme.css` have the colours. The sign still says whose it is.
 
 - There is one window. A second launch asks it to come to the front, or with `--toggle`
   to hide, through a local socket of its own. On Wayland no program can raise itself, so

@@ -14,9 +14,9 @@ const amountOf = (kind, count) => ({
   five_hour: `${count} percent of the usage in 5 hours`, week: `${count} percent of the usage in a week`,
 }[kind]);
 
-const sameOf = (one, other) => (typeof one === 'string' || typeof other === 'string' ? one === other : at(one.agent) === at(other.agent));
+const sameOf = (one, other) => (typeof one === 'string' || typeof other === 'string' ? one === other : one.machine || other.machine ? one.machine === other.machine : at(one.agent) === at(other.agent));
 const limitsAt = (of) => ((roomNow().limits || []).find((row_) => sameOf(row_.of, of)) || { limits: {} }).limits;
-const placeWords = (of) => (of === 'room' ? 'each agent of this room' : of === 'all' ? 'each agent of all rooms' : at(of.agent));
+const placeWords = (of) => (of === 'room' ? 'each agent of this room' : of === 'all' ? 'each agent of all rooms' : of.machine || at(of.agent));
 const limitLines = (limits) => LIMIT_KINDS.filter(([kind]) => limits[kind] !== undefined && limits[kind] !== null).map(([kind, title]) => `${title}: ${limits[kind] || 'no limit'}`);
 
 // The place whose limit stopped the agent: the nearest one that says something.

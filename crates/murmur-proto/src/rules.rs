@@ -290,6 +290,7 @@ impl DefaultsAsk {
     fn rule(&self) -> Rule {
         match self {
             Self::Show => OPEN,
+            Self::Windows { .. } => LOGIN,
             Self::Password { .. } | Self::Pin { .. } => rule(Needs::Proof).manages(),
         }
     }

@@ -9,8 +9,10 @@
 mod fresh;
 mod kept;
 mod listen;
+mod parts;
 mod rooms;
 mod set;
+mod values;
 
 use std::sync::Arc;
 
@@ -20,12 +22,13 @@ use murmur_net::NetError;
 use murmur_proto::{
     AgentAbout, AgentCommand, AgentSpent, AgentState, AgentStatus, CommandSource, ControlAsk,
     ControlReply, DriveAsk, DriveOrder, DriveReply, DriveWay, LiveParts, MAX_RUN_WORDS, Reply,
-    Request, RunAsk, Usable, main_name,
+    Request, RunAsk, Usable, main_name, read_server,
 };
 
 pub(crate) use self::{
     kept::{State, flags, tuned},
     listen::listen,
+    parts::{Yes, change},
     rooms::{heard, set as set_start_tune, stored as start_tune, with_defaults},
     set::{of_router, set},
 };
@@ -135,11 +138,31 @@ pub(crate) async fn handle(
             fresh::done(hub, &claude_session, &id, (to, &why))?;
             return Ok((Reply::Done, After::Nothing));
         }
-        // The screens for them come later.
-        DriveAsk::Parts { .. }
-        | DriveAsk::Memory { .. }
-        | DriveAsk::ReadServer { .. }
-        | DriveAsk::Change { .. } => return Err(ControlError::NotOffered.into()),
+        DriveAsk::Parts { agent } => {
+            DriveReply::Parts(Box::new(parts::look(house, hub, &agent.agent).await?))
+        }
+        DriveAsk::ReadServer { text } => {
+            let (name, scope, server) = read_server(&text.0)?;
+            DriveReply::Server {
+                name,
+                scope,
+                server: Box::new(server),
+            }
+        }
+        DriveAsk::Change {
+            agent,
+            change,
+            sure,
+            password,
+        } => {
+            let yes = match sure {
+                true => Yes::Here(&by, password),
+                false => Yes::Asked,
+            };
+            parts::change(house, hub, &agent, *change, yes).await?
+        }
+        // The screen for it comes later.
+        DriveAsk::Memory { .. } => return Err(ControlError::NotOffered.into()),
         // `clients` keeps that connection itself.
         DriveAsk::Listen { .. } => return Err(EngineError::Internal.into()),
     };
@@ -151,15 +174,20 @@ async fn there(
     house: &House,
     room: &Arc<Room>,
     machine: Label,
-    ask: DriveAsk,
+    mut ask: DriveAsk,
     by: By,
 ) -> Result<(Reply, After), DaemonError> {
+    // It proves who asks, and does not travel.
+    let password = match &mut ask {
+        DriveAsk::Change { password, .. } => password.take(),
+        _ => None,
+    };
     let ask = ControlAsk::Do {
         machine,
         room: None,
         change: Box::new(Request::Drive(ask)),
         sure: false,
-        password: None,
+        password,
     };
     match control::handle(house, room, ask, by).await? {
         (Reply::Control(ControlReply::Done { answer }), after) => Ok((*answer, after)),

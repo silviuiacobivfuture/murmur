@@ -43,6 +43,8 @@ pub struct NewAgent {
     pub(super) project: Option<ProjectRef>,
     pub(super) model: crate::views::tuning::Edit,
     pub(super) window: bool,
+    /// Somebody chose it here. Otherwise it is the usual one of the machine.
+    pub(super) chose_window: bool,
     pub(super) is_more: bool,
     /// The wish that this answers.
     pub(super) wish: Option<StartInfo>,
@@ -83,6 +85,7 @@ impl NewAgent {
             project: None,
             model: Default::default(),
             window: true,
+            chose_window: false,
             is_more: false,
             wish: None,
             list: None,

@@ -2,11 +2,12 @@
 // commands /usage, /status, /compact and /clear are in Claude Code.
 
 // What a command opens here, as `ClaudeScreen::of_command` in murmur-proto.
-const SCREEN_OF = { usage: 'usage', cost: 'usage', status: 'status', clear: 'context', new: 'context', reset: 'context' };
+const SCREEN_OF = { usage: 'usage', cost: 'usage', status: 'status', clear: 'context', new: 'context', reset: 'context', mcp: 'servers' };
 const ABOUT_SCREEN = {
   context: 'Begins a new conversation. The agent keeps its name, room, roles, tasks and notes. murmur asks you first.',
   usage: 'Shows the context, the use of your plan and the cost.',
   status: 'Shows the model, the folder, the account and the MCP servers.',
+  servers: 'Shows the MCP servers. You add, change, test and turn them off there.',
 };
 const ACCOUNTS = { plan: 'A Claude account', key: 'An API key, which pays for each use', cloud: 'A cloud provider, which pays for each use', nobody: 'Nobody is logged in' };
 const SERVER_STATES = { connected: ['CHECK_CIRCLE', 'Connected', 'good'], pending: ['HOURGLASS', 'It connects', 'plain'], failed: ['WARNING_CIRCLE', 'Not connected', 'bad'], 'needs-auth': ['KEY', 'It needs a login', 'warn'], disabled: ['CIRCLE_DASHED', 'Off', 'plain'], unapproved: ['HAND_PALM', 'It waits for a yes', 'warn'] };
@@ -59,7 +60,7 @@ function usageView(sheet) {
   const status = about && section('status', 'Status', null, h('div', { class: 'block' }, h('dl', { class: 'facts' }, [
     ['Model', tuneWords(known_.now)], ['Folder', oneLine(about.folder, 300)], ['Claude Code', oneLine(about.version, 40)], ['Account', ACCOUNTS[about.account]],
   ].map(([name, text]) => h('div', { key: name, class: 'value' }, h('dt', { class: 'value-name soft' }, name), h('dd', { class: 'grow text' }, text || 'Not known')))),
-  word('MCP servers', 'medium'), !about.knows_servers ? note('Not known. The Claude of this agent did not say so yet.') : !about.servers.length ? note('None.')
+  h('div', { class: 'line' }, grow(word('MCP servers', 'medium')), button('Open', () => openServers(seat), { small: true, tip: 'Add, change, test and turn them off (/mcp)' })), !about.knows_servers ? note('Not known. The Claude of this agent did not say so yet.') : !about.servers.length ? note('None.')
     : h('div', { class: 'lines servers' }, about.servers.map(([name, how]) => h('div', { key: name, class: 'line' }, h('span', { class: 'cut grow' }, oneLine(name, 80)), badge(...(SERVER_STATES[how] || ['CIRCLE_DASHED', 'Not known', 'plain'])))))));
   return [
     overlayTitle(`Usage and status: ${seat.name}`),
@@ -71,6 +72,8 @@ function usageView(sheet) {
       !isShut && !failure && !seat.isOff && !known_ && note('Asking its machine')),
   ];
 }
+
+const openServers = (seat) => withScript(partsScript, (made) => made.openServers(seat));
 
 // From a menu or the panel. What comes of it stands in the chat.
 function compact(seat) {
@@ -133,6 +136,7 @@ function opensScreen(seat, name, words, ends) {
   }
   if (words) return false;
   ends.done();
-  openUsage(seat, screen);
+  if (screen === 'servers') openServers(seat);
+  else openUsage(seat, screen);
   return true;
 }

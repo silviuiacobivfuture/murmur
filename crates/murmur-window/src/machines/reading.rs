@@ -68,7 +68,7 @@ impl Machines {
             .any(|(of, asked)| *of == id && is_same(*asked))
     }
 
-    fn of(&mut self, id: MachineId) -> &mut Gauges {
+    pub(crate) fn of(&mut self, id: MachineId) -> &mut Gauges {
         self.known.entry(id).or_default()
     }
 }

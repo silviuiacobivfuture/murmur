@@ -108,6 +108,42 @@ fn whose_something_is_can_be_read_and_told_apart() {
     }
 }
 
+/// The sign and the name are always beside the colour, for whoever cannot see it.
+#[test]
+fn each_agent_has_a_readable_colour_that_means_nothing_else() {
+    for p in [DARK, LIGHT] {
+        let taken = [
+            p.good, p.warn, p.bad, p.human, p.accent, p.text, p.soft, p.faint,
+        ];
+        for (index, color) in p.agents.iter().enumerate() {
+            let own_ground = p.page.lerp_to_gamma(*color, 0.07);
+            for background in p.grounds().into_iter().chain([own_ground]) {
+                let ratio = contrast(*color, background);
+                assert!(ratio >= 4.5, "{color:?} on {background:?}: {ratio}");
+            }
+            assert!(!p.agents[..index].contains(color), "{color:?} is twice");
+            assert!(!taken.contains(color), "{color:?} means something else");
+        }
+    }
+}
+
+#[test]
+fn the_page_has_the_same_colours_for_agents() {
+    let page = include_str!("../../../murmur-web/page/style/theme.css");
+    for agents in [AGENTS_DARK, AGENTS_LIGHT] {
+        let hex = |color: &Color32| {
+            let [r, g, b, _] = color.to_array();
+            format!("#{r:02x}{g:02x}{b:02x}")
+        };
+        let all: Vec<_> = agents.iter().enumerate().collect();
+        let all = all
+            .iter()
+            .map(|(n, color)| format!("--hue-{n}: {};", hex(color)));
+        let all = all.collect::<Vec<_>>().join(" ");
+        assert!(page.contains(&all), "{all}");
+    }
+}
+
 /// The meaning is always given as an icon or a word as well.
 #[test]
 fn tones_differ() {

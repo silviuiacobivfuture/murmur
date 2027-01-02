@@ -317,7 +317,7 @@ mod tests {
             ..McpDraft::default()
         };
         let project = ClaudeScope::Project;
-        for value in ["abc", "£shop-key"] {
+        for value in ["abc", "~!shop-key"] {
             let refused = with(value).check("shop", project);
             assert_eq!(refused, Err(ClaudeRefused::KeyInProject));
         }

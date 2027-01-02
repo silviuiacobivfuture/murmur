@@ -178,7 +178,7 @@ From 80 percent on, a bar gets another colour and a sign, and the words "nearly 
 says "full". Press the bars to open "Usage and status". There you also see when each window begins
 again, and how old the value is.
 
-Four things are in the menu with three dots, in the menu of a right click, and as a command in the chat:
+These things are in the menu with three dots, in the menu of a right click, and as a command in the chat:
 
 | Menu | Command | What it does |
 |---|---|---|
@@ -186,6 +186,7 @@ Four things are in the menu with three dots, in the menu of a right click, and a
 | New conversation | `/clear` | The agent forgets this conversation, and begins an empty one |
 | Usage | `/usage` | Shows the context, your plan and the cost |
 | Status | `/status` | Shows the model, effort, folder, version, account and MCP servers |
+| MCP servers | `/mcp` | Shows the MCP servers, and changes them |
 
 In a terminal:
 
@@ -209,6 +210,65 @@ murmur agents status api@laptop
   - The machine is away. You see the last values, with their age.
 - **The bars need no PIN.** The cost and the status need it.
 - People with whom you share a room do not see your usage, your folder or your account.
+
+## MCP servers of an agent
+
+An MCP server gives an agent more tools. It is a program that runs on the machine of the agent, or a
+service that gets what the agent sends to it. To see the servers of an agent, do one of these:
+
+- Type `/mcp` in its chat.
+- Choose "MCP servers" in the menu with three dots.
+- Press "Open" in "Usage and status".
+
+For each server, you see how it stands:
+
+| State | What to do |
+|---|---|
+| Connected | Nothing. "Tools" shows what it gives to the agent |
+| It connects | Wait a moment, then press "Look again" |
+| Not connected | Look at its command, its address and its key. Then press "Connect again" |
+| It needs a login | Press "Log in". murmur shows a command. Run it in a terminal on that machine, because it opens a browser there |
+| Off | Press "Turn on" to use it |
+| It waits for a yes | It came with the project. Claude Code asks you in the terminal of the agent, at its next start |
+| Not known | Restart the agent. A server counts from the next start |
+
+To add a server:
+
+1. Press "Add a server".
+2. Paste what the guide of the server shows: a `claude mcp add` line, or JSON. Press "Fill in the form".
+   Or fill in the form yourself.
+3. Choose for whom it counts: this folder, this project, or all folders of that machine.
+4. Press "Go on". murmur shows the exact command or address.
+5. Type your murmur password, and press "Save it".
+6. Restart the agent. The server counts from its next start.
+
+In a terminal:
+
+```
+murmur agents mcp api@laptop
+murmur agents mcp api@laptop add db --env DB_KEY -- npx -y shop-db
+murmur agents mcp api@laptop add prices --url https://shop.example/mcp --header Authorization
+murmur agents mcp api@laptop paste
+murmur agents mcp api@laptop edit db --env DB_KEY
+murmur agents mcp api@laptop off db
+murmur agents mcp api@laptop on db
+murmur agents mcp api@laptop connect db
+murmur agents mcp api@laptop login prices
+murmur agents mcp api@laptop remove db
+```
+
+- **Keys:** Claude Code keeps them in its own settings on that machine. murmur never shows a key that is
+  there, and does not write it into its log. To change a key, type a new one. An empty field stays as
+  it is.
+- **In a project,** a key cannot be in the file, because others get the file too. Use `${DB_KEY}`, and set
+  that variable on each machine.
+- **To test a server,** press "Connect again". The state and the chat show the result.
+- **On, off and "Connect again"** need a running agent. They wait until its turn is over.
+- **A server that you did not add,** such as one of a plugin, you can turn on and off here. You cannot
+  change or remove it here.
+- **If Claude Code refuses a change,** murmur puts the old server back, and shows what Claude Code said.
+- **If the machine cannot be reached,** nothing changes. You keep what you typed.
+- Only you can do this. An agent cannot, and a person with whom you share a room cannot.
 
 ## What others see
 
@@ -264,9 +324,16 @@ says why and what to do.
 
 - **Machine:** `--on` names it. Without `--on`, the agent starts on this machine.
 - **Folder:** `murmur agents folders --on laptop` shows recent folders. Add a folder to look into
-  it. `--create` makes a new one. Without `--folder`, the agent works in murmur's own folder.
+  it. `--create` makes a new one. In the window and on the page, press "Choose another folder". Open it
+  there, or type its path. Without `--folder`, the agent works in murmur's own folder.
 - **More:** `--role worker`, `--project SHOP` and `--model opus`. Each is optional.
 - **Without a window:** `--no-window`. This works only on Linux with systemd.
+- **With a window:** `--window`. You need it only if you turned the windows off.
+
+To turn the windows off for all new agents, open Settings, Agents, and clear "Show a terminal window
+for new agents". The command is `murmur config set agent-windows off`. One machine can differ: set it
+on the page of that machine, or add `--on laptop`. "New agent" begins with this choice, and you can
+still change it for one agent.
 
 Good to know:
 
@@ -279,7 +346,7 @@ Good to know:
 - To choose the terminal, run `murmur config set terminal kitty` on that machine. `auto` lets
   murmur find one.
 - To see the folders that you allowed, open the page of the machine and press "Show" beside "Folders
-  for new agents". You can remove them there one by one.
+  for new agents". You can remove them there one by one, or type the path of one more.
 - To allow every folder, use `--any-folder`. To take the permission back, use
   `murmur agents allow-start off --on laptop`. This also removes the folders that you allowed.
 - `murmur machines allow on` gives this yes together with those for SSH and settings. See

@@ -378,6 +378,23 @@ murmur agents clear api@desk
 
 The agent keeps its name, room, roles, tasks and notes. If it works, this happens when its turn is over.
 
+### Give an agent a new tool with an MCP server
+
+I want an agent to read my shop database, so that I do not copy data into the chat.
+
+1. Open the chat of the agent, and type `/mcp`. Press "Add a server".
+2. Paste the line from the guide of the server, and press "Fill in the form".
+3. Press "Go on", and read which program runs.
+4. Type your murmur password, and press "Save it". Then press "Restart agent".
+
+```
+murmur agents mcp api@desk add db --env DB_KEY -- npx -y shop-db
+murmur agents restart api@desk
+```
+
+The list shows if the server is connected, and what to do if it is not. To test it again, press
+"Connect again".
+
 ### Write without an address
 
 I want to write only what I need, so that I do not search for the correct agent.
@@ -643,6 +660,20 @@ murmur questions answer 3f9c2a-9 1 2,3 "call it Finch" --note "1=only with a bac
 ```
 
 `--note` adds a note to one question. Without answers, the command asks you for each one.
+
+### Start agents without a window
+
+I want agents to work in the background, so that no window is in my way.
+
+- Screen: open Settings, Agents. Clear "Show a terminal window for new agents".
+
+```
+murmur config set agent-windows off
+murmur config set agent-windows on --on laptop
+```
+
+The first command is for all of your machines, the second for one. A machine that cannot run an agent
+without a window opens one in any case.
 
 ### Decide about a change
 
@@ -1046,6 +1077,8 @@ murmur tasks answer 1a2b3c4d added
 murmur tasks answer 1a2b3c4d joined SHOP-12
 murmur tasks answer 1a2b3c4d refused --why "We have this already"
 ```
+
+"Join" on the screen shows your open tasks. Choose the one that the proposal belongs to.
 
 The lead answers each proposal by itself. You only do it if you want to.
 

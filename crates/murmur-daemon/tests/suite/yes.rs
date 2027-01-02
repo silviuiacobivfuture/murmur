@@ -145,7 +145,7 @@ async fn folders_do_not_outlive_the_yes() {
         machine: beta(),
         agent: NewAgent {
             folder: Some(folder),
-            window: false,
+            window: Some(false),
             ..NewAgent::default()
         },
     });

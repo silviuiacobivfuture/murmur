@@ -60,6 +60,7 @@ mod more;
 mod nets;
 mod own;
 mod owner;
+mod parts;
 mod passes;
 mod people;
 mod persons;

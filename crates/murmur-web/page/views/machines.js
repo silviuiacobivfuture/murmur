@@ -65,6 +65,9 @@ function machineRow(machine) {
         h('span', { class: 'meter' }, h('span', { css: { width: `${Math.min(100, (value.share || 0) / 10)}%` } })))))));
 }
 
+// That of another person never had the password of this one.
+const joinsAgain = (machine) => machine.is_foreign ? 'It can join again with an invitation.' : 'It can join again with your murmur password.';
+
 // What is seldom done with a machine. The owner of a room can send any away.
 function machineMenu(machine) {
   const entries = [
@@ -73,7 +76,7 @@ function machineMenu(machine) {
       name: 'Allow other machines here', about: 'They and your phone can then work on it.', icon: 'LOCK_OPEN', run: () => permitSheet(machine.name), blocked: blocked(),
     },
     !(machine.is_foreign && guest()) && {
-      name: 'Remove from the room', about: 'It can join again with your murmur password.', icon: 'TRASH', run: () => openOverlay(removeMachine(machine)),
+      name: 'Remove from the room', about: joinsAgain(machine), icon: 'TRASH', run: () => openOverlay(removeMachine(machine)),
       blocked: machine.is_this ? 'Remove this machine from another one, or leave the room on its page' : blocked(),
     },
   ].filter(Boolean);
@@ -102,7 +105,7 @@ function agentSettings(machine, agent, load, isComing = false) {
 }
 
 const removeMachine = (machine) => askWithPassword(`Remove ${machine.name} from the room?`,
-  'This cannot be undone. The machine can join again with your murmur password. It keeps what it already received, but gets nothing new.',
+  `This cannot be undone. ${joinsAgain(machine)} It keeps what it already received, but gets nothing new.`,
   'Remove machine', { kind: 'remove', machine: machine.name, path: 'remove', body: { machine: machine.name } });
 
 // One button for the whole room.

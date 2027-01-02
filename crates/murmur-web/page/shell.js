@@ -89,6 +89,7 @@ const backupScript = laterScript('/backup.js');
 const netScript = laterScript('/nets.js');
 const settingsScript = laterScript('/settings.js');
 const limitsScript = laterScript('/limits.js');
+const partsScript = laterScript('/parts.js', '/parts.css');
 const logScript = laterScript('/log.js', '/log.css');
 const shareScript = laterScript('/share.js', '/share.css');
 const personScript = laterScript('/persons.js', '/persons.css');
