@@ -319,6 +319,7 @@ Asked on 2026-12-26.
 | 283 | From the chat of an agent, typed or from its menu: compact, clear, usage and status. The view of an agent shows how much of the subscription is used, next to how full its context is | Agreed | Asked for on 2027-01-02, for `/` commands several times before. A part of 263 that comes first, for 0.9. In 0.9 until now, most commands run, but clear, usage and status do not |
 | 284 | Messages between agents are in full in the chats of both, with an outline, a side and a colour that tell apart the Human, the agent, other agents and murmur | Agreed | Asked for on 2027-01-02. For 0.9 |
 | 285 | Tool calls are clear to see in the chat of an agent, in their order, and open for input, output and changes | Agreed | Asked for on 2027-01-02. They are in the view of what an agent does until now. For 0.9 |
+| 286 | The usual keys are Ctrl+Super+Alt with C, V, + and M, and no second set. Moonlight does not use them | Agreed | Asked for on 2027-01-02. An update changes the old usual sets, and never keys that the Human chose. For 0.9 |
 
 ## Waiting for a look on real machines
 
