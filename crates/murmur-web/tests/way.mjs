@@ -207,6 +207,7 @@ run('state.status.rooms = before');
 answers['asks/find'] = () => [200, { reply: 'past', next: null, lines: [{ id: { author: [1], sequence: 9 }, at: { millis: at }, kind: 'decision', by: { by: 'you' }, machine: 'desk', what: 'allowed a task', note: 'It is `fine`', task: 'SHOP-43', unproven: true }] }];
 
 // A new search ends the one before, which then shows nothing and no failure.
+answers['asks/find'] = () => [200, { reply: 'found', items: [message], tasks: [basket], next: null }];
 searches.length = 0;
 run("openSeekView('bask')");
 search();

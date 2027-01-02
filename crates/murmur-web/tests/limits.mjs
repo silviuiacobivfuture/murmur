@@ -96,7 +96,7 @@ const button = (node, label) => buttons(node).filter((one) => one.attributes['ar
 const press = (node, label) => button(node, label).onclick({ currentTarget: new Node() });
 const field = (node, name) => node.find((one) => one.attributes.id === name)[0] || assert.fail(`no field ${name}`);
 const write = (name, value) => field(sheet(), name).oninput({ target: { value } });
-const sheet = () => draw('state.overlay.view()');
+const sheet = () => draw('state.overlay.view(state.overlay)');
 const isOff = (node, label) => button(node, label).attributes['aria-disabled'] === 'true';
 
 await now();

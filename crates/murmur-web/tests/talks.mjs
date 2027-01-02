@@ -9,6 +9,7 @@ class Node {
   append(...kids) { this.kids.push(...kids); }
   setAttribute(name, value) { this.attributes[name] = value; }
   getAttribute(name) { return this.attributes[name] ?? null; }
+  hasAttribute(name) { return name in this.attributes; }
   addEventListener() {}
   getBoundingClientRect() { return { left: 7, right: 200, top: 30, bottom: 90 }; }
   querySelectorAll() { return []; }

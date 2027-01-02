@@ -72,8 +72,9 @@ const drawn = async () => {
 const at = async (name, view = 'Home') => {
   guide = typeof name === 'string' ? GUIDES[name] : name;
   // Whom the choices of a lead and a worker offer.
-  status.machines[0].agents = ['agents', 'talk', 'works'].includes(name) ? [agent('api'), agent('web')] : [];
-  status.settings.agents = status.machines[0].agents.map((one) => ({ agent: { agent: one.name, machine: 'desk' }, roles: [], project: null, counts: true }));
+  const own = status.machines[0] || {};
+  own.agents = ['agents', 'talk', 'works'].includes(name) ? [agent('api'), agent('web')] : [];
+  status.settings.agents = own.agents.map((one) => ({ agent: { agent: one.name, machine: 'desk' }, roles: [], project: null, counts: true }));
   context.given = answers.status()[1];
   run(`applyStatus(given); state.phase = 'ready'; state.connection = 'online'; state.overlay = null; state.view = '${view}'`);
   return drawn();

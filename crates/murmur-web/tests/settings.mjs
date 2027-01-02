@@ -74,7 +74,7 @@ run(listed('src/assets.rs'));
 let tree = null;
 const byId = (id) => tree && tree.find(({ attributes }) => attributes.id === id)[0];
 context.document.getElementById = (name) => byId(name) || (['overlay', 'menu', 'said'].includes(name) ? new Node() : null);
-for (const file of ['more', 'own', 'sounds', 'sheets', 'settings']) run(`(() => { ${listed(`src/${file}.rs`)} })()`);
+for (const file of ['more', 'own', 'nets', 'sounds', 'sheets', 'settings']) run(`(() => { ${listed(`src/${file}.rs`)} })()`);
 run(`(() => { ${[...fs.readFileSync('src/machines.rs', 'utf8').matchAll(/"\.\.\/(page\/(?:machine|views)\/[^"]+\.js)"/g)].map(([, path]) => fs.readFileSync(path, 'utf8')).join('\n')} })()`);
 const settled = () => new Promise((ok) => { setTimeout(ok, 20); });
 await settled();
@@ -104,7 +104,7 @@ run("openView('Settings')");
 await drawn();
 const TABS = [
   ['general', 'General', ['First steps', 'This page']], ['notifications', 'Notifications', ['What murmur tells you', 'Pop-ups', 'Look of the boxes', 'Place on the screen', 'Progress of files', 'Sounds', 'When it is quiet']],
-  ['access', 'Access', ['Password and machines', 'Web page']], ['agents', 'Agents', ['Text for all agents', 'Messages without an address', 'Defaults for new rooms']],
+  ['access', 'Access', ['Password and machines', 'Nets', 'Web page']], ['agents', 'Agents', ['Text for all agents', 'Messages without an address', 'Defaults for new rooms']],
   ['tasks', 'Tasks', ['Tasks and Plane']], ['advanced', 'This machine', ['Hotkeys', 'Version', 'Faster sending']],
 ];
 assert.deepEqual(tree.find(({ attributes }) => attributes.role === 'tab').map((one) => one.text.trim()), TABS.map(([, title]) => title));

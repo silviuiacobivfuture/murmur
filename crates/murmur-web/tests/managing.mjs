@@ -175,6 +175,7 @@ press(overlay(), 'Create');
 assert.equal(last('create').pin, 'none');
 await settled();
 // It can begin with a template of this room, which goes to the new one in full.
+show({ login: { has_password: true } });
 run("openOverlay(lazy.made.roomEdit('create')); state.overlay.name = 'garden'");
 await settled();
 has(overlay(), 'No template', 'Each setting waits for your yes.');

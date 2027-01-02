@@ -24,7 +24,7 @@ class Node {
 }
 
 const context = vm.createContext({
-  Node, URL, console, setInterval() {}, setTimeout, clearTimeout,
+  Node, URL, console, setInterval() {}, setTimeout, clearTimeout, draw() {},
   document: {
     createElement: () => new Node(), createElementNS: () => new Node(), createTextNode: (data) => new Node(data),
     getElementById: () => new Node(), addEventListener() {},

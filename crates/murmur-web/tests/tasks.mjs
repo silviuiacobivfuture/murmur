@@ -185,7 +185,7 @@ await settled();
 assert.equal(run('state.overlay'), null);
 sent();
 // Somebody else wrote it, so nobody gets it before the Human allowed it.
-assert.deepEqual(buttons(await page('S-4')).slice(0, 4), ['Back', 'Allow', 'Cancel the task', 'More']);
+assert.deepEqual(buttons(await page('S-4')).filter((name) => !name.includes('As the project')).slice(0, 4), ['Back', 'Allow', 'Cancel the task', 'More']);
 assert.ok(!inside.actsOf(all[3]).includes('give'));
 // A yes is for the text on the page, also if the new one cannot be read.
 all[3].seen = 'old';
