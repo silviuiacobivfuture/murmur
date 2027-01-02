@@ -57,7 +57,7 @@ pub fn all(shots: &Shots) {
             right_click(&mut one, "Code reviewer, reviewer@desk");
             save(&mut one, "menu");
             one.key(Key::Escape);
-            right_click(&mut one, "@all, @all");
+            right_click(&mut one, "Whole room: home, @all");
             save(&mut one, "menu-all");
             one.key(Key::Escape);
             // The list makes only the lines that are in the window.

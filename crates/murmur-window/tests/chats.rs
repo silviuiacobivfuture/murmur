@@ -16,7 +16,7 @@ use support::{
 };
 
 const WIDE: (f32, f32) = (1280.0, 1_100.0);
-const NARROW: (f32, f32) = (360.0, 980.0);
+const NARROW: (f32, f32) = (360.0, 1_200.0);
 const REVIEWER: &str = "Code reviewer, reviewer@desk";
 const A1: &str = "a1-lp, a1-lp@desk";
 const REASON: &str = "a1-lp was removed from this room. You can read the chat, but you cannot \

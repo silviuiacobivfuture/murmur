@@ -391,9 +391,8 @@ fn a_guest_sees_why_the_pin_cannot_be_reset() {
     stage.wait_for("Set, locked");
     stage.reach("Change or remove the PIN");
     let is_offered = |name| {
-        let entry = stage
-            .window
-            .get_by_role_and_label(egui::accesskit::Role::MenuItem, name);
+        let kind = egui::accesskit::Role::MenuItem;
+        let entry = stage.window.get_by_role_and_label(kind, name);
         !entry.accesskit_node().is_disabled()
     };
     assert!(is_offered("Change the PIN"));

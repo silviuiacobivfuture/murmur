@@ -132,7 +132,7 @@ fn a_takeover_of_another_room_is_a_card_of_the_inbox() {
             "1 waiting",
         ],
     );
-    hides(&stage, &["Nothing waits for you", "office? Answer"]);
+    hides(&stage, &["Nothing waits for you", "office. Answer"]);
     stage.click("Accept for desk");
     let allow = true;
     assert_eq!(seen_in(&stage, OFFICE), [Request::AnswerRole { id, allow }]);
@@ -270,11 +270,11 @@ fn a_phone_wide_window_has_the_tabs_below_and_one_line_for_what_waits() {
         let mut all = stage.window.get_all_by_label_contains(tab);
         assert!(all.any(|node| node.rect().top() > 760.0), "{tab}");
     }
-    hides(&stage, &["? Answer"]);
+    hides(&stage, &["home. Answer"]);
     stage.ctrl(Key::Num4);
     // The tab below has the number.
     hides(&stage, &["in the Inbox"]);
-    stage.click_on("? Answer");
+    stage.click_on("home. Answer");
     shows(&stage, &["Between agents"]);
 }
 

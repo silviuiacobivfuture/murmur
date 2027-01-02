@@ -103,7 +103,8 @@ fn touch(phase: TouchPhase, pos: Pos2) -> Event {
 fn choose_shop(stage: &mut Stage) {
     let role = egui::accesskit::Role::Button;
     let row = stage.window.get_all_by_role_and_label(role, "shop");
-    row.last().unwrap().click();
+    // Another room with this name follows, which the machine does not serve yet.
+    row.rev().nth(1).unwrap().click();
     stage.settle();
 }
 

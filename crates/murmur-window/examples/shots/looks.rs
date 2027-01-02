@@ -37,7 +37,7 @@ pub fn all(shots: &Shots) {
             save(&mut one, "5-guest");
             let mut one = stage(whose::room());
             one.view("Chats");
-            one.reach("@all, @all");
+            one.reach("Whole room: home, @all");
             save(&mut one, "6-all");
             let mut one = stage(whose::room());
             one.view("Inbox");

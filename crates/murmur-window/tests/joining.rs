@@ -103,7 +103,7 @@ fn an_unknown_group_is_not_offered() {
     let mut stage = Stage::new(Some(data::busy()), LARGE);
     stage.ctrl(Key::N);
     stage.write("@nobody");
-    assert!(stage.shows("No agent or group has this name."));
+    assert!(stage.shows("Nobody here has this name."));
     stage.key(Key::Enter);
     assert!(!stage.shows("Write to @nobody"));
 }
@@ -116,8 +116,8 @@ fn nothing_can_be_sent_to_a_group_without_agents() {
     stage.ctrl(Key::N);
     stage.write("@web");
     stage.key(Key::Enter);
-    assert!(stage.shows("Write to @web"));
-    assert!(stage.shows("No agent is in this group now"));
+    assert!(stage.shows("Write to 0 agents"));
+    assert!(stage.shows("No agent gets this now"));
     stage.write("Hello");
     stage.key(Key::Enter);
     assert!(stage.holds("Hello"));
