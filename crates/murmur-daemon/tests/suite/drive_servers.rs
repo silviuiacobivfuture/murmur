@@ -223,6 +223,27 @@ async fn a_mistake_keeps_the_server_of_before_and_shows_no_key() {
     );
 }
 
+/// It would read the sign for its input as the server, when the old one is gone already.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_older_claude_code_is_refused_before_anything_changes() {
+    let (mut a, _b) = pair().await;
+    let shop = Shop::open(&mut a, "s1").await;
+    for (said, named) in [("2.1.326 (Claude Code)", "2.1.326"), ("what?", "version")] {
+        shop.claude.set("version", said);
+        for password in [None, Some(Some(PASSWORD))] {
+            let asked = change("one@alpha", put("db", true), password);
+            let refused = a.ask(asked).await.unwrap_err().failure();
+            assert_eq!(refused.code, "parts.old");
+            assert!(refused.message.contains(named), "{}", refused.message);
+            assert!(refused.fix.contains("claude update"));
+        }
+    }
+    assert!(shop.claude.calls("mcp").is_empty());
+    shop.claude.set("version", "2.1.327 (Claude Code)");
+    let yes = change("one@alpha", put("db", true), Some(Some(PASSWORD)));
+    a.ask(yes).await.unwrap();
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn what_cannot_be_is_refused_before_the_question() {
     let (mut a, _b) = pair().await;

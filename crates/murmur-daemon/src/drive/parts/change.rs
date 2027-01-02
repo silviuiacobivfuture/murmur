@@ -1,6 +1,8 @@
 //! What the Human changes in the Claude Code of an agent. Something new that can run there
 //! needs the password of murmur, since the PIN is often known to programs on the way.
 
+use std::cmp::Ordering;
+
 use murmur_core::Address;
 use murmur_proto::{
     ClaudeChange, ClaudeRefused, ClaudeScope, DriveReply, KEY_MASK, McpDraft, RunAsk, Secret,
@@ -14,11 +16,14 @@ use super::{
 };
 use crate::{
     ControlError, DaemonError, OwnError, RoleError, clients::By, drive::Who, guard::blocking,
-    house::House, hub::Hub, own, start,
+    house::House, hub::Hub, own, start, versions::compare,
 };
 
 /// The shortest beginning of a key that is taken out where a text was cut.
 const MIN_CUT: usize = 4;
+
+/// The first Claude Code that reads a server from its input.
+const READS_INPUT: &str = "2.1.327";
 
 /// What shows that the Human wants it.
 pub(crate) enum Yes<'a> {
@@ -52,6 +57,12 @@ pub(crate) async fn change(
         blocking(move || Ok(servers::found(&places, &mut Vec::new()))).await?
     };
     let plan = plan(&change, &found)?;
+    // Later, the server of before would be gone already.
+    if let Plan::Save { new: Some(_), .. } = &plan {
+        Claude::in_folder(house, &places, &folder)?
+            .can_add()
+            .await?;
+    }
     let password = change.needs_password();
     match yes {
         Yes::Asked => {
@@ -167,14 +178,29 @@ impl<'a> Claude<'a> {
         Ok(Self { house, folder })
     }
 
-    async fn run(&self, args: &[&str], server: Option<&Value>) -> Result<(), DaemonError> {
+    async fn can_add(&self) -> Result<(), DaemonError> {
+        let said = self.run(&["--version"], None).await?;
+        // Such as `2.1.358 (Claude Code)`.
+        let version = said.split_whitespace().next().unwrap_or_default();
+        let is_plain = |c: char| c.is_ascii_alphanumeric() || ".-+".contains(c);
+        let version: String = version.chars().filter(|c| is_plain(*c)).take(40).collect();
+        match compare(&version, READS_INPUT) {
+            Ordering::Less => {
+                let is_known = version.starts_with(|c: char| c.is_ascii_digit());
+                Err(ClaudeRefused::Old(if is_known { version } else { String::new() }).into())
+            }
+            _ => Ok(()),
+        }
+    }
+
+    async fn run(&self, args: &[&str], server: Option<&Value>) -> Result<String, DaemonError> {
         let starter = self.house.starter.as_ref();
         let starter = starter.ok_or(RoleError::StartUnsupported)?;
         let mut claude = start::claude_with(&starter.find).await?;
         claude.args(args).current_dir(&self.folder);
         let input = server.map(ToString::to_string).unwrap_or_default();
         let done = start::run_with(claude, input.into_bytes()).await;
-        done.map(|_| ()).map_err(|error| match error {
+        done.map_err(|error| match error {
             DaemonError::Role(RoleError::ClaudeFailed(why)) => {
                 let keys = server.map(servers::keys_in).unwrap_or_default();
                 ClaudeRefused::Failed(without_keys(&why, keys)).into()
@@ -187,7 +213,7 @@ impl<'a> Claude<'a> {
         let flag = scope.flag().unwrap_or_default();
         // On a command line, every program of this machine could read the keys.
         let args = ["mcp", "add-json", name, "-", "-s", flag];
-        self.run(&args, Some(server)).await
+        self.run(&args, Some(server)).await.map(drop)
     }
 
     async fn save(
