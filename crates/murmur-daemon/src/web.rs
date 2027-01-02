@@ -11,7 +11,7 @@ use std::{
 use murmur_core::Label;
 use murmur_proto::{Activity, PhoneId, Secret, Visit};
 use murmur_web::{Config, Https, Phone, PhoneStore, Phones, Server, Signpost, WebError};
-use tokio::sync::Mutex;
+use tokio::{net::TcpSocket, sync::Mutex};
 
 use crate::{
     DaemonError, Network,
@@ -41,6 +41,7 @@ pub(crate) struct Web {
     address: std::sync::Mutex<Option<String>>,
     /// Tests leave the port open. A signpost must be where the page was.
     port: std::sync::Mutex<u16>,
+    held: std::sync::Mutex<Option<TcpSocket>>,
     /// Marks requests from the page. Its devices signed in with the password of murmur, so
     /// their requests need no PIN. Never stored, and the page cannot be made to reveal it.
     pass: Secret,
@@ -72,6 +73,7 @@ impl Web {
             server: Mutex::default(),
             address: std::sync::Mutex::default(),
             port: std::sync::Mutex::default(),
+            held: std::sync::Mutex::default(),
             pass: Secret(pass),
         })
     }
@@ -196,6 +198,7 @@ pub(crate) async fn show(hub: &Hub, what: Show) -> Result<(), DaemonError> {
             https: web.https.clone(),
         };
         let paired = web.phones.clone();
+        drop(lock(&web.held).take());
         let started = match what {
             Show::Signpost(to) => Server::start_signpost(config, paired, to).await,
             _ => Server::start(config, paired).await,
@@ -222,13 +225,35 @@ pub(crate) async fn stop(hub: &Hub) {
     let _ = show(hub, Show::Nothing).await;
 }
 
+/// Keeps an open port until the page starts there. Without that another program can get it
+/// after the others were told of it. Nobody can connect to it.
+fn hold(web: &Web, listen: SocketAddr) -> Result<SocketAddr, DaemonError> {
+    let mut held = lock(&web.held);
+    let failed = |error: std::io::Error| WebError::Io(error.to_string());
+    let socket = match held.take() {
+        Some(socket) => socket,
+        None => {
+            let socket = TcpSocket::new_v4().map_err(failed)?;
+            socket.set_reuseaddr(!cfg!(windows)).map_err(failed)?;
+            socket.bind(listen).map_err(failed)?;
+            socket
+        }
+    };
+    let address = socket.local_addr().map_err(failed)?;
+    *held = Some(socket);
+    Ok(address)
+}
+
 /// The address the page has here, or would have. Fails if it could not start.
 pub(crate) async fn try_out(hub: &Hub) -> Result<Option<String>, DaemonError> {
     if let Some(running) = &*hub.web.server.lock().await {
         return Ok(Some(running.server.url()));
     }
     let (listen, _) = place(hub).await?;
-    let address = Server::can_start(listen).await?;
+    let address = match &hub.network {
+        Network::Tailnet { .. } => Server::can_start(listen).await?,
+        _ => hold(&hub.web, listen)?,
+    };
     // Others are told of it, so it stays the same if the port was open.
     *lock(&hub.web.port) = address.port();
     Ok(Some(format!("http://{address}/")))

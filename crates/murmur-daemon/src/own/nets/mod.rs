@@ -27,14 +27,12 @@ use tokio::{
     time::{sleep, timeout},
 };
 
+pub(super) use self::told::{known, note};
 pub(crate) use self::{
     change::{change, is_ours},
     moving::follow,
-    there::answer,
-};
-pub(super) use self::{
     step::in_step,
-    told::{known, note},
+    there::answer,
 };
 use crate::{DaemonError, OwnError, house::House, hub::lock, own::told as facts};
 
@@ -102,11 +100,16 @@ pub(super) async fn run(house: Arc<House>) {
 }
 
 pub(super) async fn show(house: &House) -> Result<LoginReply, DaemonError> {
-    if house.own.group().is_none() {
-        return Err(OwnError::NoPassword.into());
+    loop {
+        let used = house.own.group().ok_or(OwnError::NoPassword)?;
+        let list = look_if_old(house).await.and_then(|()| list::list(house));
+        let now = house.own.group();
+        match list {
+            // Two groups became one meanwhile.
+            Err(DaemonError::NoRoom) if now.is_some_and(|now| !Arc::ptr_eq(&now, &used)) => {}
+            list => return Ok(LoginReply::Nets(list?)),
+        }
     }
-    look_if_old(house).await?;
-    Ok(LoginReply::Nets(list::list(house)?))
 }
 
 pub(super) async fn preview(

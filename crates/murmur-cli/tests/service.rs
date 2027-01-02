@@ -53,7 +53,10 @@ async fn a_file_that_the_human_changed_stays() {
         std::fs::write(&file, &moved).unwrap();
         assert_eq!(world.alone(&["service", "restart"]).await, 0);
         let own = std::fs::read_to_string(&file).unwrap();
-        assert!(own.contains("/opt/murmur") && !own.contains("old"), "{own}");
+        assert!(
+            own.contains("/opt/murmur") && !own.contains("/old"),
+            "{own}"
+        );
 
         let changed = match manager {
             Manager::Systemd => own.replace("RestartSec=1\n", "RestartSec=9\nNice=5\n"),

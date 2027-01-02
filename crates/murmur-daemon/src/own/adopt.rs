@@ -350,7 +350,7 @@ pub(crate) async fn move_during(
     house: &Arc<House>,
     action: impl Future<Output = Result<(), DaemonError>>,
 ) -> Result<(), DaemonError> {
-    let before = house.own.group().ok_or(DaemonError::NoRoom)?;
+    let _alone = house.own.alone.lock().await;
     let enter = async |place: Arc<Room>| {
         let enrolment = Enrolment {
             room: random()?,
@@ -359,10 +359,10 @@ pub(crate) async fn move_during(
             introducer: None,
             storage_key: random()?,
         };
-        let machine = own_name(house).ok_or(DaemonError::NoRoom)?;
+        let machine = own_name(house).unwrap();
         join::enter(&place.hub, &place.net, &enrolment, || {
             place.hub.update(|engine| engine.found(machine, now()))?;
-            carry_over(&before, &place.hub)
+            carry_over(&house.own.group().unwrap(), &place.hub)
         })?;
         action.await
     };

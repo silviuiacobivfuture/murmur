@@ -36,8 +36,6 @@ use murmur_proto::{Activity, LoginAsk, LoginReply, OwnRooms, PeerOwn, PeerOwnAns
 use serde::{Serialize, de::DeserializeOwned};
 use tokio::{sync::Mutex as AsyncMutex, task::block_in_place, time::sleep};
 
-#[cfg(test)]
-pub(crate) use self::adopt::move_during;
 pub(crate) use self::{
     adopt::carry_over,
     enter::{find, found_here},
@@ -47,6 +45,8 @@ pub(crate) use self::{
     rooms::{by_room_key, machines_in, rooms_of},
     told::{State, facts, info, was_told},
 };
+#[cfg(test)]
+pub(crate) use self::{adopt::move_during, nets::in_step as nets_in_step};
 use crate::{
     DaemonError, backup,
     house::{House, Room},

@@ -110,6 +110,15 @@ pub(crate) async fn change(
     change: NetChange,
     password: Secret,
 ) -> Result<After, DaemonError> {
+    // Two groups can become one meanwhile, and what changes in the one of before is lost.
+    let is_long = matches!(
+        change,
+        NetChange::Use { .. } | NetChange::MoveRoom { .. } | NetChange::MoveBack
+    );
+    let alone = match is_long {
+        true => None,
+        false => Some(house.own.alone.lock().await),
+    };
     let group = house.own.group().ok_or(OwnError::NoPassword)?;
     // What a room has is in the list before something of it changes.
     in_step(house, true)?;
@@ -175,6 +184,7 @@ pub(crate) async fn change(
         NetChange::MoveBack => return moving::back(house, password).await,
     }
     in_step(house, true)?;
+    drop(alone);
     // Connections begin and end with it.
     for room in in_rooms(house) {
         room.hub.look.notify_one();
