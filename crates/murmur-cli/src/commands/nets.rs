@@ -1,8 +1,13 @@
-//! `murmur net`: the networks this room may live on. Every change needs the
-//! murmur password, typed by the Human at a terminal.
+//! `murmur net`: the Human's one list of nets, and moving a room. Every change needs the
+//! murmur password, typed by the Human at a terminal. `list` shows the nets, and `moves`
+//! moves a room.
+
+mod list;
+mod moves;
 
 use murmur_core::{Label, Named, check_name};
-use murmur_proto::{NetChange, Nets, Reply, Request, Secret};
+use murmur_proto::{NetChange, NetList, Nets, Reply, Request, Secret};
+use serde::Serialize;
 
 use super::{NO_ROOM, Outcome, finish, there};
 use crate::{
@@ -21,23 +26,50 @@ const CUTS: &str = "Everything that uses the current network is cut off here: SS
 
 pub async fn run(env: &mut Env, command: Option<Net>) -> Outcome {
     let mut daemon = Daemon::connect(env).await?;
-    if daemon.status().await?.room.is_none() {
-        return finish(env, &Reply::Done, NO_ROOM);
-    }
+    // Another machine shows what it knows itself.
+    let all = match env.on {
+        Some(_) => None,
+        None => list::ask(&mut daemon).await?,
+    };
+    let status = daemon.status().await?;
+    let Some(room) = status.room else {
+        return match (&all, command.unwrap_or(Net::List)) {
+            (Some(all), Net::List) => show(env, None, Some(all)),
+            _ => finish(env, &Reply::Done, NO_ROOM),
+        };
+    };
+    // Two rooms can have one name.
+    let shown = status.rooms.into_iter().find(|one| one.is_shown);
+    let room = shown.map_or_else(|| room.to_string(), |one| one.id);
     let Reply::Nets(nets) = daemon.request(env, &Request::Nets).await? else {
         return Err(CliError::UnexpectedReply);
     };
     let (change, done) = match command.unwrap_or(Net::List) {
-        Net::List => {
-            if env.json {
-                env.print_json(&nets)?;
-            } else {
-                let text = view(&env.look(), &nets);
-                env.print(&text)?;
-            }
-            return Ok(exit::OK);
+        Net::List => return show(env, Some(&nets), all.as_ref()),
+        Net::Ignore { network } => {
+            let all = all.ok_or_else(list::needs_password)?;
+            return list::ignore(env, &mut daemon, &all, &network).await;
         }
-        Net::Add { name } => {
+        Net::Back { yes } => {
+            let all = all.ok_or_else(list::needs_password)?;
+            return moves::back(env, &mut daemon, &all, yes.yes).await;
+        }
+        Net::Move { net, stay, yes } if all.is_some() => {
+            let asked = moves::Asked::new(room, &net, &stay)?;
+            return moves::run(env, &mut daemon, asked, yes.yes).await;
+        }
+        Net::Move { stay, .. } if !stay.is_empty() => return Err(list::needs_password()),
+        Net::Add {
+            name,
+            found: Some(network),
+        } => {
+            let all = all.ok_or_else(list::needs_password)?;
+            let name = check_name(Named::Net, &name)?;
+            let net = list::found(&all, &network)?;
+            let done = format!("{name} is one of your nets now, in all your rooms.");
+            (NetChange::AddFound { net, name }, done)
+        }
+        Net::Add { name, found: None } => {
             let name = check_name(Named::Net, &name)?;
             if let Some(active) = &nets.active {
                 env.note(&format!(
@@ -62,7 +94,7 @@ pub async fn run(env: &mut Env, command: Option<Net>) -> Outcome {
         }
         Net::Allow { net, machine } => allow(&net, &machine, true)?,
         Net::Deny { net, machine } => allow(&net, &machine, false)?,
-        Net::Move { net, yes } => {
+        Net::Move { net, yes, .. } => {
             let net: Label = net.parse()?;
             if !yes.yes {
                 env.note(
@@ -102,6 +134,30 @@ pub async fn run(env: &mut Env, command: Option<Net>) -> Outcome {
     let request = Request::ChangeNets { change, password };
     let reply = daemon.perform(env, &request).await?;
     finish(env, &reply, &done)
+}
+
+/// As JSON, the nets of the room stay where they always were.
+#[derive(Serialize)]
+struct Shown<'a> {
+    #[serde(flatten)]
+    room: Option<&'a Nets>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    all: Option<&'a NetList>,
+}
+
+fn show(env: &mut Env, room: Option<&Nets>, all: Option<&NetList>) -> Outcome {
+    if env.json {
+        env.print_json(&Shown { room, all })?;
+        return Ok(exit::OK);
+    }
+    let look = env.look();
+    let text = match (all, room) {
+        (Some(all), _) => list::view(&look, all),
+        (None, Some(room)) => view(&look, room),
+        (None, None) => String::new(),
+    };
+    env.print(&text)?;
+    Ok(exit::OK)
 }
 
 fn allow(net: &str, machine: &str, allowed: bool) -> Result<(NetChange, String), CliError> {

@@ -258,7 +258,12 @@ impl World {
                     | Request::Context(ContextAsk::Show { .. } | ContextAsk::Proposals)
                     | Request::Login(
                         // It only says who sits there.
-                        LoginAsk::In { .. } | LoginAsk::Show | LoginAsk::Find | LoginAsk::Rooms
+                        LoginAsk::In { .. }
+                            | LoginAsk::Show
+                            | LoginAsk::Find
+                            | LoginAsk::Rooms
+                            | LoginAsk::Nets
+                            | LoginAsk::NetPreview { .. }
                     )
                     | Request::Defaults(DefaultsAsk::Show)
                     | Request::Plane(murmur_proto::PlaneAsk::Accounts)
