@@ -296,6 +296,9 @@ Asked on 2026-12-26.
 | 260 | Faster: a budget for each release, rooms with 50 agents and 100,000 messages, files from several machines at once, search | Agreed | Asked for on 2027-01-01. For 1.0 |
 | 261 | Safer: random input against every reader of data, a backup of the release key, the papers for an outside review | Agreed | Asked for on 2027-01-01. For 1.0. The review itself needs another person |
 | 262 | Shorter ways through the screens, from the sweep of 2027-01-01 | Agreed | Asked for on 2027-01-01. The list is made, the corrections are open |
+| 263 | For each agent, in its chat and in the settings: how full its context is, its cost, and ways to change the context. MCP servers: list, install, turn on and off, remove. All other Claude Code commands too, except those that need a login in a browser | Agreed | Asked for on 2027-01-02. Goes on from 252 and 238 |
+| 264 | A vault for secrets: encrypted, the same on all machines of the Human, with versions and many types of values. Agents read, add and change only as the settings allow, and ask by default. `£name` in a message refers to a secret | Agreed | Asked for on 2027-01-02. A message of the Human with `£name` lets its receivers read that secret |
+| 265 | Agents read and add to the murmur clipboard, with its history, from any machine | Agreed | Asked for on 2027-01-02. Until now it was for the Human alone |
 
 ## Waiting for a look on real machines
 
