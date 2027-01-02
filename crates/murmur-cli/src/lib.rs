@@ -145,6 +145,10 @@ fn handles_secrets(args: &[OsString]) -> bool {
         let arg = arg.to_str()?;
         (!arg.starts_with('-')).then_some(arg)
     });
+    // The values of a server can be keys.
+    if command == Some("agents") && args.iter().any(|arg| arg == "mcp") {
+        return true;
+    }
     matches!(
         command,
         Some(

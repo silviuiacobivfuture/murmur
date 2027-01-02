@@ -30,6 +30,13 @@ case "$1" in
   auth) [ ! -e "$here/logged-out" ] ;;
   agents) cat "$here/sessions" ;;
   stop) ;;
+  mcp)
+    pwd > "$here/folder"
+    if [ "$2" = add-json ]; then
+      cat >> "$here/servers"
+      echo >> "$here/servers"
+      if [ -e "$here/refuses" ]; then cat "$here/refuses" >&2; rm "$here/refuses"; exit 1; fi
+    fi ;;
   -p)
     cat > "$here/asked"
     pwd > "$here/folder"

@@ -2,7 +2,7 @@
 
 use std::{fmt::Debug, hash::Hash};
 
-use eframe::egui::{self, Id, Key, Label, RichText, Role, Ui, Vec2, WidgetInfo};
+use eframe::egui::{self, Color32, Id, Key, Label, RichText, Role, Stroke, Ui, Vec2, WidgetInfo};
 use murmur_proto::Failure;
 
 use super::Next;
@@ -187,4 +187,20 @@ pub(super) fn plain_row(ui: &mut Ui, row: &Row<'_>, contents: impl FnOnce(&mut U
     let response = kit::row(ui, &flat, contents);
     response.widget_info(|| WidgetInfo::selected(Role::ListItem, true, row.selected, row.name));
     response.clicked()
+}
+
+/// What is over the window while a dialog is open.
+pub(crate) fn shade(ctx: &egui::Context) -> Color32 {
+    match ctx.global_style().visuals.dark_mode {
+        true => Color32::from_black_alpha(153),
+        false => Color32::from_rgba_unmultiplied(0x14, 0x17, 0x1e, 82),
+    }
+}
+
+/// A line around a dialog, where it would not be seen without one.
+pub(crate) fn edge(ui: &Ui) -> Stroke {
+    match crate::herdr::look::is_on(ui) {
+        true => Stroke::new(1.0, crate::herdr::look::edge(ui)),
+        false => Stroke::NONE,
+    }
 }

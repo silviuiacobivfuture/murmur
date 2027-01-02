@@ -22,7 +22,7 @@ pub use self::{
     kinds::{McpState, MemoryFile, PluginState, RuleKind},
     paste::read_server,
     refused::ClaudeRefused,
-    server::{MAX_SERVER_PARTS, McpDraft, McpKind, McpShown, McpValue, tools_key},
+    server::{MAX_SERVER_PARTS, McpDraft, McpKind, McpShown, McpValue, login_command, tools_key},
 };
 use crate::{DriveWay, facts, main_name};
 

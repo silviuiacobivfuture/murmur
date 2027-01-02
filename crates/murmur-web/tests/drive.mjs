@@ -262,13 +262,64 @@ await settled();
 assert.deepEqual(orders(), [{ ...order, sure: true }]);
 assert.equal(written(), '');
 
-// The menu of the agent has the same four.
+// The menu of the agent has the same ones.
 const entries = run('chat.made.talkEntries("api@desk").map(({ name }) => name)');
-assert.deepEqual(['Compact', 'New conversation', 'Usage', 'Status'].filter((name) => !entries.includes(name)), []);
+assert.deepEqual(['Compact', 'New conversation', 'Usage', 'Status', 'MCP servers'].filter((name) => !entries.includes(name)), []);
 assert.ok(!run('chat.made.talkEntries("web@laptop").map(({ name }) => name)').includes('New conversation'));
 run('driveScript.made.compact(driveScript.made.seatOf("api@desk"))');
 await settled();
 assert.ok(sent().some(([, body]) => body && body.ask === 'run' && body.command === 'compact'));
+
+// The MCP servers: a list, one question with the password, and a form that never has a key.
+vm.runInContext(`(() => { ${text(listed('src/parts.rs'))} })()`, context);
+const found = { reply: 'drive', drive: 'parts', conversation: 'ab12', folder: "/w/it's", way: 'live', version: '', mode: '', is_live: true, plugins: [], markets: {}, rules: [], hooks: [], memory: [], unread: ['/w/.mcp.json'],
+  servers: [{ name: 'db', scope: 'all', state: 'connected', shown: { kind: 'stdio', command: 'npx', args: ['db', '--token', '•••'], env: ['DB_KEY'] }, tools: ['find'] }, { name: 'prices', scope: 'other', state: 'needs-auth' }, { name: 'later', scope: 'cloud', state: 'sleeps' }] };
+next = ({ ask, sure, change }) => [200, ask === 'parts' ? found : ask === 'read_server' ? { reply: 'drive', drive: 'server', name: 'shop', scope: 'all', server: { kind: 'stdio', command: 'npx', args: ['shop'], env: { KEY: { typed: 'abc' } } } }
+  : change.turn_server ? { reply: 'drive', drive: 'began', id: 'm1' } : sure ? { reply: 'drive', drive: 'changed', text: 'The server is saved.', restart: true } : { reply: 'drive', drive: 'asks', lines: ['This program runs on that machine: npx'], password: Boolean(change.put_server) }];
+const changes = () => sent().map(([, body]) => body).filter((body) => body && body.ask === 'change');
+type('/mcp');
+key('Enter');
+await settled();
+assert.equal(written(), '');
+for (const said of ['MCP servers: api', 'murmur cannot read /w/.mcp.json', 'db', 'Connected', 'npx db --token •••', '1 tool', 'DB_KEY', 'It needs a login', 'Not from you', 'Not known']) assert.ok(panel().text.includes(said), said);
+assert.ok(!buttons(panel()).includes('Change: prices') && !buttons(panel()).includes('Remove: prices'));
+press(panel(), 'Log in: prices');
+assert.ok(panel().text.includes("cd '/w/it'\\''s' && claude mcp login prices"));
+sent();
+press(panel(), 'Turn off: db');
+await settled();
+assert.deepEqual(changes(), [{ ask: 'change', agent: { agent: 'api', machine: 'desk' }, change: { turn_server: { name: 'db', on: false } }, sure: true }]);
+// What is there stays, unless somebody types a new value.
+press(panel(), 'Change: db');
+press(panel(), 'Go on');
+await settled();
+const kept = { put_server: { name: 'db', scope: 'all', server: { kind: 'stdio', command: 'npx', args: ['db', '--token', '•••'], env: { DB_KEY: 'kept' } }, replaces: true } };
+assert.deepEqual(changes(), [{ ask: 'change', agent: { agent: 'api', machine: 'desk' }, change: kept }]);
+assert.ok(find(panel(), 'Save it').attributes['aria-disabled']);
+write(panel(), 'server-password', 'pw');
+press(panel(), 'Save it');
+await settled();
+const [saved] = changes();
+assert.deepEqual([saved.sure, saved.password, saved.change], [true, 'pw', kept]);
+assert.match(panel().text, /The server is saved\..*next start of the agent/);
+// A pasted line fills in the form, and a secret keeps its name.
+press(panel(), 'Add a server');
+write(panel(), 'server-paste', 'claude mcp add shop -- npx shop');
+press(panel(), 'Fill in the form');
+await settled();
+assert.ok(!panel().text.includes('abc'));
+write(panel(), 'env-value-0', '~!shop-key');
+press(panel(), 'Go on');
+await settled();
+assert.deepEqual(changes()[0].change.put_server, { name: 'shop', scope: 'all', server: { kind: 'stdio', command: 'npx', args: ['shop'], env: { KEY: { named: 'shop-key' } } } });
+press(panel(), 'Back');
+press(panel(), 'Back');
+press(panel(), 'Remove: db');
+await settled();
+press(panel(), 'Remove it');
+await settled();
+assert.deepEqual(changes().map(({ change, sure, password }) => [change.remove_server.scope, sure, password]), [['all', undefined, undefined], ['all', true, undefined]]);
+run('state.overlay = null');
 
 // The router has a model, and says why it has no commands.
 assert.match(drawn('driveScript.made.routerTune("router", {}, () => {})').text, /has no \/ commands/);

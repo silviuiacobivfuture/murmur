@@ -22,7 +22,7 @@ use murmur_engine::{DialogError, EngineError};
 use murmur_net::NetError;
 use murmur_pair::PairError;
 use murmur_plane::PlaneError;
-use murmur_proto::{ProofProblem, Refused, SshProblem};
+use murmur_proto::{ClaudeRefused, ProofProblem, Refused, SshProblem};
 use murmur_store::StoreError;
 use murmur_tailnet::TailnetError;
 use murmur_web::WebError;
@@ -67,6 +67,7 @@ pub enum DaemonError {
     Page(PageError),
     Defaults(DefaultsError),
     Drive(DriveError),
+    Parts(ClaudeRefused),
     Control(ControlError),
     Own(OwnError),
     Backup(BackupError),
@@ -154,6 +155,7 @@ wrap!(
     Role(RoleError),
     Page(PageError),
     Defaults(DefaultsError),
+    Parts(ClaudeRefused),
     Drive(DriveError),
     Own(OwnError),
     Backup(BackupError),
@@ -171,12 +173,6 @@ wrap!(
     Plane(PlaneError),
     PlaneSetup(PlaneProblem)
 );
-
-impl From<std::io::Error> for DaemonError {
-    fn from(error: std::io::Error) -> Self {
-        Self::Io(error.to_string())
-    }
-}
 
 impl DaemonError {
     /// Adds which machine it is about.

@@ -54,7 +54,7 @@ pub enum McpValue {
     Typed(Secret),
     /// The one that is there stays. The screen never had it.
     Kept,
-    /// The name of a secret, which was typed as `£name`.
+    /// The name of a secret, which was typed as `~!name`.
     Named(String),
 }
 
@@ -62,7 +62,7 @@ impl McpValue {
     /// What somebody typed.
     pub fn typed(text: &str) -> Self {
         let text = text.trim();
-        let name = text.strip_prefix('£').filter(|name| {
+        let name = text.strip_prefix("~!").filter(|name| {
             let is_sign = |c: char| c.is_alphanumeric() || "-_.".contains(c);
             name.starts_with(char::is_alphabetic) && name.chars().all(is_sign)
         });
@@ -141,6 +141,22 @@ fn quoted(word: &str) -> String {
     }
 }
 
+/// What to type on the machine of an agent to log in to a server with a browser. `None` if a
+/// name or a folder is no single line. Both can come from a file of somebody else, so a
+/// terminal must not read them as anything but words.
+pub fn login_command(folder: &str, name: &str) -> Option<String> {
+    let word = |text: &str| {
+        let is_plain = |c: char| c.is_ascii_alphanumeric() || "-_./:@".contains(c);
+        match !text.is_empty() && text.chars().all(is_plain) {
+            true => text.to_owned(),
+            false => format!("'{}'", text.replace('\'', r"'\''")),
+        }
+    };
+    let is_line = |text: &str| !text.contains(char::is_control) && !text.starts_with('-');
+    (is_line(folder) && is_line(name))
+        .then(|| format!("cd {} && claude mcp login {}", word(folder), word(name)))
+}
+
 /// As the name of a server stands in the names of its tools.
 pub fn tools_key(name: &str) -> String {
     let plain = |c: char| match c.is_ascii_alphanumeric() || c == '-' || c == '_' {
@@ -193,14 +209,26 @@ mod tests {
     }
 
     #[test]
-    fn a_name_with_a_pound_sign_is_a_secret_and_money_is_not() {
+    fn a_name_after_the_sign_is_a_secret_and_the_rest_is_a_value() {
         assert_eq!(
-            McpValue::typed("£shop-key"),
+            McpValue::typed("~!shop-key"),
             McpValue::Named("shop-key".into())
         );
-        for text in ["£20", "£", "£a b", "shop-key"] {
+        for text in ["~!20", "~!", "~!a b", "~/shop", "shop-key"] {
             assert_eq!(McpValue::typed(text), McpValue::Typed(Secret(text.into())));
         }
+    }
+
+    #[test]
+    fn a_name_of_somebody_else_stays_one_word_in_a_terminal() {
+        let typed = |name| login_command("/w/shop", name).unwrap_or_default();
+        assert_eq!(typed("db"), "cd /w/shop && claude mcp login db");
+        assert_eq!(
+            typed("a; rm $HOME 'x'"),
+            r"cd /w/shop && claude mcp login 'a; rm $HOME '\''x'\'''"
+        );
+        assert_eq!(login_command("/w", "a\nrm"), None);
+        assert_eq!(login_command("/w", "--all"), None);
     }
 
     #[test]

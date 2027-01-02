@@ -18,7 +18,7 @@ use murmur_proto::{
 };
 
 pub use self::{
-    doing::Doing,
+    doing::{Doing, Parting},
     fresh::{Later, panel_of},
 };
 use crate::{
@@ -70,6 +70,8 @@ pub struct Driving {
     pub marked: Marked,
     /// Waits until the conversation of this agent is known.
     later: Option<(Seat, Later)>,
+    /// How many sheets asked something.
+    count: u64,
 }
 
 impl Driving {
@@ -81,6 +83,12 @@ impl Driving {
 
     pub fn state(&self, seat: &Seat) -> Option<&AgentState> {
         self.of(seat)?.state.as_ref()
+    }
+
+    /// For what a sheet asks, so that it knows its answer.
+    pub fn number(&mut self) -> u64 {
+        self.count += 1;
+        self.count
     }
 
     pub fn new_agents(&self) -> Option<&Result<Tune, Failure>> {
@@ -148,6 +156,7 @@ impl App {
         if self.driving.room != self.room {
             self.driving = Driving {
                 room: self.room.clone(),
+                count: self.driving.count,
                 ..Driving::default()
             };
             return;

@@ -160,8 +160,9 @@ fn add(words: &[String]) -> Result<Found, ClaudeRefused> {
             plain.extend(words[at..].iter().cloned());
             break;
         }
-        // The options end where the program begins.
-        if plain.len() >= 2 || !word.starts_with('-') {
+        // The options end where a program begins, and not after an address.
+        let is_program = plain.len() >= 2 && !plain[1].contains("://");
+        if is_program || !word.starts_with('-') {
             plain.push(word.clone());
             continue;
         }
@@ -213,7 +214,12 @@ fn add(words: &[String]) -> Result<Found, ClaudeRefused> {
     });
     match draft.kind {
         McpKind::Stdio => (draft.command, draft.args) = (target, plain.collect()),
-        McpKind::Http | McpKind::Sse => draft.url = target,
+        McpKind::Http | McpKind::Sse => {
+            if plain.next().is_some() {
+                return Err(wrong("there is more after the address"));
+            }
+            draft.url = target;
+        }
     }
     Ok((name, scope, draft))
 }
@@ -274,8 +280,9 @@ mod tests {
 
         let line = "$ claude mcp add --transport http shop https://shop.example/mcp \\\n  \
                     --header \"Authorization: Bearer abc\"";
-        // After the address Claude Code still takes options, and murmur asks to put them first.
-        assert!(read_server(line).is_ok());
+        // Most guides have the key after the address.
+        let (.., draft) = read_server(line).unwrap();
+        assert_eq!(draft.headers, values(&[("Authorization", "Bearer abc")]));
         let line = "claude mcp add --transport=http --header 'X-Api-Key: abc' shop https://shop.example/mcp";
         let (name, scope, draft) = read_server(line).unwrap();
         assert_eq!(
@@ -321,6 +328,7 @@ mod tests {
             "claude mcp add shop",
             "claude mcp remove shop",
             "claude mcp add shop --danger x npx",
+            "claude mcp add shop https://shop.example/mcp more",
             "claude mcp add 'shop npx",
             "npx a\nrm -r b",
         ] {

@@ -28,7 +28,10 @@ impl Later {
 /// The part of the panel that a typed command opens.
 pub fn panel_of(seat: &Seat, command: &str, words: &str) -> Option<ClaudeScreen> {
     let screen = ClaudeScreen::of_command(command)?;
-    let is_panel = matches!(screen, ClaudeScreen::Usage | ClaudeScreen::Status);
+    let is_panel = matches!(
+        screen,
+        ClaudeScreen::Usage | ClaudeScreen::Status | ClaudeScreen::Servers
+    );
     (seat.shared.is_none() && is_panel && words.trim().is_empty()).then_some(screen)
 }
 
@@ -163,7 +166,13 @@ mod tests {
         assert_eq!(panel_of(&own, "usage", ""), usage);
         assert_eq!(panel_of(&own, "cost", " "), usage);
         assert_eq!(panel_of(&own, "status", ""), Some(ClaudeScreen::Status));
-        for (command, words) in [("usage", "x"), ("clear", ""), ("context", ""), ("mcp", "")] {
+        assert_eq!(panel_of(&own, "mcp", ""), Some(ClaudeScreen::Servers));
+        for (command, words) in [
+            ("usage", "x"),
+            ("clear", ""),
+            ("context", ""),
+            ("mcp", "enable db"),
+        ] {
             assert_eq!(panel_of(&own, command, words), None, "{command}");
         }
         assert_eq!(panel_of(&seat(Some("ann")), "usage", ""), None);

@@ -41,6 +41,7 @@ const driveEntries = (who) => (who ? [
   ['New conversation', 'It forgets this one and keeps its name, tasks and notes (/clear).', 'PLUS', 'askFresh'],
   ['Usage', 'Its context, your plan and the cost (/usage).', 'COINS', 'openUsage'],
   ['Status', 'Its model, folder, account and MCP servers (/status).', 'CLIPBOARD_TEXT', 'openUsage', 'status'],
+  ['MCP servers', 'What gives it more tools (/mcp).', 'WRENCH', 'openServers'],
 ].map(([name, about, icon, does, ...more]) => ({ name, about, icon, blocked: blocked(), run: () => withScript(driveScript, (made) => made[does](made.seatOf(who), ...more)) })) : []);
 
 // For agents that ended, and for those that murmur started.

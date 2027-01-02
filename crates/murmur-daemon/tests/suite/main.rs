@@ -45,6 +45,8 @@ mod dialogs;
 mod drive;
 mod drive_attacks;
 mod drive_fresh;
+mod drive_servers;
+mod drive_servers_afar;
 mod files;
 mod files_shared;
 #[cfg(unix)]
