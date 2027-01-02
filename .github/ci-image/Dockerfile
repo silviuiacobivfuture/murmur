@@ -17,6 +17,10 @@ RUN apt-get update \
       gdb minisign \
  && rm -rf /var/lib/apt/lists/*
 
+# A job runs here as root on files that the worker's own user checked out, and
+# git refuses such a folder unless it is told that the folder is safe.
+RUN git config --system --add safe.directory '*'
+
 # Each job installs the toolchain it needs; this gives it rustup and a warm stable.
 RUN curl --proto '=https' --tlsv1.2 --fail --silent --show-error https://sh.rustup.rs \
       | sh -s -- -y --no-modify-path --profile minimal --default-toolchain stable \

@@ -41,6 +41,7 @@ jobs:
     outputs:
       linux: ${{ steps.pick.outputs.linux }}
       image: ${{ steps.pick.outputs.image }}
+      cores: ${{ steps.pick.outputs.cores }}
     steps:
       - id: pick
         env:
@@ -53,8 +54,12 @@ jobs:
             exit 1
           fi
           if [[ -n $WORKERS && -n $IMAGE && $FORK != true ]]; then
-            echo "linux=$WORKERS" >> "$GITHUB_OUTPUT"
-            echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+            # One place on the shared workers is 4 cores.
+            {
+              echo "linux=$WORKERS"
+              echo "image=$IMAGE"
+              echo "cores=4"
+            } >> "$GITHUB_OUTPUT"
           else
             echo "linux=ubuntu-24.04" >> "$GITHUB_OUTPUT"
           fi
@@ -95,6 +100,8 @@ jobs:
     runs-on: ${{ matrix.os == 'ubuntu-24.04' && needs.runner.outputs.linux || matrix.os }}
     container: ${{ matrix.os == 'ubuntu-24.04' && needs.runner.outputs.image || '' }} # zizmor: ignore[unpinned-images] the runner job takes only an image named by its digest
     timeout-minutes: 45
+    env:
+      MURMUR_CHECK_CORES: ${{ matrix.os == 'ubuntu-24.04' && needs.runner.outputs.cores || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -125,6 +132,8 @@ jobs:
     runs-on: ${{ matrix.os == 'ubuntu-24.04' && needs.runner.outputs.linux || matrix.os }}
     container: ${{ matrix.os == 'ubuntu-24.04' && needs.runner.outputs.image || '' }} # zizmor: ignore[unpinned-images] the runner job takes only an image named by its digest
     timeout-minutes: 45
+    env:
+      MURMUR_CHECK_CORES: ${{ matrix.os == 'ubuntu-24.04' && needs.runner.outputs.cores || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
