@@ -321,6 +321,9 @@ Asked on 2026-12-26.
 | 285 | Tool calls are clear to see in the chat of an agent, in their order, and open for input, output and changes | Agreed | Asked for on 2027-01-02. They are in the view of what an agent does until now. For 0.9 |
 | 286 | The usual keys are Ctrl+Super+Alt with C, V, + and M, and no second set. Moonlight does not use them | Agreed | Asked for on 2027-01-02. An update changes the old usual sets, and never keys that the Human chose. For 0.9 |
 | 287 | An agent can ask for an open terminal on another machine of the Human. The Human answers each time with the PIN, and no setting can say yes for them | Agreed | Asked for on 2027-01-02. Until now agents can ask for one command only. Each yes is for one agent, one machine and a limited time; the Human sees what happens there and can end it. After 0.9 |
+| 288 | `murmur ssh` uses murmur's own connection and needs no SSH server. The Human's own SSH stays untouched | Agreed | Asked for on 2027-01-02. The terminal in the page works like this already. After 0.9 |
+| 289 | Real terminals in tabs, in the window, on the page and in the command line, on each machine of the Human. What was begun on one computer goes on at another | Agreed | Asked for on 2027-01-02. After 0.9 |
+| 290 | Write a script and run it on several chosen machines. It always has a part that does it and a part that takes it back. Agents can ask for it, and the Human answers each time | Agreed | Asked for on 2027-01-02. First on one machine, then on the others. murmur can check that the second part runs, but not that it takes everything back. After 0.9 |
 
 ## Waiting for a look on real machines
 
