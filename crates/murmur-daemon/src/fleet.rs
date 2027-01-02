@@ -25,7 +25,7 @@ use crate::{
     human, limits,
     lines::Lines,
     log::{self, Journal},
-    machine, news, no_answer, own, page, plane,
+    machine, moving, news, no_answer, own, page, plane,
     profile::Profile,
     router, sounds, ssh, start, tasks, versions, vitals, work,
 };
@@ -87,6 +87,7 @@ pub(crate) struct Fleet {
     pub(crate) own: own::State,
     pub(crate) router: router::State,
     pub(crate) vitals: vitals::State,
+    pub(crate) moving: moving::State,
     pub(crate) no_answers: no_answer::State,
     pub(crate) accounts: plane::Accounts,
     pub(crate) drive: drive::State,
@@ -181,6 +182,7 @@ impl Fleet {
         let own = own::facts(&self.own, engine);
         Facts {
             people: true,
+            moved: self.moving.facts(engine, is_waiting),
             version: self.version.clone(),
             update: self.update(),
             subagents: engine.subagents(),

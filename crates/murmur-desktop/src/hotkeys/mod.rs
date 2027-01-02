@@ -1,6 +1,7 @@
 //! Hotkeys. Every desktop has its own way to set them, see [`Place`].
 
 pub mod cosmic;
+pub(crate) mod edited;
 pub mod gnome;
 mod keys;
 pub mod native;
@@ -15,6 +16,7 @@ use std::{fmt, str::FromStr};
 use serde::{Deserialize, Serialize};
 
 use crate::DesktopError;
+pub use edited::Sets;
 pub use place::{Desktop, Place};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

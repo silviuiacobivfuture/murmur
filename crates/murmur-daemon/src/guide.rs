@@ -68,6 +68,7 @@ pub(crate) fn set(hub: &Hub, hidden: bool, mut skipped: Vec<Step>) -> Result<(),
 
 /// Keeps what this machine tells about its tools up to date.
 pub(crate) async fn run(house: Arc<House>) {
+    house.spawn(crate::moving::run(house.clone()));
     let Some(find) = house.find_tools.clone() else {
         return;
     };
