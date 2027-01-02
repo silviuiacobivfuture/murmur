@@ -197,7 +197,7 @@ fn silent(app: &mut App, ui: &mut Ui, machine: &MachineInfo) -> bool {
     }
     failure_lines(ui, &failure);
     // That error has its own button.
-    let needs_login = failure.code == control::NEEDS_LOGIN[0];
+    let needs_login = failure.code == crate::control::NEEDS_LOGIN[0];
     let again = Button::new("Try again").icon(icons::ARROWS_CLOCKWISE);
     if !needs_login && ui.add(again.blocked(blocked)).clicked() {
         app.retry_machine(machine.id);
