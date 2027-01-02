@@ -199,7 +199,8 @@ murmur agents window api@laptop
 
 - Screen: open the agent, then press the three dots at its name.
 
-The last command shows an agent that runs in the background in a window on its machine.
+"Start in the background" starts it again without a window. The last command shows an agent that runs
+in the background in a window on its machine.
 
 ### Stop an agent, or take it out
 
@@ -972,7 +973,8 @@ murmur paste
 ```
 
 This works with text, pictures, files and folders. Agents cannot read it. `murmur hotkeys` shows
-the keys, and `murmur hotkeys remove` removes them.
+the keys, and `murmur hotkeys remove` removes them. To choose other keys, press "Change" beside
+"Hotkeys" on the page of the machine.
 
 ### Share a text from a phone
 

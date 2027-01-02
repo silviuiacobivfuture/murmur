@@ -99,7 +99,8 @@ function permitLines(machine, settings) {
     PERMIT_PARTS.map(([part, name]) => {
       const [label, about] = PERMIT_STATES[settings[part]];
       return settingLine(name, about, button(label, settings[part] === 'yes' ? () => openOverlay(forbidPart(machine, part)) : () => permitSheet(machine.name, [part], then), { id: `part-${part}`, 'aria-label': `${label}: ${name}`, blocked: blocked() }));
-    })];
+    }),
+    settings.starts === 'yes' && settingLine('Folders for new agents', 'See and remove those that you allowed.', button('Show', () => withScript(agentScript, (made) => made.openFolders(machine.name)), { id: 'start-folders', 'aria-label': 'Show: Folders for new agents', blocked: blocked() }))];
 }
 
 function afarPart(machine) {

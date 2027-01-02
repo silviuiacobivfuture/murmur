@@ -40,10 +40,11 @@ pub fn failure(code: &str, message: &str, why: &str, fix: &str) -> Failure {
     }
 }
 
-/// What the machines allow, and what goes wrong there.
+/// What the machines allow, and what goes wrong there. `folders` is the same on each.
 #[derive(Default)]
 pub struct Starting {
     pub allowed: Vec<Label>,
+    pub folders: StartFolders,
     pub texts: Option<texts::Texts>,
     /// Nothing can start at all.
     pub missing: Option<Failure>,
@@ -94,7 +95,7 @@ fn place(starting: &Starting, machine: &Label) -> StartPlace {
     StartPlace {
         allowed: starting.allowed.contains(machine),
         is_paused: false,
-        folders: StartFolders::default(),
+        folders: starting.folders.clone(),
         terms: start_terms(machine.as_str(), &StartFolders::default()),
         terms_any: start_terms(machine.as_str(), &any),
         terminal: starting.no_window.is_none().then(|| "ghostty".into()),
@@ -246,6 +247,7 @@ fn control(starting: &mut Starting, status: &mut Status, ask: &ControlAsk) -> Re
             machine,
             allowed,
             password,
+            folders,
             ..
         } => {
             if starting.password && *allowed && password.is_none() {
@@ -259,6 +261,7 @@ fn control(starting: &mut Starting, status: &mut Status, ask: &ControlAsk) -> Re
             let reply = permits::answer(&mut starting.open, status, ask);
             if matches!(reply, Reply::Control(_)) {
                 starting.allowed.retain(|one| one != machine);
+                starting.folders = folders.clone().unwrap_or_default();
                 if *allowed {
                     starting.allowed.push(machine.clone());
                 }

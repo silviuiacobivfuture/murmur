@@ -149,6 +149,28 @@ assert.ok(buttons(sheet()).includes('Start agent') && !sheet().text.includes('Al
 await open({ home: '', recent: [] });
 assert.ok(buttons(sheet()).includes('Allow it') && !sheet().text.includes('Choose another folder'));
 
+// The folders that were allowed go one by one, and a pause opens nothing again.
+answers['asks/control'] = () => [200, { parts: [{ part: 'starts' }] }];
+await open({ allowed: true, folders: { any: true, list: ['/srv/one', '/srv/two'] } });
+run("agentScript.made.openFolders('desk')");
+await settled();
+sent();
+assert.match(sheet().text, /Where agents can start on desk.*Every folder.*\/srv\/one.*\/srv\/two/);
+press(sheet(), 'Remove /srv/one');
+await settled();
+const [[, less], [, again]] = sent();
+assert.deepEqual([less.allowed, less.parts, less.folders, again.ask], [true, ['starts'], { any: true, list: ['/srv/two'] }, 'look']);
+press(sheet(), 'Turn off: every folder');
+await settled();
+assert.deepEqual(sent()[0][1].folders, { any: false, list: ['/srv/one', '/srv/two'] });
+answers['asks/start'] = () => [200, place({ allowed: true, is_paused: true, folders: { any: false, list: ['/srv/one'] } })];
+run("agentScript.made.openFolders('desk')");
+await settled();
+assert.match(sheet().text, /desk does not start agents now/);
+assert.ok(!buttons(sheet()).some((name) => name.startsWith('Remove')));
+run('state.overlay = null');
+sent();
+
 // A text for the clipboard, with the keys of this machine.
 answers['asks/control'] = () => [200, { local: { keys: { installed: true, loaded: true, keys: [{ action: 'paste', keys: 'Super+Alt+Shift+V' }] } } }];
 answers.clip = () => [400, { code: 'clipboard.full', message: 'there is no room', why: 'w', fix: 'f' }];

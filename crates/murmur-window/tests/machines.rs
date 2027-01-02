@@ -9,6 +9,7 @@ use eframe::egui::Key;
 use egui_kittest::kittest::Queryable;
 use murmur_proto::{
     Area, Change, ChangeInfo, ControlAsk, DiskAsk, LocalAsk, MachineTopic, Request, SshAsk,
+    StartFolders,
 };
 use support::{
     State, data,
@@ -28,7 +29,10 @@ fn state() -> State {
 
 /// With a PIN, which another machine wants to see.
 fn unlocked() -> Stage {
-    let mut state = state();
+    unlocked_in(state())
+}
+
+fn unlocked_in(mut state: State) -> Stage {
     state.pin = Some("1234".into());
     state.status.pin_set = true;
     let mut stage = Stage::new(Some(state), TALL);
@@ -341,4 +345,42 @@ fn another_port_of_the_ssh_server_is_typed_in_place() {
         ),
         "{asked:?}"
     );
+}
+
+#[test]
+fn folders_for_new_agents_go_one_by_one() {
+    let mut state = self::state();
+    state.starting.allowed = vec!["desk".parse().unwrap()];
+    state.starting.open.allow("desk", Area::Starts);
+    state.starting.folders = StartFolders {
+        list: vec!["/srv/one".into(), "/srv/two".into()],
+        any: true,
+    };
+    let mut stage = unlocked_in(state);
+    stage.machine("desk");
+    stage.wait_for("Folders for new agents");
+    stage.reach("Show: Folders for new agents");
+    stage.wait_for("Where agents can start on desk");
+    stage.wait_for("/srv/two");
+    stage.click("Remove /srv/one");
+    stage.wait_for("Agents cannot start in /srv/one on desk any more");
+    stage.wait_for("Every folder");
+    stage.click("Turn off: every folder");
+    stage.wait_for("Agents cannot start in every folder on desk any more");
+    let seen = stage.seen().into_iter();
+    let kept: Vec<_> = seen
+        .filter_map(|one| match one {
+            Request::Control(ControlAsk::Permit {
+                allowed: true,
+                parts,
+                folders: Some(folders),
+                ..
+            }) => Some((parts, folders.list, folders.any)),
+            _ => None,
+        })
+        .collect();
+    let two = vec!["/srv/two".to_owned()];
+    let starts = vec![Area::Starts];
+    let expected = [(starts.clone(), two.clone(), true), (starts, two, false)];
+    assert_eq!(kept, expected);
 }
