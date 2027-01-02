@@ -4,6 +4,7 @@
 mod support;
 
 use eframe::egui::Key;
+use egui_kittest::kittest::Queryable as _;
 use murmur_proto::{PlaneId, ProjectInfo, Request};
 use support::{State, data, stage::Stage};
 
@@ -63,9 +64,12 @@ fn without_agents_both_lists_say_how_one_joins() {
         stage.ctrl(Key::N);
         assert!(stage.shows("Or bring in a Claude. On its machine:"));
         explains(&stage);
-        // The shortest way is one press, also from the search.
-        stage.click("New agent");
-        stage.wait_for("Folder");
+        // The shortest way is one press. The first button is behind the search.
+        let all = stage.window.get_all_by_label("New agent");
+        all.last().unwrap().click();
+        stage.settle();
+        assert!(!stage.shows("Or bring in a Claude."));
+        assert!(stage.shows("Machine: desk"));
     }
 }
 

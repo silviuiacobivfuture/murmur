@@ -124,13 +124,13 @@ pub(super) fn wants_marked(aim: &Aim) -> bool {
 
 /// Pastes what is on the clipboard now. Returns the title and the text of the notice.
 pub(super) fn paste(aim: Aim, content: &Pasted, what: &str) -> (String, String) {
-    let pressed = aim.and_then(|focus| {
+    let pressed = aim.map(|focus| {
         let no_files = focus.kind.is_terminal() && matches!(content, Pasted::Files(_));
         let pressed = match no_files {
             true => None,
             false => Some(press::press(None, &focus, Act::Paste)),
         };
-        Ok((focus, pressed))
+        (focus, pressed)
     });
     words(pressed, what)
 }
