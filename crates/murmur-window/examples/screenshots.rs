@@ -106,8 +106,7 @@ fn main() {
     if let Some(code) = murmur_view::child::run(&arguments) {
         std::process::exit(code.into());
     }
-    let folder = std::env::args().nth(1).map(PathBuf::from);
-    let folder = folder.expect("give a folder for the images");
+    let folder = PathBuf::from(std::env::args().nth(1).expect("give a folder"));
     std::fs::create_dir_all(&folder).unwrap();
     support::stage::SYSTEM_FONTS.store(true, std::sync::atomic::Ordering::Relaxed);
     let shots = Shots(folder);
@@ -175,7 +174,7 @@ fn choose(stage: &mut Stage, name: &str) {
     stage.window.get_by_role_and_label(role, name).click();
 }
 
-/// Two rooms, one of another Human, and the dialogs of an invitation.
+/// Two rooms, one of another Human, and their dialogs.
 fn rooms(shots: &Shots) {
     for size in [(360.0, 740.0), (1280.0, 800.0)] {
         for (theme, look) in [(egui::Theme::Dark, "dark"), (egui::Theme::Light, "light")] {

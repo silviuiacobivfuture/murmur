@@ -314,6 +314,9 @@ fn picture(ui: &mut Ui, title: &str, now: Spot) -> Option<Spot> {
             let color = if response.hovered() { soft } else { line };
             painter.rect_stroke(mark, 3.0, Stroke::new(1.0, color), StrokeKind::Inside);
         }
+        if response.gained_focus() {
+            response.scroll_to_me(None);
+        }
         if response.has_focus() {
             let ring = Stroke::new(2.0, accent);
             painter.rect_stroke(field.shrink(2.0), 6.0, ring, StrokeKind::Inside);

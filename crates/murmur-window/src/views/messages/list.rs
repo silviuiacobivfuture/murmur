@@ -129,7 +129,9 @@ pub(super) fn show(
             }
         }
         let place = Rect::from_min_size(pos2(origin.x, origin.y + end), Vec2::new(width, 0.0));
-        let builder = UiBuilder::new().id_salt("now").max_rect(place);
+        // Else its buttons are other ones, without the focus, once more messages are drawn.
+        let id = ui.scope_id().with("now");
+        let builder = UiBuilder::new().scope_id(id).max_rect(place);
         let tail = ui.scope_builder(builder, |ui| {
             layout.items.draw_rest(shown, ui, &mut asked);
             steps::reason(shown, ui, with, &mut asked);

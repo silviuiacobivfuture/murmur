@@ -109,7 +109,12 @@ pub fn begin(app: &mut App, ui: &mut Ui, machine: Option<&MachineInfo>) {
         };
         let why = lacking.first().map(|(one, lack)| lack.words(&one.name));
         ui.horizontal_wrapped(|ui| {
-            let start = Button::new(NEW_AGENT).icon(icons::PLUS).primary();
+            let start = Button::new(NEW_AGENT).icon(icons::PLUS);
+            // Beside several machines, the one for all of them is the main one.
+            let start = match machine {
+                Some(_) => start,
+                None => start.primary(),
+            };
             let full = machine.map(|one| format!("{NEW_AGENT} on {}", one.name));
             let start = match &full {
                 Some(full) => start.named(full),

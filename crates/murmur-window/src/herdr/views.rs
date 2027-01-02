@@ -201,18 +201,6 @@ impl App {
     /// view already is, or in a new tab. What it is about was chosen by who opens it, and
     /// the pane that was live has its place.
     pub(crate) fn take_view(&mut self, view: View) {
-        if std::env::var("ZZ").is_ok() {
-            eprintln!(
-                "TAKE {view:?} {}",
-                std::backtrace::Backtrace::force_capture()
-                    .to_string()
-                    .lines()
-                    .filter(|l| l.contains("murmur_window::"))
-                    .take(8)
-                    .collect::<Vec<_>>()
-                    .join("\n")
-            );
-        } // ZZ
         if !self.herdr.is_open || self.prefs.layout != Layout::Herdr {
             return;
         }

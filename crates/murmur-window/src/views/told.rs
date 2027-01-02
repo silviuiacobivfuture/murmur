@@ -25,9 +25,10 @@ pub fn is_due(app: &App) -> bool {
     this(app).is_some()
 }
 
-pub fn show(app: &mut App, ui: &mut Ui) {
+/// Returns whether it asks something.
+pub fn show(app: &mut App, ui: &mut Ui) -> bool {
     let Some(this) = this(app) else {
-        return;
+        return false;
     };
     let blocked = app.model.blocked();
     kit::line(ui, 24.0, |ui| {
@@ -54,4 +55,5 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         }
     });
     ui.add_space(home::AFTER);
+    true
 }

@@ -6,7 +6,7 @@ mod support;
 use eframe::egui::{
     Event, Key, Modifiers, PointerButton, Pos2, TouchDeviceId, TouchId, TouchPhase, vec2,
 };
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use murmur_proto::{
     Check, Level, Planned, Preset, Priority, Request, Risk, TaskAct, TaskAsk, TaskPlan,
 };
@@ -169,6 +169,18 @@ fn takes_back(stage: &mut Stage) {
     assert_eq!(acts(stage), [TaskAct::Stop { task, why }]);
 }
 
+/// The head of a column, which also says how many tasks are there.
+fn head(stage: &Stage, name: &str) -> Pos2 {
+    let heads = stage.window.query_all_by_label_contains(name);
+    let mut heads = heads.filter(|one| {
+        let node = one.accesskit_node();
+        let label = node.label().or_else(|| node.value()).unwrap_or_default();
+        let count = label.strip_suffix(name).unwrap_or("-").trim();
+        count.parse::<u32>().is_ok()
+    });
+    heads.next().expect(name).rect().center()
+}
+
 /// In work.
 const WORK: &str = "tomorrow, SHOP-14, In work";
 
@@ -184,33 +196,13 @@ fn a_task_is_moved_with_the_mouse_and_never_where_it_cannot_go() {
             stage.window.event(Event::PointerMoved(from + vec2(by, by)));
             stage.window.step();
         }
-        let mut at = stage
-            .window
-            .query_all_by_label(name)
-            .last()
-            .unwrap()
-            .rect()
-            .center();
+        let mut at = head(&stage, name);
         at.y = from.y;
         stage.window.event(Event::PointerMoved(at));
         stage.settle();
         stage.window.event(button(at, false));
         stage.settle();
         // Nobody can say in the name of a worker that it is ready.
-        stage
-            .window
-            .render()
-            .unwrap()
-            .save("/tmp/claude-1000/s/532640873774/scratchpad/agset/way.png")
-            .unwrap();
-        eprintln!(
-            "ZZ {name} {:?}",
-            stage
-                .window
-                .query_all_by_label(name)
-                .map(|n| n.rect())
-                .collect::<Vec<_>>()
-        );
         assert_eq!(stage.shows("Why?"), may, "{name}");
         assert_eq!(acts(&stage), []);
     }

@@ -85,7 +85,8 @@ fn more(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     let names: Vec<_> = names
         .map(|agent| (model::title(agent).to_owned(), agent.name.to_string()))
         .collect();
-    kit::controls(ui, |ui| {
+    // They do not fit beside each other on a phone.
+    ui.horizontal_wrapped(|ui| {
         if !names.is_empty() {
             let moves = kit::Select {
                 id: "move from machine",

@@ -51,8 +51,10 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         {
             login::hold(&mut app.overlay, None, NEEDS_LOGIN[0]);
         }
-        told::show(app, ui);
-        offer::show(app, ui);
+        // One question after the other.
+        if !told::show(app, ui) {
+            offer::show(app, ui);
+        }
         let (own, others): (Vec<_>, Vec<_>) = status.machines.iter().partition(|m| !m.is_foreign);
         for machine in in_order(app, ui, &status, own) {
             line(app, ui, &status, machine);
