@@ -13,10 +13,6 @@ use murmur_proto::TaskId;
 
 use super::{change::softly, desk::Desk, orders::Orders};
 
-/// Between two changes of one comment.
-const EACH: Duration = Duration::from_secs(60);
-/// Between two comments. After a start there can be many.
-const ALL: Duration = Duration::from_secs(10);
 /// What is older was told long ago, or happened before murmur did this.
 pub(super) const RECENT: u64 = 24 * 60 * 60 * 1000;
 
@@ -54,15 +50,20 @@ fn left(since: Option<Instant>, pause: Duration) -> Duration {
 }
 
 impl Stories {
-    /// The next one to tell, and how long it has to wait.
-    fn next<'a>(&self, all: impl Iterator<Item = &'a Story>) -> Option<(Duration, &'a Story)> {
+    /// The next one to tell, and how long it has to wait. `each` is between two changes of
+    /// one comment. Two comments are closer together: after a start there can be many.
+    fn next<'a>(
+        &self,
+        all: impl Iterator<Item = &'a Story>,
+        each: Duration,
+    ) -> Option<(Duration, &'a Story)> {
         let waiting = all.filter_map(|story| {
             let told = self.told.get(&external(story).id);
             let is_same = told.is_some_and(|told| told.text == story.text);
-            (!is_same).then(|| (left(told.map(|told| told.at), EACH), story))
+            (!is_same).then(|| (left(told.map(|told| told.at), each), story))
         });
         let next = waiting.min_by_key(|(wait, story)| (*wait, story.at));
-        next.map(|(wait, story)| (wait.max(left(self.last, ALL)), story))
+        next.map(|(wait, story)| (wait.max(left(self.last, each / 6)), story))
     }
 }
 
@@ -82,8 +83,8 @@ impl Desk {
 
     fn next_story<'a>(&self, orders: &'a Orders) -> Option<(Duration, &'a Story)> {
         let all = orders.stories.iter();
-        self.stories
-            .next(all.filter(|one| self.place_of(one).is_some()))
+        let all = all.filter(|one| self.place_of(one).is_some());
+        self.stories.next(all, self.timing.story)
     }
 
     /// How long until there is something to tell.
@@ -127,9 +128,10 @@ impl Desk {
     /// As if a long time had passed.
     #[cfg(test)]
     pub(super) fn let_stories_rest(&mut self) {
+        let each = self.timing.story;
         self.stories.last = None;
         for told in self.stories.told.values_mut() {
-            told.at = told.at.checked_sub(EACH).unwrap_or(told.at);
+            told.at = told.at.checked_sub(each).unwrap_or(told.at);
         }
     }
 }

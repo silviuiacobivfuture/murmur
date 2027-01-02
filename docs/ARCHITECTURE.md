@@ -2207,11 +2207,15 @@ account of the key is also "who you are". Then the name of the last author in Pl
 
 With two accounts, nothing of this applies, and there is no extra request.
 
+**The limit.** This tells texts of murmur from texts of the Human, also between rooms. It cannot tell a
+program that took the key and calls Plane itself, because Plane names only the account. With two
+accounts, such a text is not the Human's.
+
 **Who did what, in Plane.** `Engine::stories` makes one text for each task from the log
 (`board/story.rs`). All machines make the same text. The machine that reads writes it
 (`plane/story.rs`) as one comment with an external ID that follows from the task, and changes that
 comment later. It goes after all other requests: at most once a minute for a task, with 10 seconds
-between two comments. Only tasks with a step in the last 24 hours get it.
+between two comments (`PlaneTiming::story`). Only tasks with a step in the last 24 hours get it.
 
 **Who did what, in murmur.** `FindAsk::Past` with an agent gives only what that agent did. "Who did
 what" in Tasks and `murmur history --tasks` are this list for `PastKind::Task`.

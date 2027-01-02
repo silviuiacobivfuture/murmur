@@ -361,6 +361,10 @@ Your other machines get the new key by themselves, and the tasks go on.
 Do the same if somebody took control of one of your machines. Programs that run as you on a machine
 can read the key, as they can read your other files. With a second account, they reach less with it.
 
+If a program uses your own key without murmur, Plane shows its changes as yours, and murmur cannot know
+the difference. Thus a task that it writes there starts without your yes. With a second account, such a
+task waits for you. Agents get no key from murmur, but on your machine they can run programs as you.
+
 ### From murmur 0.8 or older
 
 There, only some of your machines had the key. After the update,

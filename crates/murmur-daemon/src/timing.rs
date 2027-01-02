@@ -76,6 +76,9 @@ pub struct PlaneTiming {
     pub per_minute: usize,
     /// Between two questions about the order of tasks, which takes one for each.
     pub order: Duration,
+    /// Between two changes of the comment that says who did what to a task. Between two of
+    /// these comments it is a sixth of that.
+    pub story: Duration,
     /// Another machine reads once the one that did was away this long.
     pub lease: Duration,
 }
@@ -93,6 +96,7 @@ impl PlaneTiming {
         answer: Duration::from_secs(30),
         per_minute: 56,
         order: Duration::from_secs(6),
+        story: Duration::from_secs(60),
         lease: Duration::from_secs(15),
     };
 }
