@@ -12,7 +12,7 @@ use tokio::time::timeout;
 
 use crate::common::{
     Machine, all_online, pair,
-    raw::{Raw, hear, hello_as},
+    raw::{Raw, hear, hello_as, say},
 };
 
 fn facts(status: &Status, name: &str) -> Option<Facts> {
@@ -210,4 +210,39 @@ async fn every_machine_shows_what_an_update_did_on_the_others() {
     };
     a.until("what beta did", said).await;
     b.until("its own", said).await;
+}
+
+/// 0.8.1 has the protocol of 0.9, and would end the connection over these. Then no update
+/// could be asked for from here.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_machine_with_0_8_gets_only_messages_that_it_can_read() {
+    let (a, mut b) = pair().await;
+    b.stop().await;
+    a.until("beta offline", |s| !all_online(2)(s)).await;
+    let raw = Raw::instead_of(&b);
+    let address = a.addresses.lock().unwrap()[0];
+    let peer = raw.connect(&a, address).await;
+    let own = Greeting {
+        oldest: 1,
+        newest: murmur_proto::PROTOCOL,
+    };
+    let (mut send, mut receive) = hello_as(&peer, own).await;
+    let facts = r#"{"version":"0.8.1","subagents":{},"restartable":[]}"#;
+    say(&mut send, &PeerMessage::Facts(facts.into())).await;
+    a.until("the other version", |s| s.versions.is_some()).await;
+    a.ask(update(&["beta"])).await.unwrap();
+    let mut entries = false;
+    let listen = async {
+        loop {
+            let message: PeerMessage = hear(&mut receive).await.unwrap();
+            entries |= matches!(message, PeerMessage::Entries(_));
+            let is_new = matches!(
+                message,
+                PeerMessage::Signs(_) | PeerMessage::Accounts(_) | PeerMessage::Secret(_)
+            );
+            assert!(!is_new, "{message:?}");
+        }
+    };
+    let _ = timeout(Duration::from_secs(3), listen).await;
+    assert!(entries, "the order to update arrives");
 }
