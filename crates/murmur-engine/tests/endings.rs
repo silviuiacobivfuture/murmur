@@ -241,13 +241,13 @@ fn messages_to_a_removed_machine_are_closed() {
     let (mut a, _b, mut c) = trio();
     let id = send(&mut a.engine, None, "two@beta");
     sync(&mut a.engine, &mut c.engine);
-    assert_eq!(a.engine.queued_for(key(2).id()), 1);
+    assert_eq!(a.engine.queued().get(&key(2).id()), Some(&1));
     c.engine.remove(&"beta".parse().unwrap(), 2_000).unwrap();
     assert_eq!(c.engine.state(id), Some(Delivery::Expired));
     sync(&mut a.engine, &mut c.engine);
     let a = a.restart();
     assert_eq!(a.engine.state(id), Some(Delivery::Expired));
-    assert_eq!(a.engine.queued_for(key(2).id()), 0);
+    assert_eq!(a.engine.queued().get(&key(2).id()), None);
 }
 
 #[test]

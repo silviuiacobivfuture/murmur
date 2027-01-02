@@ -1404,6 +1404,27 @@ of the Human's own, and keeps the same hash in any case.
 - If the tailnet is down at startup, the daemon stays up, serves local history
   and connects when the tailnet returns.
 
+### Rooms with many entries
+
+The state in memory holds no text of entries. What a request shows is read from the disk, and only
+that. These lists say where it is, all of them derived from the log in `take` and corrected in
+`clean`, and nowhere else:
+
+- `index.rs` is for the search and the history of decisions. Each entry with a text has a few bits for
+  the letters that follow each other in it. A search compares these bits, and then decrypts only the
+  entries that can have all of the words. The bits are only in memory, since they tell something
+  about the text. Of a text of 300 letters they are 64 bytes, and never more than 4 KiB.
+- `Talks` has the entries of each agent, `History` the entries that mention a file, and `Messages` the
+  questions without an answer and the messages of a task.
+- `Store::places` and `Store::shown_at` read a few known entries in the order of the history. With more
+  than 4,096 of them (`LOOKED_UP`), murmur goes through the time index instead and stops when the page
+  is full.
+- Clients that look at one room share one look at the other rooms (`inbox::others`), which counts
+  until the next change in any room.
+
+`Engine::entries_read` counts the entries that were decrypted. So a test can say what a request costs
+without a clock, see `tests/lookups.rs`.
+
 ## Tailscale and the first network
 
 `murmur setup`, and `murmur doctor --fix`, bring a machine into a network. The install
@@ -2572,7 +2593,9 @@ The screen in the window is `crates/murmur-window/src/viewer`, with the same par
 - A task goes to another stage by drag, menu or keys. All three use the same list
   (`way/moves::of`, `movesOf`), and end in the acts of the page of the task.
 - Search and history are `views/seek` and `page/seek`. `Request::Find` looks in the log of the shown
-  room, from new to old and in parts, so that a long log does not stop the daemon.
+  room, from new to old and in parts, so that a long log does not stop the daemon. It reads only
+  entries that can have the words (`index.rs`). On the page a new search ends the request of the one
+  before. The window does not show the answer of an older one.
 - What an agent wrote is shown through `text::unmarked` (`unmarked`) where it is plain text, so that no
   marks such as backticks are seen.
 - What is seldom done with an agent, a machine or a room is in its menu (`kit::action_menu`,

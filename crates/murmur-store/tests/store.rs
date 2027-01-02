@@ -245,3 +245,29 @@ fn the_file_is_private_to_the_user() {
     let mode = fs::metadata(&path).unwrap().permissions().mode();
     assert_eq!(mode & 0o777, 0o600);
 }
+
+#[test]
+fn a_few_entries_are_found_at_their_places_without_the_rest() {
+    let (_folder, path) = place();
+    let store = Store::open(&path, &KEY).unwrap();
+    // The one of B has the time of another, so it gets a place of its own.
+    store.append(&[entry(A, 1, 10), entry(A, 2, 20)]).unwrap();
+    store.append(&[entry(B, 1, 10), entry(A, 3, 30)]).unwrap();
+    let all = store.timeline(None, 10).unwrap();
+    let signed = |millis| Some(Timestamp { millis, counter: 0 });
+    let named = [
+        (A, 1, signed(10)),
+        (B, 1, signed(10)),
+        (A, 3, None),
+        (A, 9, None),
+    ];
+    let places = store.places(named).unwrap();
+    let expected: Vec<Shown> = all
+        .into_iter()
+        .filter(|shown| shown.entry.sequence != 2)
+        .collect();
+    assert_eq!(places.len(), 3);
+    let before = store.entries_read();
+    assert_eq!(store.shown_at(&places).unwrap(), expected);
+    assert_eq!(store.entries_read() - before, 3);
+}

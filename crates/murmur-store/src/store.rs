@@ -1,7 +1,10 @@
 //! The log, its time index and settings. Calls block on disk; run them on a
 //! blocking thread.
 
-use std::path::Path;
+use std::{
+    path::Path,
+    sync::atomic::{AtomicU64, Ordering},
+};
 
 use murmur_core::{Entry, MachineId, Range, Timestamp, VersionVector};
 use redb::{ReadableDatabase, ReadableTable, TableDefinition, TableError};
@@ -65,6 +68,7 @@ pub struct Shown {
 pub struct Store {
     pub(crate) held: Held,
     pub(crate) sealer: Sealer,
+    opened: AtomicU64,
 }
 
 impl Store {
@@ -79,6 +83,7 @@ impl Store {
         let store = Self {
             held: Held::open(disk)?,
             sealer: Sealer::new(key),
+            opened: AtomicU64::new(0),
         };
         store.create_tables()?;
         match store.setting(KEY_CHECK) {
@@ -359,7 +364,18 @@ impl Store {
         self.sealer.seal(&place, &encode(entry, received))
     }
 
-    fn read(&self, (author, sequence): LogKey, sealed: &[u8]) -> Result<Stored, StoreError> {
+    /// How many entries were decrypted since it was opened. It shows what a request costs
+    /// without a clock.
+    pub fn entries_read(&self) -> u64 {
+        self.opened.load(Ordering::Relaxed)
+    }
+
+    pub(crate) fn read(
+        &self,
+        (author, sequence): LogKey,
+        sealed: &[u8],
+    ) -> Result<Stored, StoreError> {
+        self.opened.fetch_add(1, Ordering::Relaxed);
         let bytes = self.sealer.open(&log_place(author, sequence), sealed)?;
         let (entry, received) = decode(MachineId(author), sequence, &bytes)
             .ok_or_else(|| StoreError::Damaged("a log entry is too short".into()))?;

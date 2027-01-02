@@ -12,7 +12,7 @@ use murmur_proto::{AgentRef, Author, EntryId, Event, PastBy, PastKind, PastLine,
 use murmur_store::Shown;
 
 use self::say::Said;
-use crate::{Engine, EngineError, find::LOOKED_AT, log::id_of, versions::read_event};
+use crate::{Engine, EngineError, log::id_of, versions::read_event};
 
 /// The key and the title of the task that each act was about, for those that counted.
 type Named = BTreeMap<EntryId, (String, String)>;
@@ -25,25 +25,12 @@ impl Engine {
         before: Option<Timestamp>,
         limit: usize,
     ) -> Result<(Vec<PastLine>, Option<Timestamp>), EngineError> {
-        const PAGE: usize = 200;
         let tasks = self.board.named_acts();
-        let mut lines = Vec::new();
-        let mut next = before;
-        for _ in 0..LOOKED_AT / PAGE {
-            let page = self.store.timeline_of(next, PAGE, |_, _| true)?;
-            for shown in &page {
-                next = Some(shown.at);
-                let line = self.past_line(shown, &tasks);
-                lines.extend(line.filter(|line| kind.is_none_or(|kind| line.kind == kind)));
-                if lines.len() >= limit {
-                    return Ok((lines, next));
-                }
-            }
-            if page.len() < PAGE {
-                return Ok((lines, None));
-            }
-        }
-        Ok((lines, next))
+        let found = |shown: &Shown| {
+            let line = self.past_line(shown, &tasks)?;
+            kind.is_none_or(|kind| line.kind == kind).then_some(line)
+        };
+        self.look_through(self.likely_past(before)?, before, limit, found)
     }
 
     fn past_line(&self, shown: &Shown, tasks: &Named) -> Option<PastLine> {

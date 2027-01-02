@@ -184,9 +184,9 @@ impl Fold {
         });
     }
 
-    /// Whether this is what the agent that has the task now was told last.
-    pub(super) fn last_told(&self, act: EntryId) -> bool {
-        self.last == Some(act) || self.given == Some(act)
+    /// What the agent that has the task now was told last.
+    pub(super) fn last_told(&self) -> impl Iterator<Item = EntryId> + use<> {
+        [self.last, self.given].into_iter().flatten()
     }
 
     pub(super) fn has_worked(&self, agent: &AgentRef) -> bool {

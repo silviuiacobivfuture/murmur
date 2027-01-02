@@ -24,6 +24,7 @@ mod granted;
 mod handover;
 mod history;
 mod humans;
+mod index;
 mod kinds;
 mod knock;
 mod leads;

@@ -6,8 +6,8 @@ use std::collections::BTreeSet;
 
 use murmur_core::Address;
 use murmur_proto::{
-    AgentRef, Check, EntryId, Event, FlowRules, Held, Mark, Risk, TaskAct, TaskAnswer, TaskId,
-    TaskPlace, TaskState,
+    AgentRef, Check, Delivery, EntryId, Event, FlowRules, Held, Mark, Risk, TaskAct, TaskAnswer,
+    TaskId, TaskPlace, TaskState,
 };
 
 use super::{state::Fold, view::View};
@@ -162,11 +162,20 @@ impl Engine {
         !rules.is_off() && (view.fold.plan.is_goal || self.risk_of(view, rules).is_some())
     }
 
+    /// Whether a message about the task waits for the Human.
+    pub(super) fn needs_yes(&self, fold: &Fold) -> bool {
+        let mut about = fold.last_told().flat_map(|act| self.history.replies(act));
+        about.any(|id| {
+            self.messages.open_message(id).is_some()
+                && self.messages.state(id) == Some(Delivery::AwaitingApproval)
+        })
+    }
+
     fn open_asks(&self, view: &View<'_>) -> Vec<EntryId> {
         if view.fold.plan.asks.is_empty() || !view.state.is_open() {
             return Vec::new();
         }
-        let open = self.questions().into_iter().map(|item| item.id);
+        let open = self.open_questions();
         open.filter(|id| view.fold.plan.asks.contains(id)).collect()
     }
 

@@ -4,10 +4,13 @@
 //! this machine, so no PIN is needed. To answer, a client goes to that room
 //! and gives the PIN of that one, as `guard` demands.
 
+use std::sync::{Arc, Mutex};
+
 use murmur_core::{Label, MachineId};
 use murmur_engine::{Engine, EngineError};
 use murmur_proto::{
-    EntryId, Event, INBOX_ITEMS, InboxItem, Item, Leading, MachineVersion, ROUTER, Reply, Waiting,
+    EntryId, Event, INBOX_ITEMS, InboxItem, Item, Leading, MachineVersion, ROUTER, Reply, RoomInfo,
+    Waiting,
 };
 
 use crate::{
@@ -15,7 +18,7 @@ use crate::{
     clients::By,
     contexts,
     house::{House, hex},
-    hub::{Active, Hub, is_removed, now},
+    hub::{Active, Hub, is_removed, lock, now},
     news, router, start, tasks, versions,
 };
 
@@ -141,8 +144,34 @@ pub(crate) fn waiting(house: &House, hub: &Hub, active: &Active) -> usize {
     open.iter().filter(|(_, what)| is_pressing(what)).count()
 }
 
-/// What waits in the other rooms, to notice when that changes.
-pub(crate) fn elsewhere(house: &House, hub: &Hub) -> Vec<Pile> {
+/// The rooms that are not shown, and what waits there.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct Others(Vec<RoomInfo>, Vec<Pile>);
+
+/// As it was after so many changes in all rooms.
+pub(crate) type Seen = Mutex<Option<(u64, Arc<Others>)>>;
+
+/// To notice when something changes in another room. All who look at the same room share
+/// one answer, since each change makes all of them ask.
+pub(crate) fn others(house: &House, hub: &Hub) -> Arc<Others> {
+    if house.rooms().len() < 2 {
+        return Arc::default();
+    }
+    // The others wait here until the first one has it.
+    let mut seen = lock(&hub.others);
+    // Before the look, so that a change meanwhile is not missed.
+    let count = *hub.fleet.changes.borrow();
+    if let Some((_, known)) = seen.as_ref().filter(|(at, _)| *at == count) {
+        return known.clone();
+    }
+    let mut rooms = house.room_infos(hub);
+    rooms.retain(|room| !room.is_shown);
+    let now = Arc::new(Others(rooms, elsewhere(house, hub)));
+    *seen = Some((count, now.clone()));
+    now
+}
+
+fn elsewhere(house: &House, hub: &Hub) -> Vec<Pile> {
     let mut rooms = house.rooms();
     rooms.retain(|room| !std::ptr::eq(&*room.hub, hub));
     let pile = |hub: &Hub| {
