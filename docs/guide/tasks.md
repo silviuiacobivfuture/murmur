@@ -225,6 +225,8 @@ murmur tasks answer 1a2b3c4d refused --why "We have this already"
 
 - `murmur tasks` also shows the proposals that wait.
 - `--all` also shows those that have an answer.
+- On the screens, the answered ones are in "Tasks" above the tasks that are closed.
+- Each answer can have a note, with `--why` or with "Add a note".
 - `added` makes a task of it. If the proposal is about a task, use `changed`.
 - If you refuse it, say why. The agent reads the reason.
 

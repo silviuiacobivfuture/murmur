@@ -69,7 +69,10 @@ fn a_group_and_one_who_is_gone_have_no_edge() {
 fn two_agents_of_one_kind_have_the_sign_of_it_and_two_colours() {
     let mut model = model(Some("docs@desk"), None);
     let status = Arc::make_mut(model.status.as_mut().unwrap());
-    murmur_proto::give_hues(&mut status.machines);
+    let agents = status.machines.iter_mut().flat_map(|one| &mut one.agents);
+    for (agent, hue) in agents.zip((0..murmur_proto::HUES).cycle()) {
+        agent.hue = Some(hue);
+    }
     let [docs, api] = ["docs@desk", "api@desk"].map(|who| {
         let look = model.look_of(&who.parse().unwrap(), None);
         look.whose

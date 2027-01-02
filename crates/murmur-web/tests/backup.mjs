@@ -133,6 +133,17 @@ assert.deepEqual(last().how, { alone: { lost: ['laptop'] } });
 shows(sheet(), 'The backup is back', 'The state from before is in /home/ann/before.murmur-backup', 'shop');
 run('closeOverlay()');
 
+// Through a machine that murmur did not find, by its address.
+await press(settings(), 'Choose a backup to bring back');
+write({ file: '/media/disk/desk.murmur-backup', secret: SECRET });
+await press(sheet(), 'Show what is in it');
+write({ address: 'laptop', password: RIGHT, others: 'the one of there' });
+assert.match(button(sheet(), 'Bring it back').attributes['data-tip'], /no address/);
+write({ address: '100.64.0.9' });
+await press(sheet(), 'Bring it back');
+assert.deepEqual(last().how, { through: { through: '100.64.0.9:47800', password: 'the one of there' } });
+run('closeOverlay()');
+
 // Through the other machine, with its password.
 await press(settings(), 'Choose a backup to bring back');
 write({ file: '/media/disk/desk.murmur-backup', secret: SECRET });

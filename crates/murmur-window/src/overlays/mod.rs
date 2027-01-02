@@ -25,7 +25,7 @@ pub mod help;
 mod help_keys;
 pub mod invite;
 mod keys;
-mod length;
+pub mod length;
 pub mod limits;
 pub mod login;
 pub mod members;

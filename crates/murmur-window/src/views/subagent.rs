@@ -251,12 +251,18 @@ fn write(app: &mut App, ui: &mut Ui, who: &Address, id: &str, is_over: bool) {
         });
         shown.inner
     };
-    let is_sent = blocked.is_none() && (clicked || pressed);
+    // The agent gets it and gives it on, for what the subagent alone must not decide.
+    let passes = !is_over && !is_empty && {
+        let pass = Button::new("Send through its agent").small();
+        let pass = pass.tip("Its agent reads it, and gives it to the subagent");
+        ui.add(pass.blocked(blocked)).clicked()
+    };
+    let is_sent = blocked.is_none() && (clicked || pressed || passes);
     let text = typed.trim_end().to_owned();
     if !typed.is_empty() {
         app.work.told.insert(id.to_owned(), typed);
     }
     if is_sent {
-        app.tell(who.clone(), id.to_owned(), text, is_over);
+        app.tell(who.clone(), id.to_owned(), text, is_over || passes);
     }
 }

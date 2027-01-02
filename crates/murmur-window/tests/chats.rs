@@ -214,6 +214,18 @@ fn files_dropped_on_a_removed_agent_go_nowhere() {
 }
 
 #[test]
+fn a_dropped_folder_is_refused_at_once() {
+    let mut stage = chats(WIDE);
+    let folder = stage.folder.path().join("pictures");
+    std::fs::create_dir(&folder).unwrap();
+    stage.window.input_mut().dropped_files = vec![std::sync::Arc::new(Dropped(folder))];
+    stage.window.step();
+    stage.window.input_mut().dropped_files.clear();
+    stage.settle();
+    shows(&stage, &["The folder was not attached"]);
+}
+
+#[test]
 fn the_right_click_and_the_three_dots_show_the_same_entries() {
     for (name, with) in [
         (REVIEWER, "reviewer@desk"),

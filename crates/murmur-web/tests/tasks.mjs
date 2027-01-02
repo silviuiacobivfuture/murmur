@@ -518,7 +518,17 @@ press(drawn('extra.made.list()'), 'Refuse it');
 await settled();
 assert.deepEqual(sent().map(([, body]) => body.act), [{ act: 'judge', proposal: '1a2b3c4d', verdict: 'refused', note: 'We have it already.' }]);
 assert.ok(find(drawn('extra.made.list()'), 'Join it with a task that is there'), 'one that is there already can take it');
+// A note can go with each answer, and those that have one stand with the closed tasks.
+sent();
+press(drawn('extra.made.list()'), 'Add a note');
+write(drawn('extra.made.list()'), 'proposal-1a2b3c4d', 'Good idea.');
+press(drawn('extra.made.list()'), 'Add it as a task');
+await settled();
+assert.deepEqual(acts().map(([, body]) => body.act.note), ['Good idea.']);
 show({ proposals: [] });
+run("Object.assign(tasksHere(), { group: 'closed', closed: { tasks: [], failure: null, proposals: [{ key: 'p', title: 'Pay later', text: '', at: 5, answer: { verdict: 'joined', task: 'S-1', note: 'The same', at: 6 } }] } })");
+assert.match(drawn('extra.made.list()').text, /Proposals with an answer \(1\).*Pay later.*It was joined with S-1.*The same/);
+run("Object.assign(tasksHere(), { group: '', closed: null })");
 assert.doesNotMatch(drawn('extra.made.list()').text, /Proposed by agents/);
 
 const offered = [];

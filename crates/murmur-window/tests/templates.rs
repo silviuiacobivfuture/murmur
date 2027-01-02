@@ -30,6 +30,7 @@ fn a_template_says_what_it_replaces_and_is_used_after_a_yes() {
             "Use the template build?",
             "This is replaced:",
             "agents, projects and messages",
+            "Made for",
         ],
     );
     stage.reach("Use it");

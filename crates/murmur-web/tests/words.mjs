@@ -7,7 +7,7 @@ import path from 'node:path';
 
 const PAIRS = [
   // The menu of a chat.
-  'Open the chat', 'Its messages.', 'The messages to all of them.', 'See its work', 'Open its settings', 'Copy its address', 'As name@machine.',
+  'Open the chat', 'Its messages.', 'The messages to all of them.', 'See its work', 'See its messages with others', 'Only its owner sees its work.', 'Open its settings', 'Copy its address', 'As name@machine.',
   'As you write it to an agent.', 'Move to a room', 'Hide chat', 'Remove from the room', 'It opens on its machine.',
   // A machine that leaves.
   'It can join again with your murmur password.', 'It can join again with an invitation.',
@@ -24,21 +24,46 @@ const PAIRS = [
 ];
 const NEITHER = ['It opens on X.', 'Ask the owner first', 'The machine can join again with your murmur password'];
 
+// What the guide says too, when it tells where to press.
+const GUIDE = [
+  'Open the chat', 'Move to a room', 'Hide chat', 'Remove from the room', 'Start again', 'What the colours mean', 'Open it here',
+  'Show a terminal window for new agents', 'Green, amber and red only say how something is going.',
+];
+// The words for the same thing in all four places: the command line has them as well.
+const EVERYWHERE = [
+  'Take back', 'Full access', 'Rename', 'To do', 'In work', 'Review', 'Allow', 'Deny', 'Finish', 'Accept', 'Put back', 'Inbox', 'Subagents',
+  'Hotkeys', 'Clipboard', 'Usage', 'Limits',
+];
+
 // Without comments, with each text on one line and each value as X.
 function read(folder, end) {
   const names = fs.readdirSync(folder, { recursive: true }).filter((one) => one.endsWith(end));
   const all = names.map((name) => fs.readFileSync(path.join(folder, name), 'utf8').replace(/^\s*\/\/.*$/gm, ''));
-  return all.join('\n').replace(/\\\n\s*/g, '').replace(/\$?\{[^{}]*\}/g, 'X');
+  return all.join('\n').replace(/\\\n\s*/g, '').replace(/\$\{[^{}\n]*\}|\{[\w.:#?]*\}/g, 'X');
 }
 
 const page = read('page', '.js');
 const window_ = '../murmur-window/src';
+const says = (texts, where, all) => all.forEach((one) => assert.ok(texts.includes(one), `${where} does not say: ${one}`));
 if (fs.existsSync(window_)) {
   const texts = read(window_, '.rs');
-  for (const pair of PAIRS) {
-    assert.ok(page.includes(pair), `the page does not say: ${pair}`);
-    assert.ok(texts.includes(pair), `the window does not say: ${pair}`);
+  const inGuide = read('../../docs/guide', '.md').replace(/\*\*|`/g, '').replace(/\s+/g, ' ');
+  const command = read('../murmur-cli/src', '.rs');
+  for (const [where, all] of [['the page', page], ['the window', texts]]) says(all, where, [...PAIRS, ...GUIDE, ...EVERYWHERE]);
+  says(inGuide, 'the guide', [...GUIDE, ...EVERYWHERE]);
+  says(command, 'the command line', EVERYWHERE);
+  for (const old of NEITHER) {
+    for (const all of [page, texts, inGuide, command]) assert.ok(!all.includes(old), `one of them still says: ${old}`);
   }
-  for (const old of NEITHER) assert.ok(!page.includes(old) && !texts.includes(old), `one of them still says: ${old}`);
-  console.log(`${PAIRS.length} texts are the same in the window and on the page`);
+
+  // The keys of herdr: the same ones with the same words, and those of the guide are among them.
+  const keysOf = (file, pattern) => [...fs.readFileSync(file, 'utf8').matchAll(pattern)].map(([, pressed, name]) => `${pressed}: ${name}`).sort();
+  const onPage = keysOf('page/herdr/keys.js', /^ {2}\['[^']+', '([^']+)', '([^']+)',/gm);
+  const inWindow = keysOf(`${window_}/herdr/commands.rs`, /\bkey\(\s*[A-Z]+,\s*"([^"]+)",\s*"([^"]+)",/g);
+  assert.ok(onPage.length > 25);
+  assert.deepEqual(inWindow, onPage);
+  const part = fs.readFileSync('../../docs/guide/screens.md', 'utf8').split('## Several agents side by side')[1].split('\n## ')[0];
+  const told = [...part.matchAll(/^\| (`.+?`) \|/gm)].flatMap(([, keys]) => [...keys.matchAll(/`([^`]+)`/g)].map(([, one]) => one));
+  assert.ok(told.length > 5);
+  for (const one of told) assert.ok(onPage.some((key) => key.startsWith(`${one}: `)), `herdr has no key ${one}`);
 }

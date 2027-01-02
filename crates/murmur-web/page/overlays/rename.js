@@ -2,11 +2,11 @@
 
 // `about` has a title, what it is (see `checkName`), its name now, the names
 // that are taken, help (gets the new name) and save, and optionally leads, label,
-// and is (whether it is still there).
+// is (whether it is still there), and replaces (whether the new name replaces something).
 const nameEdit = (about) => ({ kind: 'rename', name: about.now || '', taken: [], ...about });
 
 function renameView(overlay) {
-  const { title, what, now, taken, leads, label = 'Rename', help, save, is = () => true, aboutLabel } = overlay;
+  const { title, what, now, taken, leads, label = 'Rename', help, save, is = () => true, aboutLabel, replaces = () => false } = overlay;
   if (!is()) return null;
   const { code, says, free, name } = checkName(what, overlay.name, { taken, now, leads });
   const reason = blocked() || says || null;
@@ -21,7 +21,7 @@ function renameView(overlay) {
     checkedField('new-name', what === 'template' ? 'Name' : 'New name', overlay.name, (value) => { overlay.name = value; },
       { wrong: code && !['name.same', 'name.empty'].includes(code) ? { what: says, instead: free } : null, help: help(name || overlay.name.trim() || 'NAME') }),
     aboutLabel && checkedField('new-about', aboutLabel, overlay.about || '', (value) => { overlay.about = value; }, { help: 'You can leave it empty.' }),
-    overlayButtons(button(label, overlay.submit, { look: 'primary', blocked: reason })),
+    overlayButtons(button(replaces(overlay.name.trim()) ? 'Replace' : label, overlay.submit, { look: 'primary', blocked: reason })),
   ];
 }
 

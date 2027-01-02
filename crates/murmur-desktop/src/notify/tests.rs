@@ -176,7 +176,6 @@ fn machine(id: u8, name: &str, agent: &str, title: &str) -> MachineInfo {
             folder: String::new(),
             activity: String::new(),
             since: 0,
-            joined: 0,
             hue: None,
         }],
         facts: None,

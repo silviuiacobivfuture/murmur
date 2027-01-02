@@ -110,6 +110,7 @@ pub mod texts;
 mod told;
 pub mod transfers;
 pub mod tuning;
+pub mod typed;
 pub mod updates;
 pub mod waiting;
 pub mod way;

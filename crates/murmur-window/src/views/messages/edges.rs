@@ -34,6 +34,12 @@ pub(super) fn none(app: &mut App, ui: &mut Ui, with: &Recipient) {
         kit::loading(ui, "Loading messages");
         return;
     }
+    if app.model.history.has_older()
+        && let Some(failure) = app.model.history.failure.clone()
+    {
+        failed(app, ui, &failure);
+        return;
+    }
     if app.model.history.has_older() {
         load_older(app);
         kit::loading(ui, "Looking for earlier messages");
@@ -47,6 +53,16 @@ pub(super) fn none(app: &mut App, ui: &mut Ui, with: &Recipient) {
         "Write below. Your own messages are delivered without approval, unless the agent's \
          policy is Inbox or Block.",
     );
+}
+
+/// Why no earlier messages came, and the way to try again.
+pub(super) fn failed(app: &mut App, ui: &mut Ui, failure: &Failure) {
+    crate::overlays::failure_lines(ui, failure);
+    let again = Button::new("Load earlier messages").small();
+    if ui.add(again.blocked(app.model.blocked())).clicked() {
+        app.model.history.failure = None;
+        load_older(app);
+    }
 }
 
 pub fn load_older(app: &mut App) {

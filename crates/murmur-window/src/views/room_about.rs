@@ -203,7 +203,12 @@ fn using(template: &Template, now: &RoomSettings) -> AskFirst {
         from: Sender::User,
         template: name.clone(),
     });
+    let parts = template.parts().into_iter().map(|(title, lines)| {
+        let lines = lines.iter().map(|line| text::clean(line)).collect();
+        (title, lines)
+    });
     AskFirst {
+        parts: parts.collect(),
         effects: (!lost.is_empty()).then(|| ("This is replaced:".into(), lost)),
         also: (template.wishes != Wishes::default()).then_some((
             "Its settings:",

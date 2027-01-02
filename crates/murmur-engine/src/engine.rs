@@ -129,7 +129,8 @@ impl Engine {
         version: Option<&str>,
     ) -> Result<Self, EngineError> {
         let versions = store.versions()?;
-        let agents = load(&store, AGENTS)?;
+        let mut agents: Agents = load(&store, AGENTS)?;
+        agents.settle_hues();
         let retention = load(&store, RETENTION)?;
         // Damage here only shows answers again.
         let marks = load(&store, MARKS).unwrap_or_default();

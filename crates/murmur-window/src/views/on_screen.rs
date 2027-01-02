@@ -8,7 +8,10 @@ use murmur_proto::{
     ScreenPart, ScreenPlace, Spot,
 };
 
-use super::machine::{ON_OFF, choice, row};
+use super::{
+    machine::{ON_OFF, choice, row},
+    typed,
+};
 use crate::{
     app::App,
     kit::{self, Button},
@@ -238,7 +241,14 @@ fn place(ui: &mut Ui, screen: &LocalScreen, part: ScreenPart) -> Asked {
     }
     let edges = edges(now.edge);
     let about = "How far it is from the edge.";
-    if let Some(edge) = choice(ui, "Distance", about, &edges, now.edge) {
+    let chosen = choice(ui, "Distance", about, &edges, Some(now.edge));
+    let id = format!("distance {title}");
+    match chosen {
+        Some(Some(edge)) => new.edge = edge,
+        Some(None) => kit::edit(ui, &id, &now.edge.to_string()),
+        None => {}
+    }
+    if let Some(edge) = typed::distance(ui, &id) {
         new.edge = edge;
     }
     set(part, now, new)
@@ -250,13 +260,16 @@ fn set(part: ScreenPart, now: ScreenPlace, place: ScreenPlace) -> Asked {
         .flatten()
 }
 
-/// Three are enough to click. The command takes each number.
-fn edges(now: u16) -> Vec<(u16, String)> {
+/// Three are enough to click. `None` is for any other number.
+fn edges(now: u16) -> Vec<(Option<u16>, String)> {
     let usual = [(0, "None"), (24, "Small"), (80, "Large")];
-    let mut all: Vec<_> = usual.map(|(edge, word)| (edge, word.to_owned())).into();
-    if !all.iter().any(|(edge, _)| *edge == now) {
-        all.push((now, now.to_string()));
+    let mut all: Vec<_> = usual
+        .map(|(edge, word)| (Some(edge), word.to_owned()))
+        .into();
+    if !all.iter().any(|(edge, _)| *edge == Some(now)) {
+        all.push((Some(now), now.to_string()));
     }
+    all.push((None, typed::OTHER.to_owned()));
     all
 }
 
@@ -318,8 +331,8 @@ mod tests {
 
     #[test]
     fn a_distance_of_the_command_is_shown_as_well() {
-        assert_eq!(edges(24).len(), 3);
-        assert_eq!(edges(33).last(), Some(&(33, "33".to_owned())));
+        assert_eq!(edges(24).len(), 4);
+        assert_eq!(edges(33).get(3), Some(&(Some(33), "33".to_owned())));
     }
 
     #[test]

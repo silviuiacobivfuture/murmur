@@ -44,7 +44,7 @@ const overviewNow = () => latePart(flowScript, 'overview', overviewGhost) || (!f
 function listPart(project) {
   const { group, closed } = board;
   const all = openTasks().filter((task) => !project || task.project === project);
-  const proposed = !group && proposalsSection(project);
+  const proposed = group === 'closed' ? answeredSection(project) : !group && proposalsSection(project);
   const listed = (group === 'closed' ? (closed && closed.tasks) || [] : all).filter((task) => (!project || task.project === project) && (!group || group === 'closed' || groupOf(task) === group));
   return [
     (all.length > 0 || group !== '') && taskFilters(all),
@@ -121,8 +121,8 @@ async function loadClosed() {
   const { turn } = here;
   let found;
   try {
-    const { tasks, problem } = await call('asks/task', { ask: 'list', project: null, closed: true });
-    found = { tasks: tasks.filter((task) => ['done', 'cancelled'].includes(task.state)), failure: problem };
+    const { tasks, problem, proposals } = await call('asks/task', { ask: 'list', project: null, closed: true });
+    found = { tasks: tasks.filter((task) => ['done', 'cancelled'].includes(task.state)), failure: problem, proposals };
   } catch (failure) {
     found = { tasks: [], failure };
   }

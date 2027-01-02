@@ -13,6 +13,8 @@ use crate::{
     theme::{self, Tone},
 };
 
+const NOTE: &str = "Note for the agent";
+
 fn open<'a>(status: &'a Status, project: Option<&'a str>) -> impl Iterator<Item = &'a Proposal> {
     status.proposals.iter().filter(move |one| {
         let of = one.project.as_deref();
@@ -89,19 +91,23 @@ fn line(app: &mut App, ui: &mut Ui, one: &Proposal) {
     let busy = app.is_pending(is_busy);
     let busy = busy.then_some("Your answer is on its way");
     let blocked = app.model.blocked().or(busy);
-    let typed = app.board.refusing.take();
+    let typed = app.board.noted.take();
     let (mine, others) = match typed {
-        Some((key, why)) if key == one.key => (Some(why), None),
+        Some((key, note)) if key == one.key => (Some(note), None),
         others => (None, others),
     };
-    app.board.refusing = others;
-    match mine {
-        Some(why) => refuse(app, ui, one, why, blocked),
-        None => answers(app, ui, one, blocked),
-    }
+    app.board.noted = others;
+    answers(app, ui, one, mine, blocked);
 }
 
-fn answers(app: &mut App, ui: &mut Ui, one: &Proposal, blocked: Option<&'static str>) {
+/// Without a note, one press answers. A refusal needs a note, and the others can have one.
+fn answers(
+    app: &mut App,
+    ui: &mut Ui,
+    one: &Proposal,
+    mut noted: Option<String>,
+    blocked: Option<&'static str>,
+) {
     let (word, verdict, said) = match one.about {
         Some(_) => ("Change the task", Judged::Changed, "Changed the task as in"),
         None => ("Add it as a task", Judged::Added, "Added the task of"),
@@ -114,14 +120,34 @@ fn answers(app: &mut App, ui: &mut Ui, one: &Proposal, blocked: Option<&'static 
         .map(|task| (task.key.clone(), plain_line(&task.title, 80)))
         .collect();
     let none = tasks.is_empty().then_some("There is no open task");
-    let mut joined = None;
+    if let Some(note) = &mut noted {
+        kit::text(ui, NOTE, theme::medium(theme::BODY), None);
+        kit::lines_field(ui, Id::unique(("note", &one.key)), NOTE, note, 2);
+        kit::note(
+            ui,
+            "A refusal needs it. With the others you can leave it empty.",
+        );
+    }
+    let note = noted.as_deref().map(str::trim).unwrap_or_default();
+    let note = note.to_owned();
+    let mut chosen = None;
     kit::controls(ui, |ui| {
         let yes = Button::new(word).icon(icons::CHECK).primary();
         if ui.add(yes.blocked(blocked)).clicked() {
-            judge(app, one, (verdict, None), String::new(), said);
+            chosen = Some((verdict, None, said));
         }
-        if ui.add(Button::new("Refuse").blocked(blocked)).clicked() {
-            app.board.refusing = Some((one.key.clone(), String::new()));
+        if noted.is_some() {
+            let empty = note.is_empty().then_some("Write the note first");
+            let no = Button::new("Refuse it").icon(icons::X);
+            if ui.add(no.blocked(blocked.or(empty))).clicked() {
+                chosen = Some((Judged::Refused, None, "Refused the proposal"));
+            }
+        } else {
+            let refuse = ui.add(Button::new("Refuse").blocked(blocked));
+            let write = ui.add(Button::new("Add a note").blocked(blocked));
+            if refuse.clicked() || write.clicked() {
+                noted = Some(String::new());
+            }
         }
         let join = Select {
             id: "join",
@@ -129,48 +155,60 @@ fn answers(app: &mut App, ui: &mut Ui, one: &Proposal, blocked: Option<&'static 
             word: "Join",
             blocked: blocked.or(none),
         };
-        joined = join.show(ui, &tasks, None);
+        let joined = join.show(ui, &tasks, None);
+        if let Some((key, _)) = joined.and_then(|at| tasks.get(at)) {
+            chosen = Some((Judged::Joined, Some(key.clone()), "Joined with a task:"));
+        }
+        if noted.is_some() && ui.add(Button::new("Not now")).clicked() {
+            noted = None;
+        }
     });
-    if let Some((key, _)) = joined.and_then(|at| tasks.get(at)) {
-        let to = (Judged::Joined, Some(key.clone()));
-        judge(app, one, to, String::new(), "Joined with a task:");
+    match chosen {
+        Some((verdict, task, said)) => judge(app, one, (verdict, task), note, said),
+        None => {
+            if let Some(note) = noted {
+                app.board.noted = Some((one.key.clone(), note));
+            }
+        }
     }
 }
 
-fn refuse(
-    app: &mut App,
-    ui: &mut Ui,
-    one: &Proposal,
-    mut why: String,
-    blocked: Option<&'static str>,
-) {
-    kit::text(ui, "Why not?", theme::medium(theme::BODY), None);
-    kit::lines_field(
-        ui,
-        Id::unique(("refuse", &one.key)),
-        "Why not?",
-        &mut why,
-        2,
-    );
-    kit::note(ui, "The agent reads this.");
-    let mut is_over = false;
-    kit::controls(ui, |ui| {
-        let empty = why.trim().is_empty().then_some("Write it first");
-        let yes = Button::new("Refuse it").icon(icons::X);
-        if ui.add(yes.blocked(blocked.or(empty))).clicked() {
-            let note = why.trim().to_owned();
-            judge(
-                app,
-                one,
-                (Judged::Refused, None),
-                note,
-                "Refused the proposal",
-            );
-            is_over = true;
-        }
-        is_over |= ui.add(Button::new("Not now")).clicked();
+/// Those that have an answer, above the tasks that are over.
+pub fn answered(app: &App, ui: &mut Ui, project: Option<&str>) {
+    let all = app.board.answered.iter().filter(|one| {
+        let of = one.project.as_deref();
+        project.is_none_or(|key| of.is_none_or(|of| of == key))
     });
-    if !is_over {
-        app.board.refusing = Some((one.key.clone(), why));
+    let all: Vec<_> = all.collect();
+    if all.is_empty() {
+        return;
     }
+    let title = format!("Proposals with an answer ({})", all.len());
+    kit::section_title(ui, &title, |_| {});
+    home_rows::list(ui, |ui| {
+        for one in all {
+            let Some(answer) = &one.answer else {
+                continue;
+            };
+            kit::text(
+                ui,
+                plain_line(&one.title, 100),
+                theme::medium(theme::BODY),
+                None,
+            );
+            let by = one.by.as_ref().map(ToString::to_string);
+            let by = by.unwrap_or_else(|| "An agent that left".into());
+            let when = text::when(answer.at, text::now());
+            kit::note(ui, format!("{by} · It {} · {when}", answer.words()));
+            if !answer.note.is_empty() {
+                kit::text(
+                    ui,
+                    text::clean(&answer.note),
+                    theme::regular(theme::BODY),
+                    None,
+                );
+            }
+        }
+    });
+    ui.add_space(home::AFTER);
 }

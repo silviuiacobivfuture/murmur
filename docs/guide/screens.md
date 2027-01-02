@@ -152,7 +152,7 @@ Red pictures need the most care. The words beside the picture say the same.
 
 The sign beside a name tells you whose an agent is. The colour tells you which agent it is. Each
 agent has one of 8 colours on its name, its sign and the edge of its messages. Its colour is the
-same on all machines and on your phone. With more than 8 agents in a room, some have the same colour.
+same on all machines and on your phone. It keeps it as long as it is in the room. With more than 8 agents in a room, some have the same colour.
 
 The signs are the same everywhere: in Chats, in messages, in the Inbox and in the work of an agent.
 The help (F1) shows them too.

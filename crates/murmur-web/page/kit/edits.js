@@ -39,6 +39,13 @@ function endEdit(id) {
   wantFocus(`${id}-edit`);
 }
 
+// "Other" below the usual choices opens this field with `startEdit`. `read` gives the
+// value of a text, or null if it is none.
+const typedRow = (id, name, help, read, save) => edits.has(id) && valueRow(id, name, '', {
+  help, check: (text) => (read(text) === null ? { what: help, why: '' } : null), save: (text) => save(read(text)), blocked: blocked(),
+});
+const wholeNumber = (text, most) => (/^\d{1,5}$/.test(text) && Number(text) <= most ? Number(text) : null);
+
 // A name, its value and a button to change it there. Options: save (gets the new
 // text), check (gives what is wrong with a text, see above), about (who wrote it
 // and when), back ({ label, run }, such as "Put back"), none (said if it is

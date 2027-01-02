@@ -2968,9 +2968,12 @@ The screen in the window is `crates/murmur-window/src/viewer`, with the same par
 - Every action shows its result: queued, received, awaiting approval, delivered,
   rejected or expired. Nothing fails silently.
 - Everything works from the keyboard, and state is never shown by colour alone.
-- Each agent has one of 8 colours. `give_hues` in `murmur-proto` chooses its number from the name, and
-  whoever joined later takes the next free one. The daemon puts it into the status, so that all
-  screens agree. `theme.rs` and `style/theme.css` have the colours. The sign still says whose it is.
+- Each agent has one of 8 colours. Its own machine chooses the number when it joins (`pick_hue`,
+  from the name, else the next one that nobody had), stores it and says it to the others. So it is
+  the same everywhere and never changes while the agent is there. One that left holds its colour
+  until all 8 were used. If two machines that do not see each other choose at the same time, two
+  agents can have the same one. `theme/apart.rs` calculates that no two look alike, also with a
+  colour blindness. `theme.rs` and `style/theme.css` have the colours. The sign still says whose it is.
 
 - There is one window. A second launch asks it to come to the front, or with `--toggle`
   to hide, through a local socket of its own. On Wayland no program can raise itself, so

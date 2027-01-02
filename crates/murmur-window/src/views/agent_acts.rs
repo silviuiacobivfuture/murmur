@@ -197,9 +197,26 @@ fn first(app: &App, with: &Recipient) -> Vec<Act> {
         Recipient::Group(_) => "The messages to all of them.",
     };
     all.push(act([icons::CHAT_TEXT, "Open the chat", about], Does::Talk));
-    if matches!(with, Recipient::Agent(who) if app.model.agent(who).is_some()) {
-        let about = "What it did, and what it does now.";
-        all.push(act([icons::WRENCH, "See its work", about], Does::Work));
+    if let Recipient::Agent(who) = with
+        && app.model.agent(who).is_some()
+    {
+        let is_foreign = app
+            .machine_of(who)
+            .is_some_and(|machine| machine.is_foreign);
+        // What an agent does stays with its owner, so the same view has less.
+        let see = match is_foreign {
+            true => [
+                icons::ARROWS_LEFT_RIGHT,
+                "See its messages with others",
+                "Only its owner sees its work.",
+            ],
+            false => [
+                icons::WRENCH,
+                "See its work",
+                "What it did, and what it does now.",
+            ],
+        };
+        all.push(act(see, Does::Work));
         let about = "Role, project, text, and who can write to it.";
         all.push(act(
             [icons::GEAR, "Open its settings", about],

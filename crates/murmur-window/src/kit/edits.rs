@@ -165,6 +165,18 @@ pub struct ValueRow<'a> {
     pub blocked: Option<&'a str>,
 }
 
+/// Opens the field of the row `id` by something else than its own button.
+pub fn edit(ui: &Ui, id: &str, value: &str) {
+    let id = Id::unique(("value", id));
+    ui.data_mut(|data| data.insert_temp(id, value.to_owned()));
+    go(ui, id, Goes::ToField);
+}
+
+pub fn is_edited(ui: &Ui, id: &str) -> bool {
+    let id = Id::unique(("value", id));
+    ui.data(|data| data.get_temp::<String>(id)).is_some()
+}
+
 /// Room for the name before its value.
 const NAME: f32 = 128.0;
 

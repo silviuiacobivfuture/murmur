@@ -4,6 +4,7 @@ use std::{path::PathBuf, time::Duration};
 
 use eframe::egui::{self, Id, Pos2};
 use murmur_core::Recipient;
+use murmur_proto::Failure;
 
 use crate::{
     app::{App, View},
@@ -61,6 +62,18 @@ impl App {
             return;
         }
         if self.is_changing_file() {
+            return;
+        }
+        if files.iter().any(|file| file.is_dir()) {
+            self.notices.problem(
+                "The folder was not attached".into(),
+                Failure {
+                    code: "window.folder".into(),
+                    message: "folders cannot be sent".into(),
+                    why: "murmur sends single files".into(),
+                    fix: "pack the folder into one file, or choose the files in it".into(),
+                },
+            );
             return;
         }
         match self.drop_goes_to() {

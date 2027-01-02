@@ -150,8 +150,8 @@ function writeTo(who, { id }, isOver) {
   const cost = costOf(text);
   const isSending = isPending(({ kind }) => kind === 'tell');
   const reason = blocked() || (isSending && 'It is being sent') || (!text.trim() && 'Write something first') || (cost > MAX_SUBAGENT && 'This is too long for a subagent');
-  const send = () => {
-    if (!reason) tell(who, id, text.trimEnd(), isOver, () => drafts.delete(key));
+  const send = (through) => {
+    if (!reason) tell(who, id, text.trimEnd(), through, () => drafts.delete(key));
   };
   return h('div', { key: 'write', class: 'well composer' },
     isOver && h('p', { class: 'small soft' }, `It is finished. Only ${shortOf(who)} can still reach it, and passes this on.`),
@@ -165,9 +165,11 @@ function writeTo(who, { id }, isOver) {
       onkeydown: (event) => {
         if (!isSendKey(event)) return;
         event.preventDefault();
-        send();
+        send(isOver);
       },
     }),
     h('div', { class: 'line actions' }, h('span', { class: `small grow ${cost > MAX_SUBAGENT ? 'bad' : 'soft'}`, css: { 'grid-column': '1 / -1' } }, cost > MAX_SUBAGENT * 0.8 ? `${cost} of ${MAX_SUBAGENT} bytes` : isOver ? '' : 'It gets this at its next tool use'),
-      button(isSending ? 'Sending' : 'Send', send, { icon: 'PAPER_PLANE_RIGHT', look: 'primary', small: true, blocked: reason })));
+      button(isSending ? 'Sending' : 'Send', () => send(isOver), { icon: 'PAPER_PLANE_RIGHT', look: 'primary', small: true, blocked: reason })),
+    // The agent gets it and gives it on, for what the subagent alone must not decide.
+    !isOver && text.trim() && h('div', { class: 'line', css: { 'grid-column': '1 / -1' } }, button('Send through its agent', () => send(true), { small: true, tip: 'Its agent reads it, and gives it to the subagent', blocked: reason })));
 }

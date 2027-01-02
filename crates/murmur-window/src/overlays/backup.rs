@@ -42,6 +42,8 @@ pub struct BackupSheet {
     password: String,
     /// That of murmur, on the machine through which this one logs in.
     others: String,
+    /// Of one of the Human's machines, if murmur found none or another one.
+    address: String,
     is_on: bool,
     copies: bool,
     files: bool,
@@ -98,6 +100,7 @@ impl BackupSheet {
             repeated: String::new(),
             password: String::new(),
             others: String::new(),
+            address: String::new(),
             // Who opens it while they are off wants them.
             is_on: true,
             copies: auto.copies,

@@ -37,7 +37,6 @@ fn full(is_lead: bool) -> (Status, Address) {
         folder: String::new(),
         activity: String::new(),
         since: 0,
-        joined: 0,
         hue: None,
     };
     let machine = |place: usize| MachineInfo {

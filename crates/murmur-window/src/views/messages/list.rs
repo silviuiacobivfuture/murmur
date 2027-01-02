@@ -69,7 +69,10 @@ pub(super) fn show(
                     true => {
                         let button = Button::new("Load earlier messages").small();
                         let button = button.blocked(shown.model.blocked());
-                        is_asked_again = ui.add(button).clicked();
+                        let failure = shown.model.history.failure.as_ref();
+                        let why = failure.map(|one| text::clean(&one.message));
+                        let tip = format!("They did not load: {}", why.unwrap_or_default());
+                        is_asked_again = ui.add(button.tip(&tip)).clicked();
                     }
                     false => {
                         kit::faint(ui, "Loading earlier messages");

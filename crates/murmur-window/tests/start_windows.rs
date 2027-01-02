@@ -51,3 +51,11 @@ fn what_cannot_be_done_on_a_machine_stands_at_the_choice() {
     assert!(stage.shows("desk has a choice of its own. You change it on its page."));
     assert!(stage.shows("No window can open on desk now."));
 }
+
+#[test]
+fn one_machine_can_differ() {
+    let mut stage = Stage::new(Some(data::busy()), (1280.0, 4_000.0));
+    stage.machine("desk");
+    stage.wait_for("Show a terminal window for new agents");
+    assert!(stage.shows("As all: on"));
+}

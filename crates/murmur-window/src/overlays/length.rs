@@ -18,7 +18,7 @@ pub(super) const OTHER: &str = "Another time";
 pub(super) const MISSING: &str = "Write how long first, such as 3h or 2d";
 
 /// "3h", "90 min" or "2 days", in milliseconds and in words.
-pub(super) fn read(typed: &str) -> Option<(u64, String)> {
+pub fn read(typed: &str) -> Option<(u64, String)> {
     let typed = typed.trim().to_lowercase();
     let end = typed.find(|one: char| !one.is_ascii_digit())?;
     let (number, unit) = typed.split_at(end);

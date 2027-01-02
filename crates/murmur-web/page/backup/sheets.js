@@ -6,7 +6,7 @@ function backupSheet(what, more) {
   const { state: known } = backups;
   const auto = known ? known.auto : {};
   const sheet = {
-    kind: 'backup', what, file: what === 'auto' ? auto.folder || '' : '', secret: '', repeated: '', password: '', others: '', on: true, copies: Boolean(auto.copies), files: what === 'auto' && Boolean(auto.files), renews: !(known && known.has_secret),
+    kind: 'backup', what, file: what === 'auto' ? auto.folder || '' : '', secret: '', repeated: '', password: '', others: '', address: '', on: true, copies: Boolean(auto.copies), files: what === 'auto' && Boolean(auto.files), renews: !(known && known.has_secret),
     machine: thisMachine(), areLost: null, named: new Set(), preview: null, found: null, done: null, failure: null, waiting: false, view: backupView, isSheet: true, ...more,
   };
   if (what === 'lost') lookLost(sheet);
@@ -70,15 +70,19 @@ const BACKUP_ASKS = {
 };
 
 // Another machine that answers has all that is newer, so to log in there is the usual way.
-function noWay({ preview: { there }, areLost, named, others }) {
+function noWay(sheet) {
+  const { preview: { there }, areLost, named, others } = sheet;
+  if (isTyped(sheet)) return !throughOf(sheet.address) ? 'This is no address' : others ? null : 'Enter the password of the other machines first';
   if (!there) return null;
   if (areLost === null) return 'Choose what the other machines are first';
   const missing = areLost && there.machines.find((name) => !named.has(name));
   if (missing) return `Confirm first that ${missing} is lost`;
   return !areLost && !others ? 'Enter the password of the other machines first' : null;
 }
-const isAlone = ({ preview: { there }, areLost }) => !there || areLost === true;
-const wayBack = (sheet) => (isAlone(sheet) ? { alone: { lost: sheet.preview.there ? sheet.preview.there.machines : [] } } : { through: { through: sheet.preview.there.address, password: sheet.others } });
+// What was typed counts more than what murmur found.
+const isTyped = ({ address, areLost }) => areLost !== true && Boolean((address || '').trim());
+const isAlone = (sheet) => !isTyped(sheet) && (!sheet.preview.there || sheet.areLost === true);
+const wayBack = (sheet) => (isAlone(sheet) ? { alone: { lost: sheet.preview.there ? sheet.preview.there.machines : [] } } : { through: { through: isTyped(sheet) ? throughOf(sheet.address) : sheet.preview.there.address, password: sheet.others } });
 
 const BACKUP_TITLES = {
   make: ({ done }) => (done ? ['The backup is ready'] : ['Make a backup', 'Make the backup']),

@@ -58,13 +58,17 @@ function placeLines(part, name, { settings }, set) {
   const edges = [[0, null, 'None'], [24, null, 'Small'], [80, null, 'Large']];
   // The command takes each number.
   if (!edges.some(([edge]) => edge === now.edge)) edges.push([now.edge, null, `${now.edge}`]);
+  edges.push(['other', null, 'Other']);
+  const typed = `distance-${part}`;
+  const chose = (edge) => (edge === 'other' ? startEdit(typed, `${now.edge}`) : change({ edge }));
   return h('div', { key: `place ${part}`, class: 'lines' },
     word(name, 'medium'),
     part === 'boxes' && settings.style === 'system' && note("Your desktop places its own notifications. This counts for murmur's own boxes."),
     screenPicture(name, now.spot, (spot) => change({ spot })),
     h('span', { role: 'status' }, SPOTS.find(([spot]) => spot === now.spot)[1]),
     settingLine('Screen', 'Counts if the machine has several screens.', segmented(`${name}: screen`, [['pointer', null, 'Where I work'], ['main', null, 'Main']], now.monitor, (monitor) => change({ monitor }), blocked())),
-    settingLine('Distance', 'How far it is from the edge.', segmented(`${name}: distance`, edges, now.edge, (edge) => change({ edge }), blocked())));
+    settingLine('Distance', 'How far it is from the edge.', segmented(`${name}: distance`, edges, now.edge, chose, blocked())),
+    typedRow(typed, 'Distance in points', 'Write the number of points, such as 40.', (text) => wholeNumber(text, 65535), (edge) => change({ edge })));
 }
 
 const placesLines = (screen, set) => [

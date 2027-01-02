@@ -48,3 +48,16 @@ fn a_floating_window_closes_at_once_and_keeps_what_is_unsent() {
     app.close(&ctx);
     assert!(app.overlay.is_none());
 }
+
+#[test]
+fn the_code_of_an_invitation_gives_back_what_was_open() {
+    use crate::overlays::{Overlay, invite::Invite};
+    let ctx = egui::Context::default();
+    let folder = tempfile::tempdir().unwrap();
+    let mut app = App::new(&ctx, options(folder.path())).unwrap();
+    let open = crate::starting::stop(&"api@desk".parse().unwrap());
+    Invite::above(Some(open)).close(&mut app);
+    assert!(matches!(app.overlay, Some(Overlay::AskFirst(_))));
+    Invite::above(None).close(&mut app);
+    assert!(app.overlay.is_none());
+}

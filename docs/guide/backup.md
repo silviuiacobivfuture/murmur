@@ -81,6 +81,9 @@ machine come from the backup.
 murmur restore desk.murmur-backup --through laptop
 ```
 
+If murmur does not find a machine of yours that runs, give its tailnet address. On the screens, type it
+in "Address of one of your machines".
+
 ### If no machine is left
 
 The rooms go on from the backup on this computer. Their machines from before are out, and cannot come

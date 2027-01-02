@@ -106,6 +106,7 @@ impl Engine {
         for machine in after.1.difference(&before.1) {
             self.messages.give_up_on(*machine);
             self.remote_agents.remove(machine);
+            self.agents.drop_hues(*machine);
         }
     }
 

@@ -62,7 +62,7 @@ const fetch = async (path, { body }) => {
   return { status: code, ok: code < 300, headers: { get: () => null }, text: async () => (reply ? JSON.stringify(reply) : '') };
 };
 const context = vm.createContext({
-  Node, URL, console, fetch: counted(fetch), AbortSignal: {}, setInterval() {}, setTimeout, clearTimeout,
+  Node, URL, TextEncoder, console, fetch: counted(fetch), AbortSignal: {}, setInterval() {}, setTimeout, clearTimeout,
   document: {
     hidden: false, createElement: () => new Node(), createElementNS: () => new Node(), createTextNode: (data) => new Node(data), getElementById: () => new Node(), addEventListener() {},
     documentElement: { dataset: {}, style: { setProperty() {} } }, body: new Node(), querySelector: () => ({}), activeElement: { nodeName: 'BODY' },
@@ -652,6 +652,15 @@ press(draw('currentView()'), 'Save a template as a file');
 run("state.menu.choose('coffee')");
 assert.equal(made[0].download, 'murmur-template-coffee.json');
 assert.deepEqual(Object.keys(JSON.parse(blob.text)), ['murmur_template', 'name', 'about', 'purpose', 'done', 'rules', 'roles', 'wishes']);
+
+// Before one is used, all that it brings is there to read.
+answers.template = ({ bytes }) => [200, { template: JSON.parse(new TextDecoder().decode(new Uint8Array(bytes))), parts: [['Rules', ['Be kind']]] }];
+press(draw('currentView()'), 'Use a template');
+run("state.menu.choose('coffee')");
+await settled();
+has(overlay(), 'Use the template coffee?', 'Rules', 'Be kind');
+assert.equal('by_human' in JSON.parse(new TextDecoder().decode(new Uint8Array(last('template').bytes))), false);
+run('closeOverlay()');
 
 const choose = async (text) => {
   press(draw('currentView()'), 'Add from a file');

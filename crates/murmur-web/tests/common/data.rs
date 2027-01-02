@@ -49,7 +49,6 @@ fn agent(name: &str, title: &str, status: AgentStatus, minutes: u64, activity: &
         folder: format!("~/code/{name}"),
         activity: activity.into(),
         since: now() - minutes * MINUTE,
-        joined: 0,
         hue: None,
     }
 }

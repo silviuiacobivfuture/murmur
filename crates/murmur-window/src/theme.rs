@@ -75,7 +75,7 @@ pub struct Palette {
     pub lead: Color32,
     /// A room of somebody else that the Human may use for a time.
     pub shared: Color32,
-    /// Each agent has one of these, see `murmur_proto::give_hues`. Never one that means
+    /// Each agent has one of these, see `murmur_proto::pick_hue`. Never one that means
     /// that something waits, failed or is done, nor that of the Human.
     pub agents: [Color32; murmur_proto::HUES as usize],
     pub tool: Color32,
@@ -128,14 +128,14 @@ pub(crate) const AGENTS_DARK: [Color32; murmur_proto::HUES as usize] = [
     rgb(0xdd78b1),
 ];
 pub(crate) const AGENTS_LIGHT: [Color32; murmur_proto::HUES as usize] = [
-    rgb(0x440e04),
-    rgb(0x443704),
-    rgb(0x454700),
-    rgb(0x04443b),
-    rgb(0x306d7e),
-    rgb(0x1c00d1),
-    rgb(0x3b0444),
-    rgb(0xc00073),
+    rgb(0x331400),
+    rgb(0x5d5228),
+    rgb(0x003333),
+    rgb(0x176d82),
+    rgb(0x0000ad),
+    rgb(0x1f0033),
+    rgb(0xab00d6),
+    rgb(0x99005c),
 ];
 
 const DARK: Palette = Palette {
@@ -303,5 +303,7 @@ pub fn icon(size: f32) -> FontId {
 mod style;
 pub use style::{ALWAYS, SANS, apply, fit, fonts, install};
 
+#[cfg(test)]
+mod apart;
 #[cfg(test)]
 mod contrast;

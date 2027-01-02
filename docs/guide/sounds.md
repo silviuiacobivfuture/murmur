@@ -72,7 +72,9 @@ murmur sounds off
 murmur sounds on
 ```
 
-- `pause tomorrow` ends at 8:00.
+- `pause tomorrow` ends at 8:00. A pause is at most 7 days.
+- On the screens, "Other" and "Other times" open a field for each time that the choices do not have,
+  such as 22:15-07:00.
 - `quiet` uses the clock of the machine that would play.
 - `murmur sounds in-front off` makes no sound while you look at murmur.
 
@@ -97,7 +99,7 @@ murmur sounds volume 30 --on desk
 murmur sounds test --on desk
 ```
 
-The volume is for one machine. With volume 0, the machine is skipped. All other settings are the
+The volume is for one machine. On the screens, "Other" takes each number from 0 to 100. With volume 0, the machine is skipped. All other settings are the
 same on all your machines. murmur uses the speakers that your system uses.
 
 `--on` changes another machine. It needs your yes for that machine, see `murmur docs afar`.

@@ -129,7 +129,9 @@ murmur room template delete books
   what you wrote into the texts, so read them before you share the file.
 - On the screens, open the room, then "What it is for". "Save as a file" puts the file where saved
   files go. "Add from a file" reads one.
-- To write over a template of yours, add `--replace` to `save` or `import`.
+- To write over a template of yours, add `--replace` to `save` or `import`. On the screens, the button
+  then says "Replace".
+- Before you use a template, the screens show all that is in it.
 - An import shows everything first, because the agents of a room follow these texts.
 - Agents take the texts as your words only if murmur brought the template, or if you saved it.
   If an agent saved it, the texts are a proposal until you write them yourself.

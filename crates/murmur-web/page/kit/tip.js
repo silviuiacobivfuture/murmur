@@ -6,8 +6,10 @@ const tip = { timer: null, over: null, isByKey: false };
 
 function showTip(element) {
   const box = document.getElementById('tip');
-  const text = element.isConnected && element.getAttribute('data-tip');
-  if (!text) return;
+  const words = element.isConnected && element.getAttribute('data-tip');
+  if (!words) return;
+  // The prefix of herdr is Ctrl+B on a Mac too.
+  const text = IS_MAC ? words.replace(/Ctrl\+(?!B\b)/g, 'Cmd+') : words;
   // A dialog is above everything else, so the tooltip has to be inside.
   const parent = element.closest('dialog') || document.body;
   if (box.parentNode !== parent) parent.append(box);

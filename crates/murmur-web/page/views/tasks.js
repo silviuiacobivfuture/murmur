@@ -77,7 +77,7 @@ function groupOf(task) {
 const byGroup = (list) => Object.entries(TASK_GROUPS).map(([group, name]) => [group, name, list.filter((task) => groupOf(task) === group)]).filter(([, , found]) => found.length);
 
 // What is chosen in the list, and the task that is open. It belongs to one room.
-const newTasks = () => ({ project: '', part: 'way', group: '', closed: null, proposal: null, whyNot: '', key: null, task: null, sign: '', failure: null, busy: false });
+const newTasks = () => ({ project: '', part: 'way', group: '', closed: null, proposal: null, note: '', key: null, task: null, sign: '', failure: null, busy: false });
 const board = { ...newTasks(), turn: 0 };
 // What belongs to another room is forgotten.
 function tasksHere() {
