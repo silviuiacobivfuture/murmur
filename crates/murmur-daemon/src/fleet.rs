@@ -33,8 +33,7 @@ use crate::{
 /// Starts `murmur update` outside the daemon, which it will restart.
 pub type Updater = Arc<dyn Fn() -> std::io::Result<()> + Send + Sync>;
 
-/// An agent is not restarted long after the Human wanted it, for example when a
-/// laptop wakes up the next morning.
+/// An agent is not restarted long after the Human wanted it, as when a laptop wakes up later.
 const RESTART_WITHIN_MILLIS: u64 = 10 * 60 * 1000;
 /// An update that says nothing for this long has failed.
 const UPDATE_LIMIT: Duration = Duration::from_secs(15 * 60);
