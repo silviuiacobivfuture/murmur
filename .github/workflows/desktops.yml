@@ -1,0 +1,51 @@
+name: Desktops
+
+# One press copies and one press pastes, with real keys in real programs. It takes long and
+# depends on the programs of others, so it does not run for each change.
+on:
+  workflow_dispatch:
+  push:
+    branches: [log, try-desktops]
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: Copy and paste on ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux, os: ubuntu-24.04, script: linux }
+          - { name: macOS, os: macos-15, script: macos }
+          - { name: Windows, os: windows-2025, script: windows }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+      AWS_LC_SYS_PREBUILT_NASM: 1
+      PYTHONUTF8: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo build --locked --package murmur
+      - name: Install what people use
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            alacritty caja dbus-x11 gir1.2-gtk-3.0 gir1.2-gtk-4.0 gnome-terminal i3-wm kitty \
+            konsole libxkbcommon-x11-0 nautilus nemo pcmanfm python3-gi python3-pyqt5 thunar \
+            xclip xdotool xfce4-terminal xterm xvfb
+      - run: python3 scripts/desktops/${{ matrix.script }}.py
+        if: runner.os != 'Windows'
+      - run: python scripts/desktops/windows.py
+        if: runner.os == 'Windows'
