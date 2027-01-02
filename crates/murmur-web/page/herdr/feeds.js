@@ -116,7 +116,7 @@ async function visit(feed, isWanted) {
 }
 
 // An answer is read once its agent is on screen.
-function noteSeen() {
+function noteAnswers() {
   if (document.hidden || !isOnline() || !state.status) return;
   const shown = visiblePanes().map(whoIn).filter(Boolean);
   const seen = newAnswers().filter((entry) => entry.room === here.id && !inbox.tried.has(keyOf(entry)) && shown.includes(answererOf(entry)));

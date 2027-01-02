@@ -34,13 +34,13 @@ function drawPage() {
   // A page with a way back needs the whole height of a narrow screen.
   const alone = isNarrow() && isAlone();
   document.title = waiting ? `(${waiting}) murmur` : 'murmur';
-  if (drawLayout(inside)) return;
-  document.body.className = inside ? `${alone ? 'alone' : ''} ${hasNote() ? 'telling' : ''}` : 'outside';
   const before = noteScroll();
-  show(document.getElementById('side'), inside && navigation());
-  show(document.getElementById('main'), inside
-    ? [topLine(), warningLine(), sharedPart('ownerLine'), h('div', { key: state.view, class: 'view' }, currentView()), undoLine()]
-    : welcomeView());
+  // Only what is around a view differs there. All that follows is for both.
+  if (!drawLayout(inside)) {
+    document.body.className = inside ? `${alone ? 'alone' : ''} ${hasNote() ? 'telling' : ''}` : 'outside';
+    show(document.getElementById('side'), inside && navigation());
+    show(document.getElementById('main'), inside ? [topLine(), warningLine(), ...viewParts(), undoLine()] : welcomeView());
+  }
   show(document.getElementById(state.overlay ? 'overlay-note' : 'status'), inside && statusLine());
   show(document.getElementById(state.overlay ? 'status' : 'overlay-note'), false);
   oneStrong();
@@ -57,7 +57,9 @@ function drawPage() {
   if (tip.over && !tip.over.isConnected) hideTip();
   guardBack();
   if (inside) {
-    rememberPlace();
+    // The layout herdr keeps the place of each of its panes.
+    if (layout.isOpen) noteRecent();
+    else rememberPlace();
     noteRead();
     noteSeen();
   }
@@ -66,7 +68,7 @@ function drawPage() {
 // Only the first thing that can be done now looks strong. The others are words, so that
 // a view says what comes first. Drawing gives them their look back before this.
 function oneStrong() {
-  const all = [...document.querySelectorAll('#main .button:is(.primary, .second)')];
+  const all = [...document.querySelectorAll(`${viewArea()} .button:is(.primary, .second)`)];
   // Without the PIN nothing else of the view is there.
   const first = all.find(({ id }) => id === 'unlock-part') || all.find((one) => one.getAttribute('aria-disabled') !== 'true' && !one.closest('.waits:not(.top)'));
   for (const one of all) {
@@ -75,6 +77,9 @@ function oneStrong() {
     one.classList.toggle('second', isQuiet);
   }
 }
+
+// The open view with what belongs right above it. The layout herdr has it in a pane.
+const viewParts = () => [sharedPart('ownerLine'), h('div', { key: state.view, class: 'view' }, currentView())];
 
 function currentView() {
   if (!state.status) {
@@ -88,7 +93,11 @@ function currentView() {
       line(button('Create a room', () => withScript(lazy, ({ roomEdit }) => openOverlay(roomEdit('create'))), { look: 'primary', blocked: whyNotManage() }), button('Join a room', () => withScript(lazy, ({ roomEdit }) => openOverlay(roomEdit('join'))), { blocked: whyNotManage() })),
       acceptButton());
   }
-  return {
+  return VIEWS_DRAWN[state.view]();
+}
+
+// Every view there is. Both layouts draw them from here, and a test opens each in both.
+const VIEWS_DRAWN = {
     Home: homeView,
     Agents: () => lateView(agentScript, 'overviewView'),
     // Opened by `openAgent`, and not in the navigation.
@@ -109,8 +118,7 @@ function currentView() {
     More: moreView,
     Guide: () => lateView(lazy, 'guideView'),
     Shared: () => lateView(shareScript, 'sharedView'),
-  }[state.view]();
-}
+};
 
 // The back button or gesture closes what was opened last. The browser's history
 // has one extra entry for it, as long as there is something to go back from.

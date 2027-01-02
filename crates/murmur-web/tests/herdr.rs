@@ -8,10 +8,9 @@ use std::process::Command;
 
 use common::setup;
 
-#[test]
-fn keys_and_buttons_arrange_the_panes() {
+fn run(script: &str) {
     let run = Command::new("node")
-        .arg("tests/herdr.mjs")
+        .arg(script)
         .current_dir(env!("CARGO_MANIFEST_DIR"))
         .output();
     let output = match run {
@@ -24,6 +23,16 @@ fn keys_and_buttons_arrange_the_panes() {
     };
     let said = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "{said}");
+}
+
+#[test]
+fn keys_and_buttons_arrange_the_panes() {
+    run("tests/herdr.mjs");
+}
+
+#[test]
+fn every_view_action_and_key_of_the_page_is_in_herdr_too() {
+    run("tests/herdr-all.mjs");
 }
 
 #[tokio::test]

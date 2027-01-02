@@ -29,6 +29,10 @@ const ui = {
   drawer: false,
   // An agent to show once its room is here: { room, who }.
   want: null,
+  // A view to open once the room is known.
+  wantView: null,
+  // Whether the sidebar lists the views.
+  hasViews: true,
   // Whether the tabs need arrows.
   isOver: false,
 };
@@ -45,6 +49,7 @@ function recallSpaces() {
     const width = Number(kept.width);
     if (width >= SIDEBAR.least && width <= SIDEBAR.most) ui.width = width;
     ui.hasSidebar = kept.hasSidebar !== false;
+    ui.hasViews = kept.hasViews !== false;
     ui.share = inBounds(kept.share);
     if (kept.marks === 'symbols') ui.marks = kept.marks;
     if (kept.sort === 'priority') ui.sort = kept.sort;
@@ -73,6 +78,8 @@ function checkedTab(tab) {
     left -= 1;
     const isNamed = typeof node.machine === 'string' && typeof node.agent === 'string';
     const pane = newPane(isNamed ? node.machine : null, isNamed ? node.agent : null, shortName(node.name));
+    const place = !isNamed && checkedPlace(node.place);
+    if (place) pane.place = place;
     if (node.id === tab.focus) focus = pane.id;
     return pane;
   };
@@ -83,8 +90,8 @@ function checkedTab(tab) {
 function keepSpaces() {
   const known = new Set(rooms().map(({ id }) => id));
   for (const id of ui.spaces.keys()) if (known.size && !known.has(id)) ui.spaces.delete(id);
-  const { width, hasSidebar, share, marks, sort } = ui;
-  const text = JSON.stringify({ width, hasSidebar, share, marks, sort, spaces: Object.fromEntries(ui.spaces) });
+  const { width, hasSidebar, hasViews, share, marks, sort } = ui;
+  const text = JSON.stringify({ width, hasSidebar, hasViews, share, marks, sort, spaces: Object.fromEntries(ui.spaces) });
   if (text === storedText) return;
   storedText = text;
   try {
@@ -116,7 +123,9 @@ function space() {
   const [first] = found.isFresh ? byPriority(agentsOf(id)) : [];
   if (first) {
     found.isFresh = false;
-    Object.assign(panesOf(found.tabs[0].root)[0], { machine: first.machine, agent: first.name });
+    const [pane] = panesOf(found.tabs[0].root);
+    // A view can be there by now.
+    if (isEmptyPane(pane)) Object.assign(pane, { machine: first.machine, agent: first.name });
   }
   found.tab = Math.min(found.tab, found.tabs.length - 1);
   return found;
@@ -131,7 +140,7 @@ const isInFocus = (one) => one.room === spaceId() && one.machine === paneNow().m
 const paneNow = () => paneAt(tabNow().focus) || panesNow()[0];
 const tabLabel = (tab, index) => tab.name || `${index + 1}`;
 // Those that can be seen: a phone, and a zoomed tab, show one.
-const isSingle = () => isPhone() || tabNow().zoom || panesNow().length === 1;
+const isSingle = () => isSmall() || tabNow().zoom || panesNow().length === 1;
 const visiblePanes = () => (isSingle() ? [paneNow()] : panesNow());
 
 // Who is in a pane, also after a new name, or null.
@@ -150,7 +159,7 @@ function followAgents() {
 }
 
 // In words, and as it is written over the pane.
-const paneTitle = (pane) => pane.name || (pane.agent ? nameIn(whoIn(pane)) : 'empty');
+const paneTitle = (pane) => pane.name || (pane.place ? titleOfPlace(pane.place) : pane.agent ? nameIn(whoIn(pane)) : 'empty');
 function paneHead(pane) {
   if (!pane.agent) return bit('cut', paneTitle(pane));
   const place = pane.name && placeOfName(whoIn(pane));

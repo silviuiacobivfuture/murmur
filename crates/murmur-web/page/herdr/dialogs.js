@@ -21,7 +21,7 @@ function keysView(overlay) {
   return [
     barTitle('keybinds'),
     field('hd-key-filter', '/ filter by command or shortcut', overlay.query, (text) => { overlay.query = text; }),
-    h('p', { key: 'prefix', class: 'dim' }, 'First ctrl+b, then:'),
+    h('p', { key: 'prefix', class: 'dim' }, 'First ctrl+b, then one of these. In a view the keys of murmur count too: press ? there to see them.'),
     h('div', { key: 'keys', class: 'scroll hd-keys' }, groups.map((group) => h('section', { key: group }, h('h3', { class: 'ink-head' }, group),
       found.filter(([own]) => own === group).map(([, keys, text, run]) => rowButton(false, {
         key: keys, 'aria-disabled': run ? null : 'true',
@@ -82,6 +82,9 @@ function herdrSettings() {
     pageSettings(),
     h('div', { key: 'marks', class: 'line wraps' }, word('Indicators', 'medium'), segmented('Indicators', [['dots', 'CIRCLE_DASHED', 'dots ● ○'], ['symbols', 'CHECK', 'symbols × ✓']], ui.marks, choose('marks'))),
     h('div', { key: 'sort', class: 'line wraps' }, word('Agents', 'medium'), segmented('Agents', [['grouped', 'STACK', 'grouped'], ['priority', 'BELL_RINGING', 'priority']], ui.sort, choose('sort'))),
-    h('div', { key: 'ends', class: 'line' }, button('All settings of murmur', () => openView('Settings'), { icon: 'GEAR' })),
+    h('div', { key: 'ends', class: 'line' }, button('All settings of murmur', () => {
+      closeOverlay();
+      openView('Settings');
+    }, { icon: 'GEAR' })),
   ];
 }

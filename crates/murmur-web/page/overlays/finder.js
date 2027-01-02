@@ -43,6 +43,9 @@ function missingFrom({ purpose, query }, found) {
 // Who is used to the former name of a view finds it by that.
 const formerly = (view) => [...FORMER].filter(([, name]) => name === view).map(([old]) => old);
 
+// The views that can be opened by their name, each with its icon.
+const placesToGo = () => [...VIEWS, ...[...SHARED].flatMap(([tab, views]) => views.filter((view) => view !== tab).map((view) => [view, 'ARROWS_DOWN_UP']))];
+
 // Entries are { view }, { to }, { room }, { machine }, { action }, { layout },
 // { clipboard } or { router }.
 function find({ purpose, query, given }) {
@@ -66,10 +69,9 @@ function find({ purpose, query, given }) {
     if (!given) found.splice(typed ? found.length : 0, 0, { router: true });
     return found;
   }
-  const places = [...VIEWS, ...[...SHARED].flatMap(([tab, views]) => views.filter((view) => view !== tab).map((view) => [view, 'ARROWS_DOWN_UP']))];
   const [other] = LAYOUTS.find(([name]) => (name === 'herdr') !== layout.isOpen);
   const all = [
-    ...places.filter(([view]) => contains(query, nameOfView(view), view, ...formerly(view))).map(([view, glyph]) => ({ view, glyph, rank: rank(nameOfView(view), view, ...formerly(view)) })),
+    ...placesToGo().filter(([view]) => contains(query, nameOfView(view), view, ...formerly(view))).map(([view, glyph]) => ({ view, glyph, rank: rank(nameOfView(view), view, ...formerly(view)) })),
     ...agents,
     ...rooms().filter(({ name }) => contains(query, name, 'room')).map((room) => ({ room, rank: rank(room.name) })),
     ...machines().filter(({ name }) => contains(query, name, 'machine')).map((machine) => ({ machine, rank: rank(machine.name) })),

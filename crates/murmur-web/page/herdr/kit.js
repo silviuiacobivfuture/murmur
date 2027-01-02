@@ -1,5 +1,8 @@
 // The few parts that everything here is made of.
 
+// The whole page is as small as a phone. `isPhone` asks for the pane of the open view.
+const isSmall = () => innerWidth < PHONE;
+
 const bit = (kind, ...kids) => h('span', { class: kind }, ...kids);
 const dim = (...kids) => bit('dim', ...kids);
 

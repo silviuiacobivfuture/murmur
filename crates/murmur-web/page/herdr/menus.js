@@ -16,33 +16,39 @@ function paneMenu(pane) {
       pane.name = '';
       draw();
     }],
-    pane.agent && ['Show another agent', () => emptyPane(pane)],
+    !isEmptyPane(pane) && ['Show something else', () => emptyPane(pane)],
     pane.id !== tab.focus && ['Swap with focused pane', () => swapPanes(pane.id, tab.focus)],
     ['Split right', () => splitPane('right', pane.id)],
     ['Split down', () => splitPane('down', pane.id)],
     !isLast && [tab.zoom ? 'Unzoom' : 'Zoom', () => zoomPane(pane.id)],
-    !isLast && !isPhone() && ['Resize', () => {
+    !isLast && !isSmall() && ['Resize', () => {
       focusPane(pane.id, false);
       setMode('resize');
     }],
-    pane.agent && ['Open in murmur', () => {
-      focusPane(pane.id, false);
-      openInMurmur();
-    }],
+    pane.agent && ['Open its page', () => openPageOf(pane)],
+    pane.agent && agentAt(whoIn(pane)) && ['More for this agent', () => openTalkMenu(whoIn(pane), { from: document.activeElement, at: middle() })],
     ['Close pane', () => closePane(pane.id)],
   ].filter(Boolean) };
 }
 
 const globalMenu = () => ({ label: 'Menu', items: [
   ['goto', openGoto],
+  ['find anything, or do it', () => openOverlay(finder('go'))],
+  ['views', () => openMenu(viewMenu(), middle())],
   ['settings', () => openOverlay({ kind: 'herdr-settings', view: herdrSettings })],
   ['keybinds', openKeys],
   blocking().length > 0 && [`${blocking().length} waiting for you`, openWaiting],
-  !isPhone() && ['hide sidebar', toggleSidebar],
+  !isSmall() && ['hide sidebar', toggleSidebar],
   state.status && state.status.pin_set && [isLocked() ? 'unlock' : 'lock', toggleLock],
   ['reload', retryNow],
   ['exit: back to murmur', () => setLayout('murmur')],
 ].filter(Boolean) });
+
+// For a menu that a key opened.
+const middle = () => {
+  const [x, y] = [innerWidth / 3, innerHeight / 4];
+  return { x, y, left: x, right: x, top: y, bottom: y };
+};
 
 // `place` is the button that opened it, or where the mouse is.
 function openMenu(menu, place) {
