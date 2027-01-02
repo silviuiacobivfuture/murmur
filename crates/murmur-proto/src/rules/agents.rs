@@ -37,11 +37,21 @@ impl DriveAsk {
         match self {
             // What the Human does with an agent, as if they sat at it. The machine of the
             // agent wants to see who asks as well.
-            Self::Look { .. } | Self::Set { .. } | Self::Run { .. } => LOGIN.refused(),
-            Self::Room => OPEN,
+            Self::Look { .. }
+            | Self::Set { .. }
+            | Self::Run { .. }
+            | Self::Parts { .. }
+            | Self::Memory { .. }
+            | Self::Fresh { .. } => LOGIN.refused(),
+            // Its handler wants the password too, where something new could run.
+            Self::Change { .. } => LOGIN.refused(),
+            // It only reads what the Human pasted.
+            Self::ReadServer { .. } | Self::Room => OPEN,
             Self::SetRoom { .. } => LOGIN,
             // Each can speak only for the Claude that it names, and opens nothing.
-            Self::Listen { .. } | Self::Tell { .. } | Self::Ran { .. } => OPEN,
+            Self::Listen { .. } | Self::Tell { .. } | Self::Ran { .. } | Self::Freshed { .. } => {
+                OPEN
+            }
         }
     }
 }

@@ -12,7 +12,7 @@ use murmur_proto::{Request, Sender};
 use super::{
     commands, composer_closed,
     composer_head::{editing, replying},
-    composer_phone, names_offered, pasted,
+    composer_phone, names_offered, pasted, plan,
 };
 pub use super::{
     composer_words::{cannot_send, explain},
@@ -325,7 +325,13 @@ pub fn deliver(app: &mut App, with: &Recipient, mut draft: Draft, send: bool) {
         && ready
         && let Some((seat, name, words)) = app.command_in(with, &draft.text)
     {
-        draft.sending = app.run_command(seat, name, words);
+        let screen = crate::driving::panel_of(&seat, name, words);
+        if let Some(screen) = screen {
+            draft = Draft::default();
+            plan::open(app, seat, screen);
+        } else {
+            draft.sending = app.run_command(seat, name, words);
+        }
         app.talk.focus = app.overlay.is_none();
     } else if send && ready {
         let request = Request::Send {

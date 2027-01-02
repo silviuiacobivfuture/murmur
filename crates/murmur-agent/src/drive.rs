@@ -13,6 +13,8 @@ use crate::{AgentError, Context, Output, context::within, instances};
 const LIMIT: Duration = Duration::from_secs(5);
 /// The plugin tries again after this code. After 0 it waits for the next turn.
 const AGAIN: u8 = 1;
+/// murmur does not want what the plugin said, so it must not go on.
+const REFUSED: u8 = 3;
 
 #[derive(Deserialize)]
 struct Begin {
@@ -28,6 +30,18 @@ struct Came {
     tell: Option<Told>,
     #[serde(default)]
     ran: Option<Ended>,
+    #[serde(default)]
+    freshed: Option<Freshed>,
+}
+
+/// See `DriveAsk::Freshed`.
+#[derive(Deserialize)]
+struct Freshed {
+    id: String,
+    #[serde(default)]
+    to: Option<String>,
+    #[serde(default)]
+    why: String,
 }
 
 #[derive(Deserialize)]
@@ -109,14 +123,26 @@ async fn came(input: &[u8], context: &Context) -> Output {
         id,
         how,
     });
+    let is_fresh = came.freshed.is_some();
+    let freshed = came
+        .freshed
+        .map(|Freshed { id, to, why }| DriveAsk::Freshed {
+            claude_session: claude_session.clone(),
+            id,
+            to,
+            why,
+        });
     let said = within(LIMIT, async {
         let mut client = Client::connect(&context.socket).await?;
-        for ask in tell.into_iter().chain(ran) {
+        for ask in tell.into_iter().chain(ran).chain(freshed) {
             client.request(&Request::Drive(ask)).await?;
         }
         Ok(())
     });
     match said.await {
+        Err(AgentError::Client(murmur_client::ClientError::Refused(_))) if is_fresh => {
+            code(REFUSED)
+        }
         // A daemon that refuses will refuse the same again.
         Ok(()) | Err(AgentError::Client(murmur_client::ClientError::Refused(_))) => {
             Output::default()

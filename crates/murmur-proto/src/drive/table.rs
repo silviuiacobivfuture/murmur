@@ -4,6 +4,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::{ClaudeScreen, facts};
+
 /// A command that an agent has, and what can be done with it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AgentCommand {
@@ -12,6 +14,13 @@ pub struct AgentCommand {
     pub about: String,
     pub source: CommandSource,
     pub usable: Usable,
+    /// murmur has a screen that does the same. Without words it opens.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "facts::readable"
+    )]
+    pub screen: Option<ClaudeScreen>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -74,10 +83,12 @@ const PANEL: &str = "It opens a panel in the terminal, which murmur cannot show.
 const TERMINAL: &str = "It changes only the terminal of the agent.";
 const ACCOUNT: &str = "It is about your account, and asks for a yes in the terminal or a browser.";
 const LEAVES: &str = "It begins another conversation. The agent of this one would leave the room.";
+/// For those of older versions.
+const GONE: &str = "Claude Code does not have it any more.";
 const ENDS: &str = "It ends this Claude, or moves it somewhere else.";
 
 /// They run, or start work of the agent.
-const RUNS: [&str; 57] = [
+pub(super) const RUNS: [&str; 58] = [
     "advisor",
     "agents",
     "artifact-capabilities",
@@ -85,6 +96,7 @@ const RUNS: [&str; 57] = [
     "autofix-pr",
     "autocompact",
     "batch",
+    "big-bets",
     "changelog",
     "claude-api",
     "claude-approvals",
@@ -138,7 +150,7 @@ const RUNS: [&str; 57] = [
 ];
 
 /// Without words each of them asks for some, or opens a panel.
-const WITH_WORDS: [(&str, &str); 9] = [
+pub(super) const WITH_WORDS: [(&str, &str); 11] = [
     ("add-dir", "Add the path of a folder."),
     ("btw", "Add your question."),
     ("cd", "Add the path of a folder."),
@@ -146,12 +158,14 @@ const WITH_WORDS: [(&str, &str); 9] = [
     ("export", "Add the name of a file."),
     ("mcp", "Add what to do, such as: reconnect all."),
     ("plugin", "Add what to do, such as: list."),
+    ("project", "Add the ID of a project, or clear."),
     ("rename", "Add the new name."),
     ("subtask", "Add the task."),
+    ("tags", "Add your tags, such as team=shop, or clear."),
 ];
 
 /// Why not, and what to do in place of it.
-const BLOCKED: [(&str, &str, &str); 64] = [
+pub(super) const BLOCKED: [(&str, &str, &str); 70] = [
     ("access", PANEL, TERMINAL_ONLY),
     (
         "android",
@@ -191,7 +205,7 @@ const BLOCKED: [(&str, &str, &str); 64] = [
     (
         "clear",
         LEAVES,
-        "Use /compact, or start a new agent in the same folder.",
+        "Use \"New conversation\" in the menu of the agent. It stays in the room.",
     ),
     ("color", TERMINAL, TERMINAL_ONLY),
     ("copy", TERMINAL, "Copy the answer from this chat."),
@@ -207,6 +221,7 @@ const BLOCKED: [(&str, &str, &str); 64] = [
     ("help", PANEL, "This list has all commands of the agent."),
     ("hooks", PANEL, "Ask the agent which hooks it has."),
     ("ide", PANEL, TERMINAL_ONLY),
+    ("import", PANEL, TERMINAL_ONLY),
     ("install-github-app", ACCOUNT, TERMINAL_ONLY),
     ("install-slack-app", ACCOUNT, TERMINAL_ONLY),
     ("ios", PANEL, "Pair your phone with murmur in the settings."),
@@ -227,6 +242,7 @@ const BLOCKED: [(&str, &str, &str); 64] = [
         "Ask the agent with /update-config, such as: allow npm.",
     ),
     ("powerup", PANEL, TERMINAL_ONLY),
+    ("pr-comments", GONE, "Ask the agent to show the comments."),
     ("privacy-settings", ACCOUNT, TERMINAL_ONLY),
     ("quit", ENDS, "Use Stop in the menu of the agent."),
     ("radio", TERMINAL, TERMINAL_ONLY),
@@ -249,8 +265,13 @@ const BLOCKED: [(&str, &str, &str); 64] = [
     ("setup-bedrock", ACCOUNT, TERMINAL_ONLY),
     ("setup-vertex", ACCOUNT, TERMINAL_ONLY),
     ("skills", PANEL, "This list has the skills of the agent."),
-    ("status", PANEL, "See the details of the agent in murmur."),
+    (
+        "status",
+        PANEL,
+        "murmur shows it in \"Usage and status\" of the agent.",
+    ),
     ("statusline", TERMINAL, TERMINAL_ONLY),
+    ("stickers", ACCOUNT, TERMINAL_ONLY),
     ("stop", ENDS, "Use Stop in the menu of the agent."),
     (
         "tasks",
@@ -262,9 +283,16 @@ const BLOCKED: [(&str, &str, &str); 64] = [
     ("theme", TERMINAL, TERMINAL_ONLY),
     ("tp", PANEL, TERMINAL_ONLY),
     ("tui", TERMINAL, TERMINAL_ONLY),
+    ("ultraplan", GONE, "Use /plan."),
+    (
+        "ultrareview",
+        ACCOUNT,
+        "Use /code-review, or type it in the terminal of the agent.",
+    ),
     ("undo", PANEL, "Ask the agent to undo its last change."),
     ("upgrade", ACCOUNT, TERMINAL_ONLY),
     ("usage-credits", ACCOUNT, TERMINAL_ONLY),
+    ("vim", GONE, "Use /config in the terminal of the agent."),
     ("voice", TERMINAL, TERMINAL_ONLY),
     ("web-setup", ACCOUNT, TERMINAL_ONLY),
     ("workflows", PANEL, TERMINAL_ONLY),

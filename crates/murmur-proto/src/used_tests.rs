@@ -69,6 +69,7 @@ fn a_project_is_the_sum_of_its_tasks_and_a_room_of_its_agents() {
         ]
         .into(),
         context: BTreeMap::new(),
+        ..UsedFacts::default()
     };
     let used = Used::of(vec![
         ("desk".parse().unwrap(), Some(facts("api", 5))),

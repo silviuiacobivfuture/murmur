@@ -13,7 +13,7 @@ use super::{
     agent_acts, composer, find_here,
     joining::{self, Missing},
     map::WaitingAgents,
-    messages, other_side, persons, router_talk, shared,
+    messages, other_side, persons, plan, router_talk, shared,
     subagents::One,
     tuning,
 };
@@ -338,6 +338,9 @@ fn conversation(app: &mut App, ui: &mut Ui, with: &Recipient, alone: bool) {
     // A phone has room for the messages only. The page of the agent tells the rest.
     if !theme::is_small(ui) {
         other_side::whereabouts(app, ui, with, alone);
+    }
+    if let Some(seat) = app.seat(with) {
+        plan::gauges(app, ui, &seat);
     }
     kit::foot(ui, "composer", |ui| composer::show(app, ui, with));
     find_here::show(app, ui, with);

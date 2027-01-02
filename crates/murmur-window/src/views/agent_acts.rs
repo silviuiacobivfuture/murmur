@@ -3,10 +3,12 @@
 
 use eframe::egui::{Context, Id, Pos2, Ui};
 use murmur_core::Recipient;
+use murmur_proto::ClaudeScreen;
 
-use super::{fleet, machines, starts, tuning};
+use super::{fleet, machines, plan, starts, tuning};
 use crate::{
     app::App,
+    driving::Later,
     icons,
     kit::{self, Entry},
     moving,
@@ -26,6 +28,9 @@ enum Does {
     Run(starts::Does),
     /// Its model and its effort.
     Tune,
+    /// Opens the panel with this part first.
+    Show(ClaudeScreen),
+    Later(Later),
 }
 
 struct Act {
@@ -57,6 +62,32 @@ impl Menu {
             is_shown: false,
         }
     }
+}
+
+/// The same as the commands of these names in Claude Code.
+fn driven() -> [([&'static str; 3], Does); 4] {
+    let compact = "A summary takes the place of its conversation (/compact).";
+    let fresh = "It forgets this one and keeps its name, tasks and notes (/clear).";
+    let usage = "Its context, your plan and the cost (/usage).";
+    let status = "Its model, folder, account and MCP servers (/status).";
+    [
+        (
+            [icons::ARROWS_DOWN_UP, "Compact", compact],
+            Does::Later(Later::Compact),
+        ),
+        (
+            [icons::PLUS, "New conversation", fresh],
+            Does::Later(Later::Fresh),
+        ),
+        (
+            [icons::COINS, "Usage", usage],
+            Does::Show(ClaudeScreen::Usage),
+        ),
+        (
+            [icons::CLIPBOARD_TEXT, "Status", status],
+            Does::Show(ClaudeScreen::Status),
+        ),
+    ]
 }
 
 fn acts(app: &App, with: &Recipient) -> Vec<Act> {
@@ -92,6 +123,9 @@ fn acts(app: &App, with: &Recipient) -> Vec<Act> {
                 "Which model it uses, and how hard it thinks.",
             ];
             add(words, blocked.clone(), Does::Tune);
+            for (words, does) in driven() {
+                add(words, blocked.clone(), does);
+            }
         }
         if fleet::can_restart(machine, agent) {
             let about = "Its Claude continues the conversation.";
@@ -174,6 +208,16 @@ fn carry_out(app: &mut App, with: &Recipient, does: Does) {
         Does::CopyAddress => {
             app.talk.copy = Some(with.to_string());
             app.notices.done(format!("Copied {with}"), None);
+        }
+        Does::Show(first) => {
+            if let Some(seat) = app.seat(with) {
+                plan::open(app, seat, first);
+            }
+        }
+        Does::Later(later) => {
+            if let Some(seat) = app.seat(with) {
+                app.look_then(seat, later);
+            }
         }
         Does::Tune => {
             if let Some(seat) = app.seat(with) {

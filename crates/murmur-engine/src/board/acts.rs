@@ -254,6 +254,18 @@ impl Engine {
         self.record_over(latest, Event::Task(packed), now)
     }
 
+    /// The same agent goes on in another Claude session, with what it began.
+    pub(crate) fn carry_tasks(&mut self, from: &str, to: &str) -> Result<(), EngineError> {
+        let mut sessions: Sessions = self.load(SESSIONS).unwrap_or_default();
+        let Some(begun) = sessions.remove(from) else {
+            return Ok(());
+        };
+        sessions.entry(to.to_owned()).or_default().extend(begun);
+        let json = serde_json::to_vec(&sessions).map_err(|_| EngineError::Internal)?;
+        self.pending.settings.push((SESSIONS, json));
+        Ok(())
+    }
+
     /// Remembers which Claude began a task, for as long as the log has it.
     fn note_session(&mut self, session: String, begun: EntryId) -> Result<(), EngineError> {
         let mut sessions: Sessions = self.load(SESSIONS).unwrap_or_default();

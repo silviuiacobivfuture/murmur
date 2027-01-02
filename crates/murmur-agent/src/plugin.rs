@@ -5,7 +5,7 @@ use std::{fs, path::Path, process::Command};
 
 use crate::{AgentError, locate};
 
-const FILES: [(&str, &str); 8] = [
+const FILES: [(&str, &str); 9] = [
     (
         ".claude-plugin/marketplace.json",
         include_str!("../../../plugin/.claude-plugin/marketplace.json"),
@@ -25,6 +25,10 @@ const FILES: [(&str, &str); 8] = [
     (
         "murmur/hooks/drive.js",
         include_str!("../../../plugin/murmur/hooks/drive.js"),
+    ),
+    (
+        "murmur/hooks/told.js",
+        include_str!("../../../plugin/murmur/hooks/told.js"),
     ),
     (
         "murmur/skills/murmur/SKILL.md",

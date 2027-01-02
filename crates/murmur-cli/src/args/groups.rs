@@ -5,8 +5,8 @@ use std::path::PathBuf;
 use clap::{ArgGroup, Args, Subcommand};
 
 use super::{
-    ALLOW_START, AllowStart, Asker, End, Limit, Model, On, POLICIES, Places, Resume, Run, Start,
-    Stop, Yes,
+    ALLOW_START, AllowStart, Asker, Clear, Compact, End, Limit, Model, On, POLICIES, Places,
+    Resume, Run, Start, Stop, Yes,
 };
 
 /// A PIN is always typed on a terminal, so none of these takes one.
@@ -155,6 +155,20 @@ pub enum Agents {
     },
     /// Run a / command in an agent, as if you typed it in its terminal
     Run(Run),
+    /// Make the context of an agent smaller, with a summary of its conversation
+    Compact(Compact),
+    /// Begin a new conversation in an agent, which stays the same agent
+    Clear(Clear),
+    /// Show how full the context of an agent is, and the use of your plan
+    Usage {
+        #[arg(value_name = "AGENT@MACHINE")]
+        agent: String,
+    },
+    /// Show the model, folder, account and MCP servers of an agent
+    Status {
+        #[arg(value_name = "AGENT@MACHINE")]
+        agent: String,
+    },
     /// Give an agent on any of your machines another name
     Rename {
         #[arg(value_name = "AGENT@MACHINE")]

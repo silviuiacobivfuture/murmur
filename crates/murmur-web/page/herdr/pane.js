@@ -38,6 +38,7 @@ function paneView(pane, box, isFramed) {
   }, h('div', { class: 'hd-inside' },
     isFramed && h('h2', { key: 'title', class: 'hd-pane-title' }, paneHead(pane)),
     who ? [
+      found && latePart(driveScript, 'gauges', who),
       feedView(pane, who, found),
       askedView(pane, who),
       found && composer(who, `prompt-${pane.id}`),

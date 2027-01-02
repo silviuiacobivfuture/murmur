@@ -353,6 +353,34 @@ murmur agents run api@desk /compact
 You see in the chat when it runs, and what it said. If a command does not run from here, the list says
 why, and what to do in place of it.
 
+### See how much of my plan is left
+
+I want to see the use of my plan while I work, so that I am not surprised by the limit.
+
+1. Open the chat of an agent. The bars "5 h" and "7 d" are above the messages.
+2. Press them, or type `/usage`.
+
+```
+murmur agents usage api@desk
+```
+
+You see the percent, when each window begins again, and how old the value is. The value is for your
+whole Claude account.
+
+### Begin a new conversation in an agent
+
+I want an agent to forget an old subject, so that it has space for the next task.
+
+1. Open the chat of the agent.
+2. Type `/clear`, or choose "New conversation" from the three dots.
+3. Read what stays and what is lost. Then press "Begin it".
+
+```
+murmur agents clear api@desk
+```
+
+The agent keeps its name, room, roles, tasks and notes. If it works, this happens when its turn is over.
+
 ### Write without an address
 
 I want to write only what I need, so that I do not search for the correct agent.

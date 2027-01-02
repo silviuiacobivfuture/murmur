@@ -7,6 +7,8 @@ use std::collections::BTreeMap;
 use murmur_core::{Address, Label};
 use serde::{Deserialize, Serialize};
 
+use crate::PlanUse;
+
 /// With each amount of money. murmur has no prices of its own.
 pub const MONEY_NOTE: &str = "The amount is an estimate of Claude Code, and not a bill. On a plan \
      you do not pay this amount.";
@@ -153,6 +155,20 @@ pub fn dollars(micros: u64) -> String {
     }
 }
 
+/// What one agent used, for the chat with it and its settings.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AgentSpent {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub context: Option<ContextUse>,
+    /// In the conversation of now.
+    pub talk: Spending,
+    /// Since midnight on its machine.
+    pub today: Spending,
+    /// Since murmur counts, also in conversations before.
+    pub all: Spending,
+}
+
 /// What somebody or something used.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -269,6 +285,12 @@ pub struct UsedFacts {
     pub tasks: BTreeMap<String, Spending>,
     /// How full the context of each agent is.
     pub context: BTreeMap<Label, ContextUse>,
+    /// What Claude Code estimates that the conversation of each agent cost so far.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub talks: BTreeMap<Label, CostTold>,
+    /// What the Claude of each agent said of its subscription.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub plans: BTreeMap<Label, PlanUse>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

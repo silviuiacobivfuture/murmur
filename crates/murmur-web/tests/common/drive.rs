@@ -2,8 +2,9 @@
 //! tests of the window, so that both show the same.
 
 use murmur_proto::{
-    AgentCommand, AgentState, CommandRun, CommandSource, DriveAsk, DriveReply, DriveWay, Effort,
-    Reply, RunState, Tune, TuneOf, Usable, usable,
+    AccountKind, AgentAbout, AgentCommand, AgentSpent, AgentState, ClaudeScreen, CommandRun,
+    CommandSource, ContextUse, CostTold, DriveAsk, DriveReply, DriveWay, Effort, McpState, Reply,
+    RunState, Spending, Tokens, Tune, TuneOf, Usable, usable,
 };
 
 pub struct Driving {
@@ -37,6 +38,9 @@ pub fn state() -> AgentState {
         about: about.into(),
         source,
         usable: usable(name, source),
+        screen: (source == CommandSource::BuiltIn)
+            .then(|| ClaudeScreen::of_command(name))
+            .flatten(),
     };
     let all = [
         ("clear", "Start a new conversation", CommandSource::BuiltIn),
@@ -78,7 +82,60 @@ pub fn state() -> AgentState {
         now: tune("sonnet", Some(Effort::High)),
         commands: all.into_iter().map(command).collect(),
         runs: vec![ran],
+        used: Some(Box::new(spent())),
+        about: Some(Box::new(about())),
         ..AgentState::default()
+    }
+}
+
+pub fn spent() -> AgentSpent {
+    let tokens = |read| Tokens {
+        input: 900,
+        output: 8_000,
+        cache_read: read,
+        cache_write: 12_000,
+    };
+    let of = |read, micros| Spending {
+        models: [("claude-sonnet".into(), tokens(read))].into(),
+        subagents: Tokens {
+            input: 400,
+            output: 2_000,
+            ..Tokens::default()
+        },
+        turns: 4,
+        since: 5,
+        cost: Some(CostTold {
+            micros,
+            unsure: false,
+        }),
+        ..Spending::default()
+    };
+    AgentSpent {
+        context: Some(ContextUse {
+            tokens: Tokens {
+                output: 0,
+                ..tokens(155_000)
+            },
+            model: "claude-sonnet".into(),
+            window: Some(200_000),
+            at: super::now() - super::MINUTE,
+        }),
+        talk: of(400_000, 1_200_000),
+        today: of(900_000, 2_700_000),
+        all: of(8_000_000, 19_400_000),
+    }
+}
+
+pub fn about() -> AgentAbout {
+    AgentAbout {
+        folder: "/home/ann/shop".into(),
+        version: "2.1.358".into(),
+        account: AccountKind::Plan,
+        servers: vec![
+            ("murmur".into(), McpState::Connected),
+            ("prices".into(), McpState::NeedsAuth),
+        ],
+        knows_servers: true,
     }
 }
 
@@ -126,6 +183,18 @@ pub fn answer(driving: &mut Driving, ask: &DriveAsk) -> Reply {
             });
             DriveReply::Began { id }
         }
+        DriveAsk::Fresh { agent, fresh } if !fresh.sure => DriveReply::Asks {
+            lines: vec![
+                format!("{agent} forgets this conversation and begins an empty one."),
+                "It keeps its name, its room, its roles, its tasks and its notes.".into(),
+            ],
+            password: false,
+        },
+        DriveAsk::Fresh { .. } => {
+            state.conversation = "cd34".into();
+            state.used = None;
+            DriveReply::Began { id: "f1".into() }
+        }
         DriveAsk::Room => DriveReply::Room {
             tune: driving.room.clone(),
         },
@@ -133,9 +202,7 @@ pub fn answer(driving: &mut Driving, ask: &DriveAsk) -> Reply {
             driving.room = tune.clone();
             DriveReply::Set
         }
-        DriveAsk::Listen { .. } | DriveAsk::Tell { .. } | DriveAsk::Ran { .. } => {
-            return Reply::Done;
-        }
+        _ => return Reply::Done,
     })
 }
 
@@ -146,5 +213,7 @@ fn restarts(agent: &murmur_core::Address) -> String {
 /// Whether a command is in the list and does not run from murmur.
 pub fn is_blocked(state: &AgentState, name: &str) -> bool {
     let mut all = state.commands.iter();
-    all.any(|one| one.name == name && matches!(one.usable, Usable::Blocked { .. }))
+    all.any(|one| {
+        one.name == name && matches!(one.usable, Usable::Blocked { .. }) && one.screen.is_none()
+    })
 }

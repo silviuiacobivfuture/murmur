@@ -1265,6 +1265,16 @@ never get it. In the code this is `drive`.
 - **A limit.** As with other hooks, the daemon believes a program of the same user that says it
   is the module of a session. That is not proven. Such a program can take orders and give a wrong result. It cannot give
   orders.
+- **A new conversation** (`/clear`, `drive/fresh.rs`). Claude Code gives it another session, which nobody
+  enabled. So the agent goes along only with an order of the Human. `DriveAsk::Fresh` first answers
+  with what stays and what goes. With `sure` the order goes to the module, with an ID that nobody
+  can guess. The module waits for the end of the turn and says `Freshed` with the ID only. The daemon
+  answers if the order still counts. Then the module calls `$.session.load({messages: []})`, and says
+  `Freshed` again with the new session. Only then `Engine::carry_agent` moves the agent: name, roles,
+  lead, tasks, limits and counts. Both steps count only for the session of the order, and once. The
+  agent hears of its tasks and notes again, since its Claude forgot them.
+- **Usage and status.** Screens open a panel of murmur for `/usage` and `/status`
+  (`AgentCommand::screen`). Its data is in `AgentState::used` and `AgentState::about`. Guests get neither.
 - **New agents of a room** start with a setting of the room, which the newest stamp decides. It needs
   the login. The router has a setting on each machine.
 
@@ -1303,6 +1313,12 @@ Where each number comes from. murmur makes up none of them:
 | How much fits into it | `$.session.usage().context.window`, and never the name of the model |
 | Cost | `$.session.usage().cost.usd`, which Claude Code estimates |
 
+- **The use of the plan** belongs to the account, not to the agent. The module sends the windows, the
+  kind of the account, its ID and the time of the last answer. The daemon keeps a short hash of the ID
+  and nothing else of the account (`limits/plans.rs`). `plan_of` takes the newest value of all
+  Claudes with the same hash, on all machines of the Human. So each agent of the account shows the same.
+  The last value stays after a new start, with its age. A window that ended has no number until the
+  next answer. `plan_use.rs` has the words for each state.
 - **Money.** murmur has no prices. The amount is Claude Code's own estimate, and each screen says
   so. On a plan nobody pays it. murmur counts the difference to the amount before. The first
   amount of a conversation is only the start, so what it cost earlier is not in the sum.

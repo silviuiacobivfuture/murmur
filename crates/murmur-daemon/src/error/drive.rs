@@ -32,6 +32,10 @@ pub enum DriveError {
     TooLong,
     Busy(String),
     SubagentGone(String),
+    /// It was asked for a new conversation already.
+    FreshWaits(String),
+    /// An order for a new conversation that does not count any more.
+    FreshGone,
     Lost(String),
     Failed {
         command: String,
@@ -57,6 +61,8 @@ impl fmt::Display for DriveError {
             Self::TooLong => f.write_str("the words after the command are too long"),
             Self::Busy(agent) => write!(f, "too many commands wait for {agent}"),
             Self::SubagentGone(id) => write!(f, "the subagent {id} does not run now"),
+            Self::FreshWaits(agent) => write!(f, "{agent} begins a new conversation already"),
+            Self::FreshGone => f.write_str("murmur does not wait for this new conversation"),
             Self::Lost(command) => write!(f, "murmur does not know what /{command} did"),
             Self::Failed { command, .. } => write!(f, "Claude Code did not run /{command}"),
         }
@@ -81,6 +87,8 @@ impl Diagnostic for DriveError {
             Self::TooLong => "drive.too_long",
             Self::Busy(_) => "drive.busy",
             Self::SubagentGone(_) => "drive.subagent_gone",
+            Self::FreshWaits(_) => "drive.fresh_waits",
+            Self::FreshGone => "drive.fresh_gone",
             Self::Lost(_) => "drive.lost",
             Self::Failed { .. } => "drive.failed",
         }
@@ -109,6 +117,10 @@ impl Diagnostic for DriveError {
             Self::TooLong => "there is a limit of 16 kilobytes",
             Self::Busy(_) => "the agent gets to them one after the other, after its turn",
             Self::SubagentGone(_) => "only one that works can be set",
+            Self::FreshWaits(_) => "it happens when the turn of the agent is over",
+            Self::FreshGone => {
+                "an agent goes to a new conversation only if the Human asked for that in murmur"
+            }
             Self::Lost(_) => {
                 "the connection to its Claude ended before the result came. murmur does not send \
                  a command two times"
@@ -142,6 +154,8 @@ impl Diagnostic for DriveError {
             Self::TooLong => "put the long text into a file and name that file",
             Self::Busy(_) => "wait until some of them are done",
             Self::SubagentGone(_) => "set what all new subagents use in place of it",
+            Self::FreshWaits(_) => "wait, or press Escape in its terminal to end its turn",
+            Self::FreshGone => "begin it again from the menu of the agent",
             Self::Lost(_) => "look in the work of the agent. If nothing happened, run it again",
             Self::Failed { .. } => "try again, or type the command in the terminal of the agent",
         }

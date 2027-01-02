@@ -39,6 +39,7 @@ pub fn show(app: &mut App, ui: &mut Ui, who: &Address) {
         });
         if let Some(seat) = app.seat(&Recipient::Agent(who.clone())) {
             part(ui, "Model and commands", |ui| {
+                super::plan::gauges(app, ui, &seat);
                 super::tuning::part(app, ui, &seat)
             });
         }

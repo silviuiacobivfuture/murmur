@@ -10,6 +10,7 @@ function talkEntries(who) {
     found && { name: 'See its work', about: 'What it did, and what it does now.', icon: 'WRENCH', run: () => openAgent(who) },
     found && { name: 'Open its settings', about: 'Role, project, text, and who can write to it.', icon: 'GEAR', run: () => openAbout(who) },
     found && !found.machine.is_foreign && { name: 'Model and effort', about: 'Which model it uses, and how hard it thinks.', icon: 'LIGHTNING', blocked: blocked(), run: () => withScript(driveScript, ({ openTune, seatOf }) => openTune(seatOf(who))) },
+    ...driveEntries(found && !found.machine.is_foreign && who),
     { name: 'Copy its address', about: who, icon: 'COPY', run: () => copyText(who, `Copied ${who}`) },
     found && {
       name: 'Rename', about: 'Its chat, roles and settings stay.', icon: 'PENCIL_SIMPLE',
@@ -33,6 +34,14 @@ function talkEntries(who) {
     },
   ].filter(Boolean);
 }
+
+// The same as the commands of these names in Claude Code.
+const driveEntries = (who) => (who ? [
+  ['Compact', 'A summary takes the place of its conversation (/compact).', 'ARROWS_DOWN_UP', 'compact'],
+  ['New conversation', 'It forgets this one and keeps its name, tasks and notes (/clear).', 'PLUS', 'askFresh'],
+  ['Usage', 'Its context, your plan and the cost (/usage).', 'COINS', 'openUsage'],
+  ['Status', 'Its model, folder, account and MCP servers (/status).', 'CLIPBOARD_TEXT', 'openUsage', 'status'],
+].map(([name, about, icon, does, ...more]) => ({ name, about, icon, blocked: blocked(), run: () => withScript(driveScript, (made) => made[does](made.seatOf(who), ...more)) })) : []);
 
 // For agents that ended, and for those that murmur started.
 function startEntries(found) {

@@ -11,6 +11,8 @@ const SCRIPT: &str = concat!(
     include_str!("../page/drive/commands.js"),
     include_str!("../page/drive/runs.js"),
     include_str!("../page/drive/tune.js"),
+    include_str!("../page/drive/gauges.js"),
+    include_str!("../page/drive/usage.js"),
     include_str!("../page/drive/start.js"),
 );
 
@@ -44,9 +46,41 @@ mod tests {
     /// The page has the same words as the other screens.
     #[test]
     fn the_notes_are_those_of_the_other_screens() {
-        use murmur_proto::{FOOTER_NOTE, MODEL_NOTE, MODELS, ROUTER_NOTE};
+        use murmur_proto::{
+            AccountKind, FOOTER_NOTE, MODEL_NOTE, MODELS, NEARLY, NoPlan, OLD_PLAN_NOTE, PLAN_NOTE,
+            PLAN_WINDOWS, ROUTER_NOTE, WindowNow,
+        };
         for note in [MODEL_NOTE, FOOTER_NOTE, ROUTER_NOTE] {
             assert!(SCRIPT.contains(note), "{note}");
+        }
+        for note in [
+            PLAN_NOTE,
+            OLD_PLAN_NOTE,
+            &WindowNow::Over.words(|_| String::new()),
+        ] {
+            assert!(SCRIPT.contains(note), "{note}");
+        }
+        for why in [
+            NoPlan::Waits,
+            NoPlan::NoPlan,
+            NoPlan::NobodyIn,
+            NoPlan::TooOld,
+            NoPlan::Away,
+        ] {
+            let pair = format!("['{}', '{}']", why.short(), why.words());
+            assert!(SCRIPT.contains(&pair), "{pair}");
+        }
+        for (kind, name) in PLAN_WINDOWS {
+            assert!(SCRIPT.contains(&format!("['{kind}', '{name}'")), "{kind}");
+        }
+        assert!(SCRIPT.contains(&format!("const NEARLY = {NEARLY};")));
+        for kind in [
+            AccountKind::Plan,
+            AccountKind::Key,
+            AccountKind::Cloud,
+            AccountKind::Nobody,
+        ] {
+            assert!(SCRIPT.contains(kind.words()), "{}", kind.words());
         }
         for (model, name) in MODELS {
             assert!(SCRIPT.contains(&format!("['{model}', '{name}'")), "{model}");
