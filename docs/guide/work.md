@@ -144,8 +144,8 @@ murmur room template delete books
 ## The lead
 
 Each room always has exactly one lead. murmur chooses it and its machine, and replaces it if it is
-gone. You do not manage it, and no agent does. If murmur may start agents on a machine of yours, it
-starts a lead there. Otherwise the first agent of the room leads.
+gone. You do not manage it, and no agent does. In a new room, a free agent leads. If there is none,
+murmur starts a lead on a machine where it may start agents.
 
 ```
 murmur lead

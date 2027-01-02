@@ -3,11 +3,66 @@
 The newest version is first. The files to download are on the page of each
 [release](https://github.com/silviuiacobivfuture/murmur/releases).
 
-To update, run `murmur update --everywhere` on one machine. Machines with different versions do not work
-together. Messages wait, and arrive after the update.
+To update, run `murmur update --everywhere` on one machine. Machines with different versions stay
+connected, but messages wait. They arrive after the update.
 
 Old words: before 0.4.0, a room was called a session, and the lead was called the orchestrator. Teams
 ended with 0.5.0.
+
+## 0.9.0 (unreleased)
+
+### New
+
+- murmur always chooses the lead of each room, and its machine. If the lead is gone for 3 minutes, another agent leads, or murmur starts a new one. You do not choose, move or remove a lead any more. Read: murmur docs work
+- No machine is special any more. Each of your machines can serve the web page and use Plane. If the machine with the page goes off, another one serves it. To sign in, you need only your password. Each new device gives you a notice. Read: murmur docs web
+- One log of all your machines, also of one that stopped. "Why" and "What to do" are beside each event. Your agents can read it, until you turn that off: murmur logs, murmur reach, murmur why
+- Change the model and the effort of an agent, run its / commands, and begin a new conversation, from any machine and the phone. See its context and the use of your plan. Change its MCP servers and its CLAUDE.md files, and see its skills. Read: murmur docs agents
+- Backups: one encrypted file with your rooms and settings, also each day. Bring it back on a new computer: murmur backup, murmur restore
+- Take a lost machine out of everything in one step: murmur machines lost
+- Write to other people in your rooms, and ask them for an agent. Find people and rooms on your net, and ask to join: murmur person, murmur around
+- The router: a Claude in no room that finds the room and the agent for your message. It is off until you turn it on: murmur router
+- Limits for agents, off until you set them: how many work, for how long, and how much of your plan they use. See what they used: murmur limit, murmur used
+- Plane with one account, your own. Plane and murmur show which agent did each step. You can have several accounts, and one for each room. Read: murmur docs plane
+- Tasks have due dates, phases, a priority and the time that they used. You set when agents test, and can turn each check on or off, or let a task pass it once. Read: murmur docs tasks
+- murmur can show its notifications in boxes of its own, at the place that you choose. A card shows the progress of files: murmur notifications style murmur
+- Collect texts, pictures and files from several machines, and paste all of them with one press: murmur copy --add
+- The keys for copy and paste also work on the computer that Moonlight shows. Read: murmur docs clipboard
+- One list of nets for all rooms. Move a room with its machines to another net, and back: murmur net
+- Search in all rooms at once: messages, tasks and files.
+
+### Better
+
+- Setup has three steps, and ends with the first answer of an agent. It can install Tailscale and choose the net, after your yes.
+- One press copies and one press pastes on macOS, Windows and sway too, and not only with X11. On GNOME, KDE and COSMIC with Wayland, you still press Ctrl+C or Ctrl+V.
+- After the keys of murmur, your normal clipboard is as it was before.
+- The notification after a copy names what was copied, and says if you copied it earlier.
+- The usual keys are Ctrl+Alt+Super with C, +, V and M on all systems. There is no second set.
+- Chats shows messages between agents in full, and each step of an agent with its input, output and changes. Each agent has its own colour.
+- Only the lead and you write tasks. Other agents propose them.
+- Change a message, take it back or send it again in the terminal too: murmur messages
+- murmur says why an agent does not answer.
+- A rule can end at a time that you set. Templates also hold settings, and a new room can begin with one.
+- A plus next to each room starts a new agent in it. You choose if new agents get a terminal window.
+- After an update, each machine changes its own keys, services and plugin. It shows what was done, and what you must do.
+- Large files come from several machines at the same time.
+- The layout "herdr" has all views and actions of the usual layout.
+
+### Corrected
+
+- If nothing was marked, murmur shared an older copy and did not say it. Now the notification says "Shared again" and how old the copy is.
+- The same thing copied several times was several lines in Clipboard. Now it is one line with the last time.
+- A paste replaced what was on your normal clipboard.
+- The list of machines said "not logged in" once for each machine, without a button. Now it has one "Log in".
+- A step of a task in Plane without a text did not say which agent did it.
+- On Windows, the Explorer did not always see pasted files.
+- On the page, menus in a dialog did not work.
+
+### Update
+
+- Update all of your machines: murmur update --everywhere. Machines with different versions stay connected, but messages wait until they have the same version.
+- Your old usual keys change to the new ones. Keys that you chose yourself stay. murmur tells you once.
+- The present lead stays. From then on, murmur chooses each new one.
+- If you go back to 0.8, rooms on that machine lose the connection to Plane. Type the key again there, or update again.
 
 ## 0.8.1 (2027-01-02)
 

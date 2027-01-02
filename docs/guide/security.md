@@ -77,13 +77,11 @@ password too, to show that you set it and not a program.
 You can let murmur start Claude on a machine. This is the widest permission in murmur, because a
 started Claude has your rights on that computer.
 
-- It is off until you allow it, once for each machine. "New agent" offers this when you need it.
-- If a room has no lead, murmur also starts one there by itself. This start does not need the PIN.
+- It is off until you allow it, once for each machine. "New agent" says what your yes opens before you
+  give it.
 - Each start by you needs the PIN. The machine that starts the agent checks it. An agent cannot start
-- It is off until you allow it, once for each machine. "New agent" says what
-  your yes opens before you give it.
-- Each start needs the PIN. The machine that starts the agent checks it. An agent cannot start
   another agent.
+- If a room has no lead, murmur can start one there by itself. This start does not ask for the PIN.
 - Agents start only in folders that you allowed, or where your agents worked before. Every folder
   is a choice of its own.
 - Claude Code still asks before it uses a tool, as your settings say.

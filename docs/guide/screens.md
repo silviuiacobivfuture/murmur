@@ -142,7 +142,7 @@ Each request in the Inbox has a small picture, so you see what it is before you 
 | A shield | A task needs your yes before it starts |
 | A box with a tick | A task is ready, and you finish it |
 | A cross | Plane did not take a change |
-| A crown or a circle of arrows | murmur needs you to start a lead, or murmur has different versions |
+| A crown or a circle of arrows | murmur needs you before it can start a lead, or murmur has different versions |
 | A clipboard | A proposal for a text |
 | A person | Somebody asks for one of your agents, or to come into a room |
 
@@ -323,8 +323,8 @@ murmur then shows each step until the agent is in the room. If it stops, you see
 do. You can close this, and find the start again in "Agents".
 
 On a machine of another Human, you write what the agent is for, and they decide. Their question is on
-their Inbox and in their "Agents". It goes away after 24 hours. murmur does not tell you if they said
-no.
+their Inbox and in their "Agents". It goes away after 24 hours. Your
+"Agents" shows their answer for one day.
 
 ## One agent
 
@@ -388,7 +388,7 @@ Open "Log" to find out why something did not work. It has three parts:
   - Press an event to see "Why" and "What to do".
   - "What happened around it" shows what all machines did 30 seconds before and after it.
   - "Copy for an agent" copies a short text. Paste it to an agent, which can then look for the cause.
-  - While you read, new events wait. Press "Show new events" to see them.
+  - While you read, new events wait. Press the button at the top, such as "Show 3 new events".
 - **Machines:** each of your machines with its state in words. Four lines show its processor, memory,
   disk, and heat or battery, for the last hour or day. The time when a machine was away is marked. If
   a machine is gone, you see its last signs and the probable cause.
@@ -638,7 +638,7 @@ murmur config set notifications off
   button by mistake.
 - `off`: no notifications. Requests wait in murmur.
 
-**Each type has its own switch.** There are 28 types, such as "An agent asks you" or "A machine is too
+**Each type has its own switch.** There are 34 types, such as "An agent asks you" or "A machine is too
 hot". Turn off the pop-up of one type, or of a whole group:
 
 ```

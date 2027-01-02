@@ -1,25 +1,37 @@
-murmur 0.8.0
+murmur 0.9.0
 
 New
 
-- The Inbox replaces Home. It has all that waits for your answer, in clear groups: questions of Claude with their real choices, permissions, messages between agents, tasks and changes. Each answer goes to its own room.
-- Share one room with another person, at one of three levels: view only, view and answer, or full access. You both get a notice, you see what they did, and you can end it at any time. Read: murmur docs rooms
-- Look at every file in the chat: Markdown, pictures, PDF, tables and code. You can change text files and send them back as a new file.
-- murmur changes the net by itself when it opens a room of another net, and back.
-- Move an agent to any of your rooms, also to one that its machine is not in yet.
+- murmur always chooses the lead of each room, and replaces it if it is gone. You do not manage a lead any more. Read: murmur docs work
+- Each of your machines can serve the web page and use Plane. If the machine with the page goes off, another one serves it. To sign in, you need only your password.
+- One log of all your machines says what failed, why, and what to do. Your agents can read it, until you turn that off: murmur logs
+- From any machine and the phone, change the model and the effort of an agent, and run its / commands. Begin a new conversation, and change its MCP servers. Read: murmur docs agents
+- Encrypted backups, also each day, and a restore on a new computer: murmur backup
+- Take a lost machine out of everything in one step: murmur machines lost
+- Write to other people, ask them for an agent, and find people and rooms on your net: murmur person, murmur around
+- Limits for agents, off until you set them, and what they used: murmur limit, murmur used
+- Plane with one account, your own. You see which agent did each step.
+- Tasks have due dates, phases, a priority, and checks that you can turn on or off.
+- Collect texts, pictures and files from several machines, and paste all of them with one press. The keys also work on the computer that Moonlight shows.
+- murmur can show notifications in boxes of its own, and a card with the progress of files.
+- Search in all rooms at once. One list of nets for all rooms.
 
 Better
 
-- Chats shows for each agent its machine, room, roles, project and what it does now. The right click opens a menu. Removed agents are behind one line.
-- "Whole room" and "Project" in Chats say who gets a message to several agents.
-- An agent and its Claude conversation have the same name. If you change one, the other follows.
-- A click on an agent opens its settings. Its chat and its work are beside that.
-- The steps of the setup are easy to tell apart, and it says what a PIN gives you beside the password.
-- If a file stops, murmur says why and what to do.
-- After "murmur password forgot", the new password counts on every machine. Before, a machine that heard of it later could refuse it.
-- The guide, the README and the help texts are checked against the program.
+- Setup has three steps, and ends with the first answer of an agent.
+- One press copies and one press pastes on macOS, Windows and sway too. Your normal clipboard stays as it was.
+- Chats shows messages between agents in full, and each step of an agent. Each agent has its own colour.
+- Only the lead and you write tasks. Other agents propose them.
+- After an update, each machine changes its own keys, services and plugin, and shows what you must do.
+
+Corrected
+
+- If nothing was marked, murmur shared an older copy and did not say it. Now the notification says "Shared again" and how old the copy is.
+- The same thing copied several times is one line in Clipboard.
+- On Windows, the Explorer did not always see pasted files.
 
 Update
 
 Run on one machine: murmur update --everywhere
-Machines with different versions do not work together. Messages wait, and arrive after the update.
+Machines with different versions stay connected, but messages wait until they have the same version.
+The usual keys are now Ctrl+Alt+Super with C, +, V and M. Your old usual keys change to them. Keys that you chose yourself stay.

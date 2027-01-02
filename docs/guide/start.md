@@ -155,9 +155,9 @@ Waits for you  1  ────────────────────�
   `murmur approvals allow 3f9c2a-7` or `murmur approvals deny 3f9c2a-7`
 
 Machines and their agents  2 of 2 online  ──────────────────
-● laptop                  this machine  murmur 0.7.0
+● laptop                  this machine  murmur 0.9.0
   └─ web                  ○ idle         2m    Ran the login test
-● desk                    online  murmur 0.7.0
+● desk                    online  murmur 0.9.0
   └─ api  lead            ● working      3m    Running tests
 ```
 
