@@ -179,7 +179,7 @@ pub(super) fn look(house: &House, hub: &Hub) -> Instant {
     });
     let done = looked.and_then(|(has_changed, step)| {
         let acted = match step {
-            Some((lead, why, step)) => act(hub, &lead, why, step)?,
+            Some((lead, why, step)) => act(house, hub, &lead, why, step)?,
             None => false,
         };
         Ok(has_changed || acted)
@@ -252,7 +252,13 @@ fn agree(lead: &Lead, others: &Others) -> bool {
 }
 
 /// Does its step on this machine. Returns whether something changed.
-fn act(hub: &Hub, lead: &Lead, why: LeadGone, step: Step) -> Result<bool, DaemonError> {
+fn act(
+    house: &House,
+    hub: &Hub,
+    lead: &Lead,
+    why: LeadGone,
+    step: Step,
+) -> Result<bool, DaemonError> {
     let own = hub.key.id();
     let note = |change: &dyn Fn(&mut Follow) -> bool| {
         let mut all = lock(&hub.fleet.starts.follow);

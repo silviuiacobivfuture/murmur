@@ -133,6 +133,8 @@ mod start_places;
 #[cfg(unix)]
 mod start_summary;
 #[cfg(unix)]
+mod start_windows;
+#[cfg(unix)]
 mod start_wishes;
 mod steering;
 #[cfg(unix)]
