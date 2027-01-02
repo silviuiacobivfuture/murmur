@@ -32,7 +32,7 @@ function planLines(plan) {
   return [
     PLAN_WINDOWS.map(([kind, name]) => {
       const one = windowOf(plan, kind);
-      if (!one || one === 'over') return fillLine(name, null, one ? WINDOW_OVER : NO_PLAN.waits[1]);
+      if (!one || one === 'over') return fillLine(name, null, one ? WINDOW_OVER : NO_WINDOW);
       return fillLine(name, one.percent, one.resets ? `It begins again ${exact(one.resets).slice(0, -3)}.` : 'Claude did not say when it begins again.');
     }),
     h('p', { key: 'age', class: 'line top small soft' }, icon(isOld ? 'CLOCK' : 'USER', 14), h('span', null, `Claude said so ${when(plan.at)}. ${isOld ? `${OLD_PLAN_NOTE} ` : ''}${PLAN_NOTE}`)),
@@ -60,7 +60,7 @@ function usageView(sheet) {
     planLines(planOf(found))),
   used && h('div', { class: 'block' }, [['This conversation', used.talk], ['Today', used.today], ['In all', used.all]].map(([name, one]) => spentLine(name, one, texts)), used.all.cost && note(texts.MONEY_NOTE)));
   const status = about && section('status', 'Status', null, h('div', { class: 'block' }, h('dl', { class: 'facts' }, [
-    ['Model', tuneWords(known_.now)], ['Folder', oneLine(about.folder, 300)], ['Claude Code', oneLine(about.version, 40)], ['Account', ACCOUNTS[about.account]],
+    ['Model', tuneWords(known_.now)], ['Folder', oneLine(about.folder, 300)], ['Claude Code', oneLine(about.version, 40)], ['Account', ACCOUNTS[about.account] || 'Claude Code does not say it'],
   ].map(([name, text]) => h('div', { key: name, class: 'value' }, h('dt', { class: 'value-name soft' }, name), h('dd', { class: 'grow text' }, text || 'Not known')))),
   h('div', { class: 'line' }, grow(word('MCP servers', 'medium')), button('Open', () => openServers(seat), { small: true, tip: 'Add, change, test and turn them off (/mcp)' })), !about.knows_servers ? note('Not known. The Claude of this agent did not say so yet.') : !about.servers.length ? note('None.')
     : h('div', { class: 'lines servers' }, about.servers.map(([name, how]) => h('div', { key: name, class: 'line' }, h('span', { class: 'cut grow' }, oneLine(name, 80)), badge(...(SERVER_STATES[how] || ['CIRCLE_DASHED', 'Not known', 'plain'])))))));

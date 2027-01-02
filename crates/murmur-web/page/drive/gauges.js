@@ -6,6 +6,7 @@ const PLAN_WINDOWS = [['five_hour', '5 hours', '5 h'], ['seven_day', '7 days', '
 const PLAN_NOTE = 'This is the use of your whole Claude account, and not only of this agent.';
 const OLD_PLAN_NOTE = 'This is an old value. It changes with the next answer of Claude.';
 const WINDOW_OVER = 'A new window began. Not known until the next answer of Claude.';
+const NO_WINDOW = 'Claude said nothing about it with its last answer.';
 const NEARLY = 80;
 const OLD_PLAN = HOUR;
 const NO_PLAN = {
@@ -67,7 +68,7 @@ function gauges(who) {
   const windows = PLAN_WINDOWS.map(([kind, name, short]) => {
     const one = windowOf(plan, kind);
     const isKnown = one && one !== 'over';
-    return { name, short, percent: isKnown ? one.percent : null, resets: isKnown && one.resets };
+    return { name, short, missing: one ? 'new' : 'not known', percent: isKnown ? one.percent : null, resets: isKnown && one.resets };
   });
   const said = ({ name, percent, resets }) => `${name}: ${percent === null ? 'not known' : `${percent} percent`}${fillOf(percent || 0).word && `, ${fillOf(percent).word}`}${resets ? `, begins again ${sinceWhen(resets)}` : ''}`;
   const all = [said({ name: 'Context', percent: context }), plan.none ? `Plan: ${NO_PLAN[plan.none][0]}` : `Plan of the account, ${windows.map(said).join(', ')}, from ${when(plan.at)}`];
@@ -76,6 +77,6 @@ function gauges(who) {
     'aria-label': `Usage of ${nameIn(who)}. ${all.join('. ')}`, 'data-tip': `${all.join('.\n')}.`,
   }, gauge('Context', context, 'not known'),
   plan.none ? h('span', { key: 'none', class: 'gauge wide' }, h('span', { class: 'line gauge-about' }, h('span', { class: 'soft' }, 'Plan'), h('span', { class: 'cut' }, NO_PLAN[plan.none][0])), progress(0, 'Plan'))
-    : windows.map(({ name, short, percent }) => gauge(short, percent, 'new', name)),
+    : windows.map(({ name, short, missing, percent }) => gauge(short, percent, missing, name)),
   isOld && h('span', { key: 'old', class: 'line soft small gauge-age' }, icon('CLOCK', 12), when(plan.at)));
 }

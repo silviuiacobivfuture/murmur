@@ -4,9 +4,7 @@
 
 use eframe::egui::{Rect, Response, Role, Sense, Ui, UiBuilder, WidgetInfo, pos2, vec2};
 use murmur_core::Address;
-use murmur_proto::{
-    ClaudeScreen, ContextUse, Fill, NoPlan, PLAN_WINDOWS, PlanUse, Status, WindowNow,
-};
+use murmur_proto::{ClaudeScreen, ContextUse, Fill, PLAN_WINDOWS, PlanUse, Status, WindowNow};
 
 use crate::{
     app::App,
@@ -111,7 +109,7 @@ fn of(status: &Status, who: &Address, now: u64) -> (Vec<Gauge>, String, bool) {
                 let (percent, resets, missing) = match plan.window(kind, now) {
                     WindowNow::Used { percent, resets } => (Some(percent), resets, ""),
                     WindowNow::Over => (None, None, "new"),
-                    WindowNow::Unknown => (None, None, NoPlan::Waits.short()),
+                    WindowNow::Unknown => (None, None, "not known"),
                 };
                 let one = Gauge {
                     name,

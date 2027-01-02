@@ -7,9 +7,18 @@ use super::{
     drive::drive,
     drive_servers::{KEY, Shop, change, parts, put, remove, request},
 };
-use crate::common::PASSWORD;
+use crate::common::{Machine, PASSWORD};
 
 const WHO: &str = "one@beta";
+
+/// The other machine started again for the stand-in of Claude Code.
+async fn until_known(a: &Machine) {
+    a.until("the agent", |status| {
+        let mut all = status.machines.iter();
+        all.any(|one| one.online && !one.agents.is_empty())
+    })
+    .await;
+}
 
 fn yes(wish: ClaudeChange, password: Option<&str>) -> Request {
     change(WHO, wish, Some(password))
@@ -19,11 +28,7 @@ fn yes(wish: ClaudeChange, password: Option<&str>) -> Request {
 async fn a_server_of_another_machine_needs_the_password_there() {
     let (a, mut b, mut human) = open().await;
     let shop = Shop::open(&mut b, "s1").await;
-    a.until("the agent", |status| {
-        let mut all = status.machines.iter();
-        all.any(|one| one.online && !one.agents.is_empty())
-    })
-    .await;
+    until_known(&a).await;
     let found = request(&mut human, parts(WHO)).await.unwrap();
     let DriveReply::Parts(found) = drive(found) else {
         panic!("no list");
@@ -71,8 +76,9 @@ async fn an_order_for_another_machine_changes_nothing_here() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_machine_that_takes_no_changes_shows_nothing() {
-    let (_a, mut b, mut human) = open().await;
+    let (a, mut b, mut human) = open().await;
     let shop = Shop::open(&mut b, "s1").await;
+    until_known(&a).await;
     let forbid = Request::Control(ControlAsk::Allow {
         machine: super::control::beta(),
         allowed: false,

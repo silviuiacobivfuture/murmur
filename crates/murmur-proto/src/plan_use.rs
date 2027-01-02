@@ -52,7 +52,7 @@ impl AccountKind {
             Self::Key => "An API key, which pays for each use",
             Self::Cloud => "A cloud provider, which pays for each use",
             Self::Nobody => "Nobody is logged in",
-            Self::Unknown => "Not known",
+            Self::Unknown => "Claude Code does not say it",
         }
     }
 
@@ -144,10 +144,13 @@ impl WindowNow {
             Self::Over => {
                 "A new window began. Not known until the next answer of Claude.".to_owned()
             }
-            Self::Unknown => NoPlan::Waits.words().to_owned(),
+            Self::Unknown => NO_WINDOW.to_owned(),
         }
     }
 }
+
+/// Claude said how full another one is, and nothing about this one.
+pub const NO_WINDOW: &str = "Claude said nothing about it with its last answer.";
 
 /// Said with a value that is old.
 pub const OLD_PLAN_NOTE: &str = "This is an old value. It changes with the next answer of Claude.";
@@ -368,7 +371,9 @@ mod tests {
         };
         assert_eq!(one.window("five_hour", HOUR), used);
         assert_eq!(one.window("five_hour", 5 * HOUR), WindowNow::Over);
-        assert_eq!(one.window("seven_day", HOUR), WindowNow::Unknown);
+        let other = one.window("seven_day", HOUR);
+        assert_eq!(other, WindowNow::Unknown);
+        assert_eq!(other.words(|_| String::new()), NO_WINDOW);
         assert!(one.is_old(HOUR) && !one.is_old(HOUR - 1));
     }
 

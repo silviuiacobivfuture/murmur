@@ -209,10 +209,12 @@ async fn ended(input: &Input, context: &Context) -> Result<Output, AgentError> {
 async fn session_start(input: &Input, context: &Context) -> Result<Output, AgentError> {
     let found = within(LIMIT, async {
         let mut client = Client::connect(&context.socket).await?;
-        // Compaction happens during a turn. Otherwise Claude waits for a prompt.
-        let working = input.source == "compact";
         launched(&mut client, input, context).await?;
-        client.request(&input.turn(working, false, None)).await?;
+        // Claude waits for a prompt now. A smaller context changes nothing: it comes during a
+        // turn, or between two of them after `/compact`.
+        if input.source != "compact" {
+            client.request(&input.turn(false, false, None)).await?;
+        }
         let identity = identify(&mut client, &input.session_id).await?;
         Ok((identity, client))
     })

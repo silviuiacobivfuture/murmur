@@ -262,8 +262,8 @@ pub use plan::{
     TaskPlace, TaskPlan, TaskQuestion,
 };
 pub use plan_use::{
-    AccountKind, AccountTold, AgentAbout, Fill, NEARLY, NoPlan, OLD_PLAN, OLD_PLAN_NOTE, PLAN_NOTE,
-    PLAN_WINDOWS, PlanUse, WindowNow, plan_of,
+    AccountKind, AccountTold, AgentAbout, Fill, NEARLY, NO_WINDOW, NoPlan, OLD_PLAN, OLD_PLAN_NOTE,
+    PLAN_NOTE, PLAN_WINDOWS, PlanUse, WindowNow, plan_of,
 };
 pub use plane::{
     AccountId, AccountInfo, PlaneAccount, PlaneCheck, PlaneId, PlaneInfo, PlaneKey, PlaneLack,

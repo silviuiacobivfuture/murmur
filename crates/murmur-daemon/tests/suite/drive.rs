@@ -340,15 +340,22 @@ async fn subagents_have_a_model_of_their_own() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_room_has_a_model_for_new_agents() {
     let (a, b) = pair().await;
-    let high = tune("opus", Some(Effort::High));
-    let set = DriveAsk::SetRoom { tune: high.clone() };
-    a.ask(Request::Drive(set)).await.unwrap();
-    for _ in 0..1000 {
-        let reply = b.ask(Request::Drive(DriveAsk::Room)).await.unwrap();
-        if drive(reply) == (DriveReply::Room { tune: high.clone() }) {
-            return;
+    // Also with one part, and with none.
+    for wanted in [
+        tune("opus", Some(Effort::High)),
+        tune("haiku", None),
+        Tune::default(),
+    ] {
+        let set = DriveAsk::SetRoom {
+            tune: wanted.clone(),
+        };
+        a.ask(Request::Drive(set)).await.unwrap();
+        let wanted = DriveReply::Room { tune: wanted };
+        let mut tries = 0;
+        while drive(b.ask(Request::Drive(DriveAsk::Room)).await.unwrap()) != wanted {
+            tries += 1;
+            assert!(tries < 1000, "beta never heard of {wanted:?}");
+            tokio::time::sleep(Duration::from_millis(10)).await;
         }
-        tokio::time::sleep(Duration::from_millis(10)).await;
     }
-    panic!("beta never heard of it");
 }
