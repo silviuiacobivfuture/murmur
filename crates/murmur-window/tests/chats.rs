@@ -368,7 +368,7 @@ fn the_chat_of_an_agent_closes_when_it_is_removed() {
         let agents = &mut state.status.machines[0].agents;
         agents.retain(|one| one.name.as_str() != "reviewer");
     });
-    stage.wait_for(gone::LINE);
+    stage.wait_for("Removed agents (1)");
     stage.settle();
     hides(&stage, &["was removed from this room"]);
 }

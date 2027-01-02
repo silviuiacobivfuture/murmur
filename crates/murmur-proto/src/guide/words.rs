@@ -201,7 +201,7 @@ fn lines(status: &Status, step: Step, is_open: bool) -> Vec<GuideLine> {
             ]
         }
         Step::Agents => {
-            let all = own(status).filter_map(|machine| machine_line(machine));
+            let all = own(status).filter_map(machine_line);
             let mut lines: Vec<_> = all.collect();
             if is_open {
                 lines.push(line(NEW_AGENT, Some("murmur agents start")));
