@@ -10,6 +10,7 @@ import sys
 import tempfile
 import threading
 import time
+import unicodedata
 
 if not os.environ.get("CI"):
     sys.exit("this presses keys and replaces the clipboard, so it runs only in CI")
@@ -329,7 +330,8 @@ def text_and_files(murmur, field, copy, paste, folder_window, mark=lambda: None,
     paste()
     until("the files", lambda: field.get("target", "pasted"), 15)
     got = field.get("target", "pasted") or {}
-    names = [file[0] for file in got.get("files", [])]
+    # macOS gives "ž" as two characters, also for a file that was copied by hand.
+    names = [unicodedata.normalize("NFC", file[0]) for file in got.get("files", [])]
     typed = field.get("target", "typed")
     check("the file arrives in the browser, and nothing else", names == [NAME] and not typed,
           f"{got} typed {typed!r}")
