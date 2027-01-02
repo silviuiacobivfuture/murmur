@@ -61,6 +61,8 @@ fn window(home: &Home, class: &str, file: &str) -> Running {
     // A window of any other program pastes with Ctrl+V.
     let usual = "*VT100.translations: #override Ctrl <Key>v: insert-selection(CLIPBOARD)";
     let mut xterm = home.seal("xterm", &["-class", class, "-u8"]);
+    // Without a language, xterm itself drops a part of each letter such as "č".
+    xterm.env("LANG", "C.UTF-8");
     if class != "XTerm" {
         xterm.args(["-xrm", usual]);
     }
@@ -110,9 +112,12 @@ fn a_marked_text_arrives_where_the_cursor_is() {
         // No key of the hotkey is still pressed, so this is what it looks like.
         press(&home, "x");
         press(&home, "Return");
-        let typed = || fs::read_to_string(home.path(class)).unwrap();
-        wait_for("nothing arrived", || typed().ends_with('\n'));
-        assert_eq!(typed(), format!("{text}x\n"));
+        // What is no text is shown too, since it says what went wrong.
+        let typed = || fs::read(home.path(class)).unwrap();
+        wait_for("nothing arrived", || typed().ends_with(b"\n"));
+        let all = typed();
+        let seen = String::from_utf8_lossy(&all);
+        assert_eq!(seen, format!("{text}x\n"), "{all:x?}");
     }
 }
 
