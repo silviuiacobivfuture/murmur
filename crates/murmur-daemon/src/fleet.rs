@@ -24,8 +24,8 @@ use crate::{
     hub::{Hub, lock, now},
     human,
     lines::Lines,
-    log::Journal,
-    machine, news, own, sounds, ssh, start, tasks, versions, work,
+    log::{self, Journal},
+    machine, news, no_answer, own, sounds, ssh, start, tasks, versions, vitals, work,
 };
 
 /// Starts `murmur update` on this machine, outside the daemon, which it will
@@ -88,6 +88,8 @@ pub(crate) struct Fleet {
     pub(crate) human: human::State,
     pub(crate) control: control::State,
     pub(crate) own: own::State,
+    pub(crate) vitals: vitals::State,
+    pub(crate) no_answers: no_answer::State,
 }
 
 impl Fleet {
@@ -185,6 +187,7 @@ impl Fleet {
             warnings: self.gauges.warnings(),
             starts: Some(self.starts.starts(engine)),
             sounds: sounds::facts(engine, own.as_ref().map(|own| own.group)),
+            log_closed: log::closed(engine, own.as_ref().map(|own| own.group)),
             own,
         }
     }
@@ -230,7 +233,7 @@ fn update_this(hub: &Hub) {
         None => Err(DaemonError::UpdateStart("it is not installed here".into())),
     };
     hub.fleet.set_update(match started {
-        Ok(()) => Update::Running,
+        Ok(()) => log::events::update_began(hub),
         Err(error) => {
             hub.problem(&error);
             Update::Failed(Failure::from(&error))
@@ -240,8 +243,9 @@ fn update_this(hub: &Hub) {
 }
 
 pub(crate) fn update_ended(hub: &Hub, failure: Option<Failure>) {
-    hub.fleet
-        .set_update(failure.map_or(Update::Current, Update::Failed));
+    let update = failure.map_or(Update::Current, Update::Failed);
+    log::events::update(hub, &update);
+    hub.fleet.set_update(update);
     hub.changed();
 }
 

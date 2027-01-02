@@ -50,6 +50,7 @@ mod tasks;
 mod templates;
 mod time;
 mod versions;
+mod waiting;
 mod why;
 
 pub use board::{
@@ -67,3 +68,4 @@ pub use phones::KnownPass;
 pub use roles::{Asked, Ended, MainChoice};
 pub use send::Draft;
 pub use versions::read_event;
+pub use waiting::Waiting;

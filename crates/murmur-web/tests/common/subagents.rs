@@ -129,6 +129,7 @@ pub fn stopped(status: &mut Status, machine: &str, agent: &str) {
     let turn = LastTurn {
         end: TurnEnd::Error {
             kind: "rate_limit".into(),
+            until: None,
         },
         at: now() - 7 * MINUTE,
     };

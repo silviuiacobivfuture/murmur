@@ -11,7 +11,7 @@ use murmur_proto::{Delivery, Event, MachineVersion, Request, Sender, Versions};
 use serde_json::{Value, json};
 use tokio::io::{BufReader, split};
 
-const TOOLS: [&str; 21] = [
+const TOOLS: [&str; 23] = [
     "status",
     "send",
     "ask_human",
@@ -33,6 +33,8 @@ const TOOLS: [&str; 21] = [
     "task_plan",
     "task_give",
     "task_move",
+    "logs",
+    "system",
 ];
 
 #[tokio::test]
@@ -230,6 +232,8 @@ async fn an_instance_that_is_not_enabled_can_only_look() {
         ("tasks", json!({})),
         ("task_give", json!({"task": "SHOP-1", "to": "api@desk"})),
         ("task_move", json!({"task": "SHOP-1", "to": "accept"})),
+        ("logs", json!({})),
+        ("system", json!({})),
     ] {
         let (text, failed) = client.call(tool, arguments).await;
         assert!(

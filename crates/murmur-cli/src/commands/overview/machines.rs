@@ -54,6 +54,10 @@ pub fn show(rows: &mut Rows, status: &Status) {
             agent_row(rows, status, (machine, agent), is_last, &places);
         }
     }
+    for one in agents::silent(status) {
+        let text = format!("! {}: {}. {}", one.agent, one.what, one.next);
+        rows.text(Tone::Warn, 2, &clean(&text));
+    }
     if status.machines.iter().all(|it| it.agents.is_empty()) {
         rows.text(Tone::Quiet, 2, &agents::no_agents(status));
     }

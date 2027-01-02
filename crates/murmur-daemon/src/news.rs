@@ -10,7 +10,8 @@ use std::{
 use murmur_core::MachineId;
 use murmur_engine::Engine;
 use murmur_proto::{
-    Failure, MAX_RELEASE_NOTES, Release, UPDATE_LATER_MILLIS, Update, UpdateAnswer, UpdateNotice,
+    Failure, LogLevel, LogPart, MAX_RELEASE_NOTES, Release, UPDATE_LATER_MILLIS, Update,
+    UpdateAnswer, UpdateNotice,
 };
 use serde::{Deserialize, Serialize};
 use tokio::{
@@ -22,6 +23,7 @@ use crate::{
     DaemonError,
     house::House,
     hub::{Hub, lock, now},
+    log::record,
     profile::Profile,
     versions::compare,
 };
@@ -78,20 +80,20 @@ impl State {
     }
 }
 
-fn change(house: &House, action: impl FnOnce(&mut Kept)) -> Result<(), DaemonError> {
+fn change<T>(house: &House, action: impl FnOnce(&mut Kept) -> T) -> Result<T, DaemonError> {
     let hub = &house.first().hub;
-    let new = {
+    let (done, new) = {
         let mut kept = lock(&hub.fleet.news.kept);
         let before = kept.clone();
-        action(&mut kept);
-        (*kept != before).then(|| kept.clone())
+        let done = action(&mut kept);
+        (done, (*kept != before).then(|| kept.clone()))
     };
-    let Some(new) = new else { return Ok(()) };
+    let Some(new) = new else { return Ok(done) };
     let saved = tokio::task::block_in_place(|| Profile::open(&house.folder)?.save(FILE, &new));
     for room in house.rooms() {
         room.hub.changed();
     }
-    saved
+    saved.map(|()| done)
 }
 
 pub(crate) async fn run(house: Arc<House>) {
@@ -143,11 +145,19 @@ async fn look(house: &House, checker: &Checker) -> Result<Release, Failure> {
     let mut release = checked?;
     release.notes = plain(&release.notes);
     let found = release.clone();
-    change(house, |kept| {
+    let before = change(house, |kept| {
         kept.checked = now();
-        kept.release = Some(found);
+        kept.release.replace(found).map(|before| before.version)
     })
     .map_err(|error| Failure::from(&error))?;
+    let fleet = &house.first().hub.fleet;
+    let is_newer = compare(&release.version, fleet.version()).is_gt();
+    if is_newer && before.as_ref() != Some(&release.version) {
+        let text = format!("murmur {} can be installed", release.version);
+        fleet
+            .journal
+            .write(record(LogLevel::Info, LogPart::Update, text));
+    }
     Ok(release)
 }
 

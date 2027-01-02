@@ -2,6 +2,7 @@
 #![allow(dead_code, unused_imports)]
 
 mod items;
+pub mod logs;
 
 pub mod mcp;
 pub mod work;
@@ -319,6 +320,7 @@ fn answer(state: &mut State, request: Request) -> Reply {
         Request::SaveFile { folder, .. } => Reply::Saved {
             path: folder.join("a.txt"),
         },
+        Request::Log(ask) => logs::answer(state, &ask),
         request => state.work.answer(&request),
     }
 }
@@ -330,7 +332,7 @@ fn retitle(agent: &mut AgentInfo, title: Option<String>) {
     }
 }
 
-fn not_enabled() -> Reply {
+pub fn not_enabled() -> Reply {
     Reply::Failed(Failure {
         code: "agent.not_enabled".into(),
         message: "this Claude instance is not in the murmur room".into(),

@@ -30,6 +30,7 @@ pub(crate) struct Input {
     pub(crate) background_tasks: Value,
     pub(crate) session_crons: Value,
     pub(super) error: Value,
+    pub(super) error_details: Value,
 }
 
 impl Input {

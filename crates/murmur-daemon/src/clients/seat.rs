@@ -12,6 +12,7 @@ use crate::{
     house::House,
     hub::Hub,
     lines::Lines,
+    log::events,
     login::{self, Compared, Seat as Login, Typed},
     web,
 };
@@ -123,10 +124,13 @@ impl Seat {
         house: &Arc<House>,
         ask: LoginAsk,
     ) -> Result<LoginReply, DaemonError> {
-        match self.is_page {
+        let what = events::Login::of(&ask);
+        let done = match self.is_page {
             true => login::page::ask(house, &mut self.login, ask).await,
             false => login::ask(house, &mut self.login, ask).await,
-        }
+        };
+        events::login(house, what, self.is_page, &done);
+        done
     }
 
     /// After a request that was carried out. The page is no place where the Human logs in.

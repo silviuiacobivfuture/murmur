@@ -249,6 +249,14 @@ impl Messages {
             .filter(|(id, ..)| !self.asides.contains_key(id))
     }
 
+    /// The same, with when this machine first had each.
+    pub(crate) fn open_since(&self) -> impl Iterator<Item = (EntryId, &Message, Delivery, u64)> {
+        self.open().filter_map(|(id, message, state)| {
+            let since = self.open.get(&id)?.since;
+            Some((id, message, state, since))
+        })
+    }
+
     pub(crate) fn all_open(&self) -> impl Iterator<Item = (EntryId, &Message, Delivery)> {
         self.open.iter().filter_map(|(id, open)| {
             let state = self.tracked.get(id)?.state();

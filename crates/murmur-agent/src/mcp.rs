@@ -17,7 +17,7 @@ use rmcp::{
 use tokio::io::{AsyncRead, AsyncWrite};
 
 use crate::{
-    AgentError, Context, how, room_tools, run_tools,
+    AgentError, Context, how, log_tools, room_tools, run_tools,
     shown::{Unwritten, Watched},
     task_tools::{self, Refusals},
     template_tools, tools,
@@ -280,5 +280,21 @@ fn list() -> Vec<Tool> {
             schema_for_type::<task_tools::TaskMoveArguments>(),
         )
         .with_annotations(adds()),
+        Tool::new(
+            "logs",
+            "Read the log of murmur on all machines of your Human: connections, files, agents, \
+             messages (who and when, never what), updates and errors. Use it when the Human asks \
+             why something in murmur did not work.",
+            schema_for_type::<log_tools::LogsArguments>(),
+        )
+        .with_annotations(reads()),
+        Tool::new(
+            "system",
+            "Show how murmur itself is: the address of its web page and who serves it, its \
+             versions, which machines reach each other, and how busy they are. Use it when the \
+             Human asks about murmur or their machines.",
+            schema_for_type::<tools::NoArguments>(),
+        )
+        .with_annotations(reads()),
     ]
 }

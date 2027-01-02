@@ -128,6 +128,8 @@ pub(crate) async fn call(
             "history" => caller.history(parse(arguments)?).await,
             "save_file" => caller.save_file(parse(arguments)?).await,
             "activity" => caller.activity(parse(arguments)?).await,
+            "logs" => caller.logs(parse(arguments)?).await,
+            "system" => caller.system(parse(arguments)?).await,
             "room" => {
                 let NoArguments {} = parse(arguments)?;
                 caller.room().await
@@ -163,7 +165,7 @@ fn parse<T: DeserializeOwned>(arguments: Map<String, Value>) -> Result<T, AgentE
 pub(crate) struct Caller<'a> {
     pub(crate) client: Client,
     context: &'a Context,
-    session: String,
+    pub(crate) session: String,
 }
 
 impl Caller<'_> {

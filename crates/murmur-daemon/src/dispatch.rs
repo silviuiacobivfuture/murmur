@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use murmur_engine::EngineError;
-use murmur_proto::{AppAsk, Reply, Request};
+use murmur_proto::{AppAsk, LogAsk, Reply, Request};
 
 use crate::{
     DaemonError,
@@ -90,6 +90,7 @@ pub(crate) fn instance(request: &Request) -> Option<&str> {
         | Request::Transcript { claude_session, .. } => Some(claude_session),
         Request::Title(ask) => Some(&ask.claude_session),
         Request::Subagents(ask) => ask.claude_session(),
+        Request::Log(LogAsk::ByAgent { claude_session, .. }) => Some(claude_session),
         _ => None,
     }
 }

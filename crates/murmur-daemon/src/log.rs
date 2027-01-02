@@ -2,13 +2,13 @@
 //! secret, see `murmur_log`.
 
 use std::{
-    path::Path,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
 
 use murmur_core::{Label, MachineId};
-use murmur_log::{Limits, Log, RUN, Wanted, is_critical};
+use murmur_log::{Limits, Log, Wanted, is_critical};
 use murmur_proto::{
     Activity, Attachment, Direction, Failure, LogLevel, LogPart, LogRecord, LogWanted, MAX_LOG,
     NetId, Transfer,
@@ -16,26 +16,31 @@ use murmur_proto::{
 
 use crate::{
     DaemonError,
+    house::House,
     hub::{Hub, lock, now},
     own,
 };
 
+mod agents;
 mod copies;
+pub(crate) mod events;
+mod follow;
+mod life;
 mod read;
 
 pub(crate) use self::{
-    copies::{keep, run, send_last},
+    agents::{closed, heard, is_closed, require_open},
+    copies::{keep, send_last},
+    life::{OFF, STOPPED, WHY},
     read::reply,
 };
 
 /// Beside what belongs to the rooms, since it is about the whole machine.
-const FOLDER: &str = "log";
+pub(crate) const FOLDER: &str = "log";
 /// Less than a frame between machines can have.
 const MAX_BYTES: usize = 700_000;
 /// The names and numbers of a record, and the room that JSON needs.
 const RECORD: usize = 250;
-const STARTED: &str = "run:started";
-const STOPPED: &str = "run:stopped";
 
 /// Outlives a house, which is opened again on another net.
 #[derive(Clone, Default)]
@@ -46,6 +51,8 @@ pub(crate) struct Journal {
     /// The net of the last record about it.
     net: Arc<Mutex<Option<Option<NetId>>>>,
     copies: Arc<copies::Copies>,
+    folder: PathBuf,
+    unclean: life::Kept,
 }
 
 impl Journal {
@@ -61,6 +68,8 @@ impl Journal {
             home: home.filter(|home| home.len() > 1),
             net: Arc::default(),
             copies: Arc::new(copies::Copies::new(folder)),
+            folder: folder.join(FOLDER),
+            unclean: life::Kept::default(),
         };
         (journal, problem)
     }
@@ -74,34 +83,6 @@ impl Journal {
         log.write(record);
         if is_critical {
             self.copies.news.notify_one();
-        }
-    }
-
-    /// Says too if murmur had no time to stop the last time.
-    pub(crate) fn started(&self, version: &str) {
-        let Some(log) = &self.log else { return };
-        let last = log.read(&Wanted {
-            parts: vec![LogPart::Murmur],
-            text: RUN.into(),
-            limit: 1,
-            ..Wanted::default()
-        });
-        let last = last.unwrap_or_default().pop();
-        if last.is_some_and(|last| last.about != STOPPED) {
-            let text = "murmur ended without a stop the last time: it or the computer failed";
-            self.write(record(LogLevel::Warning, LogPart::Murmur, text.into()));
-        }
-        let text = format!("murmur {version} started");
-        let started = record(LogLevel::Info, LogPart::Murmur, text);
-        self.write(started.about(STARTED));
-    }
-
-    /// Written before the connections end, so that the others hear of it.
-    pub(crate) fn stopped(&self) {
-        let stopped = record(LogLevel::Info, LogPart::Murmur, "murmur stopped".into());
-        self.write(stopped.about(STOPPED));
-        if let Some(log) = &self.log {
-            log.flush();
         }
     }
 
@@ -166,6 +147,11 @@ pub(crate) fn record(level: LogLevel, part: LogPart, text: String) -> LogRecord 
         peer: None,
         times: 1,
     }
+}
+
+/// Everything that the log does by itself while murmur runs.
+pub(crate) async fn run(house: Arc<House>) {
+    tokio::join!(copies::run(house.clone()), follow::run(house));
 }
 
 /// What failed, and why.
@@ -344,7 +330,7 @@ fn bytes(count: u64) -> String {
     }
 }
 
-fn span(time: Duration) -> String {
+pub(crate) fn span(time: Duration) -> String {
     match time.as_secs() {
         0 => format!("{} ms", time.as_millis()),
         seconds @ 1..120 => format!("{seconds} s"),

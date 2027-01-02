@@ -75,6 +75,9 @@ pub struct Facts {
     /// machines.
     #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "readable")]
     pub sounds: Option<(u64, String)>,
+    /// Whether agents may not read the log, and when that was set. Only in the group too.
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "readable")]
+    pub log_closed: Option<(u64, bool)>,
 }
 
 /// Nothing instead of what this version cannot read.

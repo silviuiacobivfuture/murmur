@@ -148,8 +148,8 @@ pub fn stopped(machine: &MachineInfo, agent: &AgentInfo) -> Option<Stopped> {
                 at: last.at,
             });
         }
-        TurnEnd::Error { kind } => kind.as_str(),
-        TurnEnd::Later | TurnEnd::Silent => return None,
+        TurnEnd::Error { kind, .. } => kind.as_str(),
+        TurnEnd::Later | TurnEnd::Silent | TurnEnd::Closed | TurnEnd::Gone => return None,
     };
     // As Claude Code names them.
     let (word, about) = match kind {

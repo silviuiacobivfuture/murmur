@@ -6,8 +6,8 @@ use std::collections::{HashMap, HashSet};
 
 use murmur_core::MachineId;
 use murmur_proto::{
-    Activity, AgentStatus, Author, DIALOG_MILLIS, Direction, EntryId, Mark, Moving, NewsKind,
-    ProblemKind, SoundCall, TaskState, TurnEnd, Waiting, WarningKind,
+    Activity, AgentStatus, Author, DIALOG_MILLIS, Direction, EntryId, LastTurn, Mark, Moving,
+    NewsKind, ProblemKind, SoundCall, TaskState, TurnEnd, Waiting, WarningKind,
 };
 
 use super::{borrowed, floor::At};
@@ -245,7 +245,10 @@ fn of_room(hub: &Hub, active: &Active, watch: &mut Agents) -> Vec<Open> {
             }
             let at = agent.since.to_le_bytes();
             let key = key(&[b"ended", &id.0, agent.name.as_str().as_bytes(), &at]);
-            let kind = match (agent.status, facts.turns.get(&agent.name)) {
+            // Its Claude is open again since then.
+            let is_past = |last: &&LastTurn| matches!(last.end, TurnEnd::Closed | TurnEnd::Gone);
+            let last = facts.turns.get(&agent.name).filter(|last| !is_past(last));
+            let kind = match (agent.status, last) {
                 (AgentStatus::Offline, _) => NewsKind::Stopped,
                 // It goes on by itself, the Human stopped it, or it is told above.
                 (_, Some(_)) => continue,

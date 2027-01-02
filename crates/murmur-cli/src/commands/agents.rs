@@ -1,7 +1,7 @@
 //! `murmur agents`.
 
 use murmur_core::{Address, Line, NameCheck, Named, Policy, Verdict};
-use murmur_proto::{AgentInfo, ArrangeAsk, MachineInfo, Request, Status};
+use murmur_proto::{AgentInfo, ArrangeAsk, Cause, MachineInfo, NoAnswer, Request, Status};
 
 use super::{NO_ROOM, Outcome, finish, leading, starting, subagents, there, when_back};
 use crate::{
@@ -178,7 +178,49 @@ pub fn view(look: &Look, status: &Status) -> String {
         column("POLICY").optional(4),
         column("FOLDER").flexible().optional(5),
     ];
-    table(look, &columns, &rows)
+    table(look, &columns, &rows) + &no_answers(look, status)
+}
+
+/// Agents that do not answer. Without those that are only closed and that nobody waits for,
+/// since their state says it.
+pub fn silent(status: &Status) -> impl Iterator<Item = &NoAnswer> {
+    let is_told = |one: &&NoAnswer| {
+        let is_usual = matches!(one.cause, Cause::Closed | Cause::Machine(_));
+        one.over.is_none() && (!is_usual || !one.waits.is_empty())
+    };
+    status.no_answers.iter().filter(is_told)
+}
+
+fn no_answers(look: &Look, status: &Status) -> String {
+    let line = |one: &NoAnswer| {
+        let times = match one.times {
+            1 => String::new(),
+            times => format!(" ({times} times)"),
+        };
+        let since = match one.since {
+            0 => String::new(),
+            since => format!(", for {}", look.since(since)),
+        };
+        let more = [&one.means, &one.waiting(), &one.next].map(|text| clean(text));
+        let more = more.iter().filter(|text| !text.is_empty());
+        let more: Vec<_> = more.map(String::as_str).collect();
+        let head = format!("! {}: {}{times}{since}", one.agent, clean(&one.what));
+        let tone = if one.cause.is_fault() {
+            Tone::Bad
+        } else {
+            Tone::Warn
+        };
+        format!(
+            "{}\n{}",
+            look.paint(tone, &head),
+            look.hint(&more.join(" "))
+        )
+    };
+    let lines: String = silent(status).map(line).collect();
+    match lines.is_empty() {
+        true => lines,
+        false => format!("\n{lines}"),
+    }
 }
 
 /// Its activity, and the subagents that work for it, such as "2 Explore".

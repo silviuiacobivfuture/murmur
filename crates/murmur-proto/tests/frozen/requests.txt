@@ -289,3 +289,11 @@
 {"request":"title","claude_session":"claude-1"}
 {"request":"log","ask":"read","wanted":{"since":0,"limit":100}}
 {"request":"log","ask":"read","machines":["desk"],"wanted":{"parts":["files"],"level":"warning","since":5,"text":"plan","limit":100}}
+{"request":"log","ask":"by_agent","claude_session":"c","wanted":{"since":0,"limit":100}}
+{"request":"log","ask":"by_agent","claude_session":"c","machines":["desk"],"wanted":{"level":"error","since":5,"limit":100}}
+{"request":"log","ask":"set_agents","allowed":false}
+{"request":"log","ask":"reaches"}
+{"request":"log","ask":"reaches","claude_session":"c"}
+{"request":"log","ask":"why","machine":"desk"}
+{"request":"log","ask":"not_shown","failure":{"code":"c","message":"m","why":"w","fix":"f"}}
+{"request":"turn","claude_session":"claude-1","working":false,"by_user":false,"activity":null,"title":null,"answer":null,"end":{"error":{"kind":"rate_limit","until":"resets 3pm"}}}

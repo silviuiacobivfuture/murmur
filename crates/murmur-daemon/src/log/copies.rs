@@ -22,7 +22,7 @@ use crate::{
     DaemonError,
     house::{House, hex},
     hub::{Hub, lock, now},
-    human,
+    human, vitals,
 };
 
 /// Beside the files of this machine's own log.
@@ -103,6 +103,7 @@ pub(crate) fn keep(
     for record in records {
         // Without a number it would get one of this machine.
         if record.number != 0 {
+            vitals::said(hub, machine, &record);
             log.write(record);
         }
     }
@@ -114,7 +115,7 @@ pub(crate) fn keep(
     Ok(last.map_or(0, |last| last.number))
 }
 
-pub(crate) async fn run(house: Arc<House>) {
+pub(super) async fn run(house: Arc<House>) {
     let hub = house.first().hub.clone();
     let copies = hub.fleet.journal.copies.clone();
     if let Err(error) = block_in_place(|| copies.tidy()) {

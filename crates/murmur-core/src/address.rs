@@ -58,7 +58,7 @@ impl fmt::Display for Label {
 }
 
 /// Where a message goes: one agent on one machine.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, PartialOrd, Ord)]
 pub struct Address {
     pub agent: Label,
     pub machine: Label,

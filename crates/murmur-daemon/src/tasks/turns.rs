@@ -42,10 +42,11 @@ pub(crate) fn note(
         .get(session)
         .is_some_and(|last| last.end == TurnEnd::Silent);
     let end = match end.filter(|_| !working) {
-        Some(TurnEnd::Error { kind }) => TurnEnd::Error {
+        Some(TurnEnd::Error { kind, until }) => TurnEnd::Error {
             kind: kind.chars().take(MAX_KIND).collect(),
+            until: until.map(|until| until.chars().take(MAX_KIND).collect()),
         },
-        Some(TurnEnd::Later) if is_silent => return Ok(()),
+        Some(TurnEnd::Later | TurnEnd::Closed | TurnEnd::Gone) if is_silent => return Ok(()),
         Some(end) => end,
         None => {
             if !working || is_silent || turns.remove(session).is_none() {
@@ -71,10 +72,15 @@ pub(super) fn acted(engine: &mut Engine, agent: &Label) -> Result<(), EngineErro
     }
 }
 
-/// Its Claude ended, and with it whatever ran in the background.
-pub(crate) fn claude_ended(engine: &mut Engine, session: &str) -> Result<(), EngineError> {
+/// Its Claude ended, and with it whatever ran in the background. `how` is `Closed` if it
+/// said so, and else `Gone`.
+pub(crate) fn claude_ended(
+    engine: &mut Engine,
+    session: &str,
+    how: TurnEnd,
+) -> Result<(), EngineError> {
     engine.agent_offline(session, now())?;
-    note(engine, session, true, None)
+    note(engine, session, false, Some(how))
 }
 
 /// For `Facts::turns`.

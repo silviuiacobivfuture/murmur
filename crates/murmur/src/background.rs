@@ -46,6 +46,7 @@ pub async fn run(matches: ArgMatches) -> Outcome {
             play: std::sync::Arc::new(murmur_desktop::sound::play),
         }),
     };
+    murmur_daemon::note_failures(&config.folder);
     let desktop = tokio::spawn(keep_companion());
     let result = murmur_daemon::run(config, stopped()).await;
     desktop.abort();

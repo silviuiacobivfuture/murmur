@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use murmur_core::Label;
 use murmur_engine::{Draft, Engine};
-use murmur_proto::{Activity, Invitation, Reply, Request, SubagentEnd};
+use murmur_proto::{Activity, Invitation, Reply, Request, SubagentEnd, TurnEnd};
 
 use crate::{
     DaemonError, InvitationError, agents, asks, changes,
@@ -13,7 +13,7 @@ use crate::{
     handover::{self, Handed},
     house::{House, Room},
     hub::{Active, now},
-    human, invite, join, login, messages, nets, own, phones, preview, route, search,
+    human, invite, join, log, login, messages, nets, own, phones, preview, route, search,
     shared::{self, POPUPS},
     sounds, ssh, start,
     status::status,
@@ -157,7 +157,7 @@ pub(crate) async fn handle(
             address: hub.with(|active| active.engine.address(&claude_session))?,
         },
         Request::AgentOffline { claude_session } => {
-            hub.update(|engine| turns::claude_ended(engine, &claude_session))?;
+            hub.update(|engine| turns::claude_ended(engine, &claude_session, TurnEnd::Closed))?;
             start::ended(hub, &claude_session);
             Reply::Done
         }
@@ -384,7 +384,7 @@ pub(crate) async fn handle(
         Request::Control(ask) => return control::handle(house, room, ask, by).await,
         Request::Local(ask) => control::local(house, ask).await?,
         Request::Share(ask) => human::share(hub, ask, &by).await?,
-        Request::Log(ask) => crate::log::reply(house, ask).await?,
+        Request::Log(ask) => log::reply(house, ask, &by).await?,
         Request::Login(ask) => own::handle(&house.shared()?, ask, &by.compared).await?,
         // Handled by `clients`, since they use the connection themselves.
         Request::Select { .. }

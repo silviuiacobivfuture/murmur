@@ -3,8 +3,7 @@
 use murmur_core::{Label, Sound};
 use serde::{Deserialize, Serialize};
 
-use super::Item;
-use crate::{Failure, Transfer};
+use crate::{Failure, Item, Transfer};
 
 /// Something a screen may want to react to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

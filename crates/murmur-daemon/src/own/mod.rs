@@ -31,7 +31,7 @@ use std::{
 use murmur_core::MachineId;
 use murmur_engine::Engine;
 use murmur_net::Peer;
-use murmur_proto::{Activity, LoginAsk, LoginReply, PeerOwn, PeerOwnAnswer, Reply};
+use murmur_proto::{Activity, LoginAsk, LoginReply, OwnRooms, PeerOwn, PeerOwnAnswer, Reply};
 use serde::{Serialize, de::DeserializeOwned};
 use tokio::{sync::Mutex as AsyncMutex, task::block_in_place, time::sleep};
 
@@ -47,6 +47,7 @@ use crate::{
     house::{House, Room},
     hub::{Hub, lock, now},
     human::Proven,
+    log,
     login::Compared,
     profile::Profile,
     shared,
@@ -140,6 +141,15 @@ pub(crate) fn where_kept<T>(
 /// Whether the password of a room is kept somewhere else than it was.
 pub(crate) fn is_replaced(hub: &Hub, used: &Hub) -> bool {
     keeper(hub).is_some_and(|now| !std::ptr::eq(Arc::as_ptr(&now), used))
+}
+
+/// The key in the group of a machine of the Human, by the one that it has in a room. `None`
+/// for a machine of somebody else, or if there is no group.
+pub(crate) fn in_group(house: &House, machine: MachineId) -> Option<MachineId> {
+    let group = house.own.group()?;
+    let known = group.with(|active| rooms::known(&active.engine)).ok()?;
+    let is_it = |one: &&OwnRooms| one.rooms.iter().any(|room| room.machine == machine);
+    known.iter().find(is_it).map(|one| one.machine)
 }
 
 /// Whether this hub is the group of the Human's machines.
@@ -301,6 +311,10 @@ pub(crate) async fn answer(
             Ok(PeerOwnAnswer::Done)
         }
         PeerOwn::Log(wanted) if is_group => Ok(PeerOwnAnswer::Log(hub.fleet.journal.read(wanted)?)),
+        PeerOwn::AgentLog(wanted) if is_group => {
+            log::require_open(hub)?;
+            Ok(PeerOwnAnswer::Log(hub.fleet.journal.read(wanted)?))
+        }
         PeerOwn::Keep(records) if is_group => Ok(PeerOwnAnswer::Kept(crate::log::keep(
             hub, peer.id, records,
         )?)),

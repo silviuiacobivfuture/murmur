@@ -24,10 +24,10 @@ use crate::{
     hub::{Hub, lock, now, trusted},
     inbox,
     link::GOODBYE,
-    machine, plane,
+    log, machine, own, plane,
     relay::{Known, announce, send_entries},
     shared::{self, MAX_AHEAD, PASSWORD, PIN, Stamped, Verdict},
-    sounds, tasks, versions,
+    sounds, tasks, versions, vitals,
 };
 
 const MAX_HINTS: usize = 256;
@@ -76,6 +76,10 @@ pub(crate) async fn send_changes(
     let mut pin = StoredPin::default();
     let mut addresses = Vec::new();
     let mut told = plane::Told::default();
+    let mut signs = hub.fleet.vitals.news.subscribe();
+    let mut told_signs = 0;
+    // Rooms stay at rest.
+    let has_signs = own::is_group(hub);
     loop {
         changes.borrow_and_update();
         // First, because it tells the other machine what it need not send.
@@ -125,6 +129,13 @@ pub(crate) async fn send_changes(
         if protocol >= TASKS_PROTOCOL {
             plane::tell(hub, peer.id, &mut send, now.plane, &mut told).await?;
         }
+        let latest = *signs.borrow_and_update();
+        if latest != told_signs
+            && let Some(own) = vitals::for_peer(hub, peer.id)
+        {
+            told_signs = latest;
+            say(&mut send, &PeerMessage::Signs(own)).await?;
+        }
         let due = async {
             match known.due() {
                 Some(due) => sleep_until(due.into()).await,
@@ -136,6 +147,7 @@ pub(crate) async fn send_changes(
                 return Ok(());
             },
             () = known.news.notified() => {}
+            _ = signs.changed(), if has_signs => {}
             () = due => {}
         }
     }
@@ -245,10 +257,12 @@ pub(crate) async fn receive_changes(
                 changes::heard(hub, peer.id);
                 machine::heard(hub, peer.id);
                 sounds::heard(hub, peer.id)?;
+                log::heard(hub, peer.id)?;
                 hub.changed();
             }
             PeerMessage::Secret(secret) => plane::take_secret(hub, peer.id, &secret)?,
             PeerMessage::Tasks(tasks) => plane::take_list(hub, peer.id, &tasks)?,
+            PeerMessage::Signs(told) => vitals::heard(hub, peer.id, &told),
             PeerMessage::Hello { .. } => return Err(NetError::Incompatible.into()),
         }
         if hub.with(|active| Ok::<_, DaemonError>(active.engine.is_foreign(peer.id)))? {

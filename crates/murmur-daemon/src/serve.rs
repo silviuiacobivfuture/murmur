@@ -23,6 +23,7 @@ use crate::{
     news::Checker,
     slots::Slots,
     sounds::Speaker,
+    vitals,
 };
 
 /// Time for a stranger to complete everything it may do. Joining includes stretching the
@@ -99,10 +100,12 @@ pub(crate) async fn run_shown(
         if let Some(problem) = no_log.take() {
             house.first().hub.problem(&problem);
         }
+        house.spawn(vitals::explain_end(journal.clone()));
         show(&house);
         let socket_failed = tokio::select! {
             () = &mut shutdown => {
-                block_in_place(|| journal.stopped());
+                let is_shutdown = vitals::is_shutdown().await;
+                block_in_place(|| journal.stopped(is_shutdown));
                 log::send_last(&house).await;
                 house.close().await;
                 return Ok(());

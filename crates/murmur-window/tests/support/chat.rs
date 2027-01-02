@@ -134,7 +134,7 @@ pub fn stopped() -> State {
     machine.agents[0].status = AgentStatus::Idle;
     let kind = "rate_limit".into();
     let last = LastTurn {
-        end: TurnEnd::Error { kind },
+        end: TurnEnd::Error { kind, until: None },
         at: now() - 12 * MINUTE,
     };
     let facts = machine.facts.get_or_insert_default();

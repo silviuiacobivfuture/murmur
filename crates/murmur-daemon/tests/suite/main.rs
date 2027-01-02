@@ -44,6 +44,7 @@ mod humans;
 mod inbox;
 mod levels_login;
 mod log;
+mod log_agents;
 mod login;
 mod login_attacks;
 #[cfg(unix)]

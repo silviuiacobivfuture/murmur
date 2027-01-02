@@ -14,6 +14,7 @@ mod identity;
 mod ids;
 mod instances;
 mod locate;
+mod log_tools;
 mod mcp;
 mod overview;
 mod permission;
