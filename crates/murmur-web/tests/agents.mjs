@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { counted, quiet } from './quiet.mjs';
 
 class Node {
   constructor(name, data) { Object.assign(this, { nodeName: name, data, kids: [], attributes: {}, style: { setProperty() {} } }); }
@@ -24,7 +25,7 @@ class Node {
 const asked = [];
 const answers = {};
 const later = () => new Promise((ok) => { setTimeout(ok, 2); });
-const settled = async () => { for (let i = 0; i < 8; i += 1) await later(); };
+const settled = () => quiet(8);
 const fetch = async (path, { body }) => {
   const name = path.replace(/^\/api\/([0-9a-f]{32}\/)?/, '');
   const read = body && JSON.parse(body);
@@ -35,7 +36,7 @@ const fetch = async (path, { body }) => {
 };
 const storage = () => ({ kept: [], getItem: () => null, setItem(name, value) { this.kept.push(value); }, removeItem() {} });
 const context = vm.createContext({
-  Node, URL, crypto, console, fetch, AbortSignal: {}, setInterval() {}, setTimeout, clearTimeout,
+  Node, URL, crypto, console, fetch: counted(fetch), AbortSignal: {}, setInterval() {}, setTimeout, clearTimeout,
   document: {
     hidden: false, activeElement: new Node('BODY'), addEventListener() {}, querySelector: () => null,
     createElement: (name) => new Node(name), createElementNS: (_, name) => new Node(name), createTextNode: (data) => new Node('#text', data),

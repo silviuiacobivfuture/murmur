@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { counted, quiet } from './quiet.mjs';
 
 class Node {
   constructor(data) { Object.assign(this, { data, kids: [], attributes: {}, style: { setProperty() {} } }); }
@@ -75,7 +76,7 @@ const fetch = async (path, { body }) => {
   return { status: code, ok: code < 300, headers: { get: () => null }, text: async () => (reply ? JSON.stringify(reply) : '') };
 };
 const context = vm.createContext({
-  Node, URL, console, fetch, AbortSignal: {}, setInterval() {}, clearTimeout, structuredClone,
+  Node, URL, console, fetch: counted(fetch), AbortSignal: {}, setInterval() {}, clearTimeout, structuredClone,
   document: {
     hidden: false, createElement: (tag) => Object.assign(new Node(), { tag }), createElementNS: () => new Node(), createTextNode: (data) => new Node(data), getElementById: () => new Node(), addEventListener() {},
     documentElement: { dataset: {}, style: { setProperty() {} } }, body: new Node(), querySelector: () => ({}), activeElement: { nodeName: 'BODY' },
@@ -94,7 +95,7 @@ for (const file of ['inbox', 'more', 'inside', 'chat']) run(`(() => { ${listed(`
 // Some of its names are looked at here, and its last file gives the page what it needs.
 run(`(() => { ${listed('src/share.rs')}\n globalThis.part = { cardKey, settleShares, openShared, openGive, giveRefusal, refusalWords, loadOlderShared }; })()`);
 
-const settled = async () => { for (let i = 0; i < 12; i += 1) await later(); };
+const settled = () => quiet(12);
 const be = async (you) => {
   context.now_status = status(you);
   run('applyStatus({ now: Date.now(), phone: null, unlocked: true, here: false, problems: [], status: now_status }); state.phase = "ready"; state.connection = "online"; cardsMoved = 0; inbox.items = []');
