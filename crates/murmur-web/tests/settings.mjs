@@ -31,9 +31,23 @@ const status = {
   rooms: [{ id: ROOM, name: 'home', is_own: true, is_shown: true, has_page: true, machines: 1, online: 1, waiting: 0, agents: [], pin_set: false }],
   login: { has_password: true, machines: [{ name: 'desk', is_this: true, online: true }] },
 };
+const place = (spot) => ({ spot, monitor: 'pointer', edge: 24 });
+const there = {
+  result: 'settings', control: 'no', starts: 'no', ssh: 'no', popups: 'simple', fast_sending: false, update_check: true, always_ask: false, rooms: [], phones: [], nets: null, page: null,
+  storage: { limits: {}, received: 0, files: { space: 1, automatic: 1 } },
+  local: {
+    cursor: 'files', terminal: null, at_login: null, keys: { desktop: 'i3', installed: true, loaded: true, keys: [{ action: 'copy', keys: 'Ctrl+Alt+Shift+C' }], problem: null, second: true },
+    screen: { settings: { style: 'system', progress: true, boxes: place('top_right'), files: place('bottom_right') } },
+  },
+};
+const sent = [];
 const answers = {
   status: () => ({ now: Date.now(), phone: 'phone', unlocked: true, here: false, problems: [], status }), history: () => [], inbox: () => ({ items: [], more: false }),
   'asks/defaults': () => ({ reply: 'defaults', password: false, pin: false }), 'asks/route': () => ({ reply: 'router', always_ask: false }),
+  'asks/control': (body) => {
+    if (body.ask !== 'look') sent.push(body);
+    return body.ask === 'look' ? there : { result: 'done', answer: { reply: 'local', text: '' } };
+  },
   'asks/sounds': (body) => (body?.ask === 'show' ? { settings: sound, chosen: null, silence: null, plays: { machine: 'desk', why: 'used' }, machines: [{ name: 'desk', is_this: true, online: true, volume: 60 }] } : null),
 };
 const storage = () => ({ getItem: () => null, setItem() {}, removeItem() {} });
@@ -61,6 +75,7 @@ let tree = null;
 const byId = (id) => tree && tree.find(({ attributes }) => attributes.id === id)[0];
 context.document.getElementById = (name) => byId(name) || (['overlay', 'menu', 'said'].includes(name) ? new Node() : null);
 for (const file of ['more', 'own', 'sounds', 'sheets', 'settings']) run(`(() => { ${listed(`src/${file}.rs`)} })()`);
+run(`(() => { ${[...fs.readFileSync('src/machines.rs', 'utf8').matchAll(/"\.\.\/(page\/(?:machine|views)\/[^"]+\.js)"/g)].map(([, path]) => fs.readFileSync(path, 'utf8')).join('\n')} })()`);
 const settled = () => new Promise((ok) => { setTimeout(ok, 20); });
 await settled();
 context.given = answers.status();
@@ -88,9 +103,9 @@ const foundNames = () => tree.find(({ attributes }) => /^found-/.test(attributes
 run("openView('Settings')");
 await drawn();
 const TABS = [
-  ['general', 'General', ['First steps', 'This page', 'Version']], ['notifications', 'Notifications', ['Pop-ups', 'What murmur tells you', 'Sounds', 'When it is quiet']],
+  ['general', 'General', ['First steps', 'This page']], ['notifications', 'Notifications', ['What murmur tells you', 'Pop-ups', 'Look of the boxes', 'Place on the screen', 'Progress of files', 'Sounds', 'When it is quiet']],
   ['access', 'Access', ['Password and machines', 'Web page']], ['agents', 'Agents', ['Text for all agents', 'Messages without an address', 'Defaults for new rooms']],
-  ['tasks', 'Tasks', ['Tasks and Plane']], ['advanced', 'Advanced', ['Faster sending']],
+  ['tasks', 'Tasks', ['Tasks and Plane']], ['advanced', 'This machine', ['Hotkeys', 'Version', 'Faster sending']],
 ];
 assert.deepEqual(tree.find(({ attributes }) => attributes.role === 'tab').map((one) => one.text.trim()), TABS.map(([, title]) => title));
 const textOf = {};
@@ -108,7 +123,7 @@ byId('tab-advanced').onclick();
 await press('tab-advanced', 'ArrowDown');
 assert.deepEqual([chosen(), focused], [['General'], 'tab-general']);
 await press('tab-general', 'ArrowLeft');
-assert.deepEqual(chosen(), ['Advanced']);
+assert.deepEqual(chosen(), ['This machine']);
 await press('tab-advanced', 'Home');
 await press('tab-general', 'ArrowRight');
 assert.deepEqual([chosen(), focused], [['Notifications'], 'tab-notifications']);
@@ -119,7 +134,7 @@ await drawn();
 assert.deepEqual(chosen(), ['Notifications']);
 
 // Old links lead to the right tab, and the keyboard goes on from there.
-for (const [part, tab] of Object.entries({ guide: 'General', version: 'General', password: 'Access', popups: 'Notifications', web: 'Access', texts: 'Agents', plane: 'Tasks', router: 'Agents', defaults: 'Agents' })) {
+for (const [part, tab] of Object.entries({ guide: 'General', version: 'This machine', sending: 'This machine', hotkeys: 'This machine', boxes: 'Notifications', place: 'Notifications', progress: 'Notifications', news: 'Notifications', sounds: 'Notifications', quiet: 'Notifications', page: 'General', password: 'Access', popups: 'Notifications', web: 'Access', texts: 'Agents', plane: 'Tasks', router: 'Agents', defaults: 'Agents' })) {
   run(`openSettings('${part}')`);
   await drawn();
   assert.deepEqual([chosen(), focused], [[tab], `title-${part}`], part);
@@ -139,7 +154,7 @@ assert.equal(byId('scroll-settings').onkeydown({ key: 'Enter' }), undefined);
 await press('setting-search', 'ArrowDown');
 assert.equal(focused, 'found-0');
 await press('setting-search', 'Enter');
-assert.deepEqual([chosen(), titles().length, byId('setting-search').value], [['General'], 3, '']);
+assert.deepEqual([chosen(), titles().length, byId('setting-search').value], [['General'], 2, '']);
 await type('your machines');
 assert.equal(foundNames()[0], 'Your machines, in Access');
 await type('no such thing');
@@ -154,10 +169,40 @@ for (const name of foundNames()) everything.add(name);
 assert.ok(everything.size > 45, `${everything.size} settings`);
 const missing = [];
 for (const name of everything) {
-  const [, title, tab] = /^(.+), in (General|Notifications|Access|Agents|Tasks|Advanced)/.exec(name);
+  const [, title, tab] = /^(.+), in (General|Notifications|Access|Agents|Tasks|This machine)/.exec(name);
   if (!textOf[tab].includes(title) && !['Set up your room', 'Plane', 'Default PIN'].includes(title)) missing.push(name);
 }
 assert.deepEqual(missing, []);
+
+// The place on the screen: a picture with nine fields, one stop for Tab, and the arrows.
+const change2 = () => JSON.parse(JSON.stringify(sent.pop().change));
+run("openSettings('place')");
+await drawn();
+assert.equal(tree.find(({ attributes }) => /^spot /.test(attributes.class || '')).length, 18);
+byId('Notification boxes-bottom_left').onclick();
+await settled();
+assert.deepEqual(change2(), { request: 'local', ask: 'screen', change: { set: 'place', part: 'boxes', place: place('bottom_left') } });
+const pictures = tree.find(({ attributes }) => attributes.class === 'screen-picture');
+const arrow = (key) => pictures[1].onkeydown({ key, preventDefault() {} });
+arrow('ArrowRight');
+arrow('ArrowDown');
+assert.equal(sent.length, 0);
+arrow('ArrowUp');
+await settled();
+assert.deepEqual(change2().change, { set: 'place', part: 'progress', place: place('right') });
+byId('Progress of files-bottom_right').onclick();
+assert.equal(sent.length, 0);
+byId('try-screen').onclick();
+await settled();
+assert.equal(change2().ask, 'try_screen');
+run("openSettings('boxes')");
+await drawn();
+byId('Who shows the boxes-murmur').onclick();
+await settled();
+assert.deepEqual(change2().change, { set: 'style', style: 'murmur' });
+run("openSettings('hotkeys')");
+await drawn();
+assert.ok(tree.text.includes('Both sets of keys work. The second set is for a Moonlight stream.'));
 
 // Each type has what it can do, in the order of murmur-proto.
 run("openSettings('news')");

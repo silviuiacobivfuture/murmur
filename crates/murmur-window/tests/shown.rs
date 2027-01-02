@@ -90,7 +90,7 @@ fn the_window_shows_all_of_the_list() {
             .collect();
         // The settings show one tab at a time.
         if screen == "settings" {
-            for tab in ["Notifications", "Access", "Agents", "Tasks", "Advanced"] {
+            for tab in ["Notifications", "Access", "Agents", "Tasks", "This machine"] {
                 stage.setting(tab);
                 absent.retain(|text| !stage.shows(text));
             }

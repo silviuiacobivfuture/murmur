@@ -91,7 +91,7 @@ fn ways(shots: &Shots, stage: &mut Stage, end: &str) {
         "rules":"Say what you change before you begin.\nNever touch the live shop.",
         "roles":[{"role":"worker","count":2,"hint":"Builds"}],"wishes":{"tasks":true}}"#;
     std::fs::write(folder.join("garden.json"), text).unwrap();
-    stage.view("Settings");
+    stage.setting("This machine");
     stage.reach("Open: Start murmur at login");
     stage.view("Settings");
     shots.save(stage, &format!("settings-{end}"));

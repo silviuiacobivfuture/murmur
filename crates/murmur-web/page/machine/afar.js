@@ -113,8 +113,7 @@ function afarPart(machine) {
   }
   const set = (change, done) => setThere(machine, change, done);
   const edit = (what, more) => (maySet(machine) ? openOverlay(afarEdit(machine, what, more)) : permitSheet(machine.name, ['control'], () => readSettings(id)));
-  const choose = (key, name, about, options, current, run) => settingLine(name, about, segmented(name, options, current, (value) => { if (value !== current && !blocked()) run(value); }));
-  const press = (key, name, label, run) => button(label, run, { id: `set-${key}`, 'aria-label': `${label}: ${name}`, blocked: blocked() });
+  const [choose, press] = [chooseWith, pressWith];
   const { limits, files, received } = now.storage;
   const of = (limit, what) => (limit === null || limit === undefined ? `all ${what}` : `the newest ${limit} ${what}`);
   return h('div', { key: 'afar', class: 'block afar' },
@@ -162,16 +161,23 @@ function atLoginLines(now, set, choose) {
 }
 
 function desktopLines(local, set, edit, press, choose) {
-  const { keys } = local;
-  const about = keys && (!keys.installed ? 'Not set up' : keys.loaded === false ? 'Set up, but the desktop does not use them' : keys.keys.map((one) => `${one.action} ${one.keys}`).join(', '));
   return [
     atLoginLines(local.at_login, set, choose),
-    choose('badge', 'Badge beside the pointer', 'Shows what you copied on another machine.', [['off', null, 'Off'], ['files', null, 'Files'], ['clips', null, 'Clips'], ['all', null, 'All']], local.cursor, (shows) => set(localAsk('cursor', { shows }), 'Badge changed')),
     settingLine('Program for new agents', local.terminal || 'murmur finds one', press('terminal', 'Program for new agents', 'Change', () => edit('terminal'))),
+    hotkeyLines(local, set, press),
+    screenLines(local, set, choose),
+  ];
+}
+
+// Which keys there are, whether they work, and what can be done about them.
+function hotkeyLines({ keys }, set, press) {
+  const about = keys && (!keys.installed ? 'Not set up' : keys.loaded === false ? 'Set up, but the desktop does not use them' : keys.keys.map((one) => `${one.action} ${one.keys}`).join(', '));
+  return [
     settingLine('Hotkeys', keys ? about : 'There is no desktop on this machine', keys && h('div', { class: 'line' },
       keys.installed && press('keys-remove', 'Hotkeys', 'Remove', () => set(localAsk('remove_keys'), 'Hotkeys removed')),
       keys.installed && button('Test', () => set(localAsk('test_keys', { seconds: 20 }), 'Hotkeys tested'), { id: 'set-keys-test', tip: 'Somebody presses them there in the next 20 seconds', blocked: blocked() }),
       press('keys', 'Hotkeys', keys.installed ? 'Repair' : 'Set up', () => set(localAsk('install_keys'), 'Hotkeys set up')))),
+    keys && keys.second && note('Both sets of keys work. The second set is for a Moonlight stream.'),
     keys && keys.problem && failureLines(keys.problem),
   ];
 }
@@ -219,13 +225,15 @@ function netLines({ nets }, edit, press) {
     })];
 }
 
-const WAITS_FOR = { set_popups: 'Notifications', set_limits: 'What it keeps', set_file_limits: 'Space for files', set_fast_sending: 'Faster sending', updates: 'Look for new versions', route: 'Messages without an address', local: 'Badge beside the pointer', arrange: 'An agent moves to another room' };
+const WAITS_FOR = { set_popups: 'Notifications', set_limits: 'What it keeps', set_file_limits: 'Space for files', set_fast_sending: 'Faster sending', updates: 'Look for new versions', route: 'Messages without an address', arrange: 'An agent moves to another room' };
+const WAITS_LOCAL = { screen: 'Boxes and card on its screen', terminal: 'Program for new agents' };
+const waitsFor = ({ request, ask }) => (request === 'local' ? WAITS_LOCAL[ask] || 'Badge beside the pointer' : WAITS_FOR[request] || 'A change');
 // What the machine gets once it is back.
 function waitingLines(machine) {
   const all = (state.status.waiting || []).filter((one) => one.machine === machine.name);
   if (!all.length) return null;
   return h('div', { key: 'waits', class: 'lines' }, h('h3', { class: 'medium' }, 'Waits until it is back'), all.map((one) => [
-    settingLine(WAITS_FOR[one.change.request] || 'A change', `Since ${when(one.since)}${one.needs_pin ? '. Change it once more: murmur does not have the PIN any more' : ''}`,
+    settingLine(waitsFor(one.change), `Since ${when(one.since)}${one.needs_pin ? '. Change it once more: murmur does not have the PIN any more' : ''}`,
       button('Take back', () => actThere(machine, { ask: 'take_back', id: one.id }, 'Taken back', null, {}), { id: `back-${one.id}`, blocked: blocked() })),
     one.problem && failureLines(one.problem)]));
 }

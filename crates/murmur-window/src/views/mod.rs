@@ -44,6 +44,7 @@ pub mod nets;
 pub mod news;
 pub mod no_tasks;
 mod offer;
+pub mod on_screen;
 pub mod other_side;
 pub mod overview;
 mod own;

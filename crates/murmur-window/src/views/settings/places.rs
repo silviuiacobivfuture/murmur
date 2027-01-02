@@ -11,7 +11,8 @@ pub const TABS: [(&str, &str, &str); 6] = [
     ("access", icons::LOCK, "Access"),
     ("agents", icons::ROBOT, "Agents"),
     ("tasks", icons::CHECK_SQUARE, "Tasks"),
-    ("advanced", icons::TREE_STRUCTURE, "Advanced"),
+    // Its ID is from before 0.8, and links have it.
+    ("advanced", icons::DESKTOP, "This machine"),
 ];
 
 /// A setting, the part that it is in, and other words for it.
@@ -22,12 +23,14 @@ pub struct Place {
 }
 
 /// Each part with its tab.
-const PARTS: [(&str, usize); 14] = [
+const PARTS: [(&str, usize); 18] = [
     ("guide", 0),
     ("window", 0),
-    ("version", 0),
-    ("popups", 1),
     ("news", 1),
+    ("popups", 1),
+    ("boxes", 1),
+    ("place", 1),
+    ("progress", 1),
     ("sounds", 1),
     ("quiet", 1),
     ("password", 2),
@@ -36,11 +39,13 @@ const PARTS: [(&str, usize); 14] = [
     ("router", 3),
     ("defaults", 3),
     ("plane", 4),
+    ("hotkeys", 5),
+    ("version", 5),
     ("sending", 5),
 ];
 
 /// Titles as they are on the screen. The page has the same.
-const PLACES: [(&str, &str, &str); 30] = [
+const PLACES: [(&str, &str, &str); 40] = [
     ("guide", "First steps", "guide setup start begin help"),
     ("guide", GUIDE, "first steps"),
     ("window", "Theme", "dark light system colours look"),
@@ -55,6 +60,30 @@ const PLACES: [(&str, &str, &str); 30] = [
         "Pop-ups",
         "notifications simple buttons allow deny off",
     ),
+    (
+        "boxes",
+        "Look of the boxes",
+        "notification style own system",
+    ),
+    ("boxes", "Who shows the boxes", "notification style desktop"),
+    (
+        "place",
+        "Place on the screen",
+        "notification position corner edge move",
+    ),
+    ("place", "Notification boxes", "position corner place"),
+    ("place", "See it on the screen", "test sample try"),
+    (
+        "progress",
+        "Progress of files",
+        "copy download paste speed stop",
+    ),
+    (
+        "progress",
+        "Card with the progress",
+        "copy download paste speed time",
+    ),
+    ("progress", "Badge beside the pointer", "cursor mouse copy"),
     ("sounds", "Sounds", "on off mute play"),
     ("sounds", "Pause sounds", "mute silence"),
     ("sounds", "Machine that plays", "speaker"),
@@ -86,6 +115,8 @@ const PLACES: [(&str, &str, &str); 30] = [
     ("defaults", "Default PIN", "security room"),
     ("plane", "Tasks and Plane", "checks gates asdlc"),
     ("plane", "Plane", "connect project address key account"),
+    ("hotkeys", "Hotkeys", "keyboard shortcuts copy paste keys"),
+    ("hotkeys", "Second set of keys", "Moonlight stream hotkeys"),
     (
         "sending",
         "Faster sending",

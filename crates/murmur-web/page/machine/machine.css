@@ -15,6 +15,16 @@
 .setting { min-height: 56px; }
 .afar { margin-top: var(--s4); }
 .afar > h3 { margin-top: var(--s4); }
+/* A picture of a screen, with nine fields that are large enough for a finger. */
+.screen-picture { display: grid; grid-template-columns: repeat(3, 76px); grid-auto-rows: 46px; width: max-content; margin: var(--s2) 0; border: 1.5px solid var(--soft); border-radius: 8px; }
+.spot { display: flex; align-items: center; justify-content: center; padding: 10px; border-radius: 6px; }
+.spot.left { justify-content: flex-start; }
+.spot.right { justify-content: flex-end; }
+.spot.top { align-items: flex-start; }
+.spot.bottom { align-items: flex-end; }
+.spot-mark { width: 34px; height: 12px; border: 1px solid var(--line); border-radius: 3px; }
+.spot:hover .spot-mark { border-color: var(--soft); }
+.spot[aria-checked="true"] .spot-mark { border-color: var(--accent); background: var(--accent); }
 
 .gauges { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--s2); margin: 0 -8px; }
 .gauge-tab { position: relative; display: flex; align-items: center; gap: var(--s3); min-width: 0; min-height: 84px; padding: var(--s2); border-radius: var(--r1); }

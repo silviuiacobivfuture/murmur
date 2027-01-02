@@ -5,21 +5,20 @@ use eframe::egui::Ui;
 use murmur_core::{Popups, Sound};
 use murmur_proto::{NewsKind, SoundChange, SoundKind, SoundState, Status};
 
-use super::fields::setting;
+use super::{fields::setting, on_screen};
 use crate::{
     app::App,
     kit::{self, Button, Select, part},
     overlays, theme,
 };
 
+/// First what murmur tells, then how and where a machine shows it, and last how it sounds.
 pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
-    let about = "How murmur tells you that an agent needs you.";
-    part(ui, "popups", "Pop-ups", about, |ui| {
-        super::popups::show(app, ui, status.popups);
-    });
-    let Some(state) = known(app, ui) else { return };
-    let about = "On all your machines. What you turn off here stays in murmur.";
+    let about = "Counts on all your machines. What you turn off here stays in murmur.";
+    let mut state = None;
     part(ui, "news", "What murmur tells you", about, |ui| {
+        state = known(app, ui);
+        let Some(state) = &state else { return };
         if status.popups == Popups::Off {
             let own = app.this_machine_name();
             kit::note(ui, format!("Pop-ups are off on {own}"));
@@ -28,10 +27,44 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
             kit::note(ui, "Sounds are off on all your machines");
         }
         for kind in SoundKind::ALL {
-            group(app, ui, &state, kind);
+            group(app, ui, state, kind);
         }
     });
-    super::sounds::show(app, ui, &state);
+    on_this_machine(app, ui, status);
+    if let Some(state) = &state {
+        super::sounds::show(app, ui, state);
+    }
+}
+
+fn on_this_machine(app: &mut App, ui: &mut Ui, status: &Status) {
+    let own = app.this_machine_name();
+    let about = format!("Counts on {own} only. Whether a notification appears, and its buttons.");
+    part(ui, "popups", "Pop-ups", &about, |ui| {
+        super::popups::show(app, ui, status.popups);
+    });
+    let local = on_screen::of_this_machine(app);
+    let about = format!("Counts on {own} only. Who draws the notifications.");
+    part(ui, "boxes", "Look of the boxes", &about, |ui| {
+        on_screen::part_of(app, ui, &local, |ui, place| {
+            on_screen::of_screen(ui, place, |ui, screen| {
+                on_screen::problem(ui, screen);
+                on_screen::style(ui, screen)
+            })
+        });
+    });
+    let about = format!("Counts on {own} only. Click the place in the picture of the screen.");
+    part(ui, "place", "Place on the screen", &about, |ui| {
+        on_screen::part_of(app, ui, &local, |ui, place| {
+            on_screen::of_screen(ui, place, on_screen::places)
+        });
+    });
+    let about = format!("Counts on {own} only. What you see while files are on their way.");
+    part(ui, "progress", "Progress of files", &about, |ui| {
+        on_screen::part_of(app, ui, &local, |ui, place| {
+            let card = on_screen::of_screen(ui, place, on_screen::progress);
+            on_screen::badge(ui, place).or(card)
+        });
+    });
 }
 
 /// The settings of all machines, once they are here.
