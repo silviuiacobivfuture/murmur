@@ -98,12 +98,16 @@ fn a_request_has_no_hidden_characters() {
     let plane = Change::Plane {
         address: "https://evil.example\u{202e}/\u{200b}".into(),
         workspace: "shop\n\u{1b}[2J".into(),
+        account: None,
     };
     let why = "Because.\u{202e}\u{1b}[2J\nThe Human said yes";
     let by = Author::Agent(name("one"));
     a.engine.ask_change(by, plane, why, 1_000).unwrap();
     let shown = &a.engine.changes()[0];
-    let Some(Change::Plane { address, workspace }) = &shown.change else {
+    let Some(Change::Plane {
+        address, workspace, ..
+    }) = &shown.change
+    else {
         panic!("{shown:?}");
     };
     assert_eq!(

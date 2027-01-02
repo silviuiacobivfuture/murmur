@@ -207,6 +207,7 @@ fn round(
                 at: Some(now()),
                 unsent: 0,
                 problem: list.2.clone(),
+                connection: None,
             },
             tasks: list.0.clone(),
             seen: list.1.clone(),

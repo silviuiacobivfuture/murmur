@@ -6,7 +6,7 @@ mod support;
 use eframe::egui::{Key, accesskit::Role as Kind};
 use egui_kittest::kittest::{NodeT, Queryable};
 use murmur_proto::{
-    Finisher, Mark, NamedAct, PlaneAsk, Request, Sender, TaskAct, TaskAsk, UpdateAnswer, UpdateAsk,
+    Finisher, Mark, NamedAct, Request, Sender, TaskAct, TaskAsk, UpdateAnswer, UpdateAsk,
 };
 use support::{
     State, board, data,
@@ -222,108 +222,6 @@ fn only_the_human_finishes_where_the_room_wants_that() {
     stage.view("Tasks");
     stage.click_on("SHOP-9, ");
     stage.wait_for("Only you finish the tasks of this room");
-}
-
-/// The dots in the field, or nothing.
-fn typed_key(stage: &Stage) -> String {
-    let field = stage.window.get_by_role(Kind::TextInput);
-    field.accesskit_node().value().unwrap_or_default()
-}
-
-fn to_the_key(stage: &mut Stage) {
-    stage.open_plane();
-    stage.key(Key::Enter);
-    stage.write("plane.example.com/shop/projects/");
-    stage.key(Key::Enter);
-    shows(stage, &["Invite it to Plane"]);
-    stage.click("Open the members");
-    stage.click("Go on");
-    shows(stage, &["It is kept encrypted on"]);
-}
-
-#[test]
-fn plane_is_connected_and_the_key_is_gone_afterwards() {
-    let mut stage = stage(&[]);
-    to_the_key(&mut stage);
-    let opened = stage.wishes.lock().unwrap().opened.clone();
-    assert_eq!(opened, ["https://plane.example.com/shop/settings/members"]);
-    stage.write(board::OWN_KEY);
-    hides(&stage, &[board::OWN_KEY]);
-    assert!(!stage.holds(board::OWN_KEY), "it is a secret");
-    stage.key(Key::Enter);
-    stage.wait_for("This is your own account");
-    assert!(!enabled(&stage, "Connect"));
-    stage.click("I know that, and want to use it");
-    choose(&mut stage, "Who are you there: Choose", "Ann");
-    stage.click("Connect");
-    stage.wait_for("Last answer");
-    let Some(Request::Plane(PlaneAsk::Connect { key, you, .. })) = last(&stage) else {
-        panic!("{:?}", last(&stage));
-    };
-    assert_eq!(
-        (key.0.as_str(), you.unwrap().name.as_str()),
-        (board::OWN_KEY, "Ann")
-    );
-    // Neither shown nor kept for another try.
-    stage.click("Use another key");
-    assert_eq!(typed_key(&stage), "");
-}
-
-#[test]
-fn a_wrong_key_says_what_to_do_and_leaving_forgets_it() {
-    let mut stage = stage(&[]);
-    to_the_key(&mut stage);
-    stage.write("plane_api_wrong");
-    stage.key(Key::Enter);
-    stage.wait_for("Plane does not accept this key");
-    shows(&stage, &["make a new key in Plane"]);
-    stage.view("Agents");
-    stage.open_plane();
-    hides(&stage, &["Plane does not accept this key"]);
-    assert_eq!(typed_key(&stage), "");
-    // Nor does undoing bring it back.
-    stage.press(eframe::egui::Modifiers::COMMAND, Key::Z);
-    assert_eq!(typed_key(&stage), "");
-}
-
-#[test]
-fn a_locked_window_asks_for_the_pin_before_the_key_goes_out() {
-    let mut state = state(&[]);
-    state.pin = Some("4711".into());
-    state.status.pin_set = true;
-    let mut stage = Stage::new(Some(state), SIZE);
-    to_the_key(&mut stage);
-    stage.write(board::KEY);
-    stage.key(Key::Enter);
-    let checks = |stage: &Stage| {
-        let all = stage.seen();
-        let is_check = |one: &&Request| matches!(one, Request::Plane(PlaneAsk::Check { .. }));
-        all.iter().filter(is_check).count()
-    };
-    assert_eq!(checks(&stage), 0);
-    stage.write("4711");
-    stage.key(Key::Enter);
-    stage.wait_for("The key is that of");
-    assert_eq!(checks(&stage), 1);
-}
-
-#[test]
-fn disconnecting_says_what_stays() {
-    let mut stage = stage(&["tasks"]);
-    stage.open_plane();
-    shows(&stage, &["The key is on", "Projects of your agents"]);
-    stage.click("Look what it opens");
-    stage.wait_for("It also opens projects that no agent uses");
-    stage.click("Disconnect");
-    shows(
-        &stage,
-        &["The key is deleted on", "all tasks stay in Plane"],
-    );
-    let mut all = stage.window.get_all_by_label("Disconnect");
-    all.next_back().unwrap().click();
-    drop(all);
-    stage.wait_for("Plane is disconnected");
-    assert_eq!(last(&stage), Some(Request::Plane(PlaneAsk::Disconnect)));
 }
 
 #[test]

@@ -6,19 +6,19 @@ use std::sync::{Arc, Mutex};
 use murmur_core::VersionVector;
 use murmur_proto::{
     Change, ChangeAsk, ChangeInfo, Event, Facts, Failure, NamedChange, Packed, PeerMessage,
-    PlaneAsk, Reply, Request, Sender, SharedSecret, Status,
+    PlaneAccount, PlaneAsk, Reply, Request, Sender, SharedAccounts, Status,
 };
 use tokio::time::timeout;
 
 use super::{
+    super::kept::id_of,
     common::{
         Machine, PATIENCE, all_online,
         liar::Liar,
         raw::{Raw, hello, now, say},
     },
-    daemons::{ask, asks, connect, has_problem, pair, plane_of},
+    daemons::{ask, asks, connect, has_problem, pair, plane_of, until_key},
     engine::{enable, on},
-    grants::key_for,
     log::Log,
     *,
 };
@@ -71,6 +71,7 @@ fn moved(fake: &Fake) -> NamedChange {
         // As people type it.
         address: format!("{}/", fake.address),
         workspace: format!(" {} ", "team"),
+        account: None,
     }
 }
 
@@ -100,10 +101,8 @@ async fn typing_the_key_with_the_pin_is_the_yes_and_is_written_down() {
     typed(&b, &fake).await;
     // Once more changes nothing, so it is not written twice.
     typed(&b, &fake).await;
-    let change = key_for(&b, "alpha").await;
-    human(&b, answer(&change)).await.unwrap();
     for machine in [&a, &b] {
-        machine.until("alpha asks", asks("alpha")).await;
+        machine.until("the tasks are read", is_read).await;
         machine.until("Ann is known", you("Ann")).await;
         let events = on(&log, machine, |engine| {
             let all = engine.missing_from(&VersionVector::default(), 10_000);
@@ -124,7 +123,14 @@ async fn typing_the_key_with_the_pin_is_the_yes_and_is_written_down() {
         let person = Some(person(11, "Ann"));
         assert_eq!(
             changes,
-            [Change::Plane { address, workspace }, Change::You { person }]
+            [
+                Change::Plane {
+                    address,
+                    workspace,
+                    account: Some(id_of(&key(&fake)))
+                },
+                Change::You { person }
+            ]
         );
         let yes = |event: &&Event| matches!(event, Event::ChangeAnswered { allow: true, .. });
         assert_eq!(events.iter().filter(yes).count(), 2);
@@ -132,17 +138,21 @@ async fn typing_the_key_with_the_pin_is_the_yes_and_is_written_down() {
     }
 }
 
-/// The key stays with the Plane that it was typed for, before the yes, after it, and
-/// on the machine that takes over.
+/// Somebody reads them, whichever machine it is.
+fn is_read(status: &Status) -> bool {
+    let plane = status.plane.as_ref();
+    plane.is_some_and(|plane| plane.asker.is_some() && plane.at.is_some())
+}
+
+/// The key stays with the Plane that it was typed for, before the yes and after it.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_yes_to_another_address_never_sends_the_old_key_there() {
     let (fake, other) = (plane(), plane());
-    let (mut a, b, _log) = with_pin().await;
+    let (a, b, _log) = with_pin().await;
     enable(&a, "api").await;
-    human(&a, order(&["beta"])).await.unwrap();
     typed(&a, &fake).await;
     b.until("alpha asks", asks("alpha")).await;
-    until_key(&b).await;
+    until_key(&b, true).await;
 
     let change = wish(&a, moved(&other)).await;
     let locked = a.ask(answer(&change)).await.unwrap_err().failure().code;
@@ -153,33 +163,22 @@ async fn a_yes_to_another_address_never_sends_the_old_key_there() {
     human(&b, answer(&change)).await.unwrap();
     for machine in [&a, &b] {
         machine
-            .until("the key is for another", has_problem("plane.other"))
+            .until("no key for it", has_problem("plane.key_away"))
             .await;
         assert_eq!(
             projects(machine).await.unwrap_err(),
-            "plane.other",
+            "plane.no_key",
             "the pages cannot look there either"
         );
     }
     assert!(!is_asked(&fake).await, "the Human said that it is another");
-    // The main machine goes, and the next one is as careful.
-    a.stop().await;
-    let is_next = |status: &Status| plane_of(status).asker.as_deref() == Some("beta");
-    let status = b.until("beta stands in", is_next).await;
-    assert!(has_problem("plane.other")(&status));
-    assert!(!is_asked(&fake).await);
-    a.resume().await;
-    b.until("alpha is back", all_online(2)).await;
-    assert!(!is_asked(&fake).await);
     assert!(other.seen().is_empty(), "no key was typed for it");
 
     // With a key for the new one all is well, and the old one is left alone.
     typed(&b, &other).await;
-    let change = key_for(&b, "alpha").await;
-    human(&b, answer(&change)).await.unwrap();
     for machine in [&a, &b] {
-        let is_well = |status: &Status| asks("alpha")(status) && plane_of(status).problem.is_none();
-        let status = machine.until("alpha asks the new one", is_well).await;
+        let is_well = |status: &Status| is_read(status) && plane_of(status).problem.is_none();
+        let status = machine.until("the new one is read", is_well).await;
         assert_eq!(plane_of(&status).address, other.address);
     }
     // A slow computer may look late, but it must look, and never at the old one.
@@ -190,24 +189,10 @@ async fn a_yes_to_another_address_never_sends_the_old_key_there() {
     assert!(!is_asked(&fake).await, "the old one is still asked");
 }
 
-/// It got the key, since it stands in.
-async fn until_key(machine: &Machine) {
-    let search = async {
-        while projects(machine).await.is_err() {
-            tokio::time::sleep(Duration::from_millis(50)).await;
-        }
-    };
-    timeout(PATIENCE, search).await.expect("no key");
-}
-
 async fn projects(machine: &Machine) -> Result<Reply, String> {
-    let reply = human(machine, Request::Plane(PlaneAsk::Projects)).await;
+    let ask = PlaneAsk::Projects { account: None };
+    let reply = human(machine, Request::Plane(ask)).await;
     reply.map_err(|failure| failure.code)
-}
-
-fn order(names: &[&str]) -> Request {
-    let order = names.iter().map(|name| name.parse().unwrap()).collect();
-    Request::SetMainOrder { order }
 }
 
 /// The Human saw a request, connected another Plane, and says yes only then.
@@ -218,13 +203,17 @@ async fn a_yes_to_an_older_address_does_not_count() {
     enable(&a, "api").await;
     typed(&a, &fake).await;
     let change = wish(&a, moved(&other)).await;
-    typed(&a, &newest).await;
+    let mut switch = connect(&newest);
+    if let PlaneAsk::Connect { switch, .. } = &mut switch {
+        *switch = true;
+    }
+    human(&a, Request::Plane(switch)).await.unwrap();
     let late = human(&a, answer(&change)).await.unwrap_err();
     assert_eq!(late.code, "change.outdated");
     for machine in [&a, &b] {
         let is_newest = |status: &Status| {
             let plane = status.plane.as_ref();
-            asks("alpha")(status) && plane.is_some_and(|plane| plane.address == newest.address)
+            is_read(status) && plane.is_some_and(|plane| plane.address == newest.address)
         };
         machine.until("the newest one is asked", is_newest).await;
     }
@@ -233,10 +222,10 @@ async fn a_yes_to_an_older_address_does_not_count() {
     assert!(other.seen().is_empty() && !is_asked(&fake).await);
 }
 
-/// A changed machine of the Human hands out a key for its own Plane, to learn from
-/// what the others send there.
+/// Keys travel only between own machines, outside all rooms. One that comes in a room is
+/// not taken, whoever sends it.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_key_from_a_machine_that_lies_opens_no_other_plane() {
+async fn a_key_that_comes_in_a_room_is_not_taken() {
     let (fake, other) = (plane(), plane());
     let (a, mut b, _log) = with_pin().await;
     typed(&a, &fake).await;
@@ -252,25 +241,29 @@ async fn a_key_from_a_machine_that_lies_opens_no_other_plane() {
     };
     let facts = serde_json::to_string(&facts).unwrap();
     say(&mut send, &PeerMessage::Facts(facts)).await;
-    let lie = SharedSecret {
-        changed: now(),
-        plane: Some(key(&other)),
-        off: false,
-        refresh: None,
-        granted: Vec::new(),
+    let key = key(&other);
+    let lie = SharedAccounts {
+        accounts: vec![PlaneAccount {
+            id: id_of(&key),
+            name: "other".parse().unwrap(),
+            named: now(),
+            changed: now(),
+            key: Some(key),
+            holders: Vec::new(),
+            rooms: std::collections::BTreeMap::new(),
+            typed: true,
+        }],
+        ..SharedAccounts::default()
     };
-    let lie = PeerMessage::Secret(Packed::new(&lie).unwrap());
+    let lie = PeerMessage::Accounts(Packed::new(&lie).unwrap());
     say(&mut send, &lie).await;
-    let status = a
-        .until("the key is for another", has_problem("plane.other"))
-        .await;
-    assert_eq!(plane_of(&status).address, other.address);
     assert!(!is_asked(&other).await && other.seen().is_empty());
-    // What it did ends with the next key that the Human types.
-    typed(&a, &fake).await;
-    a.until("alpha asks again", |s| plane_of(s).problem.is_none())
-        .await;
-    assert!(is_asked(&fake).await && other.seen().is_empty());
+    let Ok(Reply::PlaneAccounts { accounts }) = ask(&a, PlaneAsk::Accounts).await else {
+        panic!("no accounts");
+    };
+    assert_eq!(accounts.len(), 1);
+    assert_eq!(accounts[0].address, fake.address);
+    assert_eq!(plane_of(&a.status().await).problem, None);
 }
 
 /// It can sign a yes, as any program that is murmur on that machine could. Still no
@@ -291,7 +284,7 @@ async fn a_forged_yes_sends_no_key() {
         members: Vec::new(),
     };
     liar.claim(yes).await;
-    a.until("the key is for another", has_problem("plane.other"))
+    a.until("no key for it", has_problem("plane.key_away"))
         .await;
     assert!(!is_asked(&fake).await && other.seen().is_empty());
 }
@@ -306,10 +299,9 @@ async fn you_and_the_projects_change_only_with_the_yes() {
     let tasks = Change::RoomTasks { on: true };
     let tasks = wish(&a, tasks).await;
     human(&a, answer(&tasks)).await.unwrap();
-    human(&a, order(&["beta"])).await.unwrap();
     typed(&a, &fake).await;
     b.until("Ann is known", you("Ann")).await;
-    until_key(&b).await;
+    until_key(&b, true).await;
 
     let given = given();
     let project = Change::Work {
@@ -342,7 +334,7 @@ async fn you_and_the_projects_change_only_with_the_yes() {
     human(&b, answer(&bo)).await.unwrap();
     for machine in [&a, &b] {
         machine.until("Bo is known", you("Bo")).await;
-        machine.until("alpha asks", asks("alpha")).await;
+        machine.until("the tasks are read", self::is_read).await;
     }
     let until_read = async {
         while !is_read(&fake) {

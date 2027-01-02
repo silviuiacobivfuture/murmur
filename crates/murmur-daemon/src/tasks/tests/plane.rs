@@ -90,6 +90,9 @@ pub(super) async fn connect_with(
         key: Secret(fake.key.clone()),
         you: Some(person(ANN, "Ann")),
         own_account: true,
+        name: None,
+        account: None,
+        switch: false,
     };
     a.ask(Request::Plane(connect)).await.unwrap();
     for machine in [&a, &b] {
@@ -107,11 +110,6 @@ pub(super) fn asks(name: &'static str) -> impl Fn(&Status) -> bool {
 
 pub(super) fn knows(title: &'static str) -> impl Fn(&Status) -> bool {
     move |status| status.tasks.iter().any(|task| task.title == title)
-}
-
-pub(super) async fn set_main(machine: &Machine, names: &[&str]) {
-    let order = names.iter().map(|name| name.parse().unwrap()).collect();
-    machine.ask(Request::SetMainOrder { order }).await.unwrap();
 }
 
 /// Somebody sets the label of `api`, which has to be there already.
@@ -213,13 +211,12 @@ async fn a_new_task_is_told_once_although_the_daemon_ended_before() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_new_task_is_told_once_although_the_main_machine_changed() {
+async fn a_new_task_is_told_once_although_another_machine_reads() {
     let addresses = Addresses::default();
     let (mut a, b, fake) = connected(&addresses).await;
     add(&fake, "One can log in");
     a.until("it is known", knows("One can log in")).await;
-    // Beta gets the key, and goes on while alpha is off.
-    set_main(&a, &["beta"]).await;
+    // Beta has the key too, and goes on while alpha is off.
     b.until("both have the key", |status| {
         let plane = status.plane.as_ref();
         plane.is_some_and(|plane| plane.keepers.len() == 2)

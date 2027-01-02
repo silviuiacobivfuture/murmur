@@ -52,7 +52,7 @@ pub fn reads(request: &Request) -> bool {
             | Request::Defaults(DefaultsAsk::Show)
             | Request::Room(RoomAsk::Templates)
             | Request::Route(RouteAsk::Show)
-            | Request::Plane(PlaneAsk::Projects)
+            | Request::Plane(PlaneAsk::Accounts | PlaneAsk::Projects { .. })
             | Request::Login(LoginAsk::Rooms)
     )
 }

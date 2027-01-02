@@ -10,9 +10,8 @@ use murmur_proto::{PlaneAsk, PlaneInfo, Reply, Request, Status};
 use tokio::time::timeout;
 
 use super::{
-    allowed::{answer, human, typed, with_pin},
+    allowed::{human, typed, with_pin},
     common::{Addresses, Machine, PASSWORD, PATIENCE, all_online, pages::quick, raw::Raw},
-    grants::key_for,
     log::{self, Log},
     *,
 };
@@ -33,7 +32,15 @@ pub(super) fn fast() -> Timing {
     }
 }
 
-/// `alpha`, which is the main machine, and `beta`, with one log of tasks.
+/// Whether the machines are one group, in which the keys travel.
+pub(super) fn is_one(count: usize) -> impl Fn(&Status) -> bool {
+    move |status| {
+        let login = status.login.as_ref();
+        login.is_some_and(|login| login.machines.len() == count)
+    }
+}
+
+/// `alpha` and `beta` of one Human, with one log of tasks.
 pub(super) async fn pair() -> (Machine, Machine, Arc<Mutex<Log>>) {
     let addresses = Addresses::default();
     let a = Machine::start_timed(&addresses, fast()).await;
@@ -42,6 +49,7 @@ pub(super) async fn pair() -> (Machine, Machine, Arc<Mutex<Log>>) {
     b.join("beta", PASSWORD).await.unwrap();
     for machine in [&a, &b] {
         machine.until("both online", all_online(2)).await;
+        machine.until("both are one group", is_one(2)).await;
     }
     let log = log::share(&[Raw::id_of(&a), Raw::id_of(&b)]);
     lock(&log).given.push(given());
@@ -55,7 +63,20 @@ pub(super) fn connect(fake: &Fake) -> PlaneAsk {
         key: Secret(fake.key.clone()),
         you: Some(person(11, "Ann")),
         own_account: true,
+        name: None,
+        account: None,
+        switch: false,
     }
+}
+
+/// The same once the key there is another one.
+pub(super) fn connect_again(fake: &Fake) -> PlaneAsk {
+    fake.world.lock().unwrap().key = "another".into();
+    let mut again = connect(fake);
+    if let PlaneAsk::Connect { key, .. } = &mut again {
+        *key = Secret("another".into());
+    }
+    again
 }
 
 pub(super) async fn ask(machine: &Machine, ask: PlaneAsk) -> Result<Reply, String> {
@@ -88,10 +109,14 @@ pub(super) fn has_problem(code: &'static str) -> impl Fn(&Status) -> bool {
 pub(super) async fn has_key(machine: &Machine) -> bool {
     let found = match machine.status().await.pin_set {
         true => {
-            let reply = human(machine, Request::Plane(PlaneAsk::Projects)).await;
+            let reply = human(
+                machine,
+                Request::Plane(PlaneAsk::Projects { account: None }),
+            )
+            .await;
             reply.map_err(|failure| failure.code)
         }
-        false => ask(machine, PlaneAsk::Projects).await,
+        false => ask(machine, PlaneAsk::Projects { account: None }).await,
     };
     match found {
         Ok(Reply::PlaneProjects { .. }) => true,
@@ -109,11 +134,6 @@ pub(super) async fn until_key(machine: &Machine, wanted: bool) {
     timeout(PATIENCE, search)
         .await
         .expect("the key stays where it is");
-}
-
-pub(super) async fn set_order(machine: &Machine, names: &[&str]) {
-    let order = names.iter().map(|name| name.parse().unwrap()).collect();
-    machine.ask(Request::SetMainOrder { order }).await.unwrap();
 }
 
 /// Every file that a machine keeps. Windows lets nobody read them while its daemon
@@ -149,24 +169,24 @@ fn listen(mut client: Client) -> Arc<Mutex<Vec<String>>> {
     heard
 }
 
-/// The Human types the key on a laptop. It goes to the main machine, and leaves
-/// no trace anywhere else.
+/// The Human types the key on one machine. All of theirs have it then, and it can be read
+/// nowhere.
 #[tokio::test(flavor = "multi_thread")]
-async fn the_key_is_only_where_it_should_be() {
+async fn the_key_is_on_every_own_machine_and_shown_nowhere() {
     let fake = plane();
     fake.world.lock().unwrap().add("One can log in");
     let (mut a, mut b, _log) = with_pin().await;
     let heard = [listen(a.client().await), listen(b.client().await)];
     typed(&b, &fake).await;
-    let change = key_for(&b, "alpha").await;
-    human(&b, answer(&change)).await.unwrap();
     for machine in [&a, &b] {
-        let status = machine.until("alpha asks", asks("alpha")).await;
-        assert_eq!(plane_of(&status).keepers, ["alpha"]);
+        until_key(machine, true).await;
+        let both = |status: &Status| {
+            let plane = status.plane.as_ref();
+            plane.is_some_and(|plane| plane.keepers == ["alpha", "beta"] && plane.at.is_some())
+        };
+        let status = machine.until("both have it", both).await;
         assert_eq!(plane_of(&status).account.name, "ana");
     }
-    until_key(&b, false).await;
-    assert!(has_key(&a).await);
     // A wrong key ends in an error that everybody sees.
     let old = std::mem::replace(&mut fake.world.lock().unwrap().key, "x".into());
     for machine in [&a, &b] {
@@ -175,7 +195,9 @@ async fn the_key_is_only_where_it_should_be() {
             .await;
     }
     fake.world.lock().unwrap().key = old;
-    human(&a, Request::Plane(PlaneAsk::Projects)).await.unwrap();
+    human(&a, Request::Plane(PlaneAsk::Projects { account: None }))
+        .await
+        .unwrap();
 
     let mut texts = Vec::new();
     for (machine, heard) in [&a, &b].into_iter().zip(heard) {
@@ -202,12 +224,11 @@ async fn the_key_is_only_where_it_should_be() {
     assert!(texts.iter().all(|text| !text.contains(&fake.key)));
 }
 
-/// The stand-in goes on with what was begun, and the main machine takes it back.
+/// The one that reads goes, and another one goes on with what was begun.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_change_of_the_main_machine_loses_and_doubles_nothing() {
+async fn another_machine_that_reads_loses_and_doubles_nothing() {
     let fake = plane();
     let (mut a, b, log) = pair().await;
-    set_order(&a, &["beta"]).await;
     ask(&a, connect(&fake)).await.unwrap();
     b.until("alpha asks", asks("alpha")).await;
     until_key(&b, true).await;
@@ -243,11 +264,11 @@ async fn a_change_of_the_main_machine_loses_and_doubles_nothing() {
     b.until("beta asks", asks("beta")).await;
     a.resume().await;
     for machine in [&a, &b] {
-        machine.until("alpha asks again", asks("alpha")).await;
+        machine.until("beta goes on", asks("beta")).await;
     }
     let accept = act(Some(TaskState::Review), TaskAct::Accept { task });
     lock(&log).acts.push((entry(5), accept));
-    carried(5).await.expect("the main machine does nothing");
+    carried(5).await.expect("beta does nothing");
     let refused: Vec<_> = lock(&log).carried.iter().map(|one| one.2.clone()).collect();
     assert!(refused.iter().all(Option::is_none), "{refused:?}");
     let world = fake.world.lock().unwrap();
@@ -255,66 +276,33 @@ async fn a_change_of_the_main_machine_loses_and_doubles_nothing() {
     assert_eq!(world.items[0]["state"], json!(id(21)));
 }
 
-/// Whoever no longer stands in deletes the key, and whoever left had it.
-#[tokio::test(flavor = "multi_thread")]
-async fn the_order_of_those_that_stand_in_moves_the_key() {
-    let fake = plane();
-    let (a, b, _log) = pair().await;
-    ask(&a, connect(&fake)).await.unwrap();
-    b.until("alpha asks", asks("alpha")).await;
-    assert!(!has_key(&b).await);
-    set_order(&a, &["beta"]).await;
-    until_key(&b, true).await;
-    let both = |status: &Status| plane_of(status).keepers == ["alpha", "beta"];
-    a.until("both have it", both).await;
-    set_order(&a, &[]).await;
-    until_key(&b, false).await;
-    assert!(has_key(&a).await);
-
-    // It is noted that it had the key, whatever it says.
-    a.ask(Request::RemoveMachine {
-        machine: "beta".parse().unwrap(),
-    })
-    .await
-    .unwrap();
-    let status = a
-        .until("the key is out", has_problem("plane.key_lost"))
-        .await;
-    let problem = plane_of(&status).problem.unwrap();
-    assert!(problem.message.contains("beta"), "{problem:?}");
-    // A new key ends that.
-    fake.world.lock().unwrap().key = "another".into();
-    let mut again = connect(&fake);
-    if let PlaneAsk::Connect { key, .. } = &mut again {
-        *key = Secret("another".into());
-    }
-    ask(&a, again).await.unwrap();
-    a.until("all is well", |s| plane_of(s).problem.is_none())
-        .await;
-}
-
 /// A machine that was off when Plane was disconnected learns of it later.
 #[tokio::test(flavor = "multi_thread")]
 async fn disconnecting_reaches_every_machine() {
     let fake = plane();
     let (a, mut b, _log) = pair().await;
-    set_order(&a, &["beta"]).await;
     ask(&a, connect(&fake)).await.unwrap();
     until_key(&b, true).await;
     b.until("alpha asks", asks("alpha")).await;
     b.stop().await;
-    ask(&a, PlaneAsk::Disconnect).await.unwrap();
+    ask(&a, PlaneAsk::Disconnect { account: None })
+        .await
+        .unwrap();
     assert!(a.status().await.plane.is_none());
     b.resume().await;
     b.until("it is over", |s| s.plane.is_none() && all_online(2)(s))
         .await;
     for machine in [&a, &b] {
         assert_eq!(
-            ask(machine, PlaneAsk::Projects).await.unwrap_err(),
+            ask(machine, PlaneAsk::Projects { account: None })
+                .await
+                .unwrap_err(),
             "plane.not_connected"
         );
         assert_eq!(
-            ask(machine, PlaneAsk::Disconnect).await.unwrap_err(),
+            ask(machine, PlaneAsk::Disconnect { account: None })
+                .await
+                .unwrap_err(),
             "plane.not_connected"
         );
     }
@@ -323,20 +311,6 @@ async fn disconnecting_reaches_every_machine() {
     fake.seen();
     tokio::time::sleep(Duration::from_secs(1)).await;
     assert!(fake.seen().is_empty());
-}
-
-/// Nobody named the other machine, so nobody can go on.
-#[tokio::test(flavor = "multi_thread")]
-async fn without_the_key_it_says_so() {
-    let fake = plane();
-    let (mut a, b, _log) = pair().await;
-    ask(&a, connect(&fake)).await.unwrap();
-    b.until("alpha asks", asks("alpha")).await;
-    a.stop().await;
-    let status = b
-        .until("nobody has the key", has_problem("plane.no_key"))
-        .await;
-    assert_eq!(plane_of(&status).asker, None);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -390,11 +364,7 @@ async fn a_wrong_key_is_not_tried_again() {
     fake.seen();
     tokio::time::sleep(Duration::from_secs(1)).await;
     assert_eq!(fake.seen().len(), 0);
-    let mut again = connect(&fake);
-    if let PlaneAsk::Connect { key, .. } = &mut again {
-        *key = Secret("another".into());
-    }
-    ask(&a, again).await.unwrap();
+    ask(&a, connect_again(&fake)).await.unwrap();
     a.until("all is well", |s| plane_of(s).problem.is_none())
         .await;
 }

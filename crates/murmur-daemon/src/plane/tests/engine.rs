@@ -18,7 +18,7 @@ use super::{
 use crate::hub::lock;
 
 /// What the Human does in the settings of the room, with their yes.
-fn yes(engine: &mut Engine, change: NamedChange) {
+pub(super) fn yes(engine: &mut Engine, change: NamedChange) {
     let now = crate::hub::now();
     let change = engine.meant(change).unwrap();
     let id = engine.ask_change(Author::Human, change, "", now).unwrap();
@@ -40,7 +40,7 @@ fn works(agent: &str, does: bool) -> NamedChange {
 }
 
 /// `api` reviews in the project, and `web` works.
-fn set_up(engine: &mut Engine) {
+pub(super) fn set_up(engine: &mut Engine) {
     let now = crate::hub::now();
     let mut roles = Vec::new();
     for (name, machine, role) in [
@@ -241,7 +241,9 @@ async fn a_task_goes_from_the_log_to_plane_and_back() {
     timeout(PATIENCE, is_quiet).await.expect("it still asks");
 
     // Without Plane there are no tasks from there.
-    ask(&a, murmur_proto::PlaneAsk::Disconnect).await.unwrap();
+    ask(&a, murmur_proto::PlaneAsk::Disconnect { account: None })
+        .await
+        .unwrap();
     b.until("it is over", |s| s.plane.is_none()).await;
     let left = on(&log, &b, |engine| engine.tasks()).await;
     assert!(left.is_empty(), "{left:?}");

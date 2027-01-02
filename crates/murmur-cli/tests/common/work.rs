@@ -3,11 +3,11 @@
 
 use murmur_core::Policy;
 use murmur_proto::{
-    Author, ChangeAsk, ChangeInfo, EntryId, Flow, FlowAgent, FlowRules, FlowStage, FlowTask,
-    ForYou, Mark, NamedChange, Outcome, PlaneAsk, PlaneCheck, PlaneId, PlaneInfo, PlanePerson,
-    PlaneProject, PlaneState, ProjectFlow, Reply, Request, Stage, Status, Stuck, StuckWhy, Task,
-    TaskAsk, TaskFlows, TaskInfo, TaskList, TaskPart, TaskState, TaskStep, Trend, Turn, Wanted,
-    WorkRole, Written,
+    AccountId, AccountInfo, Author, ChangeAsk, ChangeInfo, EntryId, Flow, FlowAgent, FlowRules,
+    FlowStage, FlowTask, ForYou, Mark, NamedChange, Outcome, PlaneAsk, PlaneCheck, PlaneId,
+    PlaneInfo, PlanePerson, PlaneProject, PlaneState, ProjectFlow, Reply, Request, Stage, Status,
+    Stuck, StuckWhy, Task, TaskAsk, TaskFlows, TaskInfo, TaskList, TaskPart, TaskState, TaskStep,
+    Trend, Turn, Wanted, WorkRole, Written,
 };
 
 use super::{DESK, NOW, daemon, label, with_roles};
@@ -83,6 +83,7 @@ pub fn with_tasks() -> Status {
         at: Some(NOW - 30_000),
         unsent: 0,
         problem: None,
+        connection: Some((AccountId("a1".into()), label("shop"))),
     });
     state.tasks = vec![
         task("SHOP-3", "Customers can sort", TaskState::InWork, vec![]),
@@ -213,9 +214,24 @@ pub fn flows(tasks: &[TaskInfo]) -> TaskFlows {
     }
 }
 
+pub fn account(id: &str, name: &str, here: bool) -> AccountInfo {
+    AccountInfo {
+        id: AccountId(id.into()),
+        name: label(name),
+        address: "https://plane.example.com".into(),
+        workspace: name.into(),
+        account: person("murmur"),
+        rooms: if here { vec![label("home")] } else { vec![] },
+        here,
+        machines: vec!["desk".into(), "laptop".into()],
+        problem: None,
+    }
+}
+
 /// Every change waits, and every task and project is there.
 pub fn careful(status: Status) -> impl FnMut(&Request) -> Reply + Send {
     let mut others = daemon(status.clone(), vec![]);
+    let is_connected = status.plane.is_some();
     let known = match status.tasks.is_empty() {
         true => with_tasks().tasks,
         false => status.tasks,
@@ -269,7 +285,13 @@ pub fn careful(status: Status) -> impl FnMut(&Request) -> Reply + Send {
         Request::Task(TaskAsk::Flow { .. }) => Reply::Flows(flows(&all)),
         Request::Task(TaskAsk::Show { task }) => Reply::Task(find(task)),
         Request::Task(TaskAsk::Act { .. }) => Reply::Task(find("SHOP-1")),
-        Request::Plane(PlaneAsk::Projects) => Reply::PlaneProjects {
+        Request::Plane(PlaneAsk::Accounts) => Reply::PlaneAccounts {
+            accounts: match is_connected {
+                true => vec![account("a1", "shop", true), account("a2", "team", false)],
+                false => vec![],
+            },
+        },
+        Request::Plane(PlaneAsk::Projects { .. }) => Reply::PlaneProjects {
             projects: found().projects,
         },
         Request::Plane(PlaneAsk::Check { .. }) => Reply::PlaneCheck(found()),

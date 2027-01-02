@@ -1,11 +1,13 @@
 //! A fake daemon, person and system. Nothing here touches the real ones.
 #![allow(dead_code, unused_imports)]
 
+mod connecting;
 mod data;
 mod tailnet;
 pub mod texts;
 mod work;
 
+pub use connecting::*;
 pub use data::*;
 pub use tailnet::*;
 pub use work::*;
@@ -259,6 +261,7 @@ impl World {
                         LoginAsk::In { .. } | LoginAsk::Show | LoginAsk::Find | LoginAsk::Rooms
                     )
                     | Request::Defaults(DefaultsAsk::Show)
+                    | Request::Plane(murmur_proto::PlaneAsk::Accounts)
                     | Request::Route(RouteAsk::Find { .. } | RouteAsk::Show)
                     | Request::Share(
                         murmur_proto::ShareAsk::Show | murmur_proto::ShareAsk::Done { .. }

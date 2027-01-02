@@ -4,6 +4,8 @@
 
 #[path = "board/found.rs"]
 pub mod found;
+#[path = "board/plane.rs"]
+mod plane;
 #[path = "board/replies.rs"]
 mod replies;
 #[path = "board/way.rs"]
@@ -13,9 +15,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use murmur_core::Address;
 use murmur_proto::{
-    Failure, Finisher, Lack, MachineInfo, MachineVersion, Mark, PlaneId, PlaneInfo, PlanePerson,
-    ProjectInfo, Release, Request, RoomSettings, Status, TaskInfo, TaskState, TaskWish, Update,
-    UpdateNotice, Versions, Waiting, WaitingChange, Work, WorkRole,
+    AccountId, Failure, Finisher, Lack, MachineInfo, MachineVersion, Mark, PlaneId, PlaneInfo,
+    PlanePerson, ProjectInfo, Release, Request, RoomSettings, Status, TaskInfo, TaskState,
+    TaskWish, Update, UpdateNotice, Versions, Waiting, WaitingChange, Work, WorkRole,
 };
 
 pub use replies::answer;
@@ -104,6 +106,7 @@ pub fn connect(status: &mut Status) {
         at: Some(ago(0)),
         unsent: 0,
         problem: None,
+        connection: Some((AccountId("a1".into()), "shop".parse().unwrap())),
     });
 }
 

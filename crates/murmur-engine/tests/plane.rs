@@ -6,7 +6,9 @@ mod common;
 use common::{changes::*, forged::claim, office::office, *};
 use murmur_core::Diagnostic;
 use murmur_engine::{Engine, EngineError};
-use murmur_proto::{Author, Change, Event, NamedChange, Packed, PlaneId, PlanePerson};
+use murmur_proto::{
+    AccountId, Author, Change, Event, NamedChange, Packed, PlaneId, PlanePerson, ProjectRef,
+};
 
 const HOME: &str = "https://plane.example.com";
 const EVIL: &str = "https://plane.example.net";
@@ -15,7 +17,34 @@ fn plane(address: &str) -> NamedChange {
     Change::Plane {
         address: address.into(),
         workspace: "team".into(),
+        account: None,
     }
+}
+
+/// One of the accounts of the Human, as it is since 0.9.
+fn of_account(address: &str, account: &str) -> NamedChange {
+    Change::Plane {
+        address: address.into(),
+        workspace: "team".into(),
+        account: Some(AccountId(account.into())),
+    }
+}
+
+/// The room works in these projects.
+fn chosen(keys: &[&str]) -> NamedChange {
+    let projects = keys.iter().map(|key| ProjectRef {
+        id: PlaneId(format!("id-{key}")),
+        key: (*key).into(),
+        review: None,
+    });
+    Change::Projects {
+        projects: projects.collect(),
+    }
+}
+
+fn keys(engine: &Engine) -> Vec<String> {
+    let settings = engine.room_settings();
+    settings.projects.into_iter().map(|one| one.key).collect()
 }
 
 fn you(name: &str) -> NamedChange {
@@ -55,6 +84,62 @@ fn it_counts_after_the_yes_and_on_every_machine() {
     // Nobody there is anybody in another Plane.
     yes(&mut a.engine, plane(EVIL));
     assert_eq!((address(&a.engine), person(&a.engine)), (Some(EVIL), None));
+}
+
+/// A room has the projects that the Human chose and those of its agents, on all machines.
+#[test]
+fn the_projects_of_a_room_are_those_that_were_chosen_and_used() {
+    let (mut a, mut b) = pair();
+    let early = a.engine.meant(chosen(&["SHOP"]));
+    let early = early.and_then(|change| a.engine.make_change(Author::Human, change, 1_000));
+    assert_eq!(early.unwrap_err().code(), "plane.not_connected");
+    yes(&mut a.engine, of_account(HOME, "one"));
+    yes(&mut a.engine, chosen(&["SHOP", "API", "SHOP"]));
+    yes(&mut a.engine, work("one", Some("WEB")));
+    sync(&mut a.engine, &mut b.engine);
+    for engine in [&a.engine, &b.engine] {
+        assert_eq!(keys(engine), ["API", "SHOP", "WEB"]);
+    }
+    // One that an agent works in cannot be left out.
+    let without = a.engine.meant(chosen(&["API"])).unwrap();
+    let refused = a.engine.make_change(Author::Human, without, 1_000);
+    assert_eq!(refused.unwrap_err().code(), "room.project_used");
+    yes(&mut a.engine, chosen(&["WEB"]));
+    assert_eq!(keys(&a.engine), ["WEB"]);
+}
+
+/// The projects of one account mean nothing in another one.
+#[test]
+fn another_account_starts_without_projects() {
+    let (mut a, mut b) = pair();
+    yes(&mut a.engine, of_account(HOME, "one"));
+    yes(&mut a.engine, chosen(&["SHOP"]));
+    yes(&mut a.engine, work("one", Some("WEB")));
+    // Another person of the same workspace sees the same projects.
+    yes(&mut a.engine, of_account(HOME, "two"));
+    assert_eq!(keys(&a.engine), ["SHOP", "WEB"]);
+    // Without any they stay, in case that it is connected again.
+    yes(&mut a.engine, of_account("", "two"));
+    assert_eq!(address(&a.engine), None);
+    yes(&mut a.engine, of_account(HOME, "one"));
+    assert_eq!(keys(&a.engine), ["SHOP", "WEB"]);
+    yes(&mut a.engine, of_account(EVIL, "three"));
+    sync(&mut a.engine, &mut b.engine);
+    for engine in [&a.engine, &b.engine] {
+        assert_eq!(keys(engine), Vec::<String>::new());
+        assert_eq!(address(engine), Some(EVIL));
+    }
+}
+
+/// What was said before 0.9 means the same as then, or the room would lose something
+/// with the new version.
+#[test]
+fn an_old_change_of_plane_keeps_the_projects() {
+    let (mut a, _b) = pair();
+    yes(&mut a.engine, plane(HOME));
+    yes(&mut a.engine, work("one", Some("WEB")));
+    yes(&mut a.engine, plane(EVIL));
+    assert_eq!(keys(&a.engine), ["WEB"]);
 }
 
 /// What the Human saw was a change of another Plane than the one that is there now.
@@ -100,7 +185,12 @@ fn another_human_can_neither_ask_nor_say_yes() {
     assert_eq!(refused.unwrap_err().code(), "room.not_owner");
     let open = ask(&mut a.engine, Author::Somebody, plane(EVIL)).unwrap();
     let mut requests = vec![open];
-    for change in [plane(EVIL), you("Bo")] {
+    for change in [
+        plane(EVIL),
+        you("Bo"),
+        of_account(EVIL, "bo"),
+        chosen(&["BOOKS"]),
+    ] {
         let change = Packed::new(&a.engine.meant(change).unwrap()).unwrap();
         let lie = Event::ChangeAsked {
             by: Author::Human,
@@ -119,4 +209,5 @@ fn another_human_can_neither_ask_nor_say_yes() {
     }
     let engine = &a.engine;
     assert_eq!((address(engine), person(engine)), (Some(HOME), Some("Ann")));
+    assert_eq!(keys(engine), Vec::<String>::new());
 }
