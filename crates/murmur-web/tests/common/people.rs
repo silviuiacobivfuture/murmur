@@ -24,6 +24,7 @@ fn rooms(shown: &str) -> Vec<RoomInfo> {
         is_own: owner == "dan",
         is_shown: id == shown,
         has_page: id == HOME,
+        has_plane: false,
         machines: 4,
         online: 3,
         waiting,

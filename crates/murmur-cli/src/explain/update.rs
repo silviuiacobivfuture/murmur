@@ -182,6 +182,14 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &["Run the command again with a version from the releases page."],
     ),
     entry(
+        "update.waits",
+        "The new version runs, but a part of it could not be brought in order on this machine, or it waits for you. What worked before still works.",
+        &[
+            "Run `murmur machines`, which says for each machine what waits and why.",
+            "Run `murmur doctor --fix`, which runs the steps again that did not work.",
+        ],
+    ),
+    entry(
         "update.wrong_version",
         "The download has a genuine signature, but for another version than the one requested. It was not unpacked or run.",
         &["Keep the version you have and try again later.", REPORT],

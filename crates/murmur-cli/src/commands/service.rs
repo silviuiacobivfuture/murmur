@@ -66,6 +66,10 @@ fn view(env: &Env, state: &ServiceState) -> String {
     if state.outdated {
         text += "The service file belongs to another murmur version or location.\n";
     }
+    if state.edited {
+        text += "You changed the service file, so murmur leaves it as it is, also in an update. \
+                 To get the usual one, delete it and run `murmur service enable`.\n";
+    }
     let next = match state {
         _ if state.outdated => "Update it with `murmur service restart`.",
         ServiceState { enabled: false, .. } => "Turn both on with `murmur service enable`.",

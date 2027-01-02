@@ -120,6 +120,7 @@ fn room_of(status: &Status) -> Option<RoomInfo> {
         is_own: true,
         owner: None,
         has_page: false,
+        has_plane: false,
         pin_set: Some(status.pin_set),
         is_ready: Some(status.settings.lacks.is_empty()),
         brief: Some(RoomBrief {

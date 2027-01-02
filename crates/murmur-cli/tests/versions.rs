@@ -8,8 +8,8 @@ use common::*;
 use murmur_cli::{answer_update, update_machines};
 use murmur_client::Listener;
 use murmur_proto::{
-    Delivery, EntryId, Failure, MachineVersion, Release, Reply, Request, Sent, Status, Update,
-    UpdateAnswer, UpdateAsk, UpdateNotice, Versions,
+    Delivery, EntryId, Facts, Failure, MachineVersion, Moved, MovedStep, Release, Reply, Request,
+    Sent, Status, StepState, Update, UpdateAnswer, UpdateAsk, UpdateNotice, UpdateStep, Versions,
 };
 
 /// `desk` has the newest version, `laptop` is away and `nas` belongs to Ann.
@@ -237,4 +237,58 @@ async fn answers_name_the_version_and_agents_give_none() {
         assert_eq!(world.changes(), []);
         assert!(world.err.text().contains("cli.by_hand"));
     }
+}
+
+fn updated(steps: Vec<MovedStep>) -> Status {
+    let mut state = status();
+    state.machines[0].facts = Some(Facts {
+        version: "0.9.0".into(),
+        moved: Some(Moved {
+            version: "0.9.0".into(),
+            before: Some("0.8.1".into()),
+            steps,
+        }),
+        ..Facts::default()
+    });
+    state
+}
+
+#[tokio::test]
+async fn machines_say_what_was_done_and_what_waits() {
+    let plugin = MovedStep::new(UpdateStep::Plugin, StepState::Failed, "the plugin is old");
+    let mut claudes = MovedStep::new(UpdateStep::Claudes, StepState::Waits, "1 Claude is old");
+    claudes.agents.push(label("builder"));
+    let steps = vec![
+        MovedStep::new(UpdateStep::Service, StepState::Done, "it starts"),
+        plugin.because("no claude\u{1b}[31m", "install it"),
+        claudes,
+    ];
+    let text = shown(&["machines"], updated(steps)).await;
+    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    for words in [
+        "desk 0.9.0 (before: 0.8.1): 2 things wait for you",
+        "Done: Start with the computer.",
+        "The plugin is old. No claude",
+        "What to do: Install it. Or run `murmur doctor --fix --on desk`.",
+        "`murmur agents restart builder@desk`",
+    ] {
+        assert!(text.contains(words), "{words} in {text}");
+    }
+    assert!(!text.contains('\u{1b}'));
+    let quiet = shown(&["machines"], updated(Vec::new())).await;
+    assert!(!quiet.contains("After the update"), "{quiet}");
+}
+
+#[tokio::test]
+async fn older_machines_can_name_another_lead() {
+    let mut all = versions();
+    assert_eq!(all.about_lead(), None, "both are old");
+    all.target = "0.9.0".into();
+    assert!(all.about_lead().is_some());
+    let text = shown(&["machines"], differing(all)).await;
+    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(
+        text.contains("can show another lead until it is updated"),
+        "{text}"
+    );
 }

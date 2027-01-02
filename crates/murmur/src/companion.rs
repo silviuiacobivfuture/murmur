@@ -4,6 +4,7 @@
 
 mod follow;
 mod heard;
+pub(crate) mod older;
 mod sensing;
 pub(crate) mod show;
 mod ssh_window;
@@ -30,7 +31,7 @@ use murmur_proto::Failure;
 pub(crate) use heard::{Heard, cannot_show};
 pub use heard::{offer_files, show_problem, tell_if_wanted};
 
-use crate::{Outcome, hotkeys, settings::Settings};
+use crate::{Outcome, hotkeys, moving_on, settings::Settings, update::running_version};
 
 /// The exit code when another one is running.
 pub const ALREADY: u8 = 5;
@@ -46,27 +47,36 @@ pub fn notices() -> PathBuf {
 }
 
 pub async fn run(_: ArgMatches) -> Outcome {
-    let Some(_lock) = lock()? else {
+    let Some(held) = lock()? else {
         return Ok(ALREADY);
     };
+    older::note(&held);
     let (news, incoming) = mpsc::channel();
     let runtime = tokio::runtime::Handle::current();
     // Notifying can block, so it has a thread of its own.
     std::thread::spawn(move || show::show(&incoming, &runtime));
-    let program = std::env::current_exe().ok();
-    tokio::spawn(hotkeys::listener::keep());
-    hotkeys::refresh::when_new();
+    let program = older::Program::current();
+    let keys = tokio::spawn(hotkeys::listener::keep());
+    moving_on::when_new();
     crate::clip::watch();
     tokio::spawn(terminal::keep());
     tokio::spawn(sensing::keep());
     tokio::spawn(windows::keep(news.clone()));
     loop {
         // The daemon may be starting, stopping or being updated.
-        let _ = follow::all(&news).await;
-        let _ = news.send((String::new(), follow::News::Lost));
-        // An update puts another program in its place, an uninstall does not.
-        let gone = |path: &PathBuf| matches!(path.try_exists(), Ok(false));
-        if program.as_ref().is_some_and(gone) {
+        let version = running_version().await;
+        let is_other = version.as_deref().is_some_and(|it| it != older::VERSION);
+        if let Some(program) = program.as_ref().filter(|it| is_other && it.is_replaced()) {
+            // They must be free for the new one.
+            keys.abort();
+            program.become_it();
+            return Ok(exit::OK);
+        }
+        if version.is_some() {
+            let _ = follow::all(&news).await;
+            let _ = news.send((String::new(), follow::News::Lost));
+        }
+        if program.as_ref().is_some_and(older::Program::is_gone) {
             return Ok(exit::OK);
         }
         tokio::time::sleep(RETRY).await;

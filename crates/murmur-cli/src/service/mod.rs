@@ -2,6 +2,7 @@
 //! manager. The files are made by pure functions, and commands go through
 //! `System`, so tests never touch the real one.
 
+mod holders;
 mod launchd;
 mod systemd;
 mod windows;
@@ -35,6 +36,11 @@ pub trait System: Send {
     fn attach(&mut self, program: &str, args: &[&str]) -> io::Result<bool> {
         self.run(program, args).map(|ran| ran.success)
     }
+
+    /// Programs below the service that keep something on the clipboard, see `holders`.
+    fn holders(&mut self) -> Vec<u32> {
+        Vec::new()
+    }
 }
 
 /// The real system.
@@ -56,6 +62,10 @@ impl System for Tools {
     fn attach(&mut self, program: &str, args: &[&str]) -> io::Result<bool> {
         let status = Command::new(program).args(args).status()?;
         Ok(status.success())
+    }
+
+    fn holders(&mut self) -> Vec<u32> {
+        holders::below_service()
     }
 }
 
@@ -86,6 +96,8 @@ pub struct ServiceState {
     pub running: bool,
     /// The service file differs from what this version would write.
     pub outdated: bool,
+    /// Because the Human changed it. Then murmur leaves it as it is.
+    pub edited: bool,
     /// The manager's own words, for people who know it.
     pub detail: String,
 }
@@ -194,6 +206,15 @@ fn must(system: &mut dyn System, program: &str, args: &[&str]) -> Result<(), Cli
         .find(|text| !text.is_empty())
         .unwrap_or("it gave no reason");
     Err(CliError::ServiceFailed(format!("{program}: {detail}")))
+}
+
+/// Writes the service file, unless the Human changed it. All versions wrote the same text, only
+/// the paths in it differ, so `is_ours` can tell.
+fn install(path: &Path, new: &str, is_ours: impl Fn(&str) -> bool) -> Result<(), CliError> {
+    match fs::read_to_string(path) {
+        Ok(old) if !is_ours(&old) => Ok(()),
+        _ => write(path, new.as_bytes()),
+    }
 }
 
 fn write(path: &Path, contents: &[u8]) -> Result<(), CliError> {

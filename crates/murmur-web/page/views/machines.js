@@ -27,7 +27,7 @@ function troubleOf(machine) {
   const { warnings } = gaugesOf(hex(machine.id));
   const [first, ...more] = (machine.online && warnings) || [];
   if (first) return `${troubleWords(first)}${more.length ? ` and ${more.length} more` : ''}`;
-  return update && update.failed ? 'The update failed' : null;
+  return update && update.failed ? 'The update failed' : movedInShort(machine);
 }
 
 const troubleWords = ({ kind, about }) => (

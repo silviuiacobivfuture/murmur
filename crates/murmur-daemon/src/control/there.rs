@@ -131,7 +131,7 @@ async fn carry_out(
         agrees(shared, &house.find(to)?)?;
     }
     if !sure && matches!(kind, ControlKind::Cuts | ControlKind::Tries) {
-        let lines = warnings(&room, &change, Arc::ptr_eq(&room, shared))?;
+        let lines = warnings(house, &room, &change, Arc::ptr_eq(&room, shared))?;
         return Ok((ControlReply::Warns { lines }, None));
     }
     let answer = match change {
@@ -216,6 +216,7 @@ pub(super) fn agrees(shared: &Arc<Room>, room: &Arc<Room>) -> Result<(), DaemonE
 
 /// What the Human should know before it happens.
 pub(super) fn warnings(
+    house: &House,
     room: &Room,
     change: &Request,
     is_way: bool,
@@ -269,6 +270,7 @@ pub(super) fn warnings(
                 "Messages wait until your machines have the same version again. To update {this} \
                  from here, run `murmur update --machine {this}`."
             ));
+            lines.extend(plane_ends(house));
         }
         Request::Local(LocalAsk::AtLogin { enabled: false }) => {
             lines.push(format!(
@@ -286,4 +288,22 @@ pub(super) fn warnings(
         _ => {}
     }
     Ok(lines)
+}
+
+/// The rooms here that lose Plane if this machine goes back.
+fn plane_ends(house: &House) -> Option<String> {
+    let rooms = house.rooms().into_iter().filter_map(|room| {
+        let name = room.hub.with(|active| {
+            let has = active.engine.allowed_plane().is_some();
+            Ok::<_, DaemonError>(has.then(|| active.room_name().to_string()))
+        });
+        name.ok().flatten()
+    });
+    let rooms: Vec<_> = rooms.collect();
+    let hub = &house.first().hub;
+    let before = hub.with(|active| {
+        let before = active.engine.own_version_before();
+        Ok::<_, DaemonError>(before.map(str::to_owned))
+    });
+    murmur_proto::plane_ends(&rooms, before.ok().flatten().as_deref())
 }

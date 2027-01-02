@@ -35,13 +35,16 @@ function machinePage() {
   return [
     backHead(name, stateWords(machine), button('Log', () => openLog(machine.online ? 'events' : 'machines', name), { icon: 'CLOCK', bareIcon: isPhone(), tip: 'What murmur did on this machine' }), machine.online && !isQuiet && button('Terminal', () => jumpTo('machine', 'terminal'), { icon: 'KEYBOARD', bareIcon: isPhone() }), machineMenu(machine)),
     sections('machine', name, [
+      // First while something waits, and else among the last ones.
+      movedInShort(machine) && ['moved', 'WARNING', 'After the update', () => movedPart(machine)],
       ['load', 'LIGHTNING', 'Load', () => loadPart(machine, known, warned)],
       ['disk', 'STACK', 'Disk', () => gated(machine, () => diskPart(machine))],
       ['agents', 'ROBOT', 'Agents and programs', () => agentsOn(machine, known)],
       ['terminal', 'KEYBOARD', 'Terminal', () => gated(machine, () => terminalPart(machine))],
       ['about', 'DESKTOP', 'What it is', () => specsPart(machine, known)],
+      movedOf(machine) && !movedInShort(machine) && ['moved', 'CHECK_CIRCLE', 'After the update', () => movedPart(machine)],
       ['settings', 'GEAR', 'Settings', () => settingsPart(machine, known)],
-    ].filter(([id]) => !isQuiet || ['load', 'agents', 'settings'].includes(id))),
+    ].filter((part) => part && (!isQuiet || ['load', 'agents', 'moved', 'settings'].includes(part[0])))),
   ];
 }
 

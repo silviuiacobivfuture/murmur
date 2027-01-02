@@ -2,7 +2,7 @@
 
 use std::{fs, path::PathBuf};
 
-use super::{Action, Service, ServiceState, System, ask, must, remove, write};
+use super::{Action, Service, ServiceState, System, ask, holders, install, must, remove};
 use crate::CliError;
 
 const UNIT: &str = "murmur.service";
@@ -34,6 +34,16 @@ WantedBy=default.target
     )
 }
 
+/// Whether murmur wrote this, for whatever program. The Human may have changed any line.
+fn is_ours(text: &str) -> bool {
+    let start = |line: &&str| line.starts_with("ExecStart=\"") && line.ends_with("\" daemon");
+    let usual = systemd_unit("");
+    let Some(line) = text.lines().find(start) else {
+        return false;
+    };
+    usual.replace("ExecStart=\"\" daemon", line) == text
+}
+
 fn path(service: &Service) -> PathBuf {
     service.folder.join(UNIT)
 }
@@ -43,12 +53,16 @@ pub(super) fn apply(
     action: Action,
     system: &mut dyn System,
 ) -> Result<(), CliError> {
+    if action == Action::Restart {
+        // systemd ends all that the service started, and the clipboard with it.
+        holders::take_out(system);
+    }
     let mut systemctl = |args: &[&str]| {
         let all: Vec<_> = ["--user"].iter().chain(args).copied().collect();
         must(system, "systemctl", &all)
     };
     let install = |systemctl: &mut dyn FnMut(&[&str]) -> Result<(), CliError>| {
-        write(&path(service), systemd_unit(service.program()?).as_bytes())?;
+        install(&path(service), &systemd_unit(service.program()?), is_ours)?;
         systemctl(&["daemon-reload"])
     };
     match action {
@@ -103,11 +117,13 @@ pub(super) fn state(service: &Service, system: &mut dyn System) -> Result<Servic
     if !matches!(restarts, "" | "0") {
         detail += &format!(", restarted after a failure: {restarts}");
     }
+    let edited = installed.as_deref().is_some_and(|text| !is_ours(text));
     Ok(ServiceState {
         enabled: value("UnitFileState") == "enabled",
         running: value("ActiveState") == "active",
+        edited,
         outdated: match installed {
-            Some(text) => text != systemd_unit(service.program()?),
+            Some(text) => !edited && text != systemd_unit(service.program()?),
             None => false,
         },
         detail,

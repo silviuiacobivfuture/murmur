@@ -3,12 +3,12 @@
 use std::{path::Path, time::Duration};
 
 use murmur_client::Client;
-use murmur_proto::{ArrangeAsk, Failure, Reply, Request};
+use murmur_proto::{ArrangeAsk, Failure, Moved, Reply, Request, StepState};
 use murmur_update::Version;
 use tokio::time::timeout;
 
 use super::{murmur, running_version};
-use crate::{hotkeys::refresh::Refreshed, plugin_folder};
+use crate::{hotkeys::refresh::Refreshed, moving_on, plugin};
 
 /// Asking Claude Code which sessions there are.
 const CLAUDES: Duration = Duration::from_secs(8);
@@ -20,8 +20,15 @@ pub(super) async fn finish(program: &Path, version: &Version) -> Option<Failure>
     {
         eprintln!("The daemon still runs {running}. Start it again to use the new version.");
     }
+    if let Some(moved) = steps(program) {
+        for step in &moved.steps {
+            eprintln!("{}", moving_on::in_words(step));
+        }
+        return failed(&moved);
+    }
+    // One of 0.8 or older, as after a rollback.
     let keys = hotkeys(program);
-    if !plugin_folder().exists() {
+    if !plugin::folder().exists() {
         return keys;
     }
     if murmur(program, &["plugin", "install"]).is_none() {
@@ -41,6 +48,33 @@ pub(super) async fn finish(program: &Path, version: &Version) -> Option<Failure>
         eprintln!("{line}");
     }
     keys
+}
+
+/// The other program does all of its steps. `None` if it does not know that command.
+fn steps(program: &Path) -> Option<Moved> {
+    let output = std::process::Command::new(program)
+        .args([moving_on::NAME, "--json"])
+        .stdin(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    moved(&String::from_utf8_lossy(&output.stdout))
+}
+
+fn moved(output: &str) -> Option<Moved> {
+    let moved = serde_json::from_str::<Moved>(output.lines().last()?).ok()?;
+    (!moved.version.is_empty()).then_some(moved)
+}
+
+/// For the machine that asked. It sees the rest in the list of machines.
+fn failed(moved: &Moved) -> Option<Failure> {
+    let mut steps = moved.steps.iter();
+    let step = steps.find(|step| step.state == StepState::Failed)?;
+    Some(Failure {
+        code: "update.waits".into(),
+        message: format!("murmur is updated, but one part is not: {}", step.said),
+        why: step.why.clone(),
+        fix: step.fix.clone(),
+    })
 }
 
 fn hotkeys(program: &Path) -> Option<Failure> {
@@ -118,6 +152,17 @@ mod tests {
         assert!(told(failed).1.is_some());
         // The version before this one, after a rollback.
         assert_eq!(told("✓ Nothing had to change.\n"), (None, None));
+    }
+
+    #[test]
+    fn a_step_that_failed_goes_to_the_machine_that_asked() {
+        let said = "✓ Changed a file\n{\"version\":\"1.0.0\",\"steps\":[\
+            {\"step\":\"keys\",\"state\":\"done\",\"said\":\"a\"},\
+            {\"step\":\"plugin\",\"state\":\"failed\",\"said\":\"b\",\"why\":\"c\",\"fix\":\"d\"}]}";
+        let failure = failed(&moved(said).unwrap()).unwrap();
+        assert_eq!((&*failure.why, &*failure.fix), ("c", "d"));
+        // What 0.8 says to a command that it does not know, and nothing at all.
+        assert_eq!((moved("{}"), moved("")), (None, None));
     }
 
     #[test]

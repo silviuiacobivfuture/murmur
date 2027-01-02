@@ -16,7 +16,10 @@ use crate::{
 
 /// Where the changed keys are, for people. `None` if they are as murmur wrote them.
 pub(super) fn by_hand(place: Place) -> Result<Option<String>, Failure> {
-    let sets = Settings::read()?.hotkeys.written(&second());
+    let mut sets = Settings::read()?.hotkeys.written(&second());
+    if !knew_add() {
+        sets[0].retain(|(action, _)| *action != Action::AddFiles);
+    }
     let failed = |error: DesktopError| failure(&error);
     let (is_edited, file) = match place {
         Place::I3 => {
@@ -39,9 +42,18 @@ pub(super) fn by_hand(place: Place) -> Result<Option<String>, Failure> {
     Ok(is_edited.then_some(file))
 }
 
+fn stored() -> Value {
+    let json = std::fs::read(settings::path()).unwrap_or_default();
+    serde_json::from_slice(&json).unwrap_or_default()
+}
+
 /// The second set that 0.8 kept beside the first one. This version does not read it else.
 pub(super) fn second() -> Vec<(Action, Combo)> {
-    let json = std::fs::read(settings::path()).unwrap_or_default();
-    let stored: Value = serde_json::from_slice(&json).unwrap_or_default();
+    let stored = stored();
     serde_json::from_value(stored["hotkeys"]["also"].clone()).unwrap_or_default()
+}
+
+/// Versions before 0.5 had three keys.
+fn knew_add() -> bool {
+    !stored()["hotkeys"]["add_files"].is_null()
 }

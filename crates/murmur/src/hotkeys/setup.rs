@@ -26,6 +26,7 @@ pub(super) fn save(hotkeys: &Hotkeys, listen: bool) -> Result<(), Failure> {
     settings.listen = listen;
     settings.save()?;
     Refreshed::settle();
+    crate::moving_on::keys_are_chosen();
     Ok(())
 }
 

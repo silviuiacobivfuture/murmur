@@ -26,14 +26,57 @@ const OLDEST: &str = r#"{"cursor":"off","hotkeys":{"send_clipboard":"Alt+Shift+S
     "history":"Alt+Shift+Super+V","window":"Alt+Shift+Super+M"}}"#;
 const CONFIG: &str = "bindsym Mod4+s exec moonlight\ninclude config.d/*.conf\n";
 
+const COMMANDS: [(&str, &str); 4] = [
+    ("send_clipboard", "copy"),
+    ("add_files", "copy --add"),
+    ("history", "paste"),
+    ("window", "ui --toggle"),
+];
+
+/// All that the older version wrote for these settings. Less would be a change of the Human.
+fn written(settings: &str) -> String {
+    let stored: Value = serde_json::from_str(settings).unwrap();
+    let keys = &stored["hotkeys"];
+    let mut all: Vec<_> = COMMANDS
+        .iter()
+        .filter_map(|(name, command)| Some((keys[name].as_str()?.to_owned(), *command)))
+        .collect();
+    for pair in keys["also"].as_array().into_iter().flatten() {
+        let found = COMMANDS.iter().find(|(name, _)| pair[0] == *name);
+        all.push((pair[1].as_str().unwrap().into(), found.unwrap().1));
+    }
+    let mut text = "# Written by murmur, which replaces changes made here.\n".to_owned();
+    for (combo, command) in all {
+        let (modifiers, key) = combo.rsplit_once('+').unwrap();
+        let names = [
+            ("Ctrl", "Ctrl"),
+            ("Alt", "Mod1"),
+            ("Shift", "Shift"),
+            ("Super", "Mod4"),
+        ];
+        let names = names
+            .iter()
+            .filter(|(name, _)| modifiers.split('+').any(|it| it == *name));
+        let names: Vec<_> = names.map(|(_, name)| *name).collect();
+        text += &format!(
+            "bindsym {}+{} exec --no-startup-id /old/murmur {command} --notify\n",
+            names.join("+"),
+            key.to_lowercase()
+        );
+    }
+    text
+}
+
 /// A home as an older version left it, with i3.
 fn updated(settings: &str, config: &str) -> Home {
     let home = Home::new();
     fs::write(home.path(".config/i3/config"), config).unwrap();
     fs::create_dir(home.path(".config/i3/config.d")).unwrap();
-    let old = "# Written by murmur, which replaces changes made here.\n\
-               bindsym Mod1+Shift+Mod4+c exec --no-startup-id /old/murmur copy --notify\n";
-    fs::write(home.path(".config/i3/config.d/murmur.conf"), old).unwrap();
+    fs::write(
+        home.path(".config/i3/config.d/murmur.conf"),
+        written(settings),
+    )
+    .unwrap();
     fs::create_dir_all(home.path("data/murmur")).unwrap();
     fs::write(home.path("data/murmur/settings.json"), settings).unwrap();
     home
@@ -64,7 +107,7 @@ fn the_keys_of_older_versions_become_the_usual_ones() {
     for old in [SETTINGS, OLDEST, &both(), &usual] {
         let home = updated(old, CONFIG);
         let said = home.ok(&["hotkeys", "refresh", "--json"]);
-        let news = "murmur has new keys: Ctrl+Alt+Super+C copies, Ctrl+Alt+Super+V pastes";
+        let news = "murmur has new keys: Ctrl+Alt+Super+C copies (before: ";
         assert!(said.contains(news), "{said}");
         let file = keys(&home);
         for (letter, command) in [
@@ -234,8 +277,12 @@ fn cosmic_and_a_portal_get_the_new_keys() {
     };
     let folder = home.path(".config/cosmic/com.system76.CosmicSettings.Shortcuts/v1");
     fs::create_dir_all(&folder).unwrap();
-    let old =
-        r#"{ (modifiers: [Alt, Shift, Super], key: "c"): Spawn("/old/murmur copy --notify"), }"#;
+    let lines = COMMANDS.iter().zip(["c", "equal", "v", "m"]).map(|((_, command), key)| {
+        format!(
+            r#"(modifiers: [Alt, Shift, Super], key: "{key}"): Spawn("/old/murmur {command} --notify"), "#
+        )
+    });
+    let old = format!("{{ {} }}", lines.collect::<String>());
     fs::write(folder.join("custom"), old).unwrap();
     run("COSMIC", &["hotkeys", "refresh"]);
     let text = fs::read_to_string(folder.join("custom")).unwrap();

@@ -8,6 +8,7 @@ mod blocks;
 mod disk;
 mod graph;
 mod load;
+mod moved;
 mod parts;
 mod settings;
 mod specs;
@@ -96,13 +97,23 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     let name = page_name(&machine);
     let is_told = tells(app, &machine);
     let parts: &[Part] = if is_told { &PARTS } else { &QUIET };
-    kit::sections(ui, &name, parts, |ui, part| {
+    let mut parts = parts.to_vec();
+    if let Some(moved) = moved::of(&machine) {
+        // First while something waits, and else among the last ones.
+        let (at, glyph) = match moved.open().count() {
+            0 => (parts.len() - 1, icons::CHECK_CIRCLE),
+            _ => (0, icons::WARNING),
+        };
+        parts.insert(at, part("moved", glyph, "After the update"));
+    }
+    kit::sections(ui, &name, &parts, |ui, part| {
         ui.spacing_mut().item_spacing.y = 8.0;
         match part {
             "load" => load::show(app, ui, &machine),
             "disk" if !silent(app, ui, &machine) => disk::show(app, ui, &machine),
             "agents" => agents::show(app, ui, &machine),
             "terminal" if !silent(app, ui, &machine) => terminal::show(app, ui, &machine),
+            "moved" => moved::show(app, ui, &machine),
             "about" => specs::show(app, ui, &machine),
             "settings" => settings::show(app, ui, &machine),
             _ => {}

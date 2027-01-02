@@ -13,6 +13,7 @@ use crate::{
 };
 
 /// One part of the page. The id tells it from the others.
+#[derive(Clone)]
 pub struct Part<'a> {
     pub id: &'a str,
     pub glyph: &'a str,

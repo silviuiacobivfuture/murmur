@@ -46,6 +46,7 @@ impl Target {
                 is_own: true,
                 is_shown: false,
                 has_page: false,
+                has_plane: false,
                 machines: there.machines.len(),
                 online: 0,
                 waiting: 0,

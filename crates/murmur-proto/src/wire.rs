@@ -10,6 +10,15 @@ use crate::{
 };
 
 /// Raised only for changes that older versions cannot read.
+///
+/// 0.9 has the one of 0.8, and the two stay connected, so that one can ask the other to update:
+///
+/// - An entry of the log travels as bytes. An older version keeps an event that it cannot read,
+///   passes it on, and reads it after its own update.
+/// - `Facts` are JSON. Each side leaves out what it does not know.
+/// - `PeerMessage::Signs` and `Accounts`, and the new form of `Secret`, would end the connection.
+///   They go only to a machine that said on this connection that it has the same version.
+/// - `JoinerMessage::Net` goes to machines on the net on a connection of its own.
 pub const PROTOCOL: u16 = 5;
 /// The first protocol with `PeerMessage::Facts`.
 pub const FACTS_PROTOCOL: u16 = 2;

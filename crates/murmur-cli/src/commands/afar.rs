@@ -22,6 +22,7 @@ fn is_quiet(repair: Repair) -> bool {
     match repair {
         Repair::EnableService
         | Repair::RestartService
+        | Repair::MoveOn
         | Repair::Plugin
         | Repair::Hotkeys
         | Repair::ReloadI3 => true,

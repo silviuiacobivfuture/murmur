@@ -225,7 +225,7 @@ pub use machine::{
     SwapPlace,
 };
 pub use messages::MessageAsk;
-pub use moving::{MoveButton, MoveState, MoveStep, Moved, MovedStep};
+pub use moving::{Moved, MovedStep, StepButton, StepState, UpdateStep, is_before_0_9, plane_ends};
 pub use net::{FoundNet, NetChange, NetId, NetInfo, Nets};
 pub use net_list::{
     GuestNet, MAX_SIGNED_IN, NEVER_ACTIVE, NetCondition, NetLine, NetList, NetMachine, NetsRoom,

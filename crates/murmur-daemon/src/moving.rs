@@ -3,7 +3,7 @@
 //! of the Human, writes the log, and knows which Claudes and windows of before still run.
 
 use std::{
-    fs::{self, File},
+    fs::{self, File, TryLockError},
     path::Path,
     sync::{Arc, Mutex},
     time::Duration,
@@ -11,7 +11,7 @@ use std::{
 
 use murmur_client::instances::{is_running, notes};
 use murmur_engine::Engine;
-use murmur_proto::{LogLevel, LogPart, LogRecord, MoveState, MoveStep, Moved, MovedStep};
+use murmur_proto::{LogLevel, LogPart, LogRecord, Moved, MovedStep, StepState, UpdateStep};
 use serde::{Deserialize, Serialize};
 use tokio::{task::block_in_place, time::sleep};
 
@@ -34,7 +34,7 @@ pub struct OldProgram {
     pub pid: u32,
     /// As `murmur_client::instances::started` says it.
     pub started: String,
-    pub step: MoveStep,
+    pub step: UpdateStep,
 }
 
 /// What the program noted. Only it writes the file, while it holds the lock.
@@ -52,6 +52,8 @@ pub struct MovingRecord {
     pub keys_settled: bool,
     /// The keys are being changed. If that was cut, half of them are no choice of the Human.
     pub keys_begun: bool,
+    /// The one notice of this update was shown.
+    pub told: bool,
 }
 
 impl MovingRecord {
@@ -67,24 +69,38 @@ impl MovingRecord {
 
     /// Waits for another murmur that does the same now. Free again when it is dropped.
     pub fn lock(folder: &Path) -> std::io::Result<File> {
-        fs::create_dir_all(folder)?;
-        let mut options = File::options();
-        let options = options.create(true).truncate(false).write(true);
-        let file = options.open(folder.join(MOVING_LOCK))?;
+        let file = lock_file(folder)?;
         file.lock()?;
         Ok(file)
     }
 
-    pub fn step(&self, step: MoveStep) -> Option<&MovedStep> {
+    /// `None` while another one has it.
+    pub fn try_lock(folder: &Path) -> std::io::Result<Option<File>> {
+        let file = lock_file(folder)?;
+        match file.try_lock() {
+            Ok(()) => Ok(Some(file)),
+            Err(TryLockError::WouldBlock) => Ok(None),
+            Err(TryLockError::Error(error)) => Err(error),
+        }
+    }
+
+    pub fn step(&self, step: UpdateStep) -> Option<&MovedStep> {
         self.moved.steps.iter().find(|one| one.step == step)
     }
 
     /// `None` where the step is about nothing that is there.
-    pub fn set(&mut self, step: MoveStep, now: Option<MovedStep>) {
+    pub fn set(&mut self, step: UpdateStep, now: Option<MovedStep>) {
         self.moved.steps.retain(|one| one.step != step);
         self.moved.steps.extend(now);
         self.moved.steps.sort_by_key(|one| one.step);
     }
+}
+
+fn lock_file(folder: &Path) -> std::io::Result<File> {
+    fs::create_dir_all(folder)?;
+    let mut options = File::options();
+    let options = options.create(true).truncate(false).write(true);
+    options.open(folder.join(MOVING_LOCK))
 }
 
 /// In `Fleet`.
@@ -103,14 +119,46 @@ impl State {
     pub(crate) fn facts(&self, engine: &Engine, can: impl Fn(&str) -> bool) -> Option<Moved> {
         let now = lock(&self.0).clone();
         let mut moved = now.moved?;
+        let before = engine.own_version_before().map(str::to_owned);
+        moved.before = moved.before.or(before);
         let is_old = |session: &str| now.sessions.iter().any(|one| one == session);
         for step in &mut moved.steps {
-            if step.step == MoveStep::Claudes && step.is_open() {
+            if step.step == UpdateStep::Claudes && step.is_open() {
                 step.agents = engine.agents_where(|session| is_old(session) && can(session));
             }
         }
+        moved.steps.extend(lead(engine));
         Some(moved)
     }
+}
+
+/// In a room from before 0.9. That was no step of the program: the engine does it once all
+/// machines that are there said what they know.
+fn lead(engine: &Engine) -> Option<MovedStep> {
+    if engine.has_old_lead() {
+        let said = "murmur takes over the choice of the lead in a moment";
+        let why = "it waits until the other machines said what they know";
+        let step = MovedStep::new(UpdateStep::Lead, StepState::Done, said);
+        return Some(step.because(why, ""));
+    }
+    if !engine.kept_old_lead() {
+        return None;
+    }
+    let lead = engine.last_lead()?;
+    let machine = engine.last_name(lead.machine)?;
+    let said = format!(
+        "murmur chooses the lead now, and {}@{machine} leads",
+        lead.agent
+    );
+    let step = MovedStep::new(UpdateStep::Lead, StepState::Done, said);
+    let mut others = engine.machines().into_iter().map(|(id, _)| id);
+    Some(match others.any(|id| engine.has_other_version(id)) {
+        true => step.because(
+            "a machine with an older version can show another lead until it is updated",
+            "update that machine",
+        ),
+        false => step,
+    })
 }
 
 /// Follows the file, and what became of the programs in it.
@@ -133,7 +181,7 @@ fn look(house: &House) {
     let old: Vec<_> = old
         .filter(|one| is_running(one.pid, &one.started) == Some(true))
         .collect();
-    for kind in [MoveStep::Claudes, MoveStep::Window] {
+    for kind in [UpdateStep::Claudes, UpdateStep::Window] {
         // Only if there were any at the update.
         if record.step(kind).is_some() {
             let left = old.iter().filter(|one| one.step == kind).count();
@@ -159,8 +207,8 @@ fn look(house: &House) {
 }
 
 /// How many programs of before still run, and what to do about them.
-pub fn left_over(kind: MoveStep, count: usize) -> MovedStep {
-    let is_window = kind == MoveStep::Window;
+pub fn left_over(kind: UpdateStep, count: usize) -> MovedStep {
+    let is_window = kind == UpdateStep::Window;
     let said = match (is_window, count) {
         (true, 0) => "No window of the version before is open".into(),
         (false, 0) => "All Claudes use the new version".into(),
@@ -170,7 +218,7 @@ pub fn left_over(kind: MoveStep, count: usize) -> MovedStep {
         (false, _) => format!("{count} Claudes still use the version of murmur before this one"),
     };
     if count == 0 {
-        return MovedStep::new(kind, MoveState::Done, said);
+        return MovedStep::new(kind, StepState::Done, said);
     }
     let (why, fix) = match is_window {
         true => (
@@ -182,10 +230,10 @@ pub fn left_over(kind: MoveStep, count: usize) -> MovedStep {
             "close each one when it has nothing to do, and open it again",
         ),
     };
-    MovedStep::new(kind, MoveState::Waits, said).because(why, fix)
+    MovedStep::new(kind, StepState::Waits, said).because(why, fix)
 }
 
-type Told = (String, Vec<(MoveStep, MoveState, String)>);
+type Told = (String, Vec<(UpdateStep, StepState, String)>);
 
 /// One line in the log for each step, and not again at each start of the daemon.
 fn tell(house: &House, moved: &Moved) {
@@ -197,7 +245,7 @@ fn tell(house: &House, moved: &Moved) {
     let is_same_version = version == moved.version;
     let now = moved.steps.iter().map(|one| {
         // How many are left changes again and again.
-        let counts = matches!(one.step, MoveStep::Claudes | MoveStep::Window);
+        let counts = matches!(one.step, UpdateStep::Claudes | UpdateStep::Window);
         let said = if counts {
             String::new()
         } else {
@@ -217,7 +265,7 @@ fn tell(house: &House, moved: &Moved) {
 
 fn line(step: &MovedStep) -> LogRecord {
     let level = match step.state {
-        MoveState::Failed => LogLevel::Warning,
+        StepState::Failed => LogLevel::Warning,
         _ => LogLevel::Info,
     };
     let text = format!(
@@ -250,14 +298,14 @@ mod tests {
             keys_settled: true,
             ..MovingRecord::default()
         };
-        for step in [MoveStep::Plugin, MoveStep::Service, MoveStep::Plugin] {
-            record.set(step, Some(MovedStep::new(step, MoveState::Done, "x")));
+        for step in [UpdateStep::Plugin, UpdateStep::Service, UpdateStep::Plugin] {
+            record.set(step, Some(MovedStep::new(step, StepState::Done, "x")));
         }
         record.write(folder.path()).unwrap();
         let read = MovingRecord::read(folder.path());
         assert_eq!(read, record);
         let order: Vec<_> = read.moved.steps.iter().map(|one| one.step).collect();
-        assert_eq!(order, [MoveStep::Service, MoveStep::Plugin]);
+        assert_eq!(order, [UpdateStep::Service, UpdateStep::Plugin]);
         fs::write(folder.path().join(MOVING), "{").unwrap();
         assert_eq!(MovingRecord::read(folder.path()), MovingRecord::default());
     }
@@ -267,15 +315,15 @@ mod tests {
         let said = |kind, count| left_over(kind, count).said;
         let end = "the version of murmur before this one";
         assert_eq!(
-            said(MoveStep::Claudes, 1),
+            said(UpdateStep::Claudes, 1),
             format!("1 Claude still uses {end}")
         );
         assert_eq!(
-            said(MoveStep::Claudes, 2),
+            said(UpdateStep::Claudes, 2),
             format!("2 Claudes still use {end}")
         );
-        assert!(said(MoveStep::Window, 1).starts_with("1 window of murmur is open"));
-        assert!(!left_over(MoveStep::Claudes, 0).is_open());
+        assert!(said(UpdateStep::Window, 1).starts_with("1 window of murmur is open"));
+        assert!(!left_over(UpdateStep::Claudes, 0).is_open());
     }
 
     #[test]

@@ -3,7 +3,7 @@
 use murmur_client::ClientError;
 use murmur_proto::{Failure, LocalAsk, PlaneInfo, Status};
 
-use super::{Outcome, background, keys, network, password, success, there, versions};
+use super::{Outcome, background, keys, moved, network, password, success, there, versions};
 use crate::{
     CliError, Env, args,
     check::{self, Check, Level, Repair},
@@ -97,6 +97,7 @@ pub async fn examine(env: &mut Env) -> Vec<Check> {
         if status.room.is_some() {
             checks.push(peers(status));
             checks.push(versions::check(status));
+            checks.extend(moved::check(status));
             checks.push(pin(status));
             checks.extend(password::check(&env.look(), status));
             checks.extend(check::web(status, &env.host, &env.look()));
@@ -189,7 +190,14 @@ fn service(env: &mut Env) -> Check {
             "murmur service restart",
         )
         .repaired_by(Repair::RestartService),
-        Ok(state) => Check::ok(NAME, false, format!("at login; now {}", state.detail)),
+        Ok(state) => {
+            let own = if state.edited {
+                "; the service file is the one that you changed"
+            } else {
+                ""
+            };
+            Check::ok(NAME, false, format!("at login; now {}{own}", state.detail))
+        }
     }
 }
 
@@ -286,39 +294,21 @@ pub async fn repair(env: &mut Env, checks: &[Check], yes: bool) -> Result<bool, 
             continue;
         }
         done.push(repair);
-        let question = match repair {
-            Repair::AllowIncoming => {
-                "Let other machines connect (tailscale set --shields-up=false)?"
-            }
-            Repair::Firewall => {
-                "Let murmur, and nothing else, through this Mac's firewall? macOS asks for your \
-                 password, which murmur does not see."
-            }
-            Repair::Plugin => {
-                "Add murmur to Claude Code, so that a session can join with /murmur (murmur \
-                 plugin install)?"
-            }
-            Repair::Hotkeys => {
-                "Set up the keys to copy and paste between machines (murmur hotkeys install)?"
-            }
-            Repair::ReloadI3 => "Have i3 load the keys of murmur (i3-msg reload)?",
-            Repair::EnableService => "Start murmur now and at every login (murmur service enable)?",
-            Repair::RestartService => "Restart murmur (murmur service restart)?",
-            Repair::Tailscale => {
-                if yes || !env.can_ask() {
-                    env.note(
-                        "Installing Tailscale and choosing its network needs your own answers: \
+        let Some(question) = repair.question() else {
+            // That one asks for itself.
+            if yes || !env.can_ask() {
+                env.note(
+                    "Installing Tailscale and choosing its network needs your own answers: \
                          run `murmur setup`, or `murmur doctor --fix` without --yes.",
-                    );
-                    continue;
-                }
-                match network::repair(env).await {
-                    Ok(done) => changed |= done,
-                    Err(CliError::Interrupted) => return Err(CliError::Interrupted),
-                    Err(error) => env.warn(&error.failure()),
-                }
+                );
                 continue;
             }
+            match network::repair(env).await {
+                Ok(done) => changed |= done,
+                Err(CliError::Interrupted) => return Err(CliError::Interrupted),
+                Err(error) => env.warn(&error.failure()),
+            }
+            continue;
         };
         if !yes && !env.agree(question, false, "--yes")? {
             continue;
@@ -376,6 +366,10 @@ pub async fn apply(env: &mut Env, repair: Repair) -> Result<(), CliError> {
                 Ok(ran) => Err(CliError::PluginFailed(ran.stderr.trim().into())),
                 Err(error) => Err(CliError::PluginFailed(error.to_string())),
             }
+        }
+        Repair::MoveOn => {
+            let program = env.service.program.to_string_lossy().into_owned();
+            moved::again(env, &program)
         }
         Repair::Hotkeys => {
             let program = env.service.program.to_string_lossy().into_owned();

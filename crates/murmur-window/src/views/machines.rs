@@ -139,8 +139,11 @@ fn trouble(app: &App, machine: &MachineInfo) -> Option<String> {
             more => format!("{words} and {more} more"),
         });
     }
-    let update = machine.facts.as_ref()?.update.as_ref()?;
-    matches!(update, Update::Failed(_)).then(|| "The update failed".into())
+    let facts = machine.facts.as_ref()?;
+    match facts.update {
+        Some(Update::Failed(_)) => Some("The update failed".into()),
+        _ => Some(text::one_line(&facts.moved.as_ref()?.in_short()?, 120)),
+    }
 }
 
 fn warning(warning: &Warning) -> String {

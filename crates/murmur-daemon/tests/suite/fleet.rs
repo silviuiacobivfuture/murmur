@@ -3,8 +3,10 @@
 use std::{sync::atomic::Ordering, time::Duration};
 
 use murmur_core::Popups;
+use murmur_daemon::MovingRecord;
 use murmur_proto::{
-    Facts, Failure, Greeting, MachineInfo, PeerMessage, Reply, Request, Secret, Status, Update,
+    Facts, Failure, Greeting, MachineInfo, MovedStep, PeerMessage, Reply, Request, Secret, Status,
+    StepState, Update, UpdateStep,
 };
 use tokio::time::timeout;
 
@@ -186,4 +188,26 @@ async fn each_desktop_has_its_own_notifications() {
     b.resume().await;
     assert_eq!(b.status().await.popups, Popups::Off);
     assert_eq!(a.status().await.popups, Popups::Simple);
+}
+
+/// Each machine says what the last update left. A file from another version says nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn every_machine_shows_what_an_update_did_on_the_others() {
+    let (a, b) = pair().await;
+    let folder = b.folder.path().join("data");
+    let mut record = MovingRecord::default();
+    record.moved.version = "0.0.1".into();
+    let old = MovedStep::new(UpdateStep::Plugin, StepState::Failed, "of another version");
+    record.set(UpdateStep::Plugin, Some(old));
+    record.write(&folder).unwrap();
+    record.moved.version = env!("CARGO_PKG_VERSION").into();
+    let now = MovedStep::new(UpdateStep::Plugin, StepState::Failed, "the plugin is old");
+    record.set(UpdateStep::Plugin, Some(now));
+    record.write(&folder).unwrap();
+    let said = |s: &Status| {
+        let moved = facts(s, "beta").and_then(|facts| facts.moved);
+        moved.is_some_and(|moved| moved.in_short().as_deref() == Some("the plugin is old"))
+    };
+    a.until("what beta did", said).await;
+    b.until("its own", said).await;
 }
