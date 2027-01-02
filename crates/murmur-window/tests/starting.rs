@@ -6,7 +6,9 @@ mod support;
 use eframe::egui::{Key, Modifiers};
 use murmur_proto::{Area, ControlAsk, Request, StartAsk, StartStep, SubagentAsk, WishAnswer};
 use support::{
-    State, data, people,
+    State, data,
+    look::seen_in,
+    people,
     stage::Stage,
     starts::{self, subagents},
 };
@@ -38,6 +40,32 @@ fn asked(stage: &Stage) -> Vec<StartAsk> {
         _ => None,
     };
     stage.seen().into_iter().filter_map(asked).collect()
+}
+
+#[test]
+fn a_plus_next_to_each_room_starts_an_agent_in_that_room() {
+    let mut state = unlocked(people::shared());
+    let (id, office) = state.elsewhere.remove(0);
+    state.elsewhere.push((id, unlocked(office)));
+    let mut stage = Stage::new(Some(state), (1280.0, 2_000.0));
+    stage.click("New agent in home");
+    assert!(stage.shows("It has your rights on that computer"));
+    stage.click("Cancel");
+    stage.view("Rooms");
+    stage.click("New agent in office");
+    stage.wait_for("It has your rights on that computer");
+    assert!(
+        stage.shows("of ann, not yours"),
+        "the other room is open now"
+    );
+    stage.click("Unlock");
+    unlock(&mut stage);
+    stage.wait_for("Choose another folder");
+    stage.click("Start agent");
+    stage.wait_for("Starting shop@desk");
+    let begins = |request: &Request| matches!(request, Request::Start(StartAsk::New { .. }));
+    assert!(seen_in(&stage, people::OFFICE).iter().any(begins));
+    assert!(!seen_in(&stage, people::HOME).iter().any(begins));
 }
 
 /// The form for this machine, after the PIN.

@@ -64,7 +64,7 @@ pub fn state() -> AgentState {
         ("mcp", "Manage MCP servers", CommandSource::BuiltIn),
         ("model", "Set the model", CommandSource::BuiltIn),
         ("memory", "Edit CLAUDE.md files", CommandSource::BuiltIn),
-        ("rename", "Rename the conversation", CommandSource::BuiltIn),
+        ("login", "Sign in to Claude", CommandSource::BuiltIn),
         ("release", "Prepare a release", CommandSource::Own),
         (
             "shop:prices",

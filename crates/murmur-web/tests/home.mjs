@@ -366,3 +366,26 @@ run('welcome.failure = null');
 run('signOut()');
 assert.deepEqual([run('inbox.items'), run('here.recent.length'), context.localStorage.kept.size], [null, 0, 0]);
 process.exit(0);
+
+// A plus next to each room starts an agent in that room, also in one that is not open.
+Object.values(world).forEach((room) => { room.pin = null; room.open = true; });
+vm.runInContext(`(() => { ${filesOf('src/more.rs').map((path) => fs.readFileSync(path, 'utf8')).join('\n')} })()`, context);
+context.begun = [];
+run('agentScript.made = { ...agentScript.made, openNewAgent: () => { begun.push([here.id, state.status.room]); } }; state.overlay = null');
+const showIn = async (id) => {
+  run(`switchRoom('${id}')`);
+  await settled();
+  assert.equal(run('here.id'), id);
+};
+await showIn(HOME);
+press(viewOf('roomTitle()'), 'New agent in home');
+run("openView('Rooms')");
+press(viewOf('currentView()'), 'New agent in office');
+// Not before the other room is there.
+assert.equal(context.begun.length, 1);
+await settled();
+press(viewOf('currentView()'), 'New agent in office');
+assert.equal(JSON.stringify(context.begun), JSON.stringify([[HOME, 'home'], [OFFICE, 'office'], [OFFICE, 'office']]));
+// Going to another room by itself opens nothing.
+await showIn(HOME);
+assert.equal(context.begun.length, 3);
