@@ -2,7 +2,7 @@
 
 use murmur_proto::{NewsKind, Reply, Request, SoundAsk, SoundChange, SoundReply, SoundSettings};
 
-use super::{Outcome, sounds};
+use super::{Outcome, on_screen, sounds};
 use crate::{
     CliError, Env,
     args::{Switch, What},
@@ -48,16 +48,26 @@ async fn list(env: &mut Env) -> Outcome {
     let Reply::Sounds(SoundReply::State(state)) = daemon.request(env, &request).await? else {
         return Err(CliError::UnexpectedReply);
     };
+    // Without it, the types are still worth showing.
+    let screen = on_screen::state(env).await.ok().flatten();
     if env.json {
-        env.print_json(&state.settings)?;
+        let mut json = serde_json::to_value(&state.settings).unwrap_or_default();
+        if let (Some(all), Some(screen)) = (json.as_object_mut(), &screen) {
+            all.insert("screen".into(), serde_json::json!(screen));
+        }
+        env.print_json(&json)?;
         return Ok(exit::OK);
     }
     let look = env.look();
+    let screen = screen.map_or(String::new(), |screen| {
+        format!("\n{}", on_screen::view(&look, &screen))
+    });
     let text = types(&look, &state.settings)
         + "\n"
         + &look.hint(
             "Turn one off with `murmur notifications TYPE off`. See `murmur notifications --help`.",
-        );
+        )
+        + &screen;
     env.print(&text)?;
     Ok(exit::OK)
 }

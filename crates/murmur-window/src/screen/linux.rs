@@ -185,3 +185,27 @@ pub fn raise(window: &Window) {
 
 /// The desktop gives the focus back when the window is gone.
 pub fn leave() {}
+
+/// For cards, which other code shows on Linux.
+pub fn screen_for(window: &Window, is_main: bool) -> Option<Screen> {
+    match is_main {
+        true => {
+            let (whole, scale) = super::main_one(window)?;
+            let free = whole;
+            Some(Screen { whole, free, scale })
+        }
+        false => current(window),
+    }
+}
+
+pub fn is_filled(_window: &Window) -> bool {
+    false
+}
+
+#[derive(Default)]
+pub struct Front;
+
+impl Front {
+    pub fn remember(&mut self) {}
+    pub fn give_back(&mut self) {}
+}

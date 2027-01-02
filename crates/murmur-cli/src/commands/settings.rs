@@ -3,10 +3,11 @@
 
 use murmur_core::Label;
 use murmur_proto::{
-    Allowed, ControlAsk, ControlReply, ControlRoom, MachineSettings, Reply, Request, WaitingChange,
+    Allowed, ControlAsk, ControlReply, ControlRoom, LocalAsk, MachineSettings, Reply, Request,
+    WaitingChange,
 };
 
-use super::{Outcome, finish, yes};
+use super::{Outcome, finish, on_screen, yes};
 use crate::{
     CliError, Env,
     args::{AllowControl, Switch},
@@ -71,6 +72,8 @@ pub fn view(look: &Look, machine: &str, settings: &MachineSettings) -> String {
     ];
     if let Some(local) = &settings.local {
         rows.push(("cursor", clean(&local.cursor)));
+        let screen = local.screen.iter().flat_map(on_screen::rows);
+        rows.extend(screen);
         let terminal = local.terminal.as_deref().map(clean);
         rows.push(("terminal", terminal.unwrap_or(auto)));
         let keys = local.keys.as_ref();
@@ -258,6 +261,8 @@ fn what(change: &Request) -> &'static str {
         Request::SetFastSending { .. } => "fast-sending",
         Request::Updates(_) => "update-check",
         Request::Route(_) => "router",
+        Request::Local(LocalAsk::Screen { .. }) => "boxes and card on the screen",
+        Request::Local(LocalAsk::Terminal { .. }) => "terminal",
         Request::Local(_) => "cursor",
         Request::Arrange(_) => "the room of an agent",
         _ => "a setting",

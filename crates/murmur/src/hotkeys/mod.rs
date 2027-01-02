@@ -141,6 +141,13 @@ fn rows(hotkeys: &Hotkeys, place: Place) -> Vec<(String, &'static str)> {
     rows
 }
 
+/// What to know about the second set of keys, if there is one.
+pub fn both_sets() -> Option<&'static str> {
+    let health = Health::look(Settings::load());
+    let both = "Both sets of keys work. The second set is for a Moonlight stream.";
+    health.has_second().then_some(both)
+}
+
 fn show() -> Outcome {
     let health = Health::look(Settings::read()?);
     let place = health.place;

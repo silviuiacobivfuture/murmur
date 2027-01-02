@@ -10,7 +10,7 @@ use std::{
 
 use murmur_client::ClientError;
 use murmur_desktop::notify::{Decision, Notifier, Subject};
-use murmur_proto::{Activity, EntryId, PasteState, Request, Status};
+use murmur_proto::{Activity, EntryId, PasteState, Request, Status, TransferAsk};
 
 use super::{
     follow::{News, connect},
@@ -24,7 +24,8 @@ type Rooms = Arc<Mutex<HashMap<EntryId, String>>>;
 pub(super) fn show(incoming: &mpsc::Receiver<(String, News)>, runtime: &tokio::runtime::Handle) {
     let rooms = Rooms::default();
     let (runtime, known) = (runtime.clone(), rooms.clone());
-    let notifier = Notifier::new(options(), move |decision| {
+    let cards = crate::cards::options(Settings::load().screen, runtime.clone());
+    let notifier = Notifier::new(options(Some(cards)), move |decision| {
         runtime.spawn(decide(decision, known.clone()));
     });
     let mut screen = Screen {
@@ -78,6 +79,19 @@ impl Screen {
                 self.notifier.set_roles(&room, None);
                 self.statuses.remove(&room);
             }
+            News::Lost => self.notifier.lost(),
+            News::Say {
+                title,
+                body,
+                answer,
+            } => {
+                self.look_at(&room);
+                let _ = answer.send(self.notifier.show_for(&title, &body));
+            }
+            News::Sample(answer) => {
+                self.look_at(&room);
+                let _ = answer.send(self.notifier.sample().is_ok());
+            }
             News::Answer(item) => {
                 self.look_at(&room);
                 let _ = self.notifier.answer(&item);
@@ -94,6 +108,7 @@ impl Screen {
                         }
                     }
                     self.look_at(&room);
+                    self.notifier.in_room(&room);
                     self.notifier.set_cursor(Settings::load().cursor);
                     // It falls back by itself; what is left is for `murmur doctor`.
                     let _ = self.notifier.notify(&activity);
@@ -104,6 +119,7 @@ impl Screen {
 
     /// Names and settings differ between rooms.
     fn look_at(&mut self, room: &str) {
+        self.notifier.set_screen(Settings::load().screen);
         if let Some(status) = self.statuses.get(room) {
             self.notifier.set_status(status);
         }
@@ -130,6 +146,7 @@ impl Screen {
         let ready = ready.filter(|paste| paste.state == PasteState::Ready);
         if let Some(paste) = ready.filter(|paste| self.paste != Some(paste.started)) {
             self.paste = Some(paste.started);
+            self.notifier.set_screen(Settings::load().screen);
             self.notifier.set_status(status);
             let _ = self.notifier.paste(paste);
         } else if ready.is_none() && self.paste.is_some() {
@@ -159,9 +176,19 @@ async fn decide(Decision { subject, allow }: Decision, rooms: Rooms) {
         // It has no buttons.
         Subject::Dialog(_) => return,
     };
-    let answer = async { connect(&room).await?.request(&request).await };
+    ask(&room, &request).await;
+}
+
+/// Carries out what the Human pressed on a notification or a card, and tells if it fails.
+pub(crate) async fn ask(room: &str, request: &Request) {
+    let answer = async { connect(room).await?.request(request).await };
     if let Err::<_, ClientError>(error) = answer.await {
         let failure = error.failure();
+        let stops = matches!(request, Request::Transfers(TransferAsk::Cancel { .. }));
+        if stops && failure.code != "login.needed" {
+            // It had ended before the press arrived.
+            return;
+        }
         if failure.code == "login.needed" {
             // The window asks for the password, and then this one is logged in too.
             super::again(&["ui", "--notify"]);

@@ -10,7 +10,10 @@ use murmur_proto::{
     Activity, Event, Item, LoginAsk, Reply, Request, ShareAsk, ShareInfo, ShareReply, SharedView,
     Status,
 };
-use tokio::{sync::Notify, task::JoinHandle};
+use tokio::{
+    sync::{Notify, oneshot},
+    task::JoinHandle,
+};
 
 use super::{RETRY, windows};
 
@@ -23,6 +26,16 @@ pub(super) enum News {
     Shared(Vec<ShareInfo>, Vec<SharedView>),
     /// This machine is no longer in the room.
     Left,
+    /// The daemon ended.
+    Lost,
+    /// Another command of murmur has something to say. The answer: whether it is shown.
+    Say {
+        title: String,
+        body: String,
+        answer: oneshot::Sender<bool>,
+    },
+    /// The Human wants to see the places on the screen.
+    Sample(oneshot::Sender<bool>),
 }
 
 /// With the ID of the room it is from, or nothing while there is none.

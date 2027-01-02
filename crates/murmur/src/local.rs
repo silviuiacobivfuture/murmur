@@ -10,11 +10,11 @@ use murmur_cli::{
     afar::{self, Then},
     exit,
 };
-use murmur_desktop::{DesktopError, hotkeys::Place};
+use murmur_desktop::{DesktopError, hotkeys::Place, overlay::is_possible};
 use murmur_proto::{Failure, LocalAsk, LocalPlace, LocalReply};
 use tokio::io::AsyncWriteExt;
 
-use crate::{Outcome, equip, failure, hotkeys, settings, spread, start_again, update};
+use crate::{Outcome, companion, equip, failure, hotkeys, settings, spread, start_again, update};
 
 const NAME: &str = "local";
 /// The answer gets to the Human first.
@@ -112,6 +112,8 @@ async fn carry_out(ask: LocalAsk) -> Answer {
         LocalAsk::Terminal { program } => {
             settings::set_terminal(program.as_deref().unwrap_or_default())?;
         }
+        LocalAsk::Screen { change } => settings::set_screen(change)?,
+        LocalAsk::TryScreen => try_screen().await?,
         LocalAsk::InstallKeys {
             copy,
             add,
@@ -173,6 +175,21 @@ async fn carry_out(ask: LocalAsk) -> Answer {
         }
     }
     Ok(reply)
+}
+
+/// Shows for a moment where the boxes and the files are.
+pub(crate) async fn try_screen() -> Result<(), Failure> {
+    is_possible(None).map_err(|error| failure(&error))?;
+    if companion::windows::sample().await {
+        println!("Look at the screen of that machine. The samples stay for a few seconds.");
+        return Ok(());
+    }
+    Err(Failure {
+        code: "desktop.not_running".into(),
+        message: "the samples could not be shown".into(),
+        why: "the part of murmur that shows notifications does not answer".into(),
+        fix: "run `murmur service restart` on that machine, then try again".into(),
+    })
 }
 
 fn begin(then: Then) -> Result<(), Failure> {

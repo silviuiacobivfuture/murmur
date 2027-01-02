@@ -67,6 +67,32 @@ pub fn options(kind: Kind) -> eframe::NativeOptions {
     native
 }
 
+/// For a program that only shows cards. Its own window is one clear point: the cards
+/// have windows of their own, and a hidden one would draw none of them.
+pub fn for_cards() -> eframe::NativeOptions {
+    let viewport = crate::cards::builder()
+        .with_title("murmur")
+        .with_inner_size([1.0, 1.0])
+        .with_position([0.0, 0.0])
+        .with_mouse_passthrough(true);
+    #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
+    let mut native = eframe::NativeOptions {
+        viewport,
+        renderer: eframe::Renderer::Glow,
+        ..Default::default()
+    };
+    #[cfg(target_os = "macos")]
+    {
+        use winit::platform::macos::{ActivationPolicy, EventLoopBuilderExtMacOS as _};
+        native.event_loop_builder = Some(Box::new(|builder| {
+            builder
+                .with_activation_policy(ActivationPolicy::Accessory)
+                .with_activate_ignoring_other_apps(false);
+        }));
+    }
+    native
+}
+
 /// Its size until the screen is known.
 const PANE: [f32; 2] = [560.0, 760.0];
 

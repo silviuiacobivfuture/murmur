@@ -8,7 +8,10 @@ mod sealed;
 use std::{fs, os::unix::fs::PermissionsExt, path::Path};
 
 use murmur_client::{Client, ClientError};
-use murmur_proto::{AtLogin, LocalAsk, LocalReply, LoginAsk, Reply, Request, Secret};
+use murmur_proto::{
+    AtLogin, LocalAsk, LocalReply, LoginAsk, MAX_EDGE, Reply, Request, ScreenChange, ScreenPart,
+    ScreenPlace, ScreenSettings, Secret, Spot,
+};
 use sealed::Home;
 
 /// As the daemon gets it from another machine once that one showed the PIN.
@@ -83,6 +86,27 @@ fn the_daemon_has_the_program_change_its_settings_and_look_at_the_machine() {
     assert!(keys.installed);
     let copy = keys.keys.iter().find(|key| key.action == "copy").unwrap();
     assert!(copy.keys.contains("Super+C"), "{copy:?}");
+    // What murmur shows on the screen, and where. A wrong distance changes nothing.
+    let first = place.screen.unwrap().settings;
+    assert_eq!(first, ScreenSettings::default());
+    let screen = |change| ask(LocalAsk::Screen { change });
+    let place_at = |edge| ScreenChange::Place {
+        part: ScreenPart::Progress,
+        place: ScreenPlace {
+            spot: Spot::BottomLeft,
+            edge,
+            ..first.files
+        },
+    };
+    screen(place_at(40)).unwrap();
+    assert!(screen(place_at(MAX_EDGE + 1)).is_err());
+    screen(ScreenChange::Progress { on: false }).unwrap();
+    let kept = ask(LocalAsk::Look).unwrap().place.unwrap();
+    let kept = kept.screen.unwrap().settings;
+    assert_eq!((kept.files.spot, kept.files.edge), (Spot::BottomLeft, 40));
+    assert!(!kept.progress);
+    // Nothing runs there that could show a sample.
+    assert_eq!(ask(LocalAsk::TryScreen).unwrap_err(), "desktop.not_running");
     // The same as a person sees there.
     let shown = home.ok(&["config"]);
     assert!(shown.contains("cursor         all"), "{shown}");

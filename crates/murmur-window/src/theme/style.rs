@@ -12,7 +12,7 @@ use super::{BODY, DIALOG, GAP, Palette, RADIUS, ROUND, SMALL, TITLE, bold, mediu
 /// A font with many signs, which egui brings along.
 pub const ALWAYS: &str = "Hack";
 
-const SANS: &[u8] = include_bytes!("../../assets/AdwaitaSans-Regular.ttf");
+pub const SANS: &[u8] = include_bytes!("../../assets/AdwaitaSans-Regular.ttf");
 
 /// Applies the fonts and both themes to a context.
 pub fn install(ctx: &egui::Context) {

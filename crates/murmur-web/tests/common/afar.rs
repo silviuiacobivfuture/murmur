@@ -76,6 +76,11 @@ fn fresh(name: &Label, open: impl Fn(Area) -> Allowed) -> MachineSettings {
                 loaded: Some(true),
                 keys: vec![key("copy", "Super+C"), key("paste", "Super+V")],
                 problem: None,
+                second: true,
+            }),
+            screen: Some(LocalScreen {
+                settings: ScreenSettings::default(),
+                problem: is_server.then(no_service),
             }),
             at_login: Some(AtLogin {
                 enabled: !is_server,
@@ -166,6 +171,11 @@ pub fn answer(
                             let problem = None;
                             let enabled = *enabled;
                             local.at_login = Some(AtLogin { enabled, problem });
+                        }
+                        (LocalAsk::Screen { change }, Some(local)) => {
+                            if let Some(screen) = &mut local.screen {
+                                screen.settings.change(*change);
+                            }
                         }
                         (LocalAsk::Check, _) => {
                             reply.checks = vec![

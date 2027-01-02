@@ -47,6 +47,7 @@ pub struct Served {
     commands: Receiver<Command>,
     say: Box<dyn FnMut(&str) + Send>,
     idle: Option<Instant>,
+    is_away: bool,
 }
 
 impl Served {
@@ -83,6 +84,7 @@ impl Served {
             commands,
             say,
             idle: None,
+            is_away: false,
         })
     }
 
@@ -98,6 +100,10 @@ impl Served {
             let is_box = matches!(command, Command::Box { .. });
             let (shown, press) = self.screen.take(command, now);
             if is_box {
+                if shown && self.is_away {
+                    self.screen.take_back();
+                }
+                let shown = shown && !self.is_away;
                 self.say(&Heard::Box { shown });
             }
             if let Some(press) = press {
@@ -110,6 +116,7 @@ impl Served {
             return None;
         }
         let stacks = self.screen.stacks(scale, now).into_iter();
+        let stacks = stacks.filter(|_| !self.is_away);
         let layers = stacks.map(|stack| {
             let pixels = &stack.picture.pixels;
             Layer {
@@ -119,6 +126,11 @@ impl Served {
             }
         });
         Some(layers.collect())
+    }
+
+    /// Whether another program fills the screen.
+    pub fn away(&mut self, is_away: bool) {
+        self.is_away = is_away;
     }
 
     /// The pointer is on the cards of a place, or on none.
@@ -131,5 +143,80 @@ impl Served {
         for press in self.screen.press(place, at, now) {
             self.say(&Heard::Pressed { press });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, Mutex, mpsc::Sender};
+
+    use murmur_proto::{BoxStyle, Spot};
+
+    use super::{
+        super::{boxes::tests::card, font::tests::SANS},
+        *,
+    };
+
+    fn served() -> (Served, Sender<Command>, Arc<Mutex<Vec<Heard>>>) {
+        let (told, commands) = channel();
+        let said = Arc::<Mutex<Vec<Heard>>>::default();
+        let heard = said.clone();
+        let say = move |line: &str| {
+            heard
+                .lock()
+                .unwrap()
+                .push(serde_json::from_str(line).unwrap());
+        };
+        let served = Served::with(SANS, commands, Box::new(say)).unwrap();
+        (served, told, said)
+    }
+
+    fn question() -> Command {
+        Command::Box {
+            card: card("api wants to write", true),
+        }
+    }
+
+    #[test]
+    fn a_box_is_answered_for_and_a_press_is_passed_on() {
+        let (mut served, told, said) = served();
+        let now = Instant::now();
+        let mut settings = ScreenSettings {
+            style: BoxStyle::Murmur,
+            ..ScreenSettings::default()
+        };
+        settings.boxes.spot = Spot::Left;
+        told.send(Command::Set { settings }).unwrap();
+        told.send(question()).unwrap();
+        let layers = served.layers(2.0, now).unwrap();
+        assert_eq!(layers.len(), 1);
+        let (width, height, pixels) = &layers[0].pixels;
+        assert_eq!(pixels.len() as u32, width * height * 4);
+        assert_eq!(*said.lock().unwrap(), [Heard::Box { shown: true }]);
+
+        let later = now + Duration::from_secs(1);
+        served.press(settings.boxes, (40.0, 12.0), later);
+        let last = said.lock().unwrap().last().cloned();
+        assert_eq!(last, Some(Heard::Pressed { press: Press::Open }));
+    }
+
+    #[test]
+    fn over_a_film_the_system_takes_over() {
+        let (mut served, told, said) = served();
+        let now = Instant::now();
+        served.away(true);
+        told.send(question()).unwrap();
+        assert!(served.layers(1.0, now).unwrap().is_empty());
+        assert_eq!(*said.lock().unwrap(), [Heard::Box { shown: false }]);
+        served.away(false);
+        assert!(served.layers(1.0, now).unwrap().is_empty());
+    }
+
+    #[test]
+    fn it_ends_by_itself_once_there_is_nothing_to_show() {
+        let (mut served, _told, _) = served();
+        let now = Instant::now();
+        assert!(served.layers(1.0, now).is_some());
+        assert!(served.layers(1.0, now + IDLE * 2).is_none());
     }
 }

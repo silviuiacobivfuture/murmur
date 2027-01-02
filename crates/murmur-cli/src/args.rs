@@ -10,6 +10,7 @@ mod levels;
 mod login;
 mod machines;
 mod on;
+mod on_screen;
 mod plane;
 mod roles;
 mod room;
@@ -33,6 +34,7 @@ pub use levels::{CheckWord, LevelWord};
 pub use login::*;
 pub use machines::*;
 pub use on::On;
+pub use on_screen::OnScreen;
 pub use plane::*;
 pub use roles::*;
 pub use room::*;
@@ -230,9 +232,11 @@ pub enum Command {
         #[command(subcommand)]
         command: Option<Sounds>,
     },
-    /// See every type of notification, and turn the pop-up of each one on or off
-    #[command(after_help = NOTIFICATIONS)]
+    /// See every type of notification, turn pop-ups on or off, and choose their place
+    #[command(after_help = NOTIFICATIONS, args_conflicts_with_subcommands = true)]
     Notifications {
+        #[command(subcommand)]
+        on_screen: Option<OnScreen>,
         #[arg(value_name = "TYPE", value_parser = whats(), requires = "popup")]
         what: Option<What>,
         #[arg(value_enum, value_name = "on|off")]

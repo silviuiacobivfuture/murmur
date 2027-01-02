@@ -139,7 +139,12 @@ fn choose_hotkeys(env: &mut Env) -> Result<(), CliError> {
         ];
         match env.choose("What would you like?", &offers, "a terminal")? {
             0 => match hotkeys::apply(&chosen) {
-                Ok(()) => return Ok(()),
+                Ok(()) => {
+                    if let Some(about) = hotkeys::both_sets() {
+                        env.note(about);
+                    }
+                    return Ok(());
+                }
                 Err(failure) => env.warn(&failure),
             },
             1 => {

@@ -13,6 +13,7 @@ mod machines;
 mod names;
 mod nets;
 mod network;
+mod on_screen;
 mod pin;
 mod plane;
 mod proof;
@@ -79,6 +80,7 @@ pub fn all() -> Vec<Explanation> {
         ssh::ENTRIES,
         roles::ENTRIES,
         starting::ENTRIES,
+        on_screen::ENTRIES,
         screens::ENTRIES,
         viewer::ENTRIES,
         window::ENTRIES,

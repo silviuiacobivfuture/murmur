@@ -19,7 +19,12 @@ use std::{
 use murmur_client::{ClientError, Lines, Listener};
 use murmur_proto::Secret;
 use serde::{Deserialize, Serialize};
-use tokio::time::{sleep, timeout};
+use tokio::{
+    sync::oneshot,
+    time::{sleep, timeout},
+};
+
+use super::follow::{News, Sender};
 
 /// The window reads its key from standard input, and writes a new one to its output.
 pub const HELD: &str = "--held";
@@ -28,9 +33,17 @@ static KEY: Mutex<Option<Secret>> = Mutex::new(None);
 /// Whether this process is the one that keeps it.
 static KEEPS: AtomicBool = AtomicBool::new(false);
 const PATIENCE: Duration = Duration::from_secs(2);
+/// A box may need a program of its own first.
+const BOX_PATIENCE: Duration = Duration::from_secs(6);
 const RETRY: Duration = Duration::from_secs(5);
 /// What others may ask for.
 const KNOWN: [&str; 6] = ["ui", "--toggle", "--notify", "--at", "middle", "edge"];
+/// Shows a text in a box of murmur. It has no buttons, whoever asks.
+const SAY: &str = "say";
+/// Shows for a moment where the boxes and the files are.
+const SAMPLE: &str = "sample";
+/// The longest text that is taken.
+const MAX_TEXT: usize = 2_000;
 /// Where a desktop puts its permission to come to the front, for what the Human started.
 const PERMISSIONS: [&str; 2] = ["XDG_ACTIVATION_TOKEN", "DESKTOP_STARTUP_ID"];
 /// The longest one that is passed on.
@@ -108,6 +121,20 @@ fn is_key(line: &str) -> bool {
 
 /// Asks the companion of this desktop for a window. `false` if none answers.
 pub async fn ask(arguments: &[&str]) -> bool {
+    ask_for(arguments, PATIENCE).await
+}
+
+/// Shows a text in a box of murmur. `false`: it has to be told in another way.
+pub(super) async fn say(title: &str, body: &str) -> bool {
+    ask_for(&[SAY, title, body], BOX_PATIENCE).await
+}
+
+/// Shows where the boxes and the files are. `false` if nothing can.
+pub async fn sample() -> bool {
+    ask_for(&[SAMPLE], BOX_PATIENCE).await
+}
+
+async fn ask_for(arguments: &[&str], patience: Duration) -> bool {
     let asked = async {
         let mut lines = Lines::new(murmur_client::connect(&address()).await?);
         let arguments = arguments.iter().map(|&one| one.to_owned()).collect();
@@ -119,27 +146,52 @@ pub async fn ask(arguments: &[&str]) -> bool {
         lines.write(&wanted).await?;
         lines.read::<bool>().await
     };
-    matches!(timeout(PATIENCE, asked).await, Ok(Ok(Some(true))))
+    matches!(timeout(patience, asked).await, Ok(Ok(Some(true))))
 }
 
-/// Opens windows for others, as long as this process runs.
-pub(super) async fn keep() {
+/// Opens windows and shows boxes for others, as long as this process runs.
+pub(super) async fn keep(news: Sender) {
     KEEPS.store(true, Ordering::Relaxed);
     loop {
         if let Ok(listener) = Listener::bind(&address()).await {
-            let _ = serve(listener).await;
+            let _ = serve(listener, &news).await;
         }
         sleep(RETRY).await;
     }
 }
 
-async fn serve(mut listener: Listener) -> Result<(), ClientError> {
+/// What has to be shown, and where the answer comes. `None` if it asks for something else.
+fn shown(arguments: &[&str]) -> Option<(News, oneshot::Receiver<bool>)> {
+    let (answer, told) = oneshot::channel();
+    let news = match *arguments {
+        [SAMPLE] => News::Sample(answer),
+        [SAY, title, body] if title.len() + body.len() <= MAX_TEXT => News::Say {
+            title: title.into(),
+            body: body.into(),
+            answer,
+        },
+        _ => return None,
+    };
+    Some((news, told))
+}
+
+async fn serve(mut listener: Listener, news: &Sender) -> Result<(), ClientError> {
     loop {
         let mut lines = Lines::new(listener.accept().await?);
         let Ok(Ok(Some(wanted))) = timeout(PATIENCE, lines.read::<Wanted>()).await else {
             continue;
         };
         let asked: Vec<_> = wanted.arguments.iter().map(String::as_str).collect();
+        if let Some((what, told)) = shown(&asked) {
+            let is_sent = news.send((String::new(), what)).is_ok();
+            // Others do not wait for it.
+            tokio::spawn(async move {
+                let told = timeout(BOX_PATIENCE, told).await;
+                let is_shown = is_sent && matches!(told, Ok(Ok(true)));
+                let _ = timeout(PATIENCE, lines.write(&is_shown)).await;
+            });
+            continue;
+        }
         let permission = wanted.permission.filter(|one| is_permission(one));
         let is_known = asked.first() == Some(&"ui") && asked.iter().all(|one| KNOWN.contains(one));
         let is_open = is_known && open(&asked, permission.as_deref());
@@ -176,6 +228,22 @@ mod tests {
         assert!(is_permission("gnome-shell/murmur/2210-3-pop_TIME81234"));
         for wrong in ["", "two words", "line\n", &"a".repeat(MAX_PERMISSION + 1)] {
             assert!(!is_permission(wrong), "{wrong:?}");
+        }
+    }
+
+    #[test]
+    fn others_can_show_a_text_but_no_question() {
+        let is_said = |arguments: &[&str]| shown(arguments).is_some();
+        assert!(is_said(&[SAMPLE]) && is_said(&[SAY, "murmur", "Copied."]));
+        for wrong in [
+            &[SAY][..],
+            &[SAY, "murmur"],
+            &[SAY, "Allow it?", "", "Allow"],
+            &[SAMPLE, "more"],
+            &["ui"],
+            &[SAY, "murmur", &"a".repeat(MAX_TEXT)],
+        ] {
+            assert!(!is_said(wrong), "{wrong:?}");
         }
     }
 

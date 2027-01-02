@@ -97,3 +97,51 @@ pub fn is_in_front(_window: &Window) -> Option<bool> {
 
 /// The command for the focus is enough.
 pub fn raise(_window: &Window) {}
+
+/// For cards: the main screen, or the one that the Human works on.
+pub fn screen_for(_window: &Window, is_main: bool) -> Option<Screen> {
+    if !is_main {
+        return with_pointer();
+    }
+    let screens = NSScreen::screens(MainThreadMarker::new()?);
+    let first = screens.firstObject()?;
+    let (whole, free) = (first.frame(), first.visibleFrame());
+    let height = whole.size.height;
+    let turned = |rect: NSRect| {
+        let top = height - rect.origin.y - rect.size.height;
+        let size = vec2(rect.size.width as f32, rect.size.height as f32);
+        Rect::from_min_size(pos2(rect.origin.x as f32, top as f32), size)
+    };
+    Some(Screen {
+        whole: turned(whole),
+        free: turned(free),
+        scale: 1.0,
+    })
+}
+
+/// A program that fills the screen has a space of its own, where no card comes.
+pub fn is_filled(_window: &Window) -> bool {
+    false
+}
+
+/// The program that the Human works in. macOS keeps it.
+#[derive(Default)]
+pub struct Front {
+    is_hidden: bool,
+}
+
+impl Front {
+    /// Hiding gives the keyboard back. The cards come again without it.
+    pub fn give_back(&mut self) {
+        leave();
+        self.is_hidden = true;
+    }
+
+    pub fn remember(&mut self) {
+        if std::mem::take(&mut self.is_hidden)
+            && let Some(main) = MainThreadMarker::new()
+        {
+            NSApplication::sharedApplication(main).unhideWithoutActivation();
+        }
+    }
+}

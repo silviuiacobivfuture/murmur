@@ -4,7 +4,7 @@
 
 mod follow;
 mod sensing;
-mod show;
+pub(crate) mod show;
 mod ssh_window;
 pub(crate) mod terminal;
 pub(crate) mod windows;
@@ -22,9 +22,10 @@ use murmur_client::Client;
 use murmur_core::Popups;
 use murmur_desktop::{
     bar::Bar,
-    notify::{Notifier, OpenWindow, Options},
+    notify::{Notifier, OpenWindow, Options, words},
+    overlay::CardOptions,
 };
-use murmur_proto::{Activity, Failure, Status};
+use murmur_proto::{Activity, BoxStyle, Failure, Status};
 
 use crate::{Outcome, hotkeys, settings::Settings};
 
@@ -54,10 +55,11 @@ pub async fn run(_: ArgMatches) -> Outcome {
     hotkeys::refresh::when_new();
     tokio::spawn(terminal::keep());
     tokio::spawn(sensing::keep());
-    tokio::spawn(windows::keep());
+    tokio::spawn(windows::keep(news.clone()));
     loop {
         // The daemon may be starting, stopping or being updated.
         let _ = follow::all(&news).await;
+        let _ = news.send((String::new(), follow::News::Lost));
         // An update puts another program in its place, an uninstall does not.
         let gone = |path: &PathBuf| matches!(path.try_exists(), Ok(false));
         if program.as_ref().is_some_and(gone) {
@@ -125,18 +127,40 @@ pub(crate) fn again(arguments: &[&str]) {
     }
 }
 
-fn options() -> Options {
+/// `cards` only for a program that stays, since they go with it.
+fn options(cards: Option<CardOptions>) -> Options {
     Options {
         display: None,
         cursor: Settings::load().cursor,
         folder: notices(),
         window: Some(Arc::new(|| again(&["ui", "--notify"])) as OpenWindow),
+        cards,
     }
+}
+
+/// Shows it in a box of murmur, if the Human wants those and the desktop part runs. Waits
+/// until it is there.
+fn in_a_box(title: &str, body: &str) -> bool {
+    if Settings::load().screen.style != BoxStyle::Murmur {
+        return false;
+    }
+    let (title, body) = (title.to_owned(), body.to_owned());
+    // Callers may be in a runtime already, where nothing may wait.
+    let asked = std::thread::spawn(move || {
+        let runtime = tokio::runtime::Builder::new_current_thread();
+        let runtime = { runtime }.enable_all().build().ok()?;
+        Some(runtime.block_on(windows::say(&title, &body)))
+    });
+    asked.join().ok().flatten().unwrap_or(false)
 }
 
 /// For errors of commands that no terminal shows.
 pub fn show_problem(problem: Failure) {
-    let mut notifier = Notifier::new(options(), |_| {});
+    let (title, body) = words(&problem);
+    if in_a_box(&title, &body) {
+        return;
+    }
+    let mut notifier = Notifier::new(options(None), |_| {});
     let _ = notifier.notify(&Activity::Problem(problem));
 }
 
@@ -156,7 +180,10 @@ pub async fn tell_if_wanted(title: &str, body: impl Fn(Option<&Status>) -> Strin
 
 /// For commands that no terminal shows.
 fn tell(title: &str, body: &str) {
-    let mut notifier = Notifier::new(options(), |_| {});
+    if in_a_box(title, body) {
+        return;
+    }
+    let mut notifier = Notifier::new(options(None), |_| {});
     let _ = notifier.tell(title, body);
 }
 

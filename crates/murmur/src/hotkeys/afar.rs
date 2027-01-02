@@ -2,8 +2,10 @@
 
 use clap::ArgMatches;
 use murmur_cli::{Env, Look, exit};
-use murmur_desktop::hotkeys::Place;
-use murmur_proto::{LocalAsk, LocalKey, LocalKeys, LocalPlace, MAX_KEY_TEST, Reply, Request};
+use murmur_desktop::{hotkeys::Place, overlay::is_possible};
+use murmur_proto::{
+    LocalAsk, LocalKey, LocalKeys, LocalPlace, LocalScreen, MAX_KEY_TEST, Reply, Request,
+};
 
 use super::{KEYS, health::Health, rows, table};
 use crate::{
@@ -78,6 +80,7 @@ fn shown_there(look: &Look, keys: Option<&LocalKeys>) -> String {
 pub(crate) fn for_afar(settings: Settings) -> LocalPlace {
     let cursor = format!("{:?}", settings.cursor).to_lowercase();
     let terminal = settings.terminal.clone();
+    let screen = settings.screen;
     let health = Health::look(settings);
     let rows = rows(&health.settings.hotkeys, health.place);
     let keys = LocalKeys {
@@ -92,6 +95,7 @@ pub(crate) fn for_afar(settings: Settings) -> LocalPlace {
                 keys,
             })
             .collect(),
+        second: health.has_second(),
         problem: health.refused,
     };
     LocalPlace {
@@ -99,5 +103,9 @@ pub(crate) fn for_afar(settings: Settings) -> LocalPlace {
         terminal,
         keys: (health.place != Place::Nowhere).then_some(keys),
         at_login: None,
+        screen: Some(LocalScreen {
+            settings: screen,
+            problem: is_possible(None).err().map(|error| failure(&error)),
+        }),
     }
 }
