@@ -8,7 +8,7 @@ use murmur_proto::{Language, Sender, WorkRole};
 
 use super::{
     CheckWord, Entry, GateWord, LevelWord, On, PaceWords, PhaseWord, RoomModel, Share, Switch,
-    Templates, levels, share,
+    Templates, Yes, levels, share,
 };
 use crate::CliError;
 
@@ -325,4 +325,12 @@ pub fn language(typed: &str) -> Option<Language> {
     let typed = typed.trim().to_lowercase();
     let mut all = Language::ALL.into_iter();
     all.find(|one| one.code() == typed || one.name().to_lowercase() == typed)
+}
+
+#[derive(Debug, Default, Args)]
+pub struct Leave {
+    #[command(flatten)]
+    pub on: On,
+    #[command(flatten)]
+    pub yes: Yes,
 }

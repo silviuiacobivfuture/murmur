@@ -3,6 +3,7 @@
 
 mod app;
 mod asks;
+mod backup;
 mod contexts;
 mod control;
 mod drive;
@@ -64,6 +65,7 @@ pub fn all() -> Vec<Explanation> {
     let mut entries = [
         app::ENTRIES,
         asks::ENTRIES,
+        backup::ENTRIES,
         versions::ENTRIES,
         contexts::ENTRIES,
         control::ENTRIES,

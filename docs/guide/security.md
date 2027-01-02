@@ -127,11 +127,14 @@ asked.
 ## When you lose a machine
 
 Somebody who has the machine can try to guess the password and a short PIN from its files. Thus
-remove the machine and change the password, on any other machine. This command does both:
+remove the machine and change the password, on any other machine. This command does both. It shows first
+what only that machine has:
 
 ```
-murmur machines remove laptop --everywhere --stolen
+murmur machines lost laptop
 ```
+
+`murmur docs backup` has the details, and shows how you get back what only that machine had.
 
 If your PIN does not work any more, somebody could have changed it with the lost machine. Then type your
 murmur password where murmur asks for the PIN. This works for this command, for `murmur password` and

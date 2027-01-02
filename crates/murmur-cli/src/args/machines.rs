@@ -58,6 +58,12 @@ pub enum Machines {
     },
     /// Give a machine another name
     Rename { machine: String, name: String },
+    /// A machine is lost or stolen: take it out of everything in one step
+    Lost {
+        machine: String,
+        #[command(flatten)]
+        yes: Yes,
+    },
     /// Remove a machine from the room for good, or from all of murmur
     Remove {
         machine: String,

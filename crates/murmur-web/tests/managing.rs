@@ -73,6 +73,27 @@ fn managing() -> Vec<(&'static str, Value)> {
             json!({"ask": "join", "through": "100.64.0.7:47800", "machine": "station",
                 "password": HOUSE, "current": null}),
         ),
+        (
+            "asks/backup",
+            json!({"ask": "make", "secret": HOUSE, "password": HOUSE}),
+        ),
+        (
+            "asks/backup",
+            json!({"ask": "auto", "settings": {"on": false}, "password": HOUSE}),
+        ),
+        (
+            "asks/backup",
+            json!({"ask": "look", "file": "/media/a", "secret": HOUSE}),
+        ),
+        (
+            "asks/backup",
+            json!({"ask": "restore", "file": "/media/a", "secret": HOUSE, "machine": "station",
+                "how": {"alone": {}}}),
+        ),
+        (
+            "asks/backup",
+            json!({"ask": "lost", "machine": "laptop", "password": HOUSE}),
+        ),
     ]
 }
 

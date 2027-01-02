@@ -4,6 +4,7 @@ pub mod agent_about;
 pub mod agent_acts;
 pub mod all_rooms;
 pub mod approvals;
+pub mod backup;
 pub mod begin;
 pub mod cards;
 pub mod changes;

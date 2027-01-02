@@ -183,6 +183,10 @@ fn contents(app: &mut App, ui: &mut Ui, status: &Status, tab: &str) {
             part(ui, "sending", "Faster sending", &about, |ui| {
                 super::sending::show(app, ui, status.fast_sending);
             });
+            let about = format!("All that murmur knows on {own}, in one file with a password.");
+            part(ui, "backup", "Backup", &about, |ui| {
+                super::backup::show(app, ui);
+            });
         }
     }
 }

@@ -134,12 +134,14 @@ short, change it.
 ## If a machine is lost
 
 ```
-murmur machines remove laptop --everywhere --stolen
+murmur machines lost laptop
 ```
 
-The machine leaves all your rooms, and is not yours any more. `--stolen` also asks for a new password,
-because somebody can try to guess the old one from the files of that machine. Without `--everywhere`,
-the machine leaves only one room.
+The machine leaves all your rooms, and is not yours any more. murmur also asks for a new password,
+because somebody can try to guess the old one from the files of that machine. See `murmur docs backup`.
+
+`murmur machines remove laptop --everywhere --stolen` does the same, but does not show first what only
+that machine has. Without `--everywhere`, the machine leaves only one room.
 
 ## In a script
 

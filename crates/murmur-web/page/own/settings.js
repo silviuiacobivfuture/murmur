@@ -46,7 +46,8 @@ function machineLines({ has_password: isSet, machines: all = [] }) {
   const mark = ({ is_this: isThis, online }) => (isThis ? badge('DESKTOP', 'This machine', 'accent') : online ? badge('DESKTOP', 'Online', 'good') : badge('WIFI_SLASH', 'Offline', 'plain'));
   return [
     all.length > 0 && h('h3', { key: 'machines', class: 'medium' }, 'Your machines'),
-    all.map((machine) => stateLine(machine.name, mark(machine), !machine.is_this && button('Remove', () => ownSheet('remove', { machine: machine.name }), { blocked: whyNotManage(), 'aria-label': `Remove ${machine.name} everywhere` }))),
+    all.map((machine) => stateLine(machine.name, mark(machine), !machine.is_this && button('Remove', () => ownSheet('remove', { machine: machine.name }), { blocked: whyNotManage(), 'aria-label': `Remove ${machine.name} everywhere` }),
+      !machine.is_this && button('Lost', () => withScript(backupScript, ({ lost }) => lost(machine.name)), { blocked: whyNotManage(), 'aria-label': `This machine is lost: ${machine.name}` }))),
     h('div', { key: 'more', class: 'line wraps' },
       button('Choose rooms', () => ownSheet('rooms'), { id: 'own-rooms', blocked: whyNotManage() || (!isSet && 'Choose a password first'), 'aria-label': `Choose the rooms of ${thisMachine()}` }),
       button('Find my other machines', () => ownSheet('find'), { id: 'own-find', blocked: whyNotManage() })),

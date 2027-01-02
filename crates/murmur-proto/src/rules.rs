@@ -7,7 +7,7 @@ mod machines;
 
 use crate::{
     ArrangeAsk, ChangeAsk, ContextAsk, DefaultsAsk, DialogReply, PageAsk, Passage, PlaneAsk,
-    Request, RoomAsk, RouteAsk, Sender, ShareAsk, SoundAsk, StartAsk, TaskAsk,
+    Request, RoomAsk, Sender, ShareAsk, SoundAsk, StartAsk, TaskAsk,
 };
 
 /// What a client has to show first.
@@ -169,6 +169,7 @@ impl Request {
 
             Self::RemoveMachine { .. } | Self::RemoveHuman { .. } => rule(Needs::Password),
             Self::Log(ask) => ask.rule(),
+            Self::Backup(ask) => ask.rule(),
 
             Self::SetPolicy { .. } => HUMAN,
             Self::SetLead { .. } | Self::StartLead { .. } => HUMAN.refused(),
@@ -283,20 +284,6 @@ impl DefaultsAsk {
         match self {
             Self::Show => OPEN,
             Self::Password { .. } | Self::Pin { .. } => rule(Needs::Proof).manages(),
-        }
-    }
-}
-
-impl RouteAsk {
-    fn rule(&self) -> Rule {
-        match self {
-            // Sending is a request of its own, with the PIN of that room.
-            Self::Find { .. } | Self::Show => OPEN,
-            // Their handlers let only the router or the Human do it.
-            Self::Chat { .. } | Self::Places { .. } | Self::HandOn { .. } => OPEN,
-            Self::Set { .. } | Self::Tune { .. } | Self::Turn { .. } => LOGIN,
-            // In the name of the Human, as `Request::Send`.
-            Self::Say { .. } | Self::Elsewhere { .. } => LOGIN.waits(),
         }
     }
 }

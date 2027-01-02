@@ -4,6 +4,8 @@
 mod machines;
 mod rooms;
 
+pub(super) use self::machines::gone;
+
 use std::collections::BTreeSet;
 
 use eframe::egui::{Id, Key, Response, ScrollArea, Ui};

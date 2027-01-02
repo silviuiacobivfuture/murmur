@@ -31,10 +31,11 @@ macro_rules! page {
 }
 
 /// Other words with one page.
-const ALSO: [(&str, &str); 4] = [
+const ALSO: [(&str, &str); 5] = [
     ("room", "rooms"),
     ("lead", "work"),
     ("password", "login"),
+    ("restore", "backup"),
     // Before 0.9.
     ("main", "web"),
 ];
@@ -85,6 +86,10 @@ pub const PAGES: &[Page] = &[
         "Your password, when murmur asks for it, a forgotten one"
     ),
     page!("security", "What is protected, the PIN, a lost machine"),
+    page!(
+        "backup",
+        "Make a backup, bring it back, and a machine that is lost"
+    ),
     page!("upkeep", "Updates, storage, and how to remove murmur"),
     page!("trouble", "What to do when something does not work"),
 ];

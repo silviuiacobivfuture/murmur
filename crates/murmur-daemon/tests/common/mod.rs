@@ -31,6 +31,7 @@ pub fn password() -> Option<Secret> {
     Some(Secret(PASSWORD.into()))
 }
 pub mod asking;
+pub mod backups;
 pub mod browser;
 #[cfg(unix)]
 pub mod claude;

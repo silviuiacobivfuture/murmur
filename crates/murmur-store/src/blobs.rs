@@ -206,7 +206,7 @@ impl Blobs {
         Ok(())
     }
 
-    fn own_path(&self, hash: &Hash) -> PathBuf {
+    pub(crate) fn own_path(&self, hash: &Hash) -> PathBuf {
         self.folder.join(hex(hash))
     }
 

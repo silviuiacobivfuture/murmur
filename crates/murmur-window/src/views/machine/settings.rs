@@ -52,6 +52,9 @@ pub(super) fn show(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     if app.silent(machine).is_none() {
         super::afar::show(app, ui, machine);
     }
+    if !machine.is_this {
+        crate::views::backup::lost(app, ui, &machine.name);
+    }
 }
 
 fn warn(app: &mut App, ui: &mut Ui, machine: &MachineInfo, limits: &WarningLimits) {

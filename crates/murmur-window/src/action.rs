@@ -79,8 +79,8 @@ pub enum Action {
         said: String,
     },
     RefreshTasks,
-    /// An account in Plane.
     Plane(Tied),
+    Backup(crate::backup::Backing),
     AnswerUpdate {
         version: String,
         answer: UpdateAnswer,
@@ -238,6 +238,7 @@ impl Action {
             Self::Permits => "What is allowed on your machines is not known".into(),
             Self::Permit { machine, .. } => format!("What is allowed on {machine} is unchanged"),
             Self::Own(own) => own.failed(),
+            Self::Backup(backing) => backing.failed(),
             Self::Manage(manage) => manage.failed(),
             Self::Router(routing) => routing.failed(),
             Self::Starting(starting) => starting.failed(),
@@ -362,6 +363,7 @@ impl Action {
                 false => format!("Your other machines cannot work on {machine} any more"),
             },
             Self::Own(own) => own.succeeded(),
+            Self::Backup(backing) => backing.succeeded(),
             Self::Manage(manage) => manage.succeeded(reply),
             Self::Router(routing) => routing.succeeded(),
             Self::Starting(starting) => starting.succeeded(),

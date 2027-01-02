@@ -42,7 +42,7 @@ use crate::{
 
 /// Where all rooms but the first are kept, one folder for each. The
 /// name is from when they were called sessions, see `profile`.
-const FURTHER: &str = "sessions";
+pub(crate) const FURTHER: &str = "sessions";
 const CLOSE_TIMEOUT: Duration = Duration::from_millis(250);
 
 /// One room, or the place for the first one.

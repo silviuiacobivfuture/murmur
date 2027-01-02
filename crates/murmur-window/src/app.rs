@@ -103,6 +103,7 @@ pub struct App {
     /// i3 decides where the window is.
     pub(crate) in_i3: bool,
     pub(crate) pointer: Pointer,
+    pub(crate) backup: crate::backup::Backup,
 }
 
 impl App {
@@ -175,6 +176,7 @@ impl App {
             chrome: Chrome::default(),
             in_i3: false,
             pointer: Box::new(egui::Context::pointer_latest_pos),
+            backup: crate::backup::Backup::default(),
         }
         .start_herdr(ctx))
     }

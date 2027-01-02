@@ -6,6 +6,7 @@ pub mod afar;
 mod afar_words;
 pub mod ask_first;
 mod back;
+pub mod backup;
 pub mod change;
 pub mod confirm;
 pub mod defaults;
@@ -103,6 +104,7 @@ pub enum Overlay {
     Pin(pin::PinPrompt),
     LogIn(login::LogIn),
     Own(Box<own::OwnSheet>),
+    Backup(Box<backup::BackupSheet>),
     Problem(problem::Problem),
     Confirm(confirm::Confirm),
     Invite(invite::Invite),
@@ -146,6 +148,7 @@ impl Overlay {
             Self::Pin(_)
                 | Self::LogIn(_)
                 | Self::Own(_)
+                | Self::Backup(_)
                 | Self::Permit(_)
                 | Self::Move(_)
                 | Self::Give(_)
@@ -344,6 +347,7 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Pin(pin) => pin.show(app, ui),
         Overlay::LogIn(login) => login.show(app, ui),
         Overlay::Own(sheet) => sheet.show(app, ui),
+        Overlay::Backup(sheet) => sheet.show(app, ui),
         Overlay::Problem(problem) => problem.show(app, ui),
         Overlay::Confirm(confirm) => confirm.show(app, ui),
         Overlay::Invite(invite) => invite.show(app, ui),

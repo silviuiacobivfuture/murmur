@@ -23,7 +23,12 @@ fn names(machines: &[Label]) -> String {
 }
 
 /// After it: the password is the next question, if somebody else has the machine.
-pub(super) fn gone(app: &mut App, ui: &mut Ui, machine: &Label, missed: &[Label]) -> Next {
+pub(in crate::overlays) fn gone(
+    app: &mut App,
+    ui: &mut Ui,
+    machine: &Label,
+    missed: &[Label],
+) -> Next {
     kit::badge(
         ui,
         icons::CHECK_CIRCLE,

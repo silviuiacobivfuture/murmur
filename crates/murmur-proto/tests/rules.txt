@@ -16,6 +16,13 @@ arrange rename_room: login passes manages
 arrange set_guide: nothing passes
 ask_role: login refused
 ask_user: nothing passes
+backup auto: proof passes manages
+backup look: proof passes manages
+backup look_lost: nothing passes
+backup lost: proof passes manages
+backup make: proof passes manages
+backup restore: proof passes manages
+backup show: nothing passes
 block: login refused
 cancel_invitation: login passes
 cancel_role: login passes

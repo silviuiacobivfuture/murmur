@@ -52,6 +52,9 @@ const tabsOfSettings = () => {
       ['hotkeys', 'Hotkeys', `For ${own}: copy, paste and open murmur from any program.`, () => ownPart('hotkeys'), [['Hotkeys', 'keyboard shortcuts copy paste keys second set Moonlight stream']]],
       ['version', 'Version', `The murmur on ${own}, and when it starts.`, version, [['Start murmur at login', 'autostart boot begin update']]],
       ['sending', 'Faster sending', `For ${own}, if it has a poor connection.`, () => sendingSettings(status.fast_sending), [['Faster sending on poor connections', 'speed slow network standard']]],
+      ['backup', 'Backup', `All that murmur knows on ${own}, in one file with a password.`, () => lateView(backupScript, 'settings'), [
+        ['Backup', 'save copy export file password'], ['Automatic backups', 'each day folder copies other machines'], ['Restore', 'bring back new computer import disk broken'],
+      ]],
     ]],
   ];
 };

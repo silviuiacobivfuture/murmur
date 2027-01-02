@@ -73,7 +73,6 @@ pub enum Request {
         #[serde(default)]
         own: bool,
     },
-    /// What the others call the Human of this machine.
     NameHuman {
         name: Label,
     },
@@ -279,7 +278,7 @@ pub enum Request {
     SetFileLimits {
         limits: FileLimits,
     },
-    /// Experimental, see `FAST_SENDING`. Connections are opened again.
+    /// Experimental, see `FAST_SENDING`.
     SetFastSending {
         enabled: bool,
     },
@@ -393,4 +392,5 @@ pub enum Request {
     Log(LogAsk),
     Drive(DriveAsk),
     Page(PageAsk),
+    Backup(BackupAsk),
 }

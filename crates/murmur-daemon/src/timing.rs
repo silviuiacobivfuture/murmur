@@ -49,6 +49,8 @@ pub struct Timing {
     pub pin_kept: Duration,
     /// A new password by somebody who forgot the old one waits this long.
     pub forgotten: Duration,
+    /// Between two automatic backups.
+    pub backup: Duration,
     pub plane: PlaneTiming,
 }
 
@@ -115,6 +117,7 @@ impl Default for Timing {
             news: Duration::from_millis(murmur_proto::UPDATE_CHECK_MILLIS),
             terminal_away: Duration::from_secs(60),
             pin_kept: Duration::from_secs(600),
+            backup: Duration::from_secs(24 * 60 * 60),
             forgotten: Duration::from_millis(murmur_proto::FORGOTTEN_MILLIS),
             plane: PlaneTiming::USUAL,
         }

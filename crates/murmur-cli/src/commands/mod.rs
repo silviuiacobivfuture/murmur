@@ -4,6 +4,7 @@ pub mod afar;
 mod agents;
 mod approvals;
 mod background;
+mod backup;
 mod changes;
 mod clip;
 mod concepts;
@@ -134,6 +135,8 @@ pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
         Command::History(args) => apart(move || history::run(env, args)).await,
         Command::Clip { command } => apart(move || clip::run(env, command)).await,
         Command::Files { command } => apart(move || files::run(env, command)).await,
+        Command::Backup(args) => apart(move || backup::run(env, args)).await,
+        Command::Restore(args) => apart(move || backup::restore(env, args)).await,
         Command::Logs(args) => apart(move || logs::run(env, args)).await,
         Command::Reach => apart(move || reach::reach(env)).await,
         Command::Why { machine } => apart(move || reach::why(env, machine)).await,

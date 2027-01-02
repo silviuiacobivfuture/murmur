@@ -33,6 +33,7 @@ Look after it:
 - [Your other machines by SSH](ssh.md): open a terminal there, and commands for agents
 - [Your password, and logging in](login.md): also a forgotten one, and a new machine
 - [Security](security.md): what is protected, the PIN, a lost machine
+- [Backup, restore, and a lost machine](backup.md)
 - [Updates, storage and removal](upkeep.md)
 - [When something does not work](trouble.md)
 

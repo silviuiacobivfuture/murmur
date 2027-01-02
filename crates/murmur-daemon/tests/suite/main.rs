@@ -7,6 +7,10 @@ mod common;
 
 #[cfg(unix)]
 mod always_lead;
+mod backup;
+mod backup_attacks;
+mod backup_lost;
+mod backup_random;
 mod changes;
 mod changes_attacks;
 mod changes_move;

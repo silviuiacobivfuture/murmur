@@ -171,6 +171,7 @@ function settingsPart(machine, known) {
       setting('When little memory is left', 'Less than this is available.', segmented('limit-memory', shares(limits.memory, 50, 100), limits.memory, (memory) => set({ memory }))),
       setting('When it is too hot', 'A sensor is as hot as the system allows.', segmented('limit-heat', [[true, null, 'On'], [false, null, 'Off']], limits.heat, (heat) => set({ heat })))),
     !noGauges(machine) && afarPart(machine),
+    !machine.is_this && lateView(backupScript, 'lostLine', machine),
   ];
 }
 

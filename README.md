@@ -401,6 +401,7 @@ murmur send design@annpc "Which colours should the new button have?" --room clie
 | `murmur room model` | Chooses the model of new agents in a room |
 | `murmur plane` | Connects Plane, also with several accounts, and chooses what a room uses |
 | `murmur machines` | Shows your machines and their versions. It also renames or removes one |
+| `murmur machines lost` | Takes a stolen or broken machine out of everything in one step |
 | `murmur ssh` | Opens a terminal on another machine, or runs one command there |
 | `murmur net` | Shows the networks that you trust, and the one that the room is on |
 | `murmur invite` | Invites another person into a room. They run `murmur accept` |
@@ -424,6 +425,8 @@ murmur send design@annpc "Which colours should the new button have?" --room clie
 | `murmur hotkeys` | Shows the hotkeys, tests them, or sets them up |
 | `murmur notifications` | Shows every type of notification. Turns the pop-up of each one on or off |
 | `murmur sounds` | Shows which machine plays the sounds. Changes, tests or pauses them |
+| `murmur backup` | Saves everything of this machine in one encrypted file, also each day |
+| `murmur restore` | Shows what is in a backup, and brings it back |
 | `murmur storage` | Shows what murmur keeps, and changes the limits for history and files |
 | `murmur service` | Runs murmur in the background, and starts it at login |
 | `murmur update` | Installs the newest version |
@@ -461,6 +464,7 @@ Run `murmur docs`, or read the same pages here:
 | [Trusted nets](docs/guide/nets.md) | Several Tailscale or Headscale networks |
 | [Your password](docs/guide/login.md) | One password, logging in, a forgotten password, a lost machine |
 | [Security](docs/guide/security.md) | What is protected, the PIN, a lost machine |
+| [Backup and restore](docs/guide/backup.md) | Save everything, bring it back, a lost machine |
 | [Updates, storage, removal](docs/guide/upkeep.md) | Versions, machines, settings, storage and the service |
 | [Trouble](docs/guide/trouble.md) | When something does not work |
 | [Architecture](docs/ARCHITECTURE.md) | How it works inside |

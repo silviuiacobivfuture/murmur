@@ -1,3 +1,4 @@
+mod backup;
 mod control;
 mod defaults;
 mod drive;
@@ -26,9 +27,9 @@ use murmur_tailnet::TailnetError;
 use murmur_web::WebError;
 
 pub use self::{
-    control::ControlError, defaults::DefaultsError, drive::DriveError, help::HelpError,
-    machine::MachineError, own::OwnError, page::PageError, role::RoleError, route::RouteError,
-    sound::SoundError, start::StartError, work::WorkError,
+    backup::BackupError, control::ControlError, defaults::DefaultsError, drive::DriveError,
+    help::HelpError, machine::MachineError, own::OwnError, page::PageError, role::RoleError,
+    route::RouteError, sound::SoundError, start::StartError, work::WorkError,
 };
 use crate::{ClipboardError, InvitationError, LoginError, plane::PlaneProblem};
 
@@ -66,6 +67,7 @@ pub enum DaemonError {
     Drive(DriveError),
     Control(ControlError),
     Own(OwnError),
+    Backup(BackupError),
     Login(LoginError),
     Route(RouteError),
     Help(HelpError),
@@ -81,8 +83,7 @@ pub enum DaemonError {
     PlaneSetup(PlaneProblem),
     /// A problem with one machine, if its name is known.
     About(Option<Label>, Box<Self>),
-    /// The clocks of this machine and another one are too far apart, or this
-    /// one's seems wrong.
+    /// The clocks of two machines are too far apart, or this one's seems wrong.
     Clock(Option<Label>),
     /// Too many local clients.
     Busy,
@@ -152,6 +153,7 @@ wrap!(
     Defaults(DefaultsError),
     Drive(DriveError),
     Own(OwnError),
+    Backup(BackupError),
     Login(LoginError),
     Route(RouteError),
     Sound(SoundError),
@@ -348,12 +350,9 @@ impl DaemonError {
                 "run `murmur web enable`",
             ),
             Self::Io(detail) => {
-                return (
-                    "daemon.storage",
-                    "murmur could not use its data folder".into(),
-                    detail.clone(),
-                    "check the folder's permissions and free space",
-                );
+                let message = "murmur could not use its data folder";
+                let fix = "check the folder's permissions and free space";
+                return ("daemon.storage", message.into(), detail.clone(), fix);
             }
             other => files::parts(other),
         };

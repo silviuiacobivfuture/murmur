@@ -217,6 +217,7 @@ fn needs_author(request: &Request) -> bool {
             | Request::Route(
                 RouteAsk::Find { .. } | RouteAsk::Chat { .. } | RouteAsk::Places { .. }
             )
+            | Request::Backup(_)
             // What others share is only for the Human.
             | Request::Share(_)
             // To check less needs the Human.

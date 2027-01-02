@@ -1,7 +1,7 @@
-//! What is needed to write to agents and to subagents, and for the app of the phone.
+//! What is needed to write to agents, to subagents and to the router, and for the app of the phone.
 
 use super::{LOGIN, OPEN, Rule};
-use crate::{AppAsk, DriveAsk, MessageAsk, SubagentAsk};
+use crate::{AppAsk, DriveAsk, MessageAsk, RouteAsk, SubagentAsk};
 
 impl AppAsk {
     pub(super) fn rule(&self) -> Rule {
@@ -42,6 +42,20 @@ impl DriveAsk {
             Self::SetRoom { .. } => LOGIN,
             // Each can speak only for the Claude that it names, and opens nothing.
             Self::Listen { .. } | Self::Tell { .. } | Self::Ran { .. } => OPEN,
+        }
+    }
+}
+
+impl RouteAsk {
+    pub(super) fn rule(&self) -> Rule {
+        match self {
+            // Sending is a request of its own, with the PIN of that room.
+            Self::Find { .. } | Self::Show => OPEN,
+            // Their handlers let only the router or the Human do it.
+            Self::Chat { .. } | Self::Places { .. } | Self::HandOn { .. } => OPEN,
+            Self::Set { .. } | Self::Tune { .. } | Self::Turn { .. } => LOGIN,
+            // In the name of the Human, as `Request::Send`.
+            Self::Say { .. } | Self::Elsewhere { .. } => LOGIN.waits(),
         }
     }
 }

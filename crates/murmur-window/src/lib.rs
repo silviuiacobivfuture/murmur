@@ -5,6 +5,7 @@
 mod action;
 mod actions;
 mod app;
+mod backup;
 mod board;
 pub mod cards;
 mod chrome;

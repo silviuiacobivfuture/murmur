@@ -212,6 +212,30 @@ pub(super) fn change<T>(
     Ok(done)
 }
 
+/// How many accounts this machine knows.
+pub(crate) fn accounts_here(house: &House) -> u32 {
+    house.first().hub.fleet.accounts.now().names.len() as u32
+}
+
+/// Whether no other machine has the key of some account.
+pub(crate) fn only_on(house: &House, machine: &Label) -> bool {
+    let now = house.first().hub.fleet.accounts.now();
+    let is_only = |names: &Vec<String>| names.iter().all(|name| name == machine.as_str());
+    now.holders.values().any(is_only)
+}
+
+/// In a group that goes on from a backup, each machine has another ID.
+pub(crate) fn forget_holders(engine: &Engine) -> Result<(), DaemonError> {
+    let mut kept = load(engine)?;
+    if kept.accounts.is_empty() {
+        return Ok(());
+    }
+    for one in &mut kept.accounts {
+        one.holders.clear();
+    }
+    save(engine, &kept)
+}
+
 /// What a machine takes along when its group becomes one with another.
 pub(crate) fn carry_over(before: &Hub, after: &Hub) -> Result<(), DaemonError> {
     let mut kept = before.with(|active| load(&active.engine))?;

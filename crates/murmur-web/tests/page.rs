@@ -276,6 +276,11 @@ fn the_password_and_the_machines_of_the_human_are_in_the_settings() {
 }
 
 #[test]
+fn backups_and_a_lost_machine_are_asked_for_step_by_step() {
+    run("tests/backup.mjs");
+}
+
+#[test]
 fn files_are_shown_searched_and_changed() {
     run("tests/viewer.mjs");
 }

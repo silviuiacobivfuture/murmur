@@ -135,6 +135,12 @@ impl App {
                 };
                 failure = rest;
             }
+            Action::Backup(backing) => {
+                let Some(rest) = self.backup_refused(backing, failure) else {
+                    return;
+                };
+                failure = rest;
+            }
             Action::Move(moved) => {
                 let Some(rest) = self.move_refused(moved, failure) else {
                     return;
@@ -259,6 +265,11 @@ impl App {
             }
             Action::Own(own) => {
                 if !self.own_done(&own, reply) {
+                    return;
+                }
+            }
+            Action::Backup(backing) => {
+                if !self.backup_done(&backing, reply) {
                     return;
                 }
             }

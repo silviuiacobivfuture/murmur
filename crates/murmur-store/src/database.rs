@@ -25,7 +25,8 @@ pub struct Space {
 }
 
 impl Space {
-    pub(crate) fn of(folder: &Path) -> io::Result<Self> {
+    /// Of the disk that a folder is on.
+    pub fn of(folder: &Path) -> io::Result<Self> {
         Ok(Self {
             free: fs4::available_space(folder)?,
             total: fs4::total_space(folder)?,

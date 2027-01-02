@@ -171,6 +171,126 @@ What stays open: whoever has a machine has the verifier, and can guess a weak pa
 So murmur refuses short and common ones, and `murmur machines remove --everywhere --stolen` asks for
 a new one.
 
+## Backup, restore, and a lost machine
+
+`crates/murmur-daemon/src/backup` makes, keeps and brings back backups.
+`murmur_store::{Snapshot, SealedFile}` reads and fills a store and encrypts a file, and
+`murmur_engine::refound` lets a room go on. Only the Human can use it: the handler refuses an agent
+before it reads the request. Making one, looking into one, the automatic ones, a restore and a lost
+machine need a password each time.
+
+### Why one machine is never alive twice
+
+**No backup has a private key**: not `machine.key`, and not the key of a store. A restore makes new ones
+(`stage::Place`). So two computers can never sign as the same machine, however often a backup is
+brought back, and whoever gets a backup cannot pretend to be its machine. What checks the PIN and the
+password is in it, and the keys of Plane accounts. So the file has a password of its own.
+
+A restored machine has to become a member in one of two ways:
+
+| What is left | How (`RestoreHow`) | Who says yes |
+|---|---|---|
+| Another machine of the Human | `Through`: the usual `LoginAsk::Join` and `Enter` there. The rooms come from that machine, and only files and settings of this machine come from the backup. A room that no other machine has goes on as below | The murmur password of now, which that machine checks. So a removed machine does not come back with an old backup |
+| None | `Alone`: the new key founds each room again (`Engine::refound`) | Nobody can say it. So this room trusts nobody from before, and nobody from before trusts it |
+
+**To found a room again** keeps its ID and its log, but the founder in the room file is the new key. That
+is the root of trust, so only the new machine, and who joins through it, see it that way. Its first
+entries let in the founder of before, so all admissions and removals in the old log count as they did.
+Then they remove every machine that was still a member, after its last entry in the backup. What those
+wrote stays. What they write later does not count. The rights of guests end as well.
+
+The store of a room is refilled from a list of settings that stay out (`keeps::NOT_IN_ROOM`), and the
+group from a list of those that go in. Who may open this machine, who is logged in, invitations and a
+password that waits do not come back.
+
+**What an attacker gets with it:**
+
+| Who | What happens |
+|---|---|
+| A thief with the lost machine, after "lost" | Its key was removed, and a removal is final. The other machines refuse it in the group and in each room |
+| The same, with an old backup and its password | `Alone` gives a new key and rooms with a founder that no other machine knows. It is a copy of what the thief could read already, and nothing passes to or from the real rooms |
+| The same, who knows the old murmur password | `Through` needs the one of now. Thus the terminal asks for a new one after "lost", and the window and the page offer it |
+| Somebody with only the file | Argon2id for each guess, with at least 10 characters. Nothing of the contents can be read without it, not even the names |
+| Somebody who changes the file | See the format: the whole file is refused |
+| An agent | `login.agent`, and the terminal refuses it before that. It can copy or delete the file as any program of the user can |
+| Another machine that keeps a copy | It has no key for it. It can delete its copy or send none back |
+
+**Two that do not know each other.** The ID of a group begins with the same 8 bytes after a restore
+(`next_group`), and the rest is new. So `still_there` finds a machine from before the restore, and
+also one that came from the same backup. `Alone` is refused with `backup.still_there` until each of
+those machines is named as lost. A machine that is off cannot be found. If it comes back, it has its
+own copy of the rooms. The two copies cannot mix, since neither takes the key of the other. When it
+logs in to the group again, `apart.rs` sees that it lists a room in which its key is no member, and
+warns with `backup.apart`.
+
+A room that is on this machine stays as it is, also if this machine was removed from it. Else a backup
+would undo what the others decided.
+
+### The file
+
+- A head with a mark, the seed for Argon2id and a random start, then pieces of 256 KiB. Each one is
+  sealed with the AEAD of the store, with its number and whether it is the last. So a piece that is
+  changed, cut, moved or repeated is found.
+- In it is one record after the other: what is in the backup, files of the machine, and each room with
+  its settings, entries and files. The last record has the number of all others. A reader skips a
+  kind of record that it does not know. If a newer murmur made the file, it is refused
+  (`backup.newer`), because that could have entries that this one reads wrongly.
+- **Nothing is used before the whole file was read once and was right.** Names in it never choose a
+  path: only known names are written.
+- It is written under its name with `.part` in the same folder, synced, and then gets its own name. An
+  existing file is never replaced.
+- The stores are read in one transaction for each room, so a room is from one moment. Two rooms can
+  be from different moments.
+
+### A restore that is interrupted
+
+Everything is built in `restoring/` beside the data, with the room file of each room last. Then the
+file `ready` is written and synced. Nothing in place was touched until then, so a crash, a full disk or
+a damaged file changes nothing. murmur then closes its data and starts again in the same process
+(`After::Reopen`). `settle` runs before anything is opened:
+
+- Without `ready`, it deletes the folder.
+- With `ready`, it moves each part with a rename. After a crash, the next start moves what is left.
+  After that `ready` goes, and then the folder.
+
+Before that, `before-restore-*` has the state from before, with all files. It gets the password of the
+backup that comes back, because the Human has just typed that one.
+
+### The automatic ones
+
+`backup.json` has the settings, the time of the last one and the problem. It has the key and the seed
+that the password gave, and not the password. A program of the same user could read that key. It could
+read the data itself too, so this opens nothing more there. On other machines and disks there is only
+the file.
+
+- `auto.rs` makes one each `Timing.backup`, a day. After a failure it tries again after an hour. A
+  failure is a warning, and seven days without one too (`backup.late`).
+- `shelf.rs` keeps all from 7 days and the oldest of each calendar week for 4 weeks. It deletes only
+  files that murmur named itself (`auto-`), and never the newest one.
+- `copies.rs` sends the newest one to each other machine of the group as `PeerOwn::Backup`, in pieces
+  of 384 KiB. The answer says how much is there, so an interrupted copy goes on. The hash of the whole
+  file counts before it gets its name. It is in `backups/others/<machine>`. A machine that is almost
+  full refuses it (`backup.no_place`).
+
+### This machine is lost
+
+`BackupAsk::LookLost` only reads: the rooms, which of them no other machine has, leads, the page,
+Plane, and backups of that machine here. `BackupAsk::Lost` is `LoginAsk::Remove` with a line in the log,
+so there is one way out of the group and all rooms, and an interrupted one is finished by
+`own::settle`. Rooms have no shared key that would have to change: each connection is between two
+machine keys, and each store has its own. Removing a machine ends the passes that it gave and what it
+may open. murmur keeps no SSH keys: those of a connection are only in memory.
+
+### Where the screens are
+
+The words are in `murmur-proto/src/backup_words.rs`, for the terminal and the window. The page has them
+in `page/backup/words.js`, and a test compares the fixed ones. The window is `murmur-window/src/backup.rs`
+with `overlays/backup/` and `views/backup.rs`. The page loads `/backup.js` with the settings. It offers
+them as it offers to remove a machine: with the PIN, or on the computer that serves the page.
+
+Set from another machine (`--on`), nothing of this is offered: the passwords would pass through a
+machine that they are not for.
+
 ## Other machines by SSH
 
 `murmur ssh` opens one of the Human's own machines. An agent can ask for one command there. The

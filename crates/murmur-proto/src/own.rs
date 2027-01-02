@@ -8,7 +8,9 @@ use std::net::{IpAddr, SocketAddr};
 use murmur_core::{Label, MachineId};
 use serde::{Deserialize, Serialize};
 
-use crate::{EntryId, Failure, HandOn, Handed, LogRecord, LogWanted, RouteTarget, Secret};
+use crate::{
+    BackupPiece, EntryId, Failure, HandOn, Handed, LogRecord, LogWanted, RouteTarget, Secret,
+};
 
 /// Rooms of machines that are told to others at most.
 pub const MAX_OWN_MACHINES: usize = 64;
@@ -170,6 +172,8 @@ pub enum PeerOwn {
     HandOn(HandOn),
     /// In the group: take the copy of a message back, if its agent does not have it yet.
     TakeBack { room: String, entry: EntryId },
+    /// In the group: keep this backup of mine. Answered by how many bytes of it are there.
+    Backup(BackupPiece),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

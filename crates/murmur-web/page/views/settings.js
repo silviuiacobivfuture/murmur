@@ -4,7 +4,7 @@
 
 function settingsView() {
   // Its parts come from some files. It is shown once all are there, so that no part moves.
-  const late = [settingsScript, lazy, ownScript, soundScript, sheets];
+  const late = [settingsScript, lazy, ownScript, backupScript, soundScript, sheets];
   for (const script of late) if (!script.made && !script.loading && !script.failure) loadScript(script);
   if (late.some((script) => script.loading && !script.made)) return [header('Settings', ''), waitFor('Opening')];
   return settingsScript.made ? settingsScript.made.view() : [header('Settings', ''), lateView(settingsScript, 'view')];
