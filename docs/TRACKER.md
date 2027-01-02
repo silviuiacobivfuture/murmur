@@ -320,6 +320,7 @@ Asked on 2026-12-26.
 | 284 | Messages between agents are in full in the chats of both, with an outline, a side and a colour that tell apart the Human, the agent, other agents and murmur | Agreed | Asked for on 2027-01-02. For 0.9 |
 | 285 | Tool calls are clear to see in the chat of an agent, in their order, and open for input, output and changes | Agreed | Asked for on 2027-01-02. They are in the view of what an agent does until now. For 0.9 |
 | 286 | The usual keys are Ctrl+Super+Alt with C, V, + and M, and no second set. Moonlight does not use them | Agreed | Asked for on 2027-01-02. An update changes the old usual sets, and never keys that the Human chose. For 0.9 |
+| 287 | An agent can ask for an open terminal on another machine of the Human. The Human answers each time with the PIN, and no setting can say yes for them | Agreed | Asked for on 2027-01-02. Until now agents can ask for one command only. Each yes is for one agent, one machine and a limited time; the Human sees what happens there and can end it. After 0.9 |
 
 ## Waiting for a look on real machines
 
