@@ -50,6 +50,7 @@ ended with 0.5.0.
 ### Corrected
 
 - If nothing was marked, murmur shared an older copy and did not say it. Now the notification says "Shared again" and how old the copy is.
+- On Linux with X11, a large picture from some programs, for example xclip, was not copied.
 - The same thing copied several times was several lines in Clipboard. Now it is one line with the last time.
 - A paste replaced what was on your normal clipboard.
 - The list of machines said "not logged in" once for each machine, without a button. Now it has one "Log in".
