@@ -98,3 +98,29 @@ async fn a_machine_that_goes_to_another_group_keeps_its_certificate_and_its_addr
     tokio::time::sleep(Duration::from_secs(2)).await;
     assert_eq!(secure().await, before);
 }
+
+/// Each got its own invitation, and none of them makes another one useless.
+#[tokio::test(flavor = "multi_thread")]
+async fn many_machines_can_ask_for_a_place_at_the_same_moment() {
+    let machine = start().await;
+    let house = machine.hub.fleet.house().unwrap();
+    let place = house.own.places().remove(0);
+    let open = || {
+        let listed = place
+            .hub
+            .with(|active| Ok::<_, DaemonError>(crate::invite::list(active)));
+        listed.unwrap().len()
+    };
+    let ask = || crate::invite::issue(&place, None, true);
+    let all = tokio::join!(ask(), ask(), ask(), ask(), ask());
+    assert!(all.0.is_ok() && all.1.is_ok() && all.2.is_ok() && all.3.is_ok() && all.4.is_ok());
+    assert_eq!(open(), 5);
+    // However often they ask, there is an end.
+    for _ in 0..40 {
+        ask().await.unwrap();
+    }
+    assert_eq!(open(), 32);
+    // One that the Human makes for a machine is the only one of its kind.
+    crate::invite::issue(&place, None, false).await.unwrap();
+    assert_eq!(open(), 1);
+}

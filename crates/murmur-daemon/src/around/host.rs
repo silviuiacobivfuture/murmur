@@ -213,7 +213,7 @@ async fn give(room: &Arc<Room>, found: &Knocked) -> Result<NetAnswer, DaemonErro
     if let Err(answer) = begun {
         return Ok(answer);
     }
-    let made = invite::issue(room, Some(found.knock.name.clone())).await;
+    let made = invite::issue(room, Some(found.knock.name.clone()), false).await;
     let code = match &made {
         Ok(Reply::Invited { code, .. }) => Some(code.clone()),
         _ => None,

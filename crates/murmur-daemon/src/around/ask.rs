@@ -181,7 +181,7 @@ pub(super) async fn agent(
         }
         Ok::<_, DaemonError>((own, active.room_name()))
     })?;
-    let Reply::Invited { code, .. } = invite::issue(room, Some(of.clone())).await? else {
+    let Reply::Invited { code, .. } = invite::issue(room, Some(of.clone()), false).await? else {
         return Err(EngineError::Internal.into());
     };
     let info = NetAsked {

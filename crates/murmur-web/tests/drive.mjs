@@ -211,7 +211,7 @@ facts.used.plans.docs = plan([five(99)], { at: Date.now(), mark: 'other' });
 assert.match(bars().text, /5 h55%/);
 delete facts.used.plans.web;
 // Each state without a number has a word.
-facts.used.plans.api = plan([five(41, Date.now() - 1)]);
+facts.used.plans.api = plan([five(41, Date.now() - 60000)]);
 assert.match(bars().text, /5 hnew/);
 for (const [one, said] of [[plan([]), 'not known yet'], [plan([], { kind: 'key' }), 'no plan'], [plan([], { kind: 'nobody' }), 'no login']]) {
   facts.used.plans.api = one;

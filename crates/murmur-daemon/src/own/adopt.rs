@@ -7,11 +7,11 @@ use murmur_core::{Label, MachineId};
 use murmur_engine::EngineError;
 use murmur_net::Peer;
 use murmur_pair::PairError;
-use murmur_proto::{Invitation, PeerAnswer, PeerAsked, PeerOwn, PeerOwnAnswer, Reply, Secret};
+use murmur_proto::{Invitation, PeerAnswer, PeerAsked, PeerOwn, PeerOwnAnswer, Secret};
 
 use super::{
     alike::Alike,
-    folder, in_rooms, load, own_rooms,
+    enter, folder, in_rooms, load, own_rooms,
     password::{self, Typed, mark, shared},
     save, told,
 };
@@ -21,7 +21,6 @@ use crate::{
     house::{House, Room},
     hub::{Hub, lock, now},
     human::{self, proven},
-    invite,
     join::{self, Brought},
     login, page, plane,
     profile::{Enrolment, random},
@@ -218,7 +217,13 @@ pub(super) async fn come_together(house: &Arc<House>) {
             }
             match go(house, &room.hub, machine).await {
                 Ok(()) => return,
-                Err(DaemonError::NoRoom | DaemonError::Net(_)) => {
+                // Many can ask it at once, and then some have to wait.
+                Err(
+                    DaemonError::NoRoom
+                    | DaemonError::Net(_)
+                    | DaemonError::Pair(PairError::Throttled { .. })
+                    | DaemonError::Invitation(crate::InvitationError::Gone),
+                ) => {
                     house.own.try_soon(machine, facts.group);
                 }
                 // It is asked again in a minute.
@@ -384,17 +389,9 @@ pub(super) async fn take_in(
     if !alike.is_right(peer.id, "", proof) || super::lost::was_removed(&place.hub, room, peer.id)? {
         return Err(OwnError::OtherPassword.into());
     }
-    let PeerOwnAnswer::Come(code) = come(&place).await? else {
+    let PeerOwnAnswer::Come(code) = enter::come(&place).await? else {
         return Err(EngineError::Internal.into());
     };
     let proof = alike.proof(hub.key.id(), &code.0);
     Ok(PeerOwnAnswer::Taken { code, proof })
-}
-
-/// An invitation for one more machine of the Human.
-pub(super) async fn come(room: &Room) -> Result<PeerOwnAnswer, DaemonError> {
-    let Reply::Invited { code, .. } = invite::issue(room, None).await? else {
-        return Err(EngineError::Internal.into());
-    };
-    Ok(PeerOwnAnswer::Come(code))
 }

@@ -3,8 +3,11 @@
 use std::{collections::BTreeMap, net::SocketAddr, sync::Arc};
 
 use murmur_core::Label;
+use murmur_engine::EngineError;
 use murmur_net::NetError;
-use murmur_proto::{FoundHuman, HostMessage, JoinerMessage, LoginReply, Secret};
+use murmur_proto::{
+    FoundHuman, HostMessage, JoinerMessage, LoginReply, PeerOwnAnswer, Reply, Secret,
+};
 use tokio::{task::JoinSet, time::timeout};
 
 use super::{adopt, in_rooms, password, told};
@@ -12,7 +15,7 @@ use crate::{
     DaemonError, OwnError,
     find::{self, SEARCH_TIMEOUT},
     house::{House, Room},
-    join,
+    invite, join,
     login::Compared,
 };
 
@@ -131,4 +134,12 @@ pub(super) async fn join(
     let group = house.own.group().ok_or(DaemonError::NoRoom)?;
     password::spread(house, &group)?;
     told::refresh(house)
+}
+
+/// An invitation for one more machine of the Human.
+pub(super) async fn come(room: &Room) -> Result<PeerOwnAnswer, DaemonError> {
+    let Reply::Invited { code, .. } = invite::issue(room, None, true).await? else {
+        return Err(EngineError::Internal.into());
+    };
+    Ok(PeerOwnAnswer::Come(code))
 }

@@ -290,7 +290,7 @@ async fn invite_there(
         return Err(ControlError::NotYourRoom(room.to_string()).into());
     }
     let typed = guard::compare(hub, password).await?;
-    let Reply::Invited { code, .. } = invite::issue(into, None).await? else {
+    let Reply::Invited { code, .. } = invite::issue(into, None, true).await? else {
         return Err(NetError::Incompatible.into());
     };
     Ok(PeerControl::Bring {

@@ -14,7 +14,7 @@ use murmur_proto::{
     PeerOwnAnswer, ProofProblem, RoomState, RoomThere, Secret, TICKET_MILLIS, Ticket,
 };
 
-use super::{adopt, in_rooms, load, password, save, told};
+use super::{enter, in_rooms, load, password, save, told};
 use crate::{
     DaemonError, InvitationError, OwnError, entering,
     house::{House, Room},
@@ -344,7 +344,7 @@ pub(super) async fn let_in(
         return Err(ProofProblem::Missing.into());
     }
     not_behind(house)?;
-    adopt::come(&*room_here(house, room)?).await
+    enter::come(&*room_here(house, room)?).await
 }
 
 /// This machine heard that the password changed, but only knows the one of before.
@@ -373,7 +373,7 @@ pub(super) async fn let_in_later(
     if !is_good {
         return Err(ProofProblem::Missing.into());
     }
-    adopt::come(&*room_here(house, room)?).await
+    enter::come(&*room_here(house, room)?).await
 }
 
 /// The rooms of this machine in which another one is, by what that one said. A key that

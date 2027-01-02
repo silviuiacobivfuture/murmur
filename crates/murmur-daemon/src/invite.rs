@@ -29,6 +29,8 @@ const INVITATIONS: &str = "invitations";
 /// Those that let a machine in, until they would have ended. Not shared.
 const USED: &str = "invitations_used";
 const LIFETIME_MILLIS: u64 = 24 * 60 * 60 * 1000;
+/// Of one that a machine asks for and uses by itself.
+const SHORT_MILLIS: u64 = 10 * 60 * 1000;
 /// More than anybody needs at once.
 const MAX_OPEN: usize = 32;
 
@@ -129,11 +131,16 @@ pub(crate) async fn create(
             }
         }
     }
-    issue(room, human).await
+    issue(room, human, false).await
 }
 
-/// For whoever checked that the Human wants it.
-pub(crate) async fn issue(room: &Room, human: Option<Label>) -> Result<Reply, DaemonError> {
+/// For whoever checked that the Human wants it. `by_itself`: for one of their machines, which
+/// asks for it and uses it at once. Several can do that at the same moment.
+pub(crate) async fn issue(
+    room: &Room,
+    human: Option<Label>,
+    by_itself: bool,
+) -> Result<Reply, DaemonError> {
     let hub = &room.hub;
     let outdated = lock(&hub.links).iter().find_map(|(id, link)| {
         let is_old = link
@@ -155,11 +162,17 @@ pub(crate) async fn issue(room: &Room, human: Option<Label>) -> Result<Reply, Da
     };
     let secret = invitation.password();
     let verifier = blocking(move || Verifier::create(&secret.0)).await?;
-    let expires = now() + LIFETIME_MILLIS;
+    let expires = match by_itself {
+        true => now() + SHORT_MILLIS,
+        false => now() + LIFETIME_MILLIS,
+    };
     hub.with(|active| {
         let mut open = load(active)?;
-        // A new one for the same Human replaces the old one.
-        open.retain(|one| one.human != human);
+        // Else a new one for the same Human replaces the old one.
+        open.retain(|one| by_itself || one.human != human);
+        if by_itself && open.len() >= MAX_OPEN {
+            open.remove(0);
+        }
         if open.len() >= MAX_OPEN {
             return Err(InvitationError::TooMany.into());
         }
