@@ -294,7 +294,8 @@ pub(crate) async fn set_page(house: &House, hub: &Hub, enabled: bool) -> Result<
     // First, or a look that began before could note the room it found then.
     let mut mind = house.page_state.mind.lock().await;
     let is_on = choice::of(house, &home(house))?.1.on;
-    if enabled && !is_on && web::home(house, hub).is_err() {
+    // Without a PIN there is no protection that somebody could take away.
+    if enabled && (!is_on || web::home(house, hub).is_ok()) {
         web::claim(house, hub)?;
     }
     web::home(house, hub)?;

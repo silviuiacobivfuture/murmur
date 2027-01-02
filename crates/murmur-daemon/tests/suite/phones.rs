@@ -183,7 +183,9 @@ async fn a_removed_phone_is_out_everywhere() {
     a.resume().await;
     a.until("both are out", |s| s.phones.is_empty()).await;
     let gone = async {
-        let data = a.folder.path().join("data").join("phones.json");
+        // In the group of the Human's machines.
+        a.as_own = true;
+        let data = crate::common::raw::data(&a).join("phones.json");
         while std::fs::read_to_string(&data).unwrap() != "[]" {
             tokio::time::sleep(Duration::from_millis(20)).await;
         }

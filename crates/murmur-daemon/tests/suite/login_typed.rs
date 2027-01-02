@@ -169,7 +169,9 @@ async fn only_the_password_of_the_human_logs_in() {
     let mut tried = names(all);
     // Those of a program and not of the Human, or for a phone.
     // The key of `ssh connect` is a public one.
-    tried.extend(["open_dialog ", "handover ", "ssh connect"].map(String::from));
+    // Only the page signs in, see `page_sign_in_attacks`.
+    let others = ["open_dialog ", "handover ", "ssh connect", "page sign_in"];
+    tried.extend(others.map(String::from));
     let secrets = ["password", "pin", "current", "new", "key", "code", "token"];
     for line in include_str!("../../../murmur-proto/tests/frozen/requests.txt").lines() {
         let json: serde_json::Value = serde_json::from_str(line).unwrap();

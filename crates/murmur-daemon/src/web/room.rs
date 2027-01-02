@@ -53,7 +53,7 @@ struct Candidate {
 /// The room with the page: the noted one, if it has a PIN. Otherwise one in
 /// which a version before 0.9 noted who serves the page, and all machines take the same
 /// one of several. One with a PIN that is not noted does not count then: the Human may not
-/// even know it. Without any it is the first that there is.
+/// even know it. Without any it is the noted one, and else the first that there is.
 pub(crate) fn room(house: &House) -> Arc<Room> {
     let kept = *lock(&house.page.0);
     let candidates = house.rooms().into_iter().filter_map(|room| {
@@ -85,6 +85,8 @@ pub(crate) fn room(house: &House) -> Arc<Room> {
     let may_have = |one: &&Candidate| one.is_chosen && (noted.is_none() || !one.has_pin);
     let chosen = candidates.iter().filter(may_have);
     let first = chosen.min_by_key(|one| (one.is_foreign, one.id));
+    // The Human turned it on in the noted one, which has no PIN yet.
+    let first = first.or(noted);
     first.map_or_else(|| house.usual(), |one| one.room.clone())
 }
 

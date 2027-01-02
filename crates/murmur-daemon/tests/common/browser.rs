@@ -37,7 +37,8 @@ impl Browser {
         assert_eq!(status, 200, "{answer}");
         let mut lines = answer.lines();
         let cookie = lines.find_map(|line| line.strip_prefix("set-cookie: "));
-        let cookie = cookie.unwrap().split(';').next().unwrap().to_owned();
+        let cookie = cookie.unwrap_or_else(|| panic!("no cookie: {answer}"));
+        let cookie = cookie.split(';').next().unwrap().to_owned();
         Self { host, cookie }
     }
 
