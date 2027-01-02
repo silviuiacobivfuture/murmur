@@ -173,12 +173,12 @@ const lastMark = { area: '', place: 0 };
 // Where one card fills the screen, they turn it.
 const stepHere = (by, event) => (state.view === 'Home' && isPhone() && inboxScript.made && inboxScript.made.stepCard(by)) || stepItem(by, event);
 
-const LISTS = ['#conversations', '#messages', '#clips', '#main .scroll'];
+const LISTS = () => ['#conversations', '#messages', '#clips', `${viewArea()} .scroll`];
 // Where the arrows scroll by themselves, only the letters go from one to another.
 function stepItem(by, event) {
   const active = document.activeElement;
   if (active.getAttribute('role') === 'radio' || active.closest('.jumps')) return false;
-  const area = active.closest('#side, .scroll') || LISTS.map((list) => document.querySelector(list)).find(Boolean) || document.getElementById('side');
+  const area = active.closest('#side, .scroll') || LISTS().map((list) => document.querySelector(list)).find(Boolean) || document.getElementById('side');
   if (/^Arrow/.test(event.key) && area.id === 'messages') return false;
   const all = [...area.querySelectorAll('[data-item], button.row, .fold-line')].filter((one) => one.offsetParent);
   const place = all.indexOf(active.closest('[data-item], button.row, .fold-line'));

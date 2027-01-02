@@ -13,6 +13,7 @@ const SCRIPT: &str = concat!(
     include_str!("../page/herdr/spaces.js"),
     include_str!("../page/herdr/states.js"),
     include_str!("../page/herdr/feeds.js"),
+    include_str!("../page/herdr/views.js"),
     include_str!("../page/herdr/pane.js"),
     include_str!("../page/herdr/frame.js"),
     include_str!("../page/herdr/actions.js"),
@@ -35,12 +36,12 @@ pub(crate) static SERVED_STYLE: LazyLock<String> = LazyLock::new(|| short_style(
 mod tests {
     use super::*;
 
-    /// It has a limit of its own, since only those who open it load it. 60 KB were
-    /// planned for it; compressed, as browsers get it, it is a third of this.
+    /// It has a limit of its own, since only those who open it load it. Compressed,
+    /// as browsers get it, it is a third of this. The views in it are the page's own.
     #[test]
     fn the_layout_stays_small() {
         let size = SERVED.len() + SERVED_STYLE.len();
-        assert!(size < 72_000, "{size} bytes");
+        assert!(size < 84_000, "{size} bytes");
     }
 
     #[test]

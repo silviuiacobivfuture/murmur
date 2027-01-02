@@ -42,7 +42,7 @@ function paneView(pane, box, isFramed) {
       askedView(pane, who),
       found && composer(who, `prompt-${pane.id}`),
       footView(pane, who, found),
-    ] : [chooserView(pane), footView(pane)]));
+    ] : [pane.place ? pageView(pane) : chooserView(pane), footView(pane)]));
 }
 
 // What has to change for the work to look different.
@@ -131,6 +131,7 @@ function keepFeeds(noted) {
 // What the agent asks, in the cards that the page has everywhere. They have a
 // place of their own, so that news of the work never move the buttons.
 function askedView(pane, who) {
+  if (isOnScreen('Home')) return waitsOf(here.id, who).length > 0 && h('p', { key: 'asked', class: 'hd-pad blocked' }, 'It waits for you. Answer it in the Inbox beside this pane.');
   const open = askedIn(pane);
   const ended = talk.ended.filter(({ item, touched, at: since }) => dialogFrom(item) === who && (touched || Date.now() - since < FAREWELL));
   if (!open.length && !ended.length) return null;
@@ -141,7 +142,7 @@ function askedView(pane, who) {
 
 function footView(pane, who, found) {
   const more = menuKeyFor(`the pane ${paneTitle(pane)}`, () => paneMenu(pane));
-  if (!who) return h('div', { key: 'foot', class: 'hd-foot' }, bit('grow', 'no agent yet'), more);
+  if (!who) return h('div', { key: 'foot', class: 'hd-foot' }, bit('cut grow', pane.place ? `view › ${titleOfPlace(pane.place)}` : 'nothing yet'), more);
   const [one] = agentsOf(spaceId()).filter((other) => other.who === who);
   const policy = found && look('policy', reach(found.machine, found.agent)[0]).word.toLowerCase();
   const parts = [
@@ -153,17 +154,22 @@ function footView(pane, who, found) {
     index > 0 && dim('›'), bit(`cut ${kind}`, text)])), more);
 }
 
-// An empty pane asks which agent it shall show.
+// An empty pane asks which agent or view it shall show.
 function chooserView(pane) {
   const isShown = ({ room, machine, name }) => (placeOfAgent(room, machine, name) ? 1 : 0);
   const agents = byPriority(agentsOf(spaceId())).sort((a, b) => isShown(a) - isShown(b));
   return h('div', { key: 'choose', class: 'hd-feed scroll hd-choose', id: `choose-${pane.id}` },
-    h('p', { class: 'ink-head' }, 'Which agent shall this pane show?'),
+    h('p', { class: 'ink-head' }, 'What shall this pane show?'),
     h('p', { class: 'dim' }, agents.length ? '↑↓ move · enter show · esc back' : 'No agent is enabled in this workspace yet.'),
     agents.map((one, index) => rowButton(false, {
       key: one.who, id: `choose-${pane.id}-${index}`, 'aria-label': `${one.title}, ${one.who}, ${one.state}`,
     }, () => fillPane(pane.id, one), mark(one.state), agentName(one.who, { kind: 'strong', full: true, grow: true }), stateWord(one.state))),
-    !agents.length && explainMissing({}));
+    !agents.length && explainMissing({}),
+    h('p', { class: 'ink-head' }, 'Or a view'),
+    placesToGo().map(([view], index) => rowButton(false, { key: `view ${view}`, id: `choose-${pane.id}-${agents.length + index}` }, () => {
+      focusPane(pane.id, false);
+      openTab(view);
+    }, viewCells(view))));
 }
 
 // The field grows with its text, up to a third of its pane.

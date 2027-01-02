@@ -1,18 +1,18 @@
 // What is around the panes: the sidebar, the tabs and the bar of a mode.
 
 function sidebarView() {
-  const phone = isPhone();
+  const phone = isSmall();
   const isSlim = !phone && !ui.hasSidebar;
   const part = (share) => (phone ? {} : { flex: `${share} 1 0` });
   const border = (kind, name) => !phone && h('div', { key: kind, class: `hd-${kind}`, 'data-drag': kind, role: 'separator', 'aria-label': name });
   return h('nav', { key: 'side', class: `hd-side ${isSlim ? 'slim' : ''}`, 'aria-label': 'Workspaces and agents' },
     phone && h('div', { key: 'switch', class: 'hd-title line' }, bit('grow strong', ' switch'), wordKey('× close', toggleSidebar)),
-    h('div', { key: 'spaces', class: 'hd-list scroll', css: part(ui.share) }, h('div', { class: 'line hd-heading' }, h('h2', { class: 'grow' }, ' spaces'), servedBy(true)), allSpaces().map(spaceRow)),
+    h('div', { key: 'spaces', class: 'hd-list scroll', css: part(ui.share) }, h('div', { class: 'line hd-heading' }, h('h2', { class: 'grow' }, ' spaces'), servedBy(true)), connection(), allSpaces().map(spaceRow)),
     h('div', { key: 'new', class: 'line' }, wordKey('new', newSpace, 'New workspace'), bit('grow'), menuKeyFor('murmur', globalMenu, 'menu')),
     isSlim && wordKey('»', toggleSidebar, 'Show the sidebar'),
     !isSlim && [
       border('divide', 'Border between workspaces and agents'),
-      phone && tabRows(), agentsPart(part(1 - ui.share)), border('edge', 'Border of the sidebar'),
+      phone && tabRows(), agentsPart(part(1 - ui.share)), viewsPart(), border('edge', 'Border of the sidebar'),
     ]);
 }
 
@@ -50,13 +50,32 @@ function agentsPart(css) {
     !agents.length && h('p', { class: 'dim hd-pad' }, state.status ? 'no agents' : 'connecting'));
 }
 
+// The name of a view, and how much it has for the Human.
+function viewCells(view) {
+  const [count, what, tone] = countOf(view);
+  return [bit('cut name grow', nameOfView(view)), count > 0 && bit(tone === 'urgent' ? 'blocked' : 'done', `${count} ${what}`)];
+}
+
+// The ways to the views, as the navigation of the page has them.
+function viewsPart() {
+  const turn = () => {
+    ui.hasViews = !ui.hasViews;
+    draw();
+  };
+  const now = live.pane && paneNow() === live.pane && tabOf(state.view);
+  return h('div', { key: 'views', class: 'hd-list hd-views' },
+    h('div', { class: 'line hd-heading' }, h('h2', { class: 'grow' }, ' views'), wordKey(ui.hasViews ? 'hide' : 'show', turn, `${ui.hasViews ? 'Hide' : 'Show'} the views`)),
+    ui.hasViews && VIEWS.map(([view]) => rowButton(now === view, { key: view, 'aria-label': countedView(view) }, () => openTab(view), viewCells(view))));
+}
+
 function agentLine(one) {
   const { room, who, title, state: current } = one;
   const place = placeOfAgent(room, one.machine, one.name);
   const at = placeOfName(who, false, entryRoom(room));
   const about = [spaceName(allSpaces().find(({ id }) => id === room)), place && tabLabel(ui.spaces.get(room).tabs[place.index], place.index)].filter(Boolean).join(' · ');
   return rowButton(isInFocus(one), {
-    key: `${room} ${who}`, 'aria-label': `${title}, ${who}, ${current}, ${about}`, 'data-tip': `${title}\n${who}\n${oneLine(one.agent.activity, 200)}`,
+    // Its own menu, and it can be taken to another room.
+    key: `${room} ${who}`, 'data-drop': room === spaceId() ? who : null, 'aria-label': `${title}, ${who}, ${current}, ${about}`, 'data-tip': `${title}\n${who}\n${oneLine(one.agent.activity, 200)}`,
   }, () => showAgent(room, who), mark(current),
   bit('lines grow', bit('line', bit('cut name grow', title), stateWord(current)), bit('line', at && placeMark(at), bit(`cut ${one.human ? 'guest' : 'dim'}`, about))));
 }
@@ -95,7 +114,7 @@ function phoneBar() {
 }
 
 const BARS = {
-  prefix: 'esc cancel, q exit herdr, w workspace nav, g goto, v split right, - split down, ? keybinds',
+  prefix: 'esc cancel, q exit herdr, w workspace nav, g goto, a find anything, m views, v split right, - split down, ? keybinds',
   navigate: 'esc back, ↑/↓ workspace, enter open, tab pane, ? keybinds',
   resize: 'h/l width, j/k height, esc done',
   copy: 'j/k line, ctrl+d/u page, g/G start and end, esc done',
@@ -107,8 +126,3 @@ const modeBar = () => ui.mode && h('p', { key: 'mode', class: `hd-mode ${ui.mode
 // What waits and has no pane that could show it.
 const strayBar = () => strays().slice(0, 3).map((entry) => h('div', { key: `stray ${keyOf(entry)}`, class: 'hd-stray line' }, mark('blocked'),
   bit('cut grow', titleOfWaiting(entry)), button('Look at it', () => openEntry(entry), { small: true })));
-
-function toastView() {
-  const { done } = notices;
-  return done && now() - done.at < SHOWN_DONE && h('p', { key: 'toast', class: 'hd-toast' }, bit('done', '● '), done.text);
-}

@@ -138,7 +138,8 @@ impl App {
 
     pub(crate) fn fill_pane(&mut self, id: Id, agent: Shown) {
         let tab = self.tab();
-        tab.root.change(id, |pane| pane.shows = Some(agent));
+        tab.root
+            .change(id, |pane| (pane.shows, pane.place) = (Some(agent), None));
         tab.focus = id;
         self.herdr.is_drawer = false;
         self.give_keys();

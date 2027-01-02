@@ -1,6 +1,7 @@
 //! All keys of the window in one list, for what they do and for the help, as on
 //! the page. Letters work only while nobody types, and only without Ctrl, Alt
-//! or Shift. The layout herdr and the dialogs have keys of their own.
+//! or Shift. The dialogs have keys of their own, and so has
+//! herdr after Ctrl+B. They count in a view there too, and beside an agent those with Alt.
 
 mod acts;
 mod answer;
@@ -215,6 +216,12 @@ fn view_of(name: &str) -> Option<View> {
 /// Returns whether the key was used.
 fn press(app: &mut App, ctx: &Context, name: &str, held: bool) -> bool {
     let is_arrow = matches!(name, "up" | "down");
+    // Beside an agent of herdr a letter is for its line, or for its choices.
+    let is_apart =
+        name.starts_with("alt+") || (name.starts_with("ctrl+") && view_of(name).is_some());
+    if !is_apart && app.types_beside() {
+        return false;
+    }
     if app.typing {
         if name == "escape" {
             return leave_field(app, ctx);

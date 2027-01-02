@@ -54,7 +54,8 @@ fn typing_writes_to_the_agent_and_runs_nothing() {
     stage.after(Key::H);
     assert!(stage.holds("For later") && stage.holds("For frontend"));
     stage.after(Key::E);
-    assert!(stage.panes().is_empty() && stage.holds("For later"));
+    assert_eq!(stage.panes(), ["Work: Code reviewer, has the focus"]);
+    assert!(stage.holds("For later"));
     assert_eq!(sends(&stage).len(), 1);
 }
 
@@ -118,7 +119,7 @@ fn what_an_agent_asks_is_in_its_pane_and_no_key_allows_it() {
             && stage.shows("Frontend: settings page on laptop waits for you")
     );
     stage.key(Key::Escape);
-    for key in [Key::A, Key::Y, Key::Num1] {
+    for key in [Key::D, Key::Y, Key::Num1] {
         stage.key(key);
         stage.after(key);
     }
@@ -216,7 +217,7 @@ fn an_agent_that_left_keeps_its_pane_until_it_is_closed() {
     stage.wait_for("Show another agent");
     assert_eq!(stage.panes().len(), 2);
     stage.click("Show another agent");
-    assert!(stage.shows("Which agent shall this pane show?"));
+    assert!(stage.shows("What shall this pane show?"));
     stage.click("two, two@desk, working");
     assert_eq!(stage.panes()[1], "two, has the focus");
 }

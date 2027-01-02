@@ -55,7 +55,7 @@ fn things(app: &App) -> Vec<Thing> {
         add(icons::PLUGS, Tone::Bad, text, Leads::Offline);
     }
     // The Inbox has the cards. The panes of herdr show what its agents wait for.
-    if app.view != View::Home || app.herdr.is_open {
+    if app.view != View::Home || !app.has_view() {
         let takeovers = takeovers::entries(app);
         let open = app.inbox.open();
         let open = open.iter().filter(|_| !app.herdr.is_open);
@@ -104,9 +104,8 @@ pub fn show(app: &mut App, ui: &mut Ui) {
 }
 
 /// What else waits. On a phone the words need the room, and the tab below has the number.
-/// Beside the panes of herdr there is no Inbox.
 fn rest(app: &App, ui: &Ui, count: usize, is_more: bool) -> Option<String> {
-    let has_place = !theme::is_small(ui) && !app.herdr.is_open;
+    let has_place = !theme::is_small(ui);
     let more = if is_more { "more " } else { "" };
     (count > 0 && has_place).then(|| format!("{} {more}in the Inbox", app.inbox.at_least(count)))
 }
@@ -123,7 +122,7 @@ fn most_urgent(app: &mut App, ui: &mut Ui, all: &[Thing], waiting: usize) {
     let beside = Layout::right_to_left(Align::Center);
     ui.allocate_ui_with_layout(size, beside, |ui| {
         if ui.add(Button::new(&rest).small()).clicked() {
-            app.view = View::Home;
+            app.go(View::Home);
         }
         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
             line(app, ui, first)
@@ -162,7 +161,7 @@ fn line(app: &mut App, ui: &mut Ui, first: &Thing) {
     }
     match &first.leads {
         Leads::Offline => app.overlay = Some(Overlay::Problem(Problem::Offline)),
-        // There is no Inbox there.
+        // There it stays beside the panes.
         Leads::Waiting((_, Some(id))) if app.herdr.is_open => {
             app.overlay = Some(Overlay::Takeover(*id));
         }

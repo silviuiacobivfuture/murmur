@@ -254,21 +254,17 @@ impl Finder {
         };
         match target {
             Found::View(view) => {
-                app.set_layout(Layout::Murmur);
                 app.go(view);
             }
             Found::Layout(layout) => app.set_layout(layout),
             Found::Room(room) => {
-                app.set_layout(Layout::Murmur);
                 app.open_room(ctx, &room.id);
             }
             Found::Machine(name) => {
-                app.set_layout(Layout::Murmur);
                 app.open_machine(&name);
             }
             Found::Deed(deed) => (deed.run)(app, ctx),
             Found::Words(words) => {
-                app.set_layout(Layout::Murmur);
                 app.open_seek(Some(words), Part::Find);
             }
             Found::Router => {

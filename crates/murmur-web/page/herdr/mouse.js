@@ -54,7 +54,8 @@ function rightClicked(event) {
   if (!inHerdr(event) || state.overlay) return;
   const { target } = event;
   // Where the browser's own menu is of use, it stays.
-  if (target.closest('input, textarea, #hd-context') || String(getSelection())) return;
+  // What is in a view has the menus of the page.
+  if (target.closest('input, textarea, #hd-context, .hd-view') || String(getSelection())) return;
   const [tab, room, pane] = ['tab', 'space', 'pane'].map((name) => target.closest(`[data-${name}]`));
   let menu = null;
   if (tab) menu = tabMenu(Number(tab.getAttribute('data-tab')));

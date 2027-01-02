@@ -51,7 +51,7 @@ function attach(to, files) {
   addFiles(draft, files);
   talk.drafts.set(to, draft);
   // Where one can already write to it, the view stays.
-  if (layout.isOpen || (state.view === 'Work' && workedBy() === to)) draw();
+  if (isInLayout(to) || (state.view === 'Work' && workedBy() === to)) draw();
   else openConversation(to);
 }
 

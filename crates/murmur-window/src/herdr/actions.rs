@@ -7,11 +7,15 @@ use super::{
     moves::stepped,
     states::SpaceInfo,
     tree::{Cut, Id},
+    views,
 };
+use murmur_core::Recipient;
+
 use crate::{
     app::{App, View},
-    overlays::Overlay,
+    overlays::{Overlay, finder::Finder},
     prefs::Layout,
+    views::agent_acts::Menu,
 };
 
 /// Everything that a key, a menu or the list of keys can do. Without a place it
@@ -42,7 +46,13 @@ pub enum Act {
     Another(Id),
     SwapWith(Id),
     ClosePane(Option<Id>),
-    InMurmur(Option<Id>),
+    /// Opens the page of the agent of a pane.
+    Page(Option<Id>),
+    /// The menu of that agent.
+    More(Id),
+    Find,
+    Views,
+    View(View),
     Lock,
 }
 
@@ -112,22 +122,35 @@ impl App {
             }
             Act::ClearName(id) => self.tab().root.change(id, |pane| pane.name.clear()),
             Act::Another(id) => {
-                self.tab().root.change(id, |pane| pane.shows = None);
+                self.tab()
+                    .root
+                    .change(id, |pane| (pane.shows, pane.place) = (None, None));
                 self.focus_pane(id, true);
                 self.shifted();
             }
             Act::SwapWith(id) => self.swap_panes(Some(id)),
             Act::ClosePane(id) => self.close_pane(id),
-            Act::InMurmur(id) => {
+            Act::Page(id) => {
                 if let Some(id) = id {
                     self.focus_pane(id, false);
                 }
-                let who = self.pane_now().and_then(|pane| self.who_in(&pane));
-                self.set_layout(Layout::Murmur);
-                if let Some(who) = who {
-                    self.open_agent(who);
+                match self.pane_now().and_then(|pane| self.who_in(&pane)) {
+                    Some(who) => self.open_work(who),
+                    None => self.notices.done("This pane has no agent".into(), None),
                 }
             }
+            Act::More(id) => {
+                let pane = self.tab().root.pane(id).cloned();
+                if let Some(who) = pane.and_then(|pane| self.who_in(&pane)) {
+                    self.moving.menu = Some(Menu::at(Recipient::Agent(who), self.herdr.middle));
+                }
+            }
+            Act::Find => self.overlay = Some(Overlay::Finder(Finder::go_to())),
+            Act::Views => {
+                let (all, at) = (views::menu(self), self.herdr.middle);
+                self.open_menu(all, at);
+            }
+            Act::View(view) => self.go_to_tab(view),
             Act::Lock => self.toggle_lock(),
         }
     }

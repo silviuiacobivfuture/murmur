@@ -32,7 +32,7 @@ pub fn ended(app: &mut App, ui: &mut Ui) {
     let ended = std::mem::take(&mut app.talk.cards.ended).into_iter();
     let left: Vec<_> = ended
         .filter(|ended| {
-            let is_new = app.herdr.is_open && ended.at.elapsed() < FAREWELL;
+            let is_new = !app.has_view() && ended.at.elapsed() < FAREWELL;
             ended.touched || is_new
         })
         .filter(|ended| {
@@ -99,7 +99,7 @@ pub fn busy(app: &App, room: &str, dialog: EntryId) -> Option<&'static str> {
 pub fn card(app: &mut App, ui: &mut Ui, room: &str, item: &Item) {
     if let Event::Dialog(dialog) = &item.event {
         ui.push_id(item.id, |ui| match &dialog.ask {
-            Ask::Questions(_) if !app.herdr.is_open => {
+            Ask::Questions(_) if app.has_view() => {
                 of_claude(ui, |ui| contents(app, ui, room, item, dialog));
             }
             _ => kit::block(ui, |ui| contents(app, ui, room, item, dialog)),

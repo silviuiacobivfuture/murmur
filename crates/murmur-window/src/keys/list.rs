@@ -314,7 +314,8 @@ const LAST: &[Binding] = &[
         true
     }),
     key(Everywhere, "s", "Choose a room", always, |app, _| {
-        match app.rooms().len() > 1 {
+        // In herdr there is no list of rooms above the navigation.
+        match app.rooms().len() > 1 && !app.herdr.is_open {
             true => app.asked.rooms = true,
             false => app.go(View::Rooms),
         }

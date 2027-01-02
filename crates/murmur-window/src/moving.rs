@@ -167,7 +167,7 @@ impl App {
 
     /// Follows the pointer before the view is drawn, with what the last frame showed.
     pub(crate) fn watch_moving(&mut self, ctx: &Context) {
-        let is_free = self.overlay.is_none() && !self.herdr.is_open && !self.drag.active;
+        let is_free = self.overlay.is_none() && !self.drag.active;
         if !is_free {
             self.let_go(ctx);
             self.moving.menu = None;

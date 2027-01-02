@@ -17,6 +17,9 @@ const COMMANDS = [
   ['global', 'b', 'toggle sidebar', () => toggleSidebar()],
   ['navigation', 'w', 'workspace navigation', () => setMode('navigate')],
   ['navigation', 'g', 'goto', () => openGoto()],
+  ['views', 'a', 'find anything: each view, agent, room and action', () => openOverlay(finder('go'))],
+  ['views', 'm', 'choose a view', () => openMenu(viewMenu(), middle())],
+  ['views', 'i', 'the Inbox', () => openTab('Home')],
   ['workspaces / tabs', 'shift+n', 'new workspace', () => newSpace()],
   ['workspaces / tabs', 'shift+w', 'rename workspace', () => renameSpace()],
   ['workspaces / tabs', 'shift+d', 'close workspace', () => closeSpace()],
@@ -37,7 +40,7 @@ const COMMANDS = [
   ['panes', '[', 'copy mode: scroll with keys', () => setMode('copy')],
   ['panes', 'shift+p', 'rename pane', () => renamePane()],
   ['panes', 'x', 'close pane', () => closePane()],
-  ['panes', 'e', 'open the agent in murmur', () => openInMurmur()],
+  ['panes', 'e', 'open the page of the agent', () => openPageOf()],
 ];
 
 const isPrefix = (event) => event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && event.key.toLowerCase() === 'b';
@@ -63,8 +66,13 @@ function herdrKey(event) {
   if (ui.mode) return { prefix: prefixKey, navigate: navigateKey, resize: resizeKey, copy: copyKey }[ui.mode](event);
   if (pressedCommand(event) && event.key.toLowerCase() === 'k') openOverlay(finder('go'));
   else if (event.key === 'F1') openKeys();
+  else if (chooseKey(event)) return true;
+  // In a view all keys of the page count, and beside an agent only those with Alt: a
+  // letter there must not answer what is asked.
+  else if (ui.drawer && event.key === 'Escape') return escapeKey();
+  else if (paneNow().place) return pageKey(event);
   else if (event.key === 'Escape') return escapeKey();
-  else return chooseKey(event);
+  else return pressedAlt(event) && pageKey(event);
   return true;
 }
 
@@ -127,7 +135,8 @@ function resizeKey(event) {
 
 function copyKey(event) {
   const name = nameOfKey(event);
-  const list = document.getElementById(`feed-${paneNow().id}`);
+  const pane = paneNow();
+  const list = pane.place ? document.querySelector('.hd-view .scroll') : document.getElementById(`feed-${pane.id}`);
   // The browser copies what is selected.
   if (event.ctrlKey && name === 'ctrl+c') return false;
   if (!list || ['escape', 'q', 'enter'].includes(name)) {

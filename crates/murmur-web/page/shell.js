@@ -3,16 +3,19 @@
 // Below this width the navigation is at the bottom, and a dialog comes from there.
 // The style has the same limits.
 const NARROW = 900;
-const isNarrow = () => innerWidth < NARROW;
+// In the layout herdr a view has only the width of its pane.
+const pageWidth = () => layout.width || innerWidth;
+const isNarrow = () => pageWidth() < NARROW;
 // Below this one everything is for a finger.
 const PHONE = 600;
-const isPhone = () => innerWidth < PHONE;
+const isPhone = () => pageWidth() < PHONE;
 // The width that a view has.
-const viewWidth = () => Math.min(innerWidth - (isNarrow() ? 32 : 224 + 64), 1360);
+const viewWidth = () => Math.min(pageWidth() - (isNarrow() || layout.width ? 32 : 224 + 64), 1360);
 
 function openView(name) {
-  if (layout.isOpen) setLayout('murmur');
   const view = viewCalled(name);
+  // There a pane takes it.
+  if (layout.isOpen && layout.mode) layout.mode.takeView(view);
   if (state.view !== view) {
     trail.push(state.view);
     // It opens at its end again, so nothing further up has to be made.
@@ -117,7 +120,11 @@ const openPermit = (machine, part = null, then = null) => withScript(machinesScr
 const openText = (of, tab) => withScript(contextScript, ({ openContext }) => openContext(of, tab));
 // Everything that shows an agent takes files for it, and the agent itself can be taken
 // there too: dragged into another room, or with a menu.
-const whoUnder = (event) => (state.phase === 'ready' && !layout.isOpen && event.target.closest && event.target.closest('[data-drop]')) || null;
+// A pane of the layout herdr has a menu of its own, and is not lifted.
+const whoUnder = (event) => {
+  const found = state.phase === 'ready' && event.target.closest && event.target.closest('[data-drop]');
+  return found && !found.hasAttribute('data-pane') ? found : null;
+};
 document.addEventListener('pointerdown', (event) => {
   const from = whoUnder(event);
   if (!from || !agentAt(from.getAttribute('data-drop'))) return;

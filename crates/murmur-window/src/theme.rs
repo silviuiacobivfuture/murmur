@@ -200,12 +200,38 @@ pub fn is_small(ui: &egui::Ui) -> bool {
 
 /// The same where nothing is drawn.
 pub(crate) fn small(ctx: &egui::Context) -> bool {
-    ctx.content_rect().width() < SMALL_WINDOW
+    width(ctx) < SMALL_WINDOW
 }
 
 /// Whether the navigation is at the bottom.
 pub fn is_narrow(ctx: &egui::Context) -> bool {
-    ctx.content_rect().width() < NARROW_WINDOW
+    width(ctx) < NARROW_WINDOW
+}
+
+fn own_width() -> egui::Id {
+    egui::Id::unique("width of the view")
+}
+
+/// How much room a view has: the width of the window, or of the pane that it is in.
+pub fn width(ctx: &egui::Context) -> f32 {
+    let own = ctx.data(|data| data.get_temp(own_width()));
+    own.unwrap_or_else(|| ctx.content_rect().width())
+}
+
+/// Lets what is drawn from now on fit a pane, or the window again. Returns what was.
+pub(crate) fn set_width(ctx: &egui::Context, width: Option<f32>) -> Option<f32> {
+    ctx.data_mut(|data| {
+        let before = data.get_temp(own_width());
+        match width {
+            Some(width) => {
+                data.insert_temp(own_width(), width);
+            }
+            None => {
+                data.remove::<f32>(own_width());
+            }
+        }
+        before
+    })
 }
 
 /// The size of a text that is written. A finger covers more of it.

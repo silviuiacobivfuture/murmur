@@ -21,8 +21,9 @@ function focusPane(id, isAsked = true) {
 // Gives the keyboard to the pane: to its line to write in, or its choices.
 function giveKeys() {
   const pane = paneNow();
-  if (!pane.agent) wantFocus(`choose-${pane.id}-0`);
-  else if (mayFocus()) wantFocus(agentAt(whoIn(pane)) ? `prompt-${pane.id}` : `feed-${pane.id}`);
+  if (pane.place) wantFocus(isLive(pane) ? 'hd-view' : `view-${pane.id}`);
+  else if (!pane.agent) wantFocus(`choose-${pane.id}-0`);
+  else if (!isTouch.matches && !isSmall()) wantFocus(agentAt(whoIn(pane)) ? `prompt-${pane.id}` : `feed-${pane.id}`);
 }
 
 function changeRoot(root, focus = tabNow().focus) {
@@ -88,6 +89,7 @@ function closePane(id = tabNow().focus) {
 }
 
 function emptyPane(pane) {
+  dropPlace(pane);
   Object.assign(pane, { machine: null, agent: null });
   focusPane(pane.id);
 }
@@ -95,6 +97,7 @@ function emptyPane(pane) {
 function fillPane(id, { machine, name }) {
   const pane = paneAt(id);
   if (!pane) return;
+  dropPlace(pane);
   Object.assign(pane, { machine, agent: name });
   tabNow().focus = id;
   ui.drawer = false;
@@ -142,6 +145,10 @@ function goSpace(id) {
 
 // Shows an agent: where it already is, in the pane that is empty, or in a new tab.
 function showAgent(room, who) {
+  if (!state.status) {
+    ui.want = { room, who };
+    return;
+  }
   if (room !== spaceId() && room !== here.id) {
     if (!mustStay()) ui.want = { room, who };
     goSpace(room);
@@ -160,7 +167,7 @@ function showAgent(room, who) {
     if (place.index !== space().tab) goTab(place.index);
     // A zoomed tab goes on showing one pane, as in herdr.
     focusPane(place.pane.id);
-  } else if (!paneNow().agent) fillPane(paneNow().id, one);
+  } else if (isEmptyPane(paneNow())) fillPane(paneNow().id, one);
   else addTab(newPane(one.machine, one.name));
 }
 
@@ -172,16 +179,18 @@ function showWanted() {
 }
 
 function toggleSidebar() {
-  if (isPhone()) ui.drawer = !ui.drawer;
+  if (isSmall()) ui.drawer = !ui.drawer;
   else ui.hasSidebar = !ui.hasSidebar;
   shifted();
 }
 
-// The page's own view of the agent, with what it exchanged with others.
-function openInMurmur() {
-  const who = whoIn(paneNow());
-  setLayout('murmur');
-  if (who) openAgent(who);
+// The page's own view of the agent: what it exchanged with others, its subagents and how
+// it is set. One that left has only its messages.
+function openPageOf(pane = paneNow()) {
+  const who = whoIn(pane);
+  if (!who) return;
+  if (agentAt(who)) openWork(who);
+  else openConversation(who);
 }
 
 const newSpace = () => openOverlay({ kind: 'herdr-ask', view: newSpaceView });

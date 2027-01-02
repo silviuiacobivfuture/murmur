@@ -118,7 +118,7 @@ pub fn fault(app: &mut App, ui: &mut Ui, rest: Option<String>) {
     match notice(ui, Id::unique("top line"), &one) {
         Some(Pressed::Button) => app.overlay = Some(Overlay::Problem(Problem::Shown)),
         Some(Pressed::Close) => drop(app.notices.problems.remove(0)),
-        Some(Pressed::Inbox) => app.view = View::Home,
+        Some(Pressed::Inbox) => app.go(View::Home),
         None => {}
     }
 }

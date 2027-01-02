@@ -134,6 +134,14 @@ pub struct Board {
 }
 
 impl Board {
+    /// The view of a task is about this one from now on.
+    pub(crate) fn turn(&mut self, key: Option<String>) {
+        (self.key, self.task) = (key, None);
+        (self.sign, self.failure) = (None, None);
+    }
+}
+
+impl Board {
     pub(crate) fn is_asked(&self, what: impl Fn(&Asked) -> bool) -> bool {
         self.asked.values().any(what)
     }
@@ -177,9 +185,7 @@ impl App {
             self.switch(ctx, room);
         }
         self.tend_board();
-        let board = &mut self.board;
-        (board.key, board.task) = (Some(key.to_owned()), None);
-        (board.sign, board.failure) = (None, None);
+        self.board.turn(Some(key.to_owned()));
         self.overlay = None;
         self.go(View::Task);
     }

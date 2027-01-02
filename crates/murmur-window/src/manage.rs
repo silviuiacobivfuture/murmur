@@ -227,6 +227,15 @@ impl Managing {
         self.opened.is_some()
     }
 
+    /// What another pane of herdr shows later again.
+    pub(crate) fn opened(&self) -> Option<bool> {
+        self.opened
+    }
+
+    pub(crate) fn reopen(&mut self, opened: Option<bool>) {
+        self.opened = opened;
+    }
+
     /// Goes back to the list. Says whether the page was not opened from there.
     pub fn close(&mut self) -> Option<bool> {
         self.opened.take()

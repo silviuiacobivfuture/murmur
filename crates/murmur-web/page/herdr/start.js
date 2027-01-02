@@ -23,13 +23,13 @@ function herdrView() {
         h('div', { class: 'line hd-pad' }, button('Back to murmur', () => setLayout('murmur')))));
   }
   return h('div', { key: 'herdr', class: 'hd', css: { '--side': `${ui.width}ch` } },
-    !isPhone() && sidebarView(),
+    !isSmall() && sidebarView(),
     h('div', { key: 'main', class: 'hd-main' },
-      isPhone() ? phoneBar() : tabBar(),
+      isSmall() ? phoneBar() : tabBar(),
       h('div', { key: 'bars', class: 'hd-bars' }, topLine(), warningLine(), strayBar()),
       areaView(), modeBar()),
-    isPhone() && ui.drawer && h('div', { key: 'drawer', class: 'hd-drawer' }, sidebarView()),
-    toastView(), contextMenu());
+    isSmall() && ui.drawer && h('div', { key: 'drawer', class: 'hd-drawer' }, sidebarView()),
+    undoLine(), contextMenu());
 }
 
 // What decides where the buttons of the cards are.
@@ -37,7 +37,7 @@ let lastPlaces = '';
 function notePlaces() {
   if (!state.status) return;
   const cards = visiblePanes().map((pane) => [pane.id, askedIn(pane).map(keyOf)]);
-  const places = JSON.stringify([here.id, tabNow().root, tabNow().zoom, isPhone(), cards, takeovers().length, strays().length]);
+  const places = JSON.stringify([here.id, tabNow().root, tabNow().zoom, isSmall(), cards, takeovers().length, strays().length], (name, value) => (name === 'place' ? undefined : value));
   if (places !== lastPlaces) {
     cardsMoved = Date.now();
     setTimeout(draw, SETTLE + 20);
@@ -47,10 +47,10 @@ function notePlaces() {
 
 function drawHerdr() {
   layout.ink = ink;
-  state.view = 'Home';
   if (state.status) {
     showWanted();
     followAgents();
+    tendViews();
   }
   tendFeeds();
   notePlaces();
@@ -66,8 +66,10 @@ function drawHerdr() {
     ui.isOver = isOver;
     draw();
   }
+  // The place of the sidebar is known only now.
+  if (live.pane && layout.width !== widthOf(live.pane)) draw();
   keepSpaces();
-  noteSeen();
+  noteAnswers();
   lookAtOthers();
 }
 
@@ -76,26 +78,35 @@ for (const [kind, width] of [['herdr-goto', 900], ['herdr-keys', 640], ['herdr-a
   OVERLAY_FOCUS[kind] = (overlay) => overlay.focus || (kind === 'herdr-ask' ? 'confirm-cancel' : null);
 }
 
+// Whether the view of the pane with the focus leads back to another.
+const isInsideView = () => Boolean(state.status && live.pane) && paneNow() === live.pane && (isAlone() || state.opened || trail.length > 0);
+
 recallSpaces();
 watchMouse();
 layoutReady({
   draw: drawHerdr,
   key: herdrKey,
   open: (who) => showAgent(here.id, who),
-  canGoBack: () => ui.drawer || Boolean(ui.menu) || Boolean(ui.mode),
+  takeView,
+  shows: (who) => visiblePanes().some((pane) => whoIn(pane) === who),
+  canGoBack: () => ui.drawer || Boolean(ui.menu) || Boolean(ui.mode) || isInsideView(),
   goBack: () => {
+    if (!ui.drawer && !ui.menu && !ui.mode) return goBack();
     Object.assign(ui, { drawer: false, menu: null, mode: '' });
-    draw();
+    return draw();
   },
   // Nothing of the agents stays when the layout is left.
   leave: () => {
     forgetFeeds();
+    keepPlace();
+    live.pane = null;
     Object.assign(ui, { mode: '', menu: null, drawer: false });
   },
   forget: () => {
     forgetFeeds();
     others.known.clear();
     storedText = '';
+    live.pane = null;
     ui.spaces.clear();
   },
 });

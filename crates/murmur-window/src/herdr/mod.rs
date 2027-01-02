@@ -28,6 +28,8 @@ mod sidebar;
 mod spaces;
 pub mod states;
 mod tree;
+mod views;
+mod ways;
 
 use std::{
     collections::HashMap,
@@ -35,7 +37,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use eframe::egui::{Context, Ui};
+use eframe::egui::{Context, Pos2, Ui, vec2};
 use murmur_core::Address;
 use murmur_proto::{Failure, Reply, Request, Status};
 
@@ -82,6 +84,8 @@ pub struct Herdr {
     /// The workspace that is chosen while navigating.
     aim: Option<String>,
     menu: Option<Menu>,
+    /// Where a menu opens that a key asked for.
+    middle: Pos2,
     /// The window is as small as a phone, where one pane is shown at a time.
     is_small: bool,
     /// The sidebar covers such a window.
@@ -105,6 +109,14 @@ pub struct Herdr {
     has_dialog: bool,
     /// An empty pane had the keyboard in the last frame.
     is_choosing: bool,
+    /// The pane whose view is open.
+    live: Option<Id>,
+    /// How wide that was drawn.
+    view_width: f32,
+    /// A view to open once the room is here.
+    want_view: Option<View>,
+    /// The pane of an agent is drawn now.
+    draws_agent: bool,
     pub feeds: Feeds,
     others: Others,
 }
@@ -154,9 +166,8 @@ impl App {
         self
     }
 
-    /// Runs before anything of a frame is drawn. Returns whether this layout is
-    /// open, which has keys of its own.
-    pub(crate) fn begin_herdr(&mut self, ui: &mut Ui) -> bool {
+    /// Runs before anything of a frame is drawn.
+    pub(crate) fn begin_herdr(&mut self, ui: &mut Ui) {
         let is_open = self.prefs.layout == Layout::Herdr;
         if self.herdr.is_open != is_open {
             self.herdr.is_open = is_open;
@@ -167,9 +178,11 @@ impl App {
             ui.set_style(ui.ctx().global_style());
         }
         if !is_open {
-            return false;
+            return;
         }
         self.herdr.is_small = theme::is_small(ui);
+        let all = ui.ctx().content_rect();
+        self.herdr.middle = all.min + all.size() * vec2(0.33, 0.25);
         if let Some(goes) = self.herdr.goes.take() {
             self.remember_status();
             self.switch(ui.ctx(), &goes);
@@ -178,6 +191,7 @@ impl App {
             self.herdr.agents = self.every_agent().into();
             self.arrange();
             self.show_wanted();
+            self.tend_views();
             self.keep_keys();
         } else {
             self.herdr.agents = Arc::default();
@@ -190,16 +204,12 @@ impl App {
         self.herdr_keys(ui.ctx());
         self.herdr_shortcuts(ui.ctx());
         self.herdr.is_choosing = false;
-        true
     }
 
     /// Runs after everything is drawn.
     pub(crate) fn end_herdr(&mut self, ctx: &Context) {
-        if self.herdr.is_open && self.view != View::Home {
-            // Something led to a view of the other layout.
-            let view = self.view;
-            self.set_layout(Layout::Murmur);
-            self.view = view;
+        if self.herdr.is_open && self.prefs.layout == Layout::Herdr {
+            self.keep_place();
         }
         self.note_grabbing(ctx);
         let is_open = self.prefs.layout == Layout::Herdr;
@@ -229,8 +239,10 @@ impl App {
         }
     }
 
-    /// Nothing of the agents stays when the layout is left.
+    /// Nothing of the agents stays when the layout is left. The open view stays.
     pub(crate) fn leave_herdr(&mut self) {
+        self.keep_place();
+        self.herdr.live = None;
         self.herdr.feeds = Feeds::default();
         self.herdr.mode = Mode::Usual;
         self.herdr.menu = None;

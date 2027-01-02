@@ -14,10 +14,11 @@ use super::{
     spaces::{LEAST_WIDTH, MOST_WIDTH, Sort},
     states::{Agent, SpaceInfo, of_space, sorted},
     tree::in_bounds,
+    ways,
 };
 use crate::{
     app::App,
-    icons,
+    icons, moving,
     text::one_line,
     theme::{self, Palette},
     whose::Place,
@@ -63,7 +64,10 @@ pub fn beside(app: &mut App, ui: &mut Ui, side: Rect) {
     keys_line(app, ui, keys);
     let divider = agents_at.with_max_y(agents_at.top() + 1.0);
     ui.painter().rect_filled(divider, 0.0, p.line);
-    agents(app, ui, agents_at.with_min_y(divider.bottom()));
+    let below = agents_at.with_min_y(divider.bottom());
+    let (agents_at, views_at) = below.split_top_bottom_at_y(ways::top(app, below));
+    agents(app, ui, agents_at);
+    ways::show(app, ui, views_at);
     let name = "Border between workspaces and agents";
     let place = divider.expand2(vec2(0.0, 4.0));
     if let Some(at) = border(ui, place, Id::unique("herdr divide"), name, false) {
@@ -278,6 +282,10 @@ pub fn agent_row(
     let named = app.named_there(agent, false);
     let response = row(ui, area, id(index), is_now, &name);
     arrows(ui, &response, index, count, id);
+    // It has its own menu, and can be taken to another room.
+    if is_here {
+        moving::agent_shown(ui, area, &agent.who);
+    }
     let text = area.shrink2(vec2(ch, 0.0));
     let top = text.with_max_y(text.top() + LINE);
     let color = agent.state.color(ui);

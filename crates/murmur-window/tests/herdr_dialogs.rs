@@ -214,10 +214,11 @@ fn menus_have_what_the_keys_do() {
     stage.click("Menu of the pane Frontend: settings page on laptop");
     for item in [
         "Rename pane",
-        "Show another agent",
+        "Show something else",
         "Split right",
         "Split down",
-        "Open in murmur",
+        "Open its page",
+        "More for this agent",
         "Close pane",
     ] {
         assert!(stage.shows(item), "{item}");
@@ -280,7 +281,7 @@ fn a_phone_shows_one_pane_and_the_rest_in_a_drawer() {
     assert!(!stage.wishes.lock().unwrap().close);
     stage.click(switch);
     stage.click("new tab");
-    assert!(stage.shows("Which agent shall this pane show?"));
+    assert!(stage.shows("What shall this pane show?"));
     stage.click(switch);
     stage.click("tab 1");
     assert_eq!(stage.panes(), [API]);

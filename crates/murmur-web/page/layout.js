@@ -15,6 +15,8 @@ const layout = {
   ink: null,
   // The view of the page that was open before.
   view: 'Home',
+  // How wide the pane is that shows a view, or null without one.
+  width: null,
 };
 
 // Called once the page starts. The last choice counts, unless an address names it.
@@ -29,9 +31,10 @@ function followLayout() {
   if (isOpen === layout.isOpen) return false;
   if (isOpen) layout.view = state.view;
   else {
-    state.view = layout.view;
-    layout.ink = null;
     if (layout.mode) layout.mode.leave();
+    Object.assign(state, { view: layout.view, opened: false });
+    Object.assign(layout, { ink: null, width: null });
+    trail.length = 0;
     // Its parts and those of the page have nothing in common.
     document.getElementById('main').replaceChildren();
   }
@@ -85,14 +88,14 @@ function layoutReady(mode) {
   layout.mode = mode;
 }
 
-// Draws the other layout, if it is open. `inside` is whether this device is paired.
+// Draws what the other layout has in place of the navigation and the view, if it is open.
+// `inside` is whether this device is paired.
 function drawLayout(inside) {
   if (!layout.isOpen || !inside) return false;
   const { mode, loading, failure } = layout;
   document.body.className = mode ? 'herdr' : 'outside';
   if (!mode && !loading && !failure) loadLayout();
   show(document.getElementById('side'));
-  show(document.getElementById('status'));
   if (mode) mode.draw();
   else {
     show(document.getElementById('main'), failure
@@ -100,19 +103,19 @@ function drawLayout(inside) {
         line(button('Try again', loadLayout, { look: 'primary' }), button('Back to murmur', () => setLayout('murmur'))))
       : waitFor('Opening the layout herdr'));
   }
-  loadPictures();
-  drawOverlay();
-  drawMenu();
-  dropHint();
-  giveFocus();
-  if (tip.over && !tip.over.isConnected) hideTip();
-  guardBack();
   return true;
 }
+
+// Where the open view is in the page.
+const viewArea = () => (layout.isOpen ? '.hd-view' : '#main');
+// Whether a pane there already has a line to write to somebody.
+const isInLayout = (who) => layout.isOpen && Boolean(layout.mode) && layout.mode.shows(who);
 
 // Shows an agent there, or returns false if that layout is not open.
 function openInLayout(who) {
   if (!layout.isOpen || !layout.mode) return false;
+  // Of one that left only the messages are there.
+  if (state.status && !agentAt(who)) return false;
   layout.mode.open(who);
   return true;
 }

@@ -39,8 +39,9 @@ function concerns({ what }) {
   return whoWaits(what) || (what.kind === 'approval' ? receiverOf(messageOf(what.item)) : null);
 }
 
-// In the first pane that shows the agent. Twice the same choices would get mixed up.
-const askedIn = (pane) => (pane.agent && visiblePanes().find((one) => whoIn(one) === whoIn(pane)) === pane ? waitsOf(here.id, whoIn(pane)) : []);
+// In the first pane that shows the agent, unless the Inbox is beside it. Twice the same
+// choices would get mixed up.
+const askedIn = (pane) => (pane.agent && !isOnScreen('Home') && visiblePanes().find((one) => whoIn(one) === whoIn(pane)) === pane ? waitsOf(here.id, whoIn(pane)) : []);
 const waitsOf = (room, who) => blocking().filter((entry) => entry.room === room
   && entry.what.kind !== 'leaderless' && concerns(entry) === who);
 const answersOf = (room, who) => newAnswers().filter((entry) => entry.room === room && answererOf(entry) === who);
@@ -76,7 +77,7 @@ function stateOfSpace({ id, waiting }) {
 }
 
 // What waits in the shown room and belongs to no agent of it.
-const strays = () => blocking().filter((entry) => entry.room === here.id
+const strays = () => (isOnScreen('Home') ? [] : blocking()).filter((entry) => entry.room === here.id
   && (entry.what.kind === 'leaderless' || !concerns(entry) || !agentAt(concerns(entry))));
 
 // Goes to the oldest thing that waits, wherever it is.

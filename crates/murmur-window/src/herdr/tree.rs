@@ -4,6 +4,8 @@
 use eframe::egui::{Rect, Vec2, pos2, vec2};
 use murmur_core::{Label, MachineId};
 
+use super::views::Place;
+
 pub const LEAST: f32 = 0.1;
 const STEP: f32 = 0.05;
 pub const MOST_PANES: usize = 12;
@@ -19,12 +21,20 @@ pub struct Shown {
     pub agent: Label,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pane {
     pub id: Id,
     pub shows: Option<Shown>,
+    /// The view of the window that it has instead.
+    pub place: Option<Place>,
     /// The name that the Human gave it, or nothing.
     pub name: String,
+}
+
+impl Pane {
+    pub fn is_empty(&self) -> bool {
+        self.shows.is_none() && self.place.is_none()
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -291,6 +301,7 @@ mod tests {
 
     fn pane(id: Id) -> Pane {
         Pane {
+            place: None,
             id,
             shows: None,
             name: String::new(),

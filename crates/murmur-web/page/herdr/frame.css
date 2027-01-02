@@ -19,7 +19,10 @@ body.herdr {
 .herdr :is(h1, h2, h3, b, .medium, .strong, .heading) { font-weight: 700; font-size: inherit; }
 .herdr :is(.small, .faint) { font-size: 12.5px; }
 .herdr #main { display: block; height: 100%; padding: 0; }
-.herdr :is(#side, #status) { display: none; }
+.herdr #side { display: none; }
+/* What was just done, and what can be taken back. */
+.herdr :is(#status, #undo-line) { right: 12px; bottom: calc(32px + env(safe-area-inset-bottom)); left: auto; transform: none; min-height: 32px; padding: 4px 1.5ch; background: var(--page); border: 1px solid var(--accent); border-radius: 0; box-shadow: none; }
+body.herdr #status:not(:empty) { display: flex !important; }
 .dim { color: var(--faint); }
 .name { font-size: inherit; }
 
@@ -32,6 +35,8 @@ body.herdr {
 .slim > .hd-list { flex: 1 !important; }
 .slim .hd-row { gap: 0; padding: 0; }
 .hd-list { min-width: 0; }
+.hd-views { flex: none; max-height: 45%; padding: 4px 0; overflow-y: auto; border-top: 1px solid var(--edge); }
+.slim > .hd-views { display: none; }
 .hd-heading { color: var(--faint); padding: 0 1ch 6px; white-space: pre; }
 #hd-agents { padding-top: 4px; }
 .hd-pad { padding: 8px 1ch; }
@@ -80,7 +85,6 @@ body.herdr {
 .hd-mode { flex: none; display: flex; flex-wrap: wrap; gap: 0 2ch; background: var(--raised); }
 .hd-mode > b { background: var(--accent); color: var(--on-accent); white-space: pre; }
 .hd-mode.resize > b { background: var(--purple); color: var(--page); }
-.hd-toast { position: absolute; z-index: 2; right: 12px; bottom: 32px; max-width: calc(100% - 24px); padding: 6px 1.5ch; background: var(--page); border: 1px solid var(--accent); overflow-wrap: anywhere; pointer-events: none; }
 .hd-menu { position: fixed; z-index: 4; min-width: 20ch; max-height: 100%; padding: 4px 0; overflow: auto; background: var(--page); border: 1px solid var(--accent); }
 .hd-menu button { display: block; width: 100%; min-height: 24px; padding: 2px 2ch; }
 .hd-menu button:focus { background: var(--accent); color: var(--on-accent); }

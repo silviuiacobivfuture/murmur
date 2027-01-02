@@ -8,7 +8,7 @@ let held = null;
 
 // `from` is anything that shows an agent.
 function pressAgent(event, from) {
-  if (event.button !== 0 || held || state.overlay || layout.isOpen) return;
+  if (event.button !== 0 || held || state.overlay) return;
   const who = from.getAttribute('data-drop');
   if (!agentAt(who)) return;
   held = { who, from, id: event.pointerId, isTouch: event.pointerType !== 'mouse', x: event.clientX, y: event.clientY, since: event.timeStamp, isLifted: false, hasMoved: false, over: null, timer: null };

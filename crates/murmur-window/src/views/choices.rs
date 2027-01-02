@@ -84,7 +84,7 @@ pub fn show(
     let choice = questions.get(step)?;
     let wanted = app.asked.takes_field(&(room.to_owned(), Some(dialog)));
     let has_keys = matches!(app.view, View::Home | View::Shared)
-        && !app.herdr.is_open
+        && app.has_view()
         && app.prefs.has_letters()
         && !theme::is_small(ui);
     let mut drafts = take(app, room, dialog, count);

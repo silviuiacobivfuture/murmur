@@ -133,7 +133,7 @@ impl App {
         }
         let is_left = |then: Instant| now.saturating_duration_since(then) > ALONE;
         let is_hidden = ctx.input(|input| input.viewport().visible() == Some(false));
-        let is_seen = !is_hidden && self.model.is_online() && !self.herdr.is_open;
+        let is_seen = !is_hidden && self.model.is_online() && self.has_view();
         if !is_seen || self.machines.touched.is_some_and(is_left) {
             return;
         }

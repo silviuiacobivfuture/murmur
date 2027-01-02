@@ -85,6 +85,8 @@ pub use i3::is_running as i3_is_running;
 pub use prefs::At;
 pub use single::Wish;
 pub use target::Key;
+#[doc(hidden)]
+pub use view::View;
 pub use window::{CLASS, Outcome, is_possible, remember, run};
 
 /// What is on the clipboard of the system, apart from a text.

@@ -1,14 +1,14 @@
 //! The panes of the open tab: in each what its agent does, what it asks, a line
 //! to write to it, and who it is.
 
+mod asked;
+
 use std::time::Duration;
 
 use eframe::egui::{
-    CornerRadius, Id, Rect, Role, ScrollArea, Sense, Stroke, StrokeKind, Ui, UiBuilder, WidgetInfo,
-    pos2, vec2,
+    CornerRadius, Id, Rect, Role, Sense, Stroke, StrokeKind, Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
 use murmur_core::{Address, Recipient};
-use murmur_proto::{Event, InboxItem};
 
 use super::{
     Where,
@@ -21,6 +21,7 @@ use super::{
     prompt,
     states::Agent,
     tree::{Cut, Id as PaneId, Pane, divided},
+    views,
 };
 use crate::{
     app::App,
@@ -30,7 +31,7 @@ use crate::{
     look::policy,
     text::one_line,
     theme::{self, Palette},
-    views::{cards, dialogs, home, work, work_lines::stamp},
+    views::{cards, work, work_lines::stamp},
     whose::Named,
 };
 
@@ -110,7 +111,14 @@ fn note_places(app: &mut App, ui: &Ui, panes: &[Pane]) {
         .iter()
         .map(|border| (border.split, border.cut, border.ratio.to_bits()))
         .collect();
-    let places = stamp((app.space_id(), keys, bars, ratios, app.herdr.is_small));
+    let places = stamp((
+        app.space_id(),
+        keys,
+        bars,
+        ratios,
+        app.herdr.is_small,
+        app.herdr.live,
+    ));
     if places != app.herdr.places {
         app.herdr.places = places;
         app.shifted();
@@ -155,9 +163,19 @@ impl View<'_> {
         }
         let foot = theme::pressable(ui, LINE).min(inside.height());
         let (above, foot) = inside.split_top_bottom_at_y(inside.bottom() - foot);
-        let written = match &self.who {
-            Some(who) => self.agent(app, ui, above, who, &title),
-            None => {
+        let written = match (&self.who, &self.pane.place) {
+            (Some(who), _) => {
+                app.herdr.draws_agent = true;
+                let written = self.agent(app, ui, above, who, &title);
+                app.herdr.draws_agent = false;
+                written
+            }
+            (None, Some(_)) => {
+                views::show(app, ui, above, self.pane, &title);
+                // The views have menus of their own for the right button.
+                above
+            }
+            (None, None) => {
                 chooser::show(app, ui, above, id);
                 Rect::NOTHING
             }
@@ -261,64 +279,6 @@ impl View<'_> {
         });
     }
 
-    /// What the agent asks, in the cards that are everywhere. They have a place
-    /// of their own, so that news of the work never move the buttons. Returns
-    /// how high they are.
-    fn asked(&self, app: &mut App, ui: &mut Ui, area: Rect, who: &Address, title: &str) -> f32 {
-        if !self.is_first {
-            return 0.0;
-        }
-        let space = app.space_id();
-        let open: Vec<InboxItem> = app.waits_of(&space, who);
-        let all = std::mem::take(&mut app.talk.cards.ended);
-        let (ended, others): (Vec<_>, Vec<_>) = all.into_iter().partition(|ended| {
-            matches!(&ended.item.event, Event::Dialog(dialog)
-                if app.model.names.asker(&ended.item, &dialog.from) == *who)
-        });
-        let has_ended = !ended.is_empty();
-        let mut height = 0.0;
-        app.talk.cards.ended = ended;
-        if has_ended || !open.is_empty() {
-            let p = Palette::of(ui);
-            let area = area.shrink2(vec2(look::ch(ui), 0.0));
-            let line = area.with_max_y(area.top() + 1.0);
-            ui.painter().rect_filled(line, 0.0, p.warn);
-            let builder = UiBuilder::new()
-                .id_salt("asked")
-                .max_rect(area.with_min_y(line.max.y));
-            let mut inner = ui.new_child(builder);
-            inner.set_clip_rect(area.intersect(ui.clip_rect()));
-            let shown = ScrollArea::vertical()
-                .id_salt("asked")
-                .auto_shrink([false, true])
-                .show(&mut inner, |ui| {
-                    ui.set_width((ui.available_width() - 6.0).max(0.0));
-                    let is_steady = cards::is_steady(app);
-                    let start = ui.cursor().min;
-                    for (index, entry) in open.iter().enumerate() {
-                        if index > 0 {
-                            super::look::divider(ui);
-                        }
-                        ui.push_id(key_of(entry), |ui| home::card(app, ui, entry, false));
-                    }
-                    dialogs::ended(app, ui);
-                    if !is_steady {
-                        // It lies above the buttons and takes what is pressed.
-                        let over = Rect::from_min_max(start, ui.min_rect().max);
-                        let id = ui.scope_id().with("settling");
-                        ui.interact(over, id, Sense::click_and_drag());
-                    }
-                });
-            height = shown.content_size.y + 1.0;
-            let name = format!("{title} waits for you");
-            let id = ui.scope_id().with("asked name");
-            let group = ui.interact(line, id, Sense::hover());
-            group.widget_info(|| WidgetInfo::labeled(Role::Group, true, &name));
-        }
-        app.talk.cards.ended.extend(others);
-        height
-    }
-
     fn foot(&self, app: &mut App, ui: &mut Ui, area: Rect, title: &str) {
         let p = Palette::of(ui);
         let ch = look::ch(ui);
@@ -337,7 +297,11 @@ impl View<'_> {
         }
         let place = area.with_max_x(key.left()).with_min_x(area.left() + ch);
         let Some(who) = &self.who else {
-            say(ui, place, &[bit("no agent yet", p.faint)]);
+            let text = match &self.pane.place {
+                Some(place) => place.view.name(),
+                None => "no agent yet",
+            };
+            say(ui, place, &[bit(text, p.faint)]);
             return;
         };
         let agents = app.herdr.agents.clone();

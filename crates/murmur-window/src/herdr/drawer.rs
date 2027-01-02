@@ -11,9 +11,10 @@ use super::{
     parts::{bit, right_clicked, row, word_at, word_width, write},
     sidebar::{HEADING, agent_row, agents_heading, heading, keys_line, space_row, this_machine},
     states::sorted,
+    ways::{view_row, views_heading},
 };
 use crate::{
-    app::App,
+    app::{App, View},
     icons,
     theme::{self, Palette},
 };
@@ -49,6 +50,11 @@ pub fn show(app: &mut App, ui: &mut Ui, all: Rect) {
     parts.push((Part::NewTab, key));
     parts.push((Part::Agents, HEADING + 8.0));
     parts.extend((0..shown.len()).map(|index| (Part::Agent(index), row_height)));
+    parts.push((Part::Views, HEADING + 8.0));
+    if app.herdr.spaces.has_views {
+        let views = View::TABS.into_iter();
+        parts.extend(views.map(|view| (Part::View(view), key)));
+    }
     let total: f32 = parts.iter().map(|(_, height)| height).sum();
     let count = spaces_info.len() + shown.len();
     let mut list = ui.new_child(eframe::egui::UiBuilder::new().max_rect(rest));
@@ -76,6 +82,8 @@ pub fn show(app: &mut App, ui: &mut Ui, all: Rect) {
                     }
                     Part::Tabs => heading(ui, below, "tabs"),
                     Part::Agents => agents_heading(app, ui, below),
+                    Part::Views => views_heading(app, ui, below),
+                    Part::View(view) => view_row(app, ui, area, view),
                     Part::Keys => keys_line(app, ui, area),
                     Part::NewTab => {
                         let place = area.with_max_x(area.left() + word_width(ui, "new tab"));
@@ -106,6 +114,8 @@ enum Part {
     Tabs,
     Tab(usize),
     NewTab,
+    Views,
+    View(View),
     Agents,
     Agent(usize),
 }

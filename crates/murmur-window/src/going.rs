@@ -15,6 +15,8 @@ const MAX_TRAIL: usize = 20;
 
 impl App {
     pub(crate) fn go(&mut self, view: View) {
+        // In the layout herdr one of its panes has the view.
+        self.take_view(view);
         if self.view != view {
             self.trail.push(self.view);
             let surplus = self.trail.len().saturating_sub(MAX_TRAIL);

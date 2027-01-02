@@ -424,15 +424,35 @@ turn this off or look immediately.
 
 ## Several agents side by side
 
-The layout `herdr` shows rooms and agents at the left, tabs, and panes. Each pane shows what one agent
-does. It looks and works like the terminal program with that name. Use it when you want to watch
-several agents at the same time.
+The layout `herdr` shows rooms and agents at the left, tabs, and panes. It looks and works like the
+terminal program with that name. Use it when you want to watch several agents at the same time. A
+pane shows what one agent does, or one view of murmur. Each view, sheet, menu and action of the
+usual layout is also here.
 
 - To open it, choose the layout in Settings, or type "layout" in the search with Ctrl+K. On the
   page, `/herdr` opens it too.
-- To see all keys, press Ctrl+B and then `?`. You can also use the menus.
+- To open a view, press its name under "views" in the sidebar. On a phone, press "switch" first. An
+  empty pane also lists the agents and the views. Press "hide" to close the list in the sidebar.
 - To go back to the usual layout, press "× exit" at the top right. It is always there, on a phone
   too. With the keys, press Ctrl+B and then `q`.
+
+Press Ctrl+B first, and then one of these keys. To see all keys, press Ctrl+B and then `?`.
+
+| Key | What it does |
+| --- | --- |
+| `a` | Finds a view, an agent, a room or an action |
+| `m` | Shows the list of the views |
+| `i` | Opens the Inbox |
+| `e` | Opens the page of the agent in the pane |
+| `v`, `-` | Divides the pane |
+| `q` | Goes back to the usual layout |
+
+In a pane with a view, all the usual keys work. In a pane with an agent, letters go into the message
+to the agent. There, only the usual keys with Alt, and Ctrl+K, work. In the window, Ctrl+1 to Ctrl+8
+work there too.
+
+Only one view is open at a time. A second pane with a view keeps its place and shows "Open it here".
+When the Inbox is beside an agent, the question of the agent is only in the Inbox.
 
 There are no terminals in it, and an agent does not end when you close its pane. The browser and the
 window each remember how you arranged it.

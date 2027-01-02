@@ -108,7 +108,7 @@ impl App {
             }
             // A zoomed tab goes on showing one pane, as in herdr.
             self.focus_pane(pane, true);
-        } else if let Some(pane) = self.pane_now().filter(|pane| pane.shows.is_none()) {
+        } else if let Some(pane) = self.pane_now().filter(Pane::is_empty) {
             self.fill_pane(pane.id, shown);
         } else {
             let pane = self.herdr.spaces.pane(Some(shown));
@@ -170,6 +170,9 @@ impl App {
         if !pane.name.is_empty() {
             return pane.name.clone();
         }
+        if let Some(place) = &pane.place {
+            return self.title_of_place(place);
+        }
         self.who_in(pane)
             .map_or_else(|| "empty".into(), |who| self.model.words(&who))
     }
@@ -179,7 +182,7 @@ impl App {
         let mut named = match self.who_in(pane) {
             Some(who) => self.model.named(&who),
             None => Named {
-                title: "empty".into(),
+                title: self.pane_title(pane),
                 place: None,
             },
         };

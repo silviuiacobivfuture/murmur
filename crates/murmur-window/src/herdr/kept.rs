@@ -3,13 +3,16 @@
 
 use std::path::{Path, PathBuf};
 
+use murmur_core::{Address, Recipient};
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::{
     spaces::{LEAST_WIDTH, MOST_WIDTH, Marks, Sort, Space, Spaces, Tab, from_hex, hex},
     tree::{Cut, Id, MOST_PANES, Node, Pane, Shown, Split, in_bounds},
+    views::Place,
 };
-use crate::text::one_line;
+use crate::{text::one_line, view::View};
 
 const MOST_TABS: usize = 40;
 const LONGEST: usize = 60;
@@ -55,6 +58,7 @@ fn value_of(spaces: &Spaces) -> Value {
     json!({
         "width": spaces.width,
         "has_sidebar": spaces.has_sidebar,
+        "has_views": spaces.has_views,
         "share": spaces.share,
         "marks": marks,
         "sort": spaces.sort.word(),
@@ -69,6 +73,9 @@ fn node_value(node: &Node) -> Value {
             "name": pane.name,
             "machine": pane.shows.as_ref().map(|shown| hex(&shown.machine)),
             "agent": pane.shows.as_ref().map(|shown| shown.agent.as_str()),
+            "view": pane.place.as_ref().map(|place| place.view),
+            "talk": pane.place.as_ref().and_then(|place| place.talk.as_ref()),
+            "work": pane.place.as_ref().and_then(|place| place.work.as_ref()),
         }),
         Node::Split(split) => json!({
             "split": if split.cut == Cut::Down { "down" } else { "right" },
@@ -82,6 +89,14 @@ fn name(value: &Value) -> String {
     value.as_str().map(short_name).unwrap_or_default()
 }
 
+/// The view that a pane had.
+fn place(kept: &Value) -> Option<Place> {
+    let view = View::deserialize(&kept["view"]).ok()?;
+    let talk = Recipient::deserialize(&kept["talk"]).ok();
+    let work = Address::deserialize(&kept["work"]).ok();
+    Some(Place::checked(view, talk, work))
+}
+
 fn number(value: &Value) -> f32 {
     value.as_f64().map_or(f32::NAN, |number| number as f32)
 }
@@ -93,6 +108,7 @@ fn spaces(kept: &Value) -> Spaces {
         spaces.width = width;
     }
     spaces.has_sidebar = kept["has_sidebar"].as_bool().unwrap_or(true);
+    spaces.has_views = kept["has_views"].as_bool().unwrap_or(true);
     spaces.share = in_bounds(number(&kept["share"]));
     if kept["marks"] == "symbols" {
         spaces.marks = Marks::Symbols;
@@ -171,7 +187,9 @@ impl Reader<'_> {
         let machine = kept["machine"].as_str().and_then(from_hex);
         let agent = kept["agent"].as_str().and_then(|agent| agent.parse().ok());
         let shows = machine.zip(agent);
+        let place = place(kept).filter(|_| shows.is_none());
         let pane = Pane {
+            place,
             name: name(&kept["name"]),
             ..self
                 .spaces
@@ -213,6 +231,13 @@ mod tests {
         tab.root
             .change(fresh, |pane| pane.shows = Some(shown("api")));
         tab.root.change(first, |pane| pane.name = "left".into());
+        let list = spaces.split("one", first, Cut::Right);
+        let sheet = spaces.split("one", first, Cut::Right);
+        let tab = &mut spaces.open("one").tabs[0];
+        let chat = Place::checked(View::Messages, Some("docs@desk".parse().unwrap()), None);
+        tab.root.change(list, |pane| pane.place = Some(chat));
+        let task = Some(Place::of(View::Task));
+        tab.root.change(sheet, |pane| pane.place = task);
         tab.focus = first;
         tab.zoom = true;
         save(&path, &spaces).unwrap();
@@ -225,6 +250,11 @@ mod tests {
         assert!(tab.zoom && !space.is_fresh);
         assert_eq!(tab.root.pane(tab.focus).unwrap().name, "left");
         assert!(space.place_of(&shown("api")).is_some());
+        let panes = tab.root.panes();
+        let places: Vec<_> = panes.iter().filter_map(|pane| pane.place.clone()).collect();
+        assert_eq!(places[0], Place::of(View::Tasks), "of a task its list");
+        assert_eq!(places[1].view, View::Messages);
+        assert_eq!(places[1].talk, Some("docs@desk".parse().unwrap()));
         assert_eq!(space.place_of(&shown("web")), None);
     }
 

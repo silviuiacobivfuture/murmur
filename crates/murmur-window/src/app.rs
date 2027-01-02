@@ -269,6 +269,7 @@ impl App {
         self.talk.renamed(renames);
         self.reads.renamed(&self.here(), renames);
         self.work_renamed(renames);
+        self.places_renamed(renames);
         let here = self.here();
         for spot in self.recent.iter_mut().filter(|spot| spot.room == here) {
             spot.who = spot.who.as_ref().map(|who| renames.recipient(who));
@@ -294,9 +295,10 @@ impl App {
         let before = self.view;
         marks::turn(ui.ctx());
         theme::fit(ui.ctx());
-        if !self.begin_herdr(ui) {
-            keys::act(self, ui.ctx());
-        }
+        self.begin_herdr(ui);
+        self.fit_keys(ui.ctx());
+        keys::act(self, ui.ctx());
+        theme::set_width(ui.ctx(), None);
         self.tend_work(ui.ctx());
         self.tend_board();
         self.tend_machines(ui.ctx());
@@ -355,8 +357,10 @@ impl App {
     /// Opens the place where the Human writes to somebody.
     pub(crate) fn write_to(&mut self, to: Recipient) {
         match to {
-            // There every agent has a line to write in.
-            Recipient::Agent(who) if self.herdr.is_open => self.open_agent(who),
+            // There every agent has a line to write in, but an open chat stays.
+            Recipient::Agent(who) if self.herdr.is_open && !self.has_chat(&who) => {
+                self.open_agent(who);
+            }
             to => self.open(to),
         }
     }

@@ -70,7 +70,7 @@ impl App {
     /// Follows the pointer before the view is drawn, with what the last frame showed.
     pub(crate) fn watch_tasks(&mut self, ctx: &Context) {
         let last = drawn(ctx, std::mem::take);
-        let is_free = self.overlay.is_none() && !self.herdr.is_open && !self.drag.active;
+        let is_free = self.overlay.is_none() && !self.drag.active;
         if !is_free || self.view != View::Tasks || self.board.part != Part::Way {
             self.let_task_go(ctx);
         } else if self.board.lifted.is_none() {
