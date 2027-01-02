@@ -43,7 +43,7 @@ fn a_pasted_picture_is_shown_opened_and_sent() {
     for size in SIZES {
         let mut stage = writing(size);
         paste_picture(&mut stage);
-        stage.click_on("Open Picture");
+        stage.reach("Open Picture");
         stage.wait_for("Show all of it");
         stage.key(Key::Escape);
         stage.settle();
@@ -61,7 +61,7 @@ fn a_pasted_picture_is_shown_opened_and_sent() {
 fn removing_a_pasted_picture_deletes_it() {
     let mut stage = writing(SIZES[0]);
     paste_picture(&mut stage);
-    stage.click_on("Remove Picture");
+    stage.reach("Remove Picture");
     stage.settle();
     let pasted = stage.folder.path().join("pasted");
     assert_eq!(std::fs::read_dir(pasted).unwrap().count(), 0);
@@ -74,7 +74,8 @@ fn a_very_long_text_is_a_file_and_can_go_back() {
     stage.window.event(Event::Paste(long.clone()));
     stage.wait_for("Your text is long, so it is attached as a file");
     stage.wait_for("Text, 2000 lines");
-    stage.click("Put it in the message");
+    // The card and this line push the field up in the frames after the paste.
+    stage.reach("Put it in the message");
     stage.settle();
     assert!(!stage.shows("Text, 2000 lines"));
     stage.click("Send");
