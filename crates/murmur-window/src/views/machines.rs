@@ -7,7 +7,7 @@ use eframe::egui::{Align, CornerRadius, Id, Layout, Sense, Ui, vec2};
 use murmur_core::{Label as Name, MachineId};
 use murmur_proto::{Area, MachineInfo, Request, Status, Update, Warning, WarningKind};
 
-use self::leaving::remove_machine;
+use self::leaving::{joins_again, remove_machine};
 use super::{fleet, home, offer, overview::ALONE, told, updates};
 use crate::{
     action::Action,

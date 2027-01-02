@@ -4,7 +4,7 @@ use murmur_proto::{MachineInfo, Request};
 
 use crate::{action::Action, overlays::confirm::Confirm};
 
-fn joins_again(machine: &MachineInfo) -> &'static str {
+pub(super) fn joins_again(machine: &MachineInfo) -> &'static str {
     match machine.is_foreign {
         true => "It can join again with an invitation.",
         false => "It can join again with your murmur password.",
