@@ -106,9 +106,15 @@ pub(super) async fn connect_as(
     };
     a.ask(Request::Plane(connect)).await.unwrap();
     for machine in [&a, &b] {
-        machine.until("Plane answers", asks("alpha")).await;
+        machine.until("Plane answers", answers).await;
     }
     (a, b)
+}
+
+/// Whichever machine has the key first reads for both.
+fn answers(status: &Status) -> bool {
+    let plane = status.plane.as_ref();
+    plane.is_some_and(|plane| plane.asker.is_some() && plane.at.is_some())
 }
 
 pub(super) fn asks(name: &'static str) -> impl Fn(&Status) -> bool {
@@ -187,7 +193,7 @@ async fn a_task_that_is_done_keeps_its_key_after_a_restart() {
     let a = a.resume(&addresses, fast()).await;
     let b = b.resume(&addresses, fast()).await;
     for machine in [&a, &b] {
-        machine.until("Plane answers", asks("alpha")).await;
+        machine.until("Plane answers", answers).await;
         let show = Request::Task(TaskAsk::Show { task: key.clone() });
         let Reply::Task(task) = machine.ask(show).await.unwrap() else {
             panic!("no task");
