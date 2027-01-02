@@ -208,13 +208,23 @@ async fn a_task_goes_from_the_log_to_plane_and_back() {
     .await;
     assert!(is_refused);
     assert_eq!(fake.world.lock().unwrap().items.len(), 1);
-    let comments = fake.world.lock().unwrap().comments.clone();
-    let text = |comment: &serde_json::Value| comment["comment_html"].as_str().unwrap().to_owned();
-    let (told, said): (Vec<_>, Vec<_>) = comments
-        .iter()
-        .map(text)
-        .partition(|text| text.contains("Who did what"));
-    assert_eq!((told.len(), said.len()), (1, 1), "{comments:#?}");
+    // The steps of a short time are told together, so that comment comes a moment later.
+    let count = || {
+        let comments = &fake.world.lock().unwrap().comments;
+        let is_told = |comment: &&serde_json::Value| {
+            let text = comment["comment_html"].as_str().unwrap();
+            text.contains("Who did what")
+        };
+        let told = comments.iter().filter(is_told).count();
+        (told, comments.len() - told)
+    };
+    let is_told = async {
+        while count().0 == 0 {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    timeout(PATIENCE, is_told).await.expect("nobody told it");
+    assert_eq!(count(), (1, 1));
 
     // It ends there, since an agent keeps its project while it works on a task.
     let in_use = on(&log, &a, |engine| {
