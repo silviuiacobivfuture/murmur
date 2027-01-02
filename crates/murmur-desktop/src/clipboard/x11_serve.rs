@@ -48,8 +48,9 @@ pub(super) struct Server {
     incremental: Atom,
     /// By the receiving window and property.
     transfers: HashMap<(Window, Atom), Transfer>,
-    /// Whether a program is the one whose reading counts, by its first window number.
-    readers: HashMap<u32, bool>,
+    /// Whether a program is the one whose reading counts, by the window that is meant and the
+    /// first window number of the program.
+    readers: HashMap<(Window, u32), bool>,
 }
 
 impl Server {
@@ -105,10 +106,10 @@ impl Server {
             return;
         };
         let connection = &shared.connection;
-        let program = x11_client::first(connection, window);
-        let counts = *self.readers.entry(program).or_insert_with(|| {
-            let wanted = reads.by;
-            wanted.is_none_or(|wanted| x11_client::is_same(connection, wanted, window))
+        let counts = reads.by.is_none_or(|wanted| {
+            let program = (wanted, x11_client::first(connection, window));
+            let known = self.readers.entry(program);
+            *known.or_insert_with(|| x11_client::is_same(connection, wanted, window))
         });
         if counts {
             let _ = reads.tell.send(());

@@ -6,7 +6,7 @@
 mod apart;
 mod sealed;
 
-use std::fs;
+use std::{fs, io::Write, process::Stdio};
 
 use sealed::{Home, PROGRAM, Running};
 
@@ -84,8 +84,11 @@ fn each_press_says_what_it_did() {
     let said = home.ok(&["copy", "--notify"]);
     assert!(said.contains("text, 24 characters"), "{said}");
     let notice = home.notices();
-    assert!(notice.contains("Shared: text, 24 characters"), "{notice}");
-    assert!(notice.contains("No other machine is online"), "{notice}");
+    assert!(
+        notice.contains("Shared again: text, 24 characters"),
+        "{notice}"
+    );
+    assert!(notice.contains("Nothing new was marked"), "{notice}");
     assert!(!notice.contains("secret"), "{notice}");
 
     home.human(&["config", "set", "notifications", "off"]);
@@ -93,10 +96,24 @@ fn each_press_says_what_it_did() {
     home.ok(&["paste", "--notify"]);
     assert_eq!(home.notices(), "");
     // An error is told all the same.
-    assert!(!home.murmur(&["copy", "--add", "--notify"]).0);
+    let mut xclip = home.seal(
+        "xclip",
+        &["-selection", "clipboard", "-i", "-t", "text/html"],
+    );
+    let xclip = xclip.stdin(Stdio::piped()).stdout(Stdio::null());
+    let Ok(mut xclip) = xclip.stderr(Stdio::null()).spawn() else {
+        return;
+    };
+    let mut input = xclip.stdin.take().unwrap();
+    input.write_all(b"<b>a plan</b>").unwrap();
+    drop(input);
+    assert!(xclip.wait().unwrap().success());
+    sealed::wait_for("it is still told that it was shared", || {
+        !home.murmur(&["copy", "--notify"]).0
+    });
     let notice = home.notices();
     assert!(
-        notice.contains("holds text now. Fix: copy files first"),
+        notice.contains("holds something murmur cannot send"),
         "{notice}"
     );
 }

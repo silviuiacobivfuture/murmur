@@ -55,14 +55,20 @@ pub(super) fn offered(display: Option<&str>, source: Source) -> Result<Vec<Strin
 pub(super) fn latest(display: Option<&str>) -> Result<(Clip, Source), DesktopError> {
     let marked = Reader::new(display, MARKED)?;
     let copied = Reader::new(display, COPIED)?;
-    if is_newer(marked.taken(display), copied.taken(display))
+    let times = (marked.taken(display), copied.taken(display));
+    if is_newer(times.0, times.1)
         && let Ok(clip) = marked.read()
     {
         return Ok((clip, Source::Marked));
     }
+    let is_known = times.0.is_some() && times.1.is_some();
     match copied.read() {
-        // Its program did not say when, but there is nothing else.
         Err(DesktopError::ClipboardEmpty) => marked.read().map(|clip| (clip, Source::Marked)),
+        // Nobody knows which one is newer, but only the marked one can be sent.
+        Err(other @ DesktopError::ClipboardUnsupported(_)) if !is_known => marked
+            .read()
+            .map(|clip| (clip, Source::Marked))
+            .or(Err(other)),
         other => other.map(|clip| (clip, Source::Copied)),
     }
 }
@@ -152,6 +158,12 @@ impl Reader {
         let name = String::from_utf8(name.ok()?.name).ok()?;
         let mut asking = Self::new(display, &name).ok()?;
         asking.patience = BRIEFLY;
+        // `xclip` answers every question with what was copied. If that is large and nobody
+        // takes all of it, it never answers again.
+        let offers = asking.formats().ok()?;
+        if !offers.iter().any(|name| name == "TIMESTAMP") {
+            return None;
+        }
         let timestamp = x11::atom(&asking.connection, "TIMESTAMP").ok()?;
         let answer = asking.answer(timestamp).ok()??;
         // Some programs answer every question with what was copied.

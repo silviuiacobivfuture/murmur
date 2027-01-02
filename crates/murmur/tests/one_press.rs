@@ -95,10 +95,13 @@ fn window(home: &Home, class: &str, file: &str) -> Running {
 
 fn notice(home: &Home, wanted: &str) -> String {
     let mut all = String::new();
-    wait_for(&format!("no notice said {wanted:?}"), || {
+    let begun = std::time::Instant::now();
+    while !all.contains(wanted) {
+        let is_late = begun.elapsed() > sealed::PATIENCE;
+        assert!(!is_late, "no notice said {wanted:?}, only: {all}");
+        std::thread::sleep(std::time::Duration::from_millis(50));
         all += &home.notices();
-        all.contains(wanted)
-    });
+    }
     all
 }
 
@@ -221,6 +224,12 @@ fn beside_moonlight_the_notice_names_the_keys_once_and_no_key_goes_astray() {
     press(&home, COPY);
     let said = notice(&home, "Shared: text, 3 characters");
     assert!(said.contains(keys), "{said}");
+    // Nothing here can show a notice, so murmur does not count it as seen.
+    let seen = home.path("data/murmur/moonlight-told");
+    assert!(!seen.exists());
+    fs::write(seen, keys).unwrap();
+    // For a moment, another press counts as the same long one.
+    std::thread::sleep(std::time::Duration::from_secs(1));
     take(&home, "primary", "four");
     press(&home, COPY);
     let said = notice(&home, "Shared: text, 4 characters");

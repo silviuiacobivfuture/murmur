@@ -10,7 +10,7 @@ use super::{
     desk::{Desk, Step},
     orders::Orders,
     read::problem_of,
-    shelf::Shelf,
+    shelf::{Shelf, task_id},
 };
 
 /// Somebody may have added a state since.
@@ -58,12 +58,24 @@ impl Desk {
             return Ok(Step {
                 done: Some(done),
                 heard: true,
+                is_new: self.saw_other_text(orders),
                 ..Step::default()
             });
         }
         Ok(Step {
             next: orders.pause,
             ..Step::default()
+        })
+    }
+
+    /// Whether somebody wrote the text of a task anew that this machine wrote to. An agent
+    /// must not go on for long with it, so the machine that reads is told at once.
+    fn saw_other_text(&self, orders: &Orders) -> bool {
+        self.shelves.iter().any(|(project, shelf)| {
+            shelf.items.values().any(|item| {
+                let texts = orders.texts.get(&task_id(*project, item.id));
+                texts.is_some_and(|texts| self.is_by_others(item, texts))
+            })
         })
     }
 

@@ -219,7 +219,10 @@ impl Asker {
             now().saturating_sub(told) >= SIGN_OF_LIFE
         });
         if !reads {
-            if !is_told {
+            if step.is_new {
+                lock(&hub.plane.live).refresh = Some(now());
+            }
+            if !is_told || step.is_new {
                 hub.changed();
             }
             return Ok(desk);

@@ -191,7 +191,7 @@ impl Desk {
     }
 
     /// Whether the text is one that nobody here knows, and not written by murmur.
-    fn is_by_others(&self, item: &WorkItem, texts: &[String]) -> bool {
+    pub(super) fn is_by_others(&self, item: &WorkItem, texts: &[String]) -> bool {
         let account = self.known.account;
         !texts.contains(&text_mark(&item.title, &item.description.text))
             // With one account it can be the Human or an agent of another room.
