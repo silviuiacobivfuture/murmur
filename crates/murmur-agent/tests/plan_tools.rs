@@ -43,6 +43,7 @@ async fn a_task_is_written_together_with_its_place() {
             ask: "Ce bănci folosim?".into(),
             proposed: "Doar banca de acum.".into(),
         }],
+        ..TaskPlan::default()
     };
     assert_eq!(plans(&work(&fake)), [(expected, false)]);
 }

@@ -7,6 +7,7 @@ mod flow;
 mod groups;
 mod in_plane;
 mod levels;
+mod pace;
 mod page;
 mod picture;
 mod plan;

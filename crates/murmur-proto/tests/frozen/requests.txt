@@ -287,3 +287,8 @@
 {"request":"share","ask":"guest","machine":"desk","guest":{"act":{"write":{"agent":"api","text":"t"}}}}
 {"request":"share","ask":"done","by":"ann"}
 {"request":"title","claude_session":"claude-1"}
+{"request":"task","ask":"pace","project":null}
+{"request":"task","ask":"pace","project":"SHOP","set":{"phase":"test"}}
+{"request":"task","ask":"pace","project":"SHOP","set":{"on":true,"auto":false,"writers":5,"quiet_above":2,"testers":2,"processor":50}}
+{"request":"task","ask":"plan","from":"user","task":{"known":"SHOP-12"},"plan":{"due":5,"expect":6},"sure":false}
+{"request":"task","ask":"act","from":"user","act":{"act":"time","task":"SHOP-12","due":5},"sure":false}

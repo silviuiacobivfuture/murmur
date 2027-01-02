@@ -40,7 +40,7 @@ async fn the_human_plans_by_key() {
         part_of: Some("SHOP-2".into()),
         after: Some(vec!["SHOP-1".into(), "SHOP-2".into()]),
         risk: Some(Risk::Money),
-        questions: vec![],
+        ..TaskPlan::default()
     };
     assert_eq!(plans(&world), [(Some("SHOP-3".into()), expected)]);
     let mut world = World::new();
