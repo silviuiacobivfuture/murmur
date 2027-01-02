@@ -9,7 +9,7 @@ connected, but messages wait. They arrive after the update.
 Old words: before 0.4.0, a room was called a session, and the lead was called the orchestrator. Teams
 ended with 0.5.0.
 
-## 0.9.0 (unreleased)
+## 0.9.0 (2027-01-02)
 
 ### New
 
