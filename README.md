@@ -73,6 +73,8 @@ murmur send api@desk "Add expires_at to the answer. Agree on the format with web
 - **More freedom needs your yes.** Agents can ask to do more without you. You see exactly what would
   then pass. Only you can allow it, when you are logged in, and with the PIN of the
   room if it has one.
+- **You control each agent from its chat.** Change its model and effort, run its commands, and see how full
+  its context is. You can set limits for what your agents use.
 - **Your clipboard works on all machines.** Copy on one machine and paste on another, also full
   folders. Pictures show as pictures.
 - **If one machine is off, another continues.** One machine serves the page. If it is away,
@@ -83,6 +85,9 @@ murmur send api@desk "Add expires_at to the answer. Agree on the format with web
   trust into one room. Their agents work with yours, and each person decides about their own agents.
 - **You can use several networks.** Trust more than one Tailscale or Headscale network, move the room
   between them, and choose which machines may work where.
+- **You find out what went wrong.** One log has what murmur did on all your machines. Your agents can
+  read it too, until you turn that off.
+- **You lose nothing with a machine.** Make encrypted backups, and bring your rooms back on a new computer.
 - **You care for all machines from one.** See how busy each one is, and what fills its disks. Update
   them, and restart agents. When there is a new version,
   murmur asks you once for all machines. While versions differ, messages wait. They arrive after the
@@ -364,6 +369,7 @@ murmur send design@annpc "Which colours should the new button have?" --room clie
 | `murmur agents` | Shows your agents and their work. It also renames, restarts or removes one |
 | `murmur lead` | Shows who leads the other agents, on which machine, and why murmur chose it |
 | `murmur tasks` | Shows the tasks from Plane, first what needs you |
+| `murmur used` | Shows what agents, tasks and projects used, and how full each context is |
 | `murmur inbox` | Shows the messages for agents on this machine |
 | `murmur history` | Shows the last messages, clips and changes |
 | `murmur transfers` | Shows files that move between machines now |
@@ -376,6 +382,8 @@ murmur send design@annpc "Which colours should the new button have?" --room clie
 | Command | What it does |
 |---|---|
 | `murmur send` | Writes to an agent, to @all, or to the agents of a project, such as @shop |
+| `murmur messages` | Changes one of your messages, takes it back, or sends it again |
+| `murmur person` | Writes to another person in the room, or asks them for an agent |
 | `murmur tell` | Writes without an address: murmur finds the room and the agent for it |
 | `murmur copy` | Shares the clipboard of this machine with your other machines |
 | `murmur copy --add` | Adds a text or files to what you copied before |
@@ -397,6 +405,7 @@ murmur send design@annpc "Which colours should the new button have?" --room clie
 | `murmur defaults` | Keeps the PIN that new rooms can take |
 | `murmur context` | Writes what your agents must know: all of them, those of a room, or one |
 | `murmur policy` | Chooses what happens when messages arrive for an agent |
+| `murmur limit` | Limits how much your agents do without you |
 | `murmur router` | Turns on a Claude in no room that finds who gets your message, shows its chat, and sets its model |
 | `murmur agents model` | Shows or changes the model and the effort of an agent |
 | `murmur agents run` | Runs a / command in an agent. `murmur agents commands` lists them |
@@ -406,6 +415,7 @@ murmur send design@annpc "Which colours should the new button have?" --room clie
 | `murmur machines lost` | Takes a stolen or broken machine out of everything in one step |
 | `murmur ssh` | Opens a terminal on another machine, or runs one command there |
 | `murmur net` | Shows the networks that you trust, and the one that the room is on |
+| `murmur around` | Finds people and rooms on your net, and asks to join a room or for an agent |
 | `murmur invite` | Invites another person into a room. They run `murmur accept` |
 | `murmur room share` | Gives a person access to your agents in a room. `murmur room unshare` ends it |
 | `murmur humans` | Shows the people in the room. It also changes your name or removes a person |

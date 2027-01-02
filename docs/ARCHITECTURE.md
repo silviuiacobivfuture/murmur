@@ -2299,7 +2299,7 @@ between machines, and `Rule::passage` says the same of requests.
   It says `versions.not_released` instead of looking as if all was well.
 - One waiting entry (`Waiting::Versions`) is for all machines, not one for each. "Not
   now" is an `UpdateAnswered` about its target.
-- Clients say which kinds they know (`READS`, 2 in this version). `Waiting::is_known_to`
+- Clients say which kinds they know (`READS`). `Waiting::is_known_to`
   keeps new kinds from older windows, which could not read the list otherwise.
 
 ### Looking for new versions
