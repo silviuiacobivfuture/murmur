@@ -3,7 +3,7 @@
     "hidden": false,
     "is_ready": false,
     "on_home": true,
-    "progress": "3 of 6 done",
+    "progress": "2 of 3 done",
     "quiet": null,
     "steps": [
       {
@@ -13,16 +13,42 @@
         "lines": [],
         "mark": "done",
         "other": null,
-        "state": "desk is in the room home.",
-        "step": "room",
-        "title": "A room for this machine",
-        "why": "A room connects your machines and your agents.",
+        "state": "This machine is on the net.",
+        "step": "net",
+        "title": "This machine is on the net",
+        "why": "murmur reaches your other machines through the net of Tailscale.",
         "word": "Done"
       },
       {
         "action": null,
         "can_skip": false,
         "is_extra": false,
+        "lines": [],
+        "mark": "done",
+        "other": null,
+        "state": "desk is in the room home.",
+        "step": "room",
+        "title": "Your room and your password",
+        "why": "A room connects your machines and your agents. The password shows that it is you.",
+        "word": "Done"
+      },
+      {
+        "action": "Write a message",
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [],
+        "mark": "now",
+        "other": null,
+        "state": "Write to an agent. The answer then appears in the Inbox.",
+        "step": "talk",
+        "title": "The first agent answers",
+        "why": "An agent is a Claude session in the room. Its answer shows you that all works.",
+        "word": "Now"
+      },
+      {
+        "action": null,
+        "can_skip": false,
+        "is_extra": true,
         "lines": [
           {
             "copy": "curl -fsSL https://github.com/silviuiacobivfuture/murmur/releases/latest/download/install.sh | sh",
@@ -50,9 +76,9 @@
         "word": "Done"
       },
       {
-        "action": "Add agents",
+        "action": "New agent",
         "can_skip": false,
-        "is_extra": false,
+        "is_extra": true,
         "lines": [
           {
             "copy": null,
@@ -67,27 +93,27 @@
         "other": null,
         "state": "2 agents are in the room.",
         "step": "agents",
-        "title": "Agents",
+        "title": "More agents",
         "why": "An agent is a Claude session that can send and get messages in the room.",
         "word": "Done"
       },
       {
         "action": "Choose the lead",
-        "can_skip": false,
-        "is_extra": false,
+        "can_skip": true,
+        "is_extra": true,
         "lines": [],
-        "mark": "now",
+        "mark": "optional",
         "other": null,
         "state": "The room needs a lead and a worker.",
         "step": "roles",
         "title": "A lead and a worker",
         "why": "The lead plans and gives out the work, and a worker does it.",
-        "word": "Now"
+        "word": "Optional"
       },
       {
         "action": "Keep Ask",
         "can_skip": true,
-        "is_extra": false,
+        "is_extra": true,
         "lines": [
           {
             "copy": null,
@@ -98,26 +124,13 @@
             "text": "Auto: Messages arrive immediately, and the work goes on. An agent can start work that you did not read. Auto needs a PIN."
           }
         ],
-        "mark": "later",
+        "mark": "optional",
         "other": "Use Auto",
         "state": "You did not choose yet. murmur asks you about each message.",
         "step": "passing",
         "title": "Messages between agents",
         "why": "You decide if an agent can get a message that you did not read.",
-        "word": "Later"
-      },
-      {
-        "action": "Write a message",
-        "can_skip": false,
-        "is_extra": false,
-        "lines": [],
-        "mark": "later",
-        "other": null,
-        "state": "Write to an agent. The answer then appears in the Inbox.",
-        "step": "talk",
-        "title": "Your first message",
-        "why": "The answer shows you that the room works.",
-        "word": "Later"
+        "word": "Optional"
       },
       {
         "action": "Copy the command",
@@ -191,11 +204,11 @@
       }
     ]
   },
-  "empty": {
+  "another": {
     "hidden": false,
     "is_ready": false,
     "on_home": true,
-    "progress": "1 of 6 done",
+    "progress": "1 of 3 done",
     "quiet": null,
     "steps": [
       {
@@ -205,16 +218,95 @@
         "lines": [],
         "mark": "done",
         "other": null,
+        "state": "The net is ann.example.",
+        "step": "net",
+        "title": "This machine is on the net",
+        "why": "murmur reaches your other machines through the net of Tailscale.",
+        "word": "Done"
+      },
+      {
+        "action": "Log in there",
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [
+          {
+            "copy": null,
+            "text": "Log in there. Create a new room only if you want to keep this machine apart."
+          }
+        ],
+        "mark": "now",
+        "other": "Create a room",
+        "state": "murmur runs on laptop already.",
+        "step": "room",
+        "title": "Your room and your password",
+        "why": "A room connects your machines and your agents. The password shows that it is you.",
+        "word": "Now"
+      },
+      {
+        "action": null,
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [],
+        "mark": "later",
+        "other": null,
+        "state": "No agent is in the room.",
+        "step": "talk",
+        "title": "The first agent answers",
+        "why": "An agent is a Claude session in the room. Its answer shows you that all works.",
+        "word": "Later"
+      }
+    ]
+  },
+  "empty": {
+    "hidden": false,
+    "is_ready": false,
+    "on_home": true,
+    "progress": "2 of 3 done",
+    "quiet": null,
+    "steps": [
+      {
+        "action": null,
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [],
+        "mark": "done",
+        "other": null,
+        "state": "This machine is on the net.",
+        "step": "net",
+        "title": "This machine is on the net",
+        "why": "murmur reaches your other machines through the net of Tailscale.",
+        "word": "Done"
+      },
+      {
+        "action": null,
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [],
+        "mark": "done",
+        "other": null,
         "state": "desk is in the room home.",
         "step": "room",
-        "title": "A room for this machine",
-        "why": "A room connects your machines and your agents.",
+        "title": "Your room and your password",
+        "why": "A room connects your machines and your agents. The password shows that it is you.",
         "word": "Done"
+      },
+      {
+        "action": "New agent",
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [],
+        "mark": "now",
+        "other": "Add a Claude that is open",
+        "state": "No agent is in the room.",
+        "step": "talk",
+        "title": "The first agent answers",
+        "why": "An agent is a Claude session in the room. Its answer shows you that all works.",
+        "word": "Now"
       },
       {
         "action": "Copy for Linux or macOS",
         "can_skip": true,
-        "is_extra": false,
+        "is_extra": true,
         "lines": [
           {
             "copy": "curl -fsSL https://github.com/silviuiacobivfuture/murmur/releases/latest/download/install.sh | sh",
@@ -233,49 +325,44 @@
             "text": "The machine appears here when it is in the room."
           }
         ],
-        "mark": "now",
+        "mark": "optional",
         "other": null,
         "state": "Only desk is in the room.",
         "step": "machines",
         "title": "Your other machines",
         "why": "Agents on all machines of a room can work together.",
-        "word": "Now"
+        "word": "Optional"
       },
       {
-        "action": "Add agents",
-        "can_skip": false,
-        "is_extra": false,
-        "lines": [
-          {
-            "copy": "/murmur",
-            "text": "desk: Open Claude Code there, and type this in it."
-          }
-        ],
-        "mark": "later",
-        "other": null,
+        "action": "New agent",
+        "can_skip": true,
+        "is_extra": true,
+        "lines": [],
+        "mark": "optional",
+        "other": "Add a Claude that is open",
         "state": "No agent is in the room.",
         "step": "agents",
-        "title": "Agents",
+        "title": "More agents",
         "why": "An agent is a Claude session that can send and get messages in the room.",
-        "word": "Later"
+        "word": "Optional"
       },
       {
-        "action": "Add agents",
-        "can_skip": false,
-        "is_extra": false,
+        "action": "New agent",
+        "can_skip": true,
+        "is_extra": true,
         "lines": [],
-        "mark": "later",
-        "other": null,
+        "mark": "optional",
+        "other": "Add a Claude that is open",
         "state": "The room needs a lead and a worker.",
         "step": "roles",
         "title": "A lead and a worker",
         "why": "The lead plans and gives out the work, and a worker does it.",
-        "word": "Later"
+        "word": "Optional"
       },
       {
         "action": "Keep Ask",
         "can_skip": true,
-        "is_extra": false,
+        "is_extra": true,
         "lines": [
           {
             "copy": null,
@@ -286,26 +373,13 @@
             "text": "Auto: Messages arrive immediately, and the work goes on. An agent can start work that you did not read. Auto needs a PIN."
           }
         ],
-        "mark": "later",
+        "mark": "optional",
         "other": "Use Auto",
         "state": "You did not choose yet. murmur asks you about each message.",
         "step": "passing",
         "title": "Messages between agents",
         "why": "You decide if an agent can get a message that you did not read.",
-        "word": "Later"
-      },
-      {
-        "action": null,
-        "can_skip": false,
-        "is_extra": false,
-        "lines": [],
-        "mark": "later",
-        "other": null,
-        "state": "Add an agent first.",
-        "step": "talk",
-        "title": "Your first message",
-        "why": "The answer shows you that the room works.",
-        "word": "Later"
+        "word": "Optional"
       },
       {
         "action": null,
@@ -374,11 +448,11 @@
       }
     ]
   },
-  "machines": {
+  "first": {
     "hidden": false,
     "is_ready": false,
     "on_home": true,
-    "progress": "2 of 6 done",
+    "progress": "1 of 3 done",
     "quiet": null,
     "steps": [
       {
@@ -388,16 +462,100 @@
         "lines": [],
         "mark": "done",
         "other": null,
-        "state": "desk is in the room home.",
+        "state": "The net is ann.example.",
+        "step": "net",
+        "title": "This machine is on the net",
+        "why": "murmur reaches your other machines through the net of Tailscale.",
+        "word": "Done"
+      },
+      {
+        "action": "Create a room",
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [
+          {
+            "copy": null,
+            "text": "Create a room. If you have one already, turn on a machine that is in it."
+          }
+        ],
+        "mark": "now",
+        "other": "Join a room",
+        "state": "No other machine of yours with murmur was found.",
         "step": "room",
-        "title": "A room for this machine",
-        "why": "A room connects your machines and your agents.",
+        "title": "Your room and your password",
+        "why": "A room connects your machines and your agents. The password shows that it is you.",
+        "word": "Now"
+      },
+      {
+        "action": null,
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [],
+        "mark": "later",
+        "other": null,
+        "state": "No agent is in the room.",
+        "step": "talk",
+        "title": "The first agent answers",
+        "why": "An agent is a Claude session in the room. Its answer shows you that all works.",
+        "word": "Later"
+      }
+    ]
+  },
+  "machines": {
+    "hidden": false,
+    "is_ready": false,
+    "on_home": true,
+    "progress": "2 of 3 done",
+    "quiet": null,
+    "steps": [
+      {
+        "action": null,
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [],
+        "mark": "done",
+        "other": null,
+        "state": "This machine is on the net.",
+        "step": "net",
+        "title": "This machine is on the net",
+        "why": "murmur reaches your other machines through the net of Tailscale.",
         "word": "Done"
       },
       {
         "action": null,
         "can_skip": false,
         "is_extra": false,
+        "lines": [],
+        "mark": "done",
+        "other": null,
+        "state": "desk is in the room home.",
+        "step": "room",
+        "title": "Your room and your password",
+        "why": "A room connects your machines and your agents. The password shows that it is you.",
+        "word": "Done"
+      },
+      {
+        "action": "New agent",
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [
+          {
+            "copy": "murmur plugin install",
+            "text": "Claude Code on laptop does not know murmur. Type `murmur plugin install` there."
+          }
+        ],
+        "mark": "now",
+        "other": "Add a Claude that is open",
+        "state": "No agent is in the room.",
+        "step": "talk",
+        "title": "The first agent answers",
+        "why": "An agent is a Claude session in the room. Its answer shows you that all works.",
+        "word": "Now"
+      },
+      {
+        "action": null,
+        "can_skip": false,
+        "is_extra": true,
         "lines": [
           {
             "copy": "curl -fsSL https://github.com/silviuiacobivfuture/murmur/releases/latest/download/install.sh | sh",
@@ -425,44 +583,40 @@
         "word": "Done"
       },
       {
-        "action": "Add agents",
-        "can_skip": false,
-        "is_extra": false,
+        "action": "New agent",
+        "can_skip": true,
+        "is_extra": true,
         "lines": [
           {
-            "copy": "/murmur",
-            "text": "desk: Open Claude Code there, and type this in it."
-          },
-          {
             "copy": "murmur plugin install",
-            "text": "laptop: Claude Code does not know murmur. Type this in a terminal there."
+            "text": "Claude Code on laptop does not know murmur. Type `murmur plugin install` there."
           }
         ],
-        "mark": "now",
-        "other": null,
+        "mark": "optional",
+        "other": "Add a Claude that is open",
         "state": "No agent is in the room.",
         "step": "agents",
-        "title": "Agents",
+        "title": "More agents",
         "why": "An agent is a Claude session that can send and get messages in the room.",
-        "word": "Now"
+        "word": "Optional"
       },
       {
-        "action": "Add agents",
-        "can_skip": false,
-        "is_extra": false,
+        "action": "New agent",
+        "can_skip": true,
+        "is_extra": true,
         "lines": [],
-        "mark": "later",
-        "other": null,
+        "mark": "optional",
+        "other": "Add a Claude that is open",
         "state": "The room needs a lead and a worker.",
         "step": "roles",
         "title": "A lead and a worker",
         "why": "The lead plans and gives out the work, and a worker does it.",
-        "word": "Later"
+        "word": "Optional"
       },
       {
         "action": "Keep Ask",
         "can_skip": true,
-        "is_extra": false,
+        "is_extra": true,
         "lines": [
           {
             "copy": null,
@@ -473,26 +627,13 @@
             "text": "Auto: Messages arrive immediately, and the work goes on. An agent can start work that you did not read. Auto needs a PIN."
           }
         ],
-        "mark": "later",
+        "mark": "optional",
         "other": "Use Auto",
         "state": "You did not choose yet. murmur asks you about each message.",
         "step": "passing",
         "title": "Messages between agents",
         "why": "You decide if an agent can get a message that you did not read.",
-        "word": "Later"
-      },
-      {
-        "action": null,
-        "can_skip": false,
-        "is_extra": false,
-        "lines": [],
-        "mark": "later",
-        "other": null,
-        "state": "Add an agent first.",
-        "step": "talk",
-        "title": "Your first message",
-        "why": "The answer shows you that the room works.",
-        "word": "Later"
+        "word": "Optional"
       },
       {
         "action": "Copy the command",
@@ -566,11 +707,77 @@
       }
     ]
   },
+  "no net": {
+    "hidden": false,
+    "is_ready": false,
+    "on_home": true,
+    "progress": "0 of 3 done",
+    "quiet": null,
+    "steps": [
+      {
+        "action": null,
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [
+          {
+            "copy": null,
+            "text": "Without it, this machine is on no net."
+          },
+          {
+            "copy": "tailscale login",
+            "text": "Type this in a terminal. On Linux, type `sudo` before it."
+          },
+          {
+            "copy": null,
+            "text": "murmur goes on by itself when it is done."
+          }
+        ],
+        "mark": "now",
+        "other": null,
+        "state": "Tailscale is not signed in on this machine. Sign in with the same account as on your other machines.",
+        "step": "net",
+        "title": "This machine is on the net",
+        "why": "murmur reaches your other machines through the net of Tailscale.",
+        "word": "Now"
+      },
+      {
+        "action": "Create a room",
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [
+          {
+            "copy": null,
+            "text": "Create a room. If you have one already, turn on a machine that is in it."
+          }
+        ],
+        "mark": "later",
+        "other": "Join a room",
+        "state": "murmur looks for your other machines now.",
+        "step": "room",
+        "title": "Your room and your password",
+        "why": "A room connects your machines and your agents. The password shows that it is you.",
+        "word": "Later"
+      },
+      {
+        "action": null,
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [],
+        "mark": "later",
+        "other": null,
+        "state": "No agent is in the room.",
+        "step": "talk",
+        "title": "The first agent answers",
+        "why": "An agent is a Claude session in the room. Its answer shows you that all works.",
+        "word": "Later"
+      }
+    ]
+  },
   "talk": {
     "hidden": false,
     "is_ready": false,
     "on_home": true,
-    "progress": "5 of 6 done",
+    "progress": "2 of 3 done",
     "quiet": null,
     "steps": [
       {
@@ -580,16 +787,42 @@
         "lines": [],
         "mark": "done",
         "other": null,
-        "state": "desk is in the room home.",
-        "step": "room",
-        "title": "A room for this machine",
-        "why": "A room connects your machines and your agents.",
+        "state": "This machine is on the net.",
+        "step": "net",
+        "title": "This machine is on the net",
+        "why": "murmur reaches your other machines through the net of Tailscale.",
         "word": "Done"
       },
       {
         "action": null,
         "can_skip": false,
         "is_extra": false,
+        "lines": [],
+        "mark": "done",
+        "other": null,
+        "state": "desk is in the room home.",
+        "step": "room",
+        "title": "Your room and your password",
+        "why": "A room connects your machines and your agents. The password shows that it is you.",
+        "word": "Done"
+      },
+      {
+        "action": "Write a message",
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [],
+        "mark": "now",
+        "other": null,
+        "state": "Write to api@desk. The answer then appears in the Inbox.",
+        "step": "talk",
+        "title": "The first agent answers",
+        "why": "An agent is a Claude session in the room. Its answer shows you that all works.",
+        "word": "Now"
+      },
+      {
+        "action": null,
+        "can_skip": false,
+        "is_extra": true,
         "lines": [
           {
             "copy": "curl -fsSL https://github.com/silviuiacobivfuture/murmur/releases/latest/download/install.sh | sh",
@@ -617,9 +850,9 @@
         "word": "Done"
       },
       {
-        "action": "Add agents",
+        "action": "New agent",
         "can_skip": false,
-        "is_extra": false,
+        "is_extra": true,
         "lines": [
           {
             "copy": null,
@@ -634,14 +867,14 @@
         "other": null,
         "state": "2 agents are in the room.",
         "step": "agents",
-        "title": "Agents",
+        "title": "More agents",
         "why": "An agent is a Claude session that can send and get messages in the room.",
         "word": "Done"
       },
       {
         "action": null,
         "can_skip": false,
-        "is_extra": false,
+        "is_extra": true,
         "lines": [],
         "mark": "done",
         "other": null,
@@ -654,7 +887,7 @@
       {
         "action": null,
         "can_skip": false,
-        "is_extra": false,
+        "is_extra": true,
         "lines": [
           {
             "copy": null,
@@ -672,19 +905,6 @@
         "title": "Messages between agents",
         "why": "You decide if an agent can get a message that you did not read.",
         "word": "Done"
-      },
-      {
-        "action": "Write a message",
-        "can_skip": false,
-        "is_extra": false,
-        "lines": [],
-        "mark": "now",
-        "other": null,
-        "state": "Write to api@desk. The answer then appears in the Inbox.",
-        "step": "talk",
-        "title": "Your first message",
-        "why": "The answer shows you that the room works.",
-        "word": "Now"
       },
       {
         "action": "Copy the command",
@@ -762,7 +982,7 @@
     "hidden": false,
     "is_ready": true,
     "on_home": false,
-    "progress": "5 of 6 done",
+    "progress": "3 of 3 done",
     "quiet": "Your room works. Not set up yet: Messages between agents.",
     "steps": [
       {
@@ -772,16 +992,42 @@
         "lines": [],
         "mark": "done",
         "other": null,
-        "state": "desk is in the room home.",
-        "step": "room",
-        "title": "A room for this machine",
-        "why": "A room connects your machines and your agents.",
+        "state": "This machine is on the net.",
+        "step": "net",
+        "title": "This machine is on the net",
+        "why": "murmur reaches your other machines through the net of Tailscale.",
         "word": "Done"
       },
       {
         "action": null,
         "can_skip": false,
         "is_extra": false,
+        "lines": [],
+        "mark": "done",
+        "other": null,
+        "state": "desk is in the room home.",
+        "step": "room",
+        "title": "Your room and your password",
+        "why": "A room connects your machines and your agents. The password shows that it is you.",
+        "word": "Done"
+      },
+      {
+        "action": null,
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [],
+        "mark": "done",
+        "other": null,
+        "state": "Your agents get messages and answer.",
+        "step": "talk",
+        "title": "The first agent answers",
+        "why": "An agent is a Claude session in the room. Its answer shows you that all works.",
+        "word": "Done"
+      },
+      {
+        "action": null,
+        "can_skip": false,
+        "is_extra": true,
         "lines": [
           {
             "copy": "curl -fsSL https://github.com/silviuiacobivfuture/murmur/releases/latest/download/install.sh | sh",
@@ -809,9 +1055,9 @@
         "word": "Done"
       },
       {
-        "action": "Add agents",
+        "action": "New agent",
         "can_skip": false,
-        "is_extra": false,
+        "is_extra": true,
         "lines": [
           {
             "copy": null,
@@ -826,14 +1072,14 @@
         "other": null,
         "state": "2 agents are in the room.",
         "step": "agents",
-        "title": "Agents",
+        "title": "More agents",
         "why": "An agent is a Claude session that can send and get messages in the room.",
         "word": "Done"
       },
       {
         "action": null,
         "can_skip": false,
-        "is_extra": false,
+        "is_extra": true,
         "lines": [],
         "mark": "done",
         "other": null,
@@ -846,7 +1092,7 @@
       {
         "action": "Keep Ask",
         "can_skip": true,
-        "is_extra": false,
+        "is_extra": true,
         "lines": [
           {
             "copy": null,
@@ -857,26 +1103,13 @@
             "text": "Auto: Messages arrive immediately, and the work goes on. An agent can start work that you did not read. Auto needs a PIN."
           }
         ],
-        "mark": "now",
+        "mark": "optional",
         "other": "Use Auto",
         "state": "You did not choose yet. murmur asks you about each message.",
         "step": "passing",
         "title": "Messages between agents",
         "why": "You decide if an agent can get a message that you did not read.",
-        "word": "Now"
-      },
-      {
-        "action": null,
-        "can_skip": false,
-        "is_extra": false,
-        "lines": [],
-        "mark": "done",
-        "other": null,
-        "state": "Your agents get messages and answer.",
-        "step": "talk",
-        "title": "Your first message",
-        "why": "The answer shows you that the room works.",
-        "word": "Done"
+        "word": "Optional"
       },
       {
         "action": "Copy the command",

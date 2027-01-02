@@ -114,14 +114,12 @@ const PLACES: [(&str, &str, &str); 51] = [
         "remove rooms find add computer",
     ),
     ("password", "Log out", "security"),
-    ("nets", "Nets", "networks of your machines and rooms"),
     (
         "nets",
-        "Your nets",
-        "tailscale headscale network tailnet switch rename remove",
+        "Nets",
+        "networks of your machines and rooms, new tailscale headscale tailnet switch rename remove \
+         found add ignore trust move back preview",
     ),
-    ("nets", "New nets", "found add ignore trust"),
-    ("nets", "Move a room", "network back preview"),
     ("web", "Web page", "phone browser address"),
     (
         "web",
